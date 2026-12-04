@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -1666,21 +1666,201 @@ function gruppiAnno(rows: LogEntry[]): { anno: string; righe: LogEntry[] }[] {
 
 function GraficoProfilo({ foto, punti, metri, minuti }: { foto?: string; punti: LogEntry["profilo"]; metri: string; minuti: string }) {
   const t = useT();
-  if (foto) {
-    return (
-      <div className="mt-3 overflow-hidden rounded-xl border border-line bg-black">
-        <img src={foto} alt={t("Profilo dell'immersione")} className="mx-auto block max-h-64 w-full object-contain" />
-      </div>
-    );
-  }
+  const haPunti = punti.length > 1;
+  if (!haPunti && !foto) return null;
   return (
-    <div className="relative mt-3 h-40 overflow-hidden rounded-xl border border-line bg-ink/50">
-      <CurvaProfilo punti={punti} />
-      <span className="absolute left-2 top-1 text-[10px] text-mist">0</span>
-      <span className="absolute bottom-1 left-2 text-[10px] text-mist">{metri ? `${metri} m` : t("profondità")}</span>
-      <span className="absolute bottom-1 right-2 text-[10px] text-mist">{minuti ? `${minuti} min` : ""}</span>
+    <div className="mt-3 rounded-2xl border border-line bg-deep p-3">
+      {haPunti ? <QuadroProfilo punti={punti} metri={metri} minuti={minuti} /> : null}
+      {foto ? (
+        <figure className={haPunti ? "mt-3 border-t border-line pt-3" : ""}>
+          <figcaption className="mb-2 text-[11px] uppercase tracking-wide text-mist">
+            {haPunti ? t("Come sullo schermo") : t("Schermo del computer")}
+          </figcaption>
+          {!haPunti && (metri || minuti) ? (
+            <p className="mb-2 text-sm text-foam">
+              {metri ? `${metri} m` : ""}
+              {metri && minuti ? " · " : ""}
+              {minuti ? t("{n} min", { n: minuti }) : ""}
+            </p>
+          ) : null}
+          <img src={foto} alt={t("Profilo dell'immersione")} className="mx-auto block max-h-72 w-full rounded-xl bg-black object-contain" />
+        </figure>
+      ) : null}
     </div>
   );
+}
+
+function QuadroProfilo({ punti, metri, minuti }: { punti: LogEntry["profilo"]; metri: string; minuti: string }) {
+  const t = useT();
+  const [mediaAccesa, setMediaAccesa] = useState(true);
+  const serie = useMemo(() => serieProfilo(punti), [punti]);
+  if (!serie) return null;
+  const { disegnati, liscia, t0, durata, media, maxD, sulFondo, scala, tempi } = serie;
+  const W = 360;
+  const H = 208;
+  const L = 34;
+  const R = 10;
+  const T = 14;
+  const B = 26;
+  const x = (tempo: number) => L + ((tempo - t0) / durata) * (W - L - R);
+  const y = (profondita: number) => T + (profondita / scala) * (H - T - B);
+  const traccia = lineaProfilo(disegnati, x, y);
+  const morbida = lineaProfilo(liscia, x, y);
+  const area = `${traccia} L${x(disegnati[disegnati.length - 1].t).toFixed(1)},${y(0).toFixed(1)} L${x(disegnati[0].t).toFixed(1)},${y(0).toFixed(1)} Z`;
+  const profonditaAsse = passiProfondita(maxD);
+  const minutiTotali = Math.max(1, Math.round((Number(minuti) || durata / 60)));
+  const fondoMin = Math.round(sulFondo / 60);
+  const frase = maxD >= 6 && sulFondo / durata >= 0.35
+    ? t("Sul fondo {n} min, intorno a {m} m.", { n: fondoMin, m: metriIt(maxD) })
+    : t("Media nel tempo {m} m, su {n} min.", { m: metriIt(media), n: minutiTotali });
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-[11px] uppercase tracking-wide text-mist">{t("Profondità nel tempo")}</p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-abyss px-2 py-1 text-[11px] text-foam">
+          <span className="size-1.5 rounded-full bg-lagoon" />
+          {t("Profondità")}
+        </span>
+        <button
+          type="button"
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${mediaAccesa ? "bg-amber text-brass" : "border border-line text-mist"}`}
+          onClick={() => setMediaAccesa((accesa) => !accesa)}
+          aria-pressed={mediaAccesa}
+        >
+          <span className="size-1.5 rounded-full bg-brass" />
+          {t("Media nel tempo")}
+        </button>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-56 w-full" role="img" aria-label={t("Profilo dell'immersione")}>
+        {profonditaAsse.map((tick) => (
+          <g key={tick}>
+            <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="rgb(255 255 255 / 14%)" strokeWidth="1" />
+            <text x={L - 6} y={y(tick) + 3} textAnchor="end" fill="#d5e2e8" fontSize="10">{tick}</text>
+          </g>
+        ))}
+        {tempi.map((tempo) => (
+          <g key={tempo}>
+            <line x1={x(tempo)} x2={x(tempo)} y1={T} y2={H - B} stroke="rgb(255 255 255 / 8%)" strokeWidth="1" />
+            <text x={x(tempo)} y={H - 8} textAnchor="middle" fill="#d5e2e8" fontSize="10">{etichettaMinuto(tempo - t0)}</text>
+          </g>
+        ))}
+        <path d={area} fill="#5eead4" opacity="0.16" />
+        <path d={traccia} fill="none" stroke="#5eead4" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {mediaAccesa ? (
+          <>
+            <path d={morbida} fill="none" stroke="#e8b86d" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
+            <line x1={x(t0)} x2={x(t0 + durata)} y1={y(media)} y2={y(media)} stroke="#e8b86d" strokeWidth="1" strokeDasharray="4 3" />
+            <text x={W - R - 2} y={Math.min(H - B - 4, Math.max(T + 12, y(media) - 4))} textAnchor="end" fill="#e8b86d" fontSize="10">
+              {t("media {m} m", { m: metriIt(media) })}
+            </text>
+          </>
+        ) : null}
+      </svg>
+      <p className="text-sm text-foam">{frase}</p>
+      <p className="mt-1 text-[11px] text-mist">
+        {t("Massima {max} m", { max: metri ? metriIt(Number(String(metri).replace(",", "."))) || metri : metriIt(maxD) })}
+        {" · "}
+        {t("{n} min", { n: minuti || String(minutiTotali) })}
+      </p>
+    </div>
+  );
+}
+
+function serieProfilo(punti: LogEntry["profilo"]) {
+  const ordinati = [...punti].filter((punto) => Number.isFinite(punto.t) && Number.isFinite(punto.d) && punto.d >= 0).sort((a, b) => a.t - b.t);
+  if (ordinati.length < 2) return null;
+  const t0 = ordinati[0].t;
+  const t1 = ordinati[ordinati.length - 1].t;
+  const durata = Math.max(1, t1 - t0);
+  let areaTempo = 0;
+  let sulFondo = 0;
+  const maxD = ordinati.reduce((alto, punto) => Math.max(alto, punto.d), 0);
+  const sogliaFondo = Math.max(0, maxD - 1.5);
+  for (let i = 1; i < ordinati.length; i += 1) {
+    const dt = Math.max(0, ordinati[i].t - ordinati[i - 1].t);
+    const medio = (ordinati[i].d + ordinati[i - 1].d) / 2;
+    areaTempo += dt * medio;
+    if (maxD >= 6 && medio >= sogliaFondo) sulFondo += dt;
+  }
+  const disegnati = campionaProfilo(ordinati, 320);
+  const finestra = Math.max(20, durata * 0.07);
+  const liscia = disegnati.map((punto) => {
+    let peso = 0;
+    let somma = 0;
+    for (const altro of disegnati) {
+      const dist = Math.abs(altro.t - punto.t);
+      if (dist > finestra) continue;
+      const w = 1 - dist / finestra;
+      peso += w;
+      somma += w * altro.d;
+    }
+    return { t: punto.t, d: peso ? somma / peso : punto.d };
+  });
+  const scalaTick = passiProfondita(maxD);
+  return {
+    disegnati,
+    liscia,
+    t0,
+    durata,
+    media: areaTempo / durata,
+    maxD,
+    sulFondo,
+    scala: scalaTick[scalaTick.length - 1] || 10,
+    tempi: passiTempo(t0, durata),
+  };
+}
+
+function campionaProfilo(punti: LogEntry["profilo"], n: number): LogEntry["profilo"] {
+  if (punti.length <= n) return punti;
+  const t0 = punti[0].t;
+  const span = punti[punti.length - 1].t - t0 || 1;
+  const out: LogEntry["profilo"] = [];
+  let j = 0;
+  for (let i = 0; i < n; i += 1) {
+    const target = t0 + (span * i) / (n - 1);
+    while (j < punti.length - 2 && punti[j + 1].t < target) j += 1;
+    const a = punti[j];
+    const b = punti[Math.min(j + 1, punti.length - 1)];
+    const u = b.t === a.t ? 0 : Math.min(1, Math.max(0, (target - a.t) / (b.t - a.t)));
+    out.push({ t: target, d: a.d + (b.d - a.d) * u });
+  }
+  const fondo = punti.reduce((migliore, punto) => (punto.d > migliore.d ? punto : migliore), punti[0]);
+  out.push(fondo);
+  out.sort((a, b) => a.t - b.t);
+  return out;
+}
+
+function passiProfondita(max: number): number[] {
+  const lordo = max <= 0 ? 10 : max * 1.12;
+  const step = lordo <= 8 ? 2 : lordo <= 18 ? 3 : lordo <= 30 ? 5 : lordo <= 60 ? 10 : 20;
+  const top = Math.max(step, Math.ceil(lordo / step) * step);
+  const ticks: number[] = [];
+  for (let valore = 0; valore <= top + 0.01; valore += step) ticks.push(Math.round(valore));
+  return ticks;
+}
+
+function passiTempo(t0: number, durata: number): number[] {
+  const minuti = durata / 60;
+  const step = minuti <= 20 ? 5 : minuti <= 45 ? 10 : minuti <= 90 ? 15 : 30;
+  const out = [t0];
+  for (let minuto = step; minuto < minuti - step * 0.35; minuto += step) out.push(t0 + minuto * 60);
+  out.push(t0 + durata);
+  return out;
+}
+
+function lineaProfilo(punti: { t: number; d: number }[], x: (t: number) => number, y: (d: number) => number): string {
+  return punti.map((punto, index) => `${index ? "L" : "M"}${x(punto.t).toFixed(1)},${y(punto.d).toFixed(1)}`).join(" ");
+}
+
+function etichettaMinuto(secondi: number): string {
+  return `${Math.max(0, Math.round(secondi / 60))}'`;
+}
+
+function metriIt(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const valore = Math.round(n * 10) / 10;
+  return String(valore).replace(".", ",");
 }
 
 function CurvaProfilo({ punti }: { punti: LogEntry["profilo"] }) {
@@ -1702,7 +1882,7 @@ function CurvaProfilo({ punti }: { punti: LogEntry["profilo"] }) {
   }), `100,36`].join(" ");
   return (
     <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full text-lagoon" aria-hidden>
-      <polygon points={area} fill="currentColor" opacity="0.2" />
+      <polygon points={area} fill="currentColor" opacity="0.16" />
       <polyline points={traccia} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
     </svg>
   );

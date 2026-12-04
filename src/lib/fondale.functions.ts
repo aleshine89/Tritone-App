@@ -5375,11 +5375,14 @@ async function leggiTabella(
   sql: Sql,
   table: string,
   nascondi: Set<string> = NASCONDI_COPIA,
+  da = 0,
+  limite: number | null = null,
 ): Promise<{ [key: string]: string | number | boolean | null }[]> {
   const nome = `public.${citaTabella(table)}`;
   const found = await sql<{ ok: string | null }>`select to_regclass(${nome}) as ok`;
   if (!found[0]?.ok) return [];
-  const rows = await sql.query<{ r: { [key: string]: unknown } | null }>(`select to_jsonb(t) as r from ${citaTabella(table)} t`);
+  const pagina = limite == null ? "" : ` order by t.ctid offset ${Math.max(0, Math.floor(da))} limit ${Math.max(1, Math.floor(limite))}`;
+  const rows = await sql.query<{ r: { [key: string]: unknown } | null }>(`select to_jsonb(t) as r from ${citaTabella(table)} t${pagina}`);
   return rows.map((row) => {
     const value = { ...(row.r ?? {}) };
     for (const key of nascondi) delete value[key];
@@ -5548,19 +5551,38 @@ export type DatabaseGestore = {
   tabelle: { [tabella: string]: { [key: string]: string | number | boolean | null }[] };
 };
 
+const PEZZO_DATABASE = 6_000_000;
+
 export const scaricaDatabaseGestore = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<DatabaseGestore> => {
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as { tabella?: unknown; da?: unknown }) : {};
+    const tabella = asText(raw.tabella).trim();
+    const da = Number(raw.da ?? 0);
+    if (tabella && !TABELLE_DATABASE.includes(tabella as (typeof TABELLE_DATABASE)[number])) throw new Error("Tabella non prevista.");
+    if (!Number.isInteger(da) || da < 0) throw new Error("Punto non valido.");
+    return { tabella, da };
+  })
+  .handler(async ({ context, data }) => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
-    const tabelle: DatabaseGestore["tabelle"] = {};
-    const conteggi: DatabaseGestore["conteggi"] = {};
-    for (const nome of TABELLE_DATABASE) {
-      const righe = await leggiTabella(sql, nome, NASCONDI_DATABASE);
-      tabelle[nome] = righe;
-      conteggi[nome] = righe.length;
+    if (!data.tabella) {
+      return { tipo: "indice" as const, esportatoIl: new Date().toISOString(), tabelle: [...TABELLE_DATABASE] };
     }
-    return { esportatoIl: new Date().toISOString(), conteggi, tabelle };
+    let limite = 40;
+    for (;;) {
+      const righe = await leggiTabella(sql, data.tabella, NASCONDI_DATABASE, data.da, limite);
+      const peso = JSON.stringify(righe).length;
+      if (righe.length <= 1 || peso <= PEZZO_DATABASE) {
+        return {
+          tipo: "pezzo" as const,
+          righe,
+          prossimo: data.da + righe.length,
+          finito: righe.length < limite,
+        };
+      }
+      limite = Math.floor(limite / 2);
+    }
   });
 
 function citaColonna(name: string) {

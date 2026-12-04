@@ -183,19 +183,35 @@ export function Gestione() {
           setDatabase(true);
           setCopiaNota(null);
           setError(null);
-          void scaricaDatabaseGestore()
-            .then((data) => {
-              const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = "tritone-database.json";
-              link.click();
-              URL.revokeObjectURL(url);
-              const logbook = data.conteggi.logbook_entries ?? 0;
-              const foto = data.conteggi.logbook_photos ?? 0;
-              setCopiaNota(t("{logbook} immersioni e {foto} foto. Non include la password di Google.", { logbook, foto }));
-            })
+          void (async () => {
+            const indice = await scaricaDatabaseGestore({ data: { tabella: "", da: 0 } });
+            if (indice.tipo !== "indice") throw new Error("Database non scaricato.");
+            const tabelle: Record<string, { [key: string]: string | number | boolean | null }[]> = {};
+            const conteggi: Record<string, number> = {};
+            for (const nome of indice.tabelle) {
+              setCopiaNota(t("Preparo {tabella}…", { tabella: nome }));
+              const righe: { [key: string]: string | number | boolean | null }[] = [];
+              let da = 0;
+              for (;;) {
+                const pezzo = await scaricaDatabaseGestore({ data: { tabella: nome, da } });
+                if (pezzo.tipo !== "pezzo") throw new Error("Database non scaricato.");
+                righe.push(...pezzo.righe);
+                if (pezzo.finito) break;
+                da = pezzo.prossimo;
+              }
+              tabelle[nome] = righe;
+              conteggi[nome] = righe.length;
+            }
+            const data = { esportatoIl: indice.esportatoIl, conteggi, tabelle };
+            const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "tritone-database.json";
+            link.click();
+            URL.revokeObjectURL(url);
+            setCopiaNota(t("{logbook} immersioni e {foto} foto. Non include la password di Google.", { logbook: conteggi.logbook_entries ?? 0, foto: conteggi.logbook_photos ?? 0 }));
+          })()
             .catch((reason: unknown) => setError(messaggioErrore(reason, "Database non scaricato.")))
             .finally(() => setDatabase(false));
         }}
