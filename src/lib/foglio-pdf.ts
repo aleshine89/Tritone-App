@@ -94,7 +94,11 @@ export function scriviPdfFoglio(input: {
   data: string;
   uscita: string;
   colonne: [string, string, string];
-  righe: { nome: string; brevetto: string; profondita: string }[];
+  /** Con `gruppo` le righe escono divise per guida, con un titolo per ogni gruppo. */
+  righe: { nome: string; brevetto: string; profondita: string; gruppo?: string }[];
+  titoloGruppo?: (gruppo: string, quanti: number) => string;
+  /** Riga finale, es. «Totale a bordo: 9». */
+  totale?: string;
 }): Uint8Array {
   const pages: string[] = [];
   let ops: string[] = [];
@@ -132,8 +136,23 @@ export function scriviPdfFoglio(input: {
   ops.push(`40 ${y} m 555 ${y} l S`);
   y -= 16;
 
+  let gruppoCorrente: string | undefined;
+  let numero = 0;
   for (const row of input.righe) {
-    const nome = spezza(row.nome, 26);
+    if (row.gruppo !== undefined && row.gruppo !== gruppoCorrente) {
+      gruppoCorrente = row.gruppo;
+      numero = 0;
+      const quanti = input.righe.filter((item) => item.gruppo === row.gruppo).length;
+      const titolo = input.titoloGruppo ? input.titoloGruppo(row.gruppo, quanti) : `${row.gruppo} · ${quanti}`;
+      spazio(40);
+      y -= 6;
+      testo(40, 11, "F2", titolo);
+      y -= 6;
+      ops.push(`40 ${y} m 555 ${y} l S`);
+      y -= 16;
+    }
+    numero += 1;
+    const nome = spezza(row.gruppo !== undefined ? `${numero}. ${row.nome}` : row.nome, 26);
     const brevetto = spezza(row.brevetto, 38);
     const profondita = spezza(row.profondita, 24);
     const n = Math.max(nome.length, brevetto.length, profondita.length, 1);
@@ -145,6 +164,11 @@ export function scriviPdfFoglio(input: {
       y -= 14;
     }
     y -= 4;
+  }
+  if (input.totale) {
+    spazio(30);
+    y -= 8;
+    testo(40, 11, "F2", input.totale);
   }
   chiudiPagina();
   return assembla(pages.filter((page) => page.trim()));

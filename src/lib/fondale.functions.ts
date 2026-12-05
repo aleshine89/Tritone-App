@@ -7298,7 +7298,8 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
   const gruppi: GruppoUscita[] = gruppiRows.map((gruppo) => ({
     id: Number(gruppo.id),
     guidaUserId: gruppo.guida_user_id,
-    guidaNome: gruppo.guida_nome || (gruppo.passaggio ? "Solo passaggio" : "Guida"),
+    // In barca il gruppo senza guida si chiama «Supporto Logistico» (prima «Solo passaggio», che resta scritto così nel database).
+    guidaNome: gruppo.passaggio && row.imbarcazione_id != null ? "Supporto Logistico" : gruppo.guida_nome || (gruppo.passaggio ? "Solo passaggio" : "Guida"),
     passaggio: Boolean(gruppo.passaggio),
     motivoRapporto: gruppo.motivo_rapporto,
     righe: righeRows.filter((item) => Number(item.gruppo_id) === Number(gruppo.id)).map(rigaUscita),
@@ -7736,6 +7737,8 @@ export type RigaFoglio = {
   numeroBrevetto: string;
   allievo: boolean;
   profonditaMassima: number | null;
+  /** Nome della guida del gruppo, o «Supporto Logistico»: lo skipper fa l'appello per gruppi. */
+  gruppo: string;
 };
 
 export type FoglioBarca = {
@@ -7830,15 +7833,18 @@ export const listaFoglioBarca = createServerFn({ method: "POST" })
       data: uscita.data,
       uscita: [uscita.imbarcazione, uscita.localita, uscita.punto].filter(Boolean).join(" · "),
       ora: uscita.orarioInizio,
-      righe: uscita.righe.map((row) => ({
-        cognome: row.cognome,
-        nome: row.nome,
-        didattica: row.didattica,
-        livello: row.livello,
-        numeroBrevetto: row.numeroBrevetto,
-        allievo: row.allievo,
-        profonditaMassima: row.userId && !row.allievo ? (profondita.get(row.userId) ?? null) : null,
-      })),
+      righe: uscita.gruppi.flatMap((gruppo) =>
+        gruppo.righe.map((row) => ({
+          cognome: row.cognome,
+          nome: row.nome,
+          didattica: row.didattica,
+          livello: row.livello,
+          numeroBrevetto: row.numeroBrevetto,
+          allievo: row.allievo,
+          profonditaMassima: row.userId && !row.allievo ? (profondita.get(row.userId) ?? null) : null,
+          gruppo: gruppo.guidaNome,
+        })),
+      ),
     };
   });
 
@@ -8185,7 +8191,7 @@ export const graficiScuola = createServerFn({ method: "POST" })
 
 export const listUscite = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
+  .handler(async ({ context }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; orarioInizio: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     await requireScuolaAperta(sql, profile);
@@ -8194,15 +8200,17 @@ export const listUscite = createServerFn({ method: "POST" })
       data: string;
       localita: string;
       imbarcazione: string;
+      orario_inizio: string;
       guida_nome: string;
       persone: number;
       chiusa_prima: string | null;
       chiusa_dopo: string | null;
       viaggio_id: number | null;
     }>`
-      select u.id, u.data::text as data, u.localita, u.imbarcazione,
+      select u.id, u.data::text as data, u.localita, u.imbarcazione, u.orario_inizio,
              coalesce(
-               (select string_agg(g.guida_nome, ', ' order by g.id) from uscita_gruppi g where g.uscita_id = u.id),
+               (select string_agg(case when g.passaggio and u.imbarcazione_id is not null then 'Supporto Logistico' else g.guida_nome end, ', ' order by g.id)
+                from uscita_gruppi g where g.uscita_id = u.id),
                u.guida_nome
              ) as guida_nome,
              (select count(*)::int from uscita_righe r where r.uscita_id = u.id) as persone,
@@ -8217,6 +8225,7 @@ export const listUscite = createServerFn({ method: "POST" })
       data: row.data.slice(0, 10),
       localita: row.localita,
       imbarcazione: row.imbarcazione,
+      orarioInizio: row.orario_inizio ?? "",
       guidaNome: row.guida_nome,
       persone: Number(row.persone),
       fase: row.chiusa_dopo ? "chiusa" : row.chiusa_prima ? "dopo" : "prima",
@@ -8255,7 +8264,7 @@ export const creaUscita = createServerFn({ method: "POST" })
     if (!localita) throw new Error("Scrivi la località.");
     if (!/^\d{2}:\d{2}$/.test(orarioInizio)) throw new Error("Scrivi l'orario di inizio.");
     if (!daRiva && (!Number.isInteger(imbarcazioneId) || imbarcazioneId <= 0)) throw new Error("Scegli l'imbarcazione.");
-    if (!guideIds.length && !passaggio) throw new Error("Scegli almeno una guida, oppure il solo passaggio.");
+    if (!guideIds.length && !passaggio) throw new Error("Scegli almeno una guida, oppure il Supporto Logistico.");
     return { data, localita, punto, orarioInizio, daRiva, imbarcazioneId: daRiva ? 0 : imbarcazioneId, guideIds, passaggio };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
@@ -8536,7 +8545,9 @@ export const chiudiVerifica = createServerFn({ method: "POST" })
     const note: string[] = [];
     for (const gruppo of uscita.gruppi) {
       if (!gruppo.righe.length) throw new Error(`A ${gruppo.guidaNome} non hai assegnato nessuno. Toglila, oppure aggiungi i subacquei.`);
-      if (gruppo.righe.length > 6) {
+      // Il Supporto Logistico in barca non ha guida in acqua: niente limite di sei.
+      const supportoLogistico = gruppo.passaggio && uscita.imbarcazioneId != null;
+      if (gruppo.righe.length > 6 && !supportoLogistico) {
         const motivo = data.motivi.find((item) => item.gruppoId === gruppo.id)?.motivo ?? "";
         if (motivo.length < 8) throw new Error(`Oltre 6 subacquei per ${gruppo.guidaNome}. Scrivi perché, almeno una frase.`);
         await sql`update uscita_gruppi set motivo_rapporto = ${motivo} where id = ${gruppo.id} and uscita_id = ${data.id}`;
@@ -8826,7 +8837,7 @@ export const aggiungiGruppoUscita = createServerFn({ method: "POST" })
       select guida_user_id, passaggio from uscita_gruppi where uscita_id = ${data.id}
     `;
     if (data.guidaUserId === "passaggio") {
-      if (presenti.some((row) => row.passaggio)) throw new Error("Il solo passaggio c'è già.");
+      if (presenti.some((row) => row.passaggio)) throw new Error("Il Supporto Logistico c'è già.");
       await sql`
         insert into uscita_gruppi (uscita_id, guida_user_id, guida_nome, passaggio)
         values (${data.id}, ${null}, ${"Solo passaggio"}, ${true})
