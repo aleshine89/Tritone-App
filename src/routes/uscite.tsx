@@ -53,6 +53,23 @@ function Page() {
 const inputClass = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-foam outline-none";
 const KIT = ["ARA monobombola", "ARA bibombola", "Rebreather", "Snorkeling", "Apnea"] as const;
 const MIX = ["Aria", "Nitrox", "Trimix"] as const;
+const NITROX = ["32", "36"] as const;
+const TRIMIX = ["21/35", "18/45", "15/55"] as const;
+const chipClass = (acceso: boolean) =>
+  `min-h-11 rounded-full border px-4 text-sm ${acceso ? "border-lagoon bg-lagoon/15 text-foam" : "border-line"}`;
+
+type FaseUscita = "prima" | "dopo" | "chiusa";
+type RigaElenco = {
+  id: number;
+  data: string;
+  localita: string;
+  imbarcazione: string;
+  orarioInizio: string;
+  guidaNome: string;
+  persone: number;
+  fase: FaseUscita;
+  viaggioId: number | null;
+};
 
 function RegistroGiorno() {
   const frame = useFondale();
@@ -62,14 +79,69 @@ function RegistroGiorno() {
   return <Elenco />;
 }
 
+/** Date in formato ISO (AAAA-MM-GG), senza fusi orari. */
+function spostaGiorni(iso: string, giorni: number): string {
+  const [anno, mese, giorno] = iso.split("-").map(Number);
+  const data = new Date(Date.UTC(anno, mese - 1, giorno + giorni));
+  return data.toISOString().slice(0, 10);
+}
+
+function lunediDi(iso: string): string {
+  const [anno, mese, giorno] = iso.split("-").map(Number);
+  const settimana = new Date(Date.UTC(anno, mese - 1, giorno)).getUTCDay();
+  return spostaGiorni(iso, settimana === 0 ? -6 : 1 - settimana);
+}
+
+/** Le barre delle tre tappe: imbarco, in acqua, chiuso. */
+function Tappe({ fase }: { fase: FaseUscita }) {
+  const t = useT();
+  const indice = fase === "prima" ? 0 : fase === "dopo" ? 1 : 2;
+  const nomi = [t("Imbarco"), t("In acqua"), t("Chiuso")];
+  const stato = (i: number) => (fase === "chiusa" || i < indice ? "fatta" : i === indice ? "ora" : "dopo");
+  return (
+    <div aria-label={nomi[indice]}>
+      <div className="grid grid-cols-3 gap-1">
+        {nomi.map((nome, i) => (
+          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-brass" : "bg-surface"}`} />
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-3 gap-1 text-[11px]">
+        {nomi.map((nome, i) => (
+          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-brass" : "text-mist"}>
+            {nome}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Foglio che sale dal basso, con il velo scuro. */
+function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => void }) {
+  return (
+    <div
+      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-abyss/80"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onChiudi();
+      }}
+    >
+      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-deep px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-surface" />
+        <div className="space-y-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 function Elenco() {
   const frame = useFondale();
   const t = useT();
   const riva = !frame.club.mezzoNautico;
-  const [rows, setRows] = useState<{ id: number; data: string; localita: string; imbarcazione: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[] | null>(null);
+  const [rows, setRows] = useState<RigaElenco[] | null>(null);
   const [arrivi, setArrivi] = useState<ViaggioBreve[]>([]);
   const [guide, setGuide] = useState<GuidaUscita[] | null>(null);
   const [barche, setBarche] = useState<{ id: number; nome: string }[] | null>(null);
+  const [giorno, setGiorno] = useState(frame.oggi);
   const [data, setData] = useState(frame.oggi);
   const [localita, setLocalita] = useState("");
   const [punto, setPunto] = useState("");
@@ -80,7 +152,6 @@ function Elenco() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aperta, setAperta] = useState(false);
-  const [cancellando, setCancellando] = useState<number | null>(null);
   const [calendario, setCalendario] = useState(false);
   const [mese, setMese] = useState(frame.oggi.slice(0, 7));
   const [dal, setDal] = useState("");
@@ -151,20 +222,14 @@ function Elenco() {
     } else setAl(iso);
   }
 
-  function nelPeriodo(giorno: string): boolean {
-    const scelto = intervallo();
-    if (!scelto) return true;
-    return giorno >= scelto.da && giorno <= scelto.a;
-  }
-
   function stampaElenco() {
     const scelto = intervallo();
-    const da = scelto?.da ?? frame.oggi;
-    const a = scelto?.a ?? frame.oggi;
+    const da = scelto?.da ?? giorno;
+    const a = scelto?.a ?? giorno;
     const voci = (rows ?? [])
       .filter((row) => {
-        const giorno = row.data.slice(0, 10);
-        return giorno >= da && giorno <= a;
+        const quando = row.data.slice(0, 10);
+        return quando >= da && quando <= a;
       })
       .sort((x, y) => (x.data < y.data ? -1 : x.data > y.data ? 1 : x.id - y.id));
     const bytes = scriviPdfElenco({
@@ -190,15 +255,65 @@ function Elenco() {
     URL.revokeObjectURL(url);
   }
 
-  const visibili = (rows ?? []).filter((row) => nelPeriodo(row.data.slice(0, 10)));
+  function apriNuova() {
+    setData(giorno);
+    setLocalita("");
+    setPunto("");
+    setOra("");
+    setBarca(riva ? "riva" : "");
+    setScelte([]);
+    setPassaggio(false);
+    setError(null);
+    setAperta(true);
+  }
+
+  const tutte = rows ?? [];
+  const lunedi = lunediDi(giorno);
+  const settimana = Array.from({ length: 7 }, (_, i) => spostaGiorni(lunedi, i));
+  const conUscite = new Set(tutte.filter((row) => !row.viaggioId).map((row) => row.data.slice(0, 10)));
+  const conViaggi = new Set(tutte.filter((row) => row.viaggioId).map((row) => row.data.slice(0, 10)));
+  const delGiorno = tutte.filter((row) => row.data.slice(0, 10) === giorno);
+  const daChiudere = tutte.filter((row) => row.fase !== "chiusa" && row.data.slice(0, 10) !== giorno);
+  const recenti = [...new Set(tutte.map((row) => row.localita.trim()).filter(Boolean))].slice(0, 4);
+  const orari = [...new Set(tutte.map((row) => row.orarioInizio).filter((value) => /^\d{2}:\d{2}$/.test(value)))].slice(0, 4);
   const periodo = intervallo();
+  const lingua = linguaAttuale() === "en" ? "en-GB" : "it-IT";
+  const nomeGiorno = (iso: string, stile: "short" | "long") =>
+    new Intl.DateTimeFormat(lingua, { weekday: stile, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+  const meseSettimana = new Intl.DateTimeFormat(lingua, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${giorno}T12:00:00Z`));
+  const guideOk = (guide ?? []).filter((item) => item.puoUscire);
+  const pronta = Boolean(data && localita.trim() && /^\d{2}:\d{2}$/.test(ora) && (riva || (barca && (scelte.length || passaggio))));
+
+  function cardUscita(row: RigaElenco, conData: boolean) {
+    const aperta = row.fase !== "chiusa";
+    return (
+      <li key={row.id}>
+        <Link to="/uscite" search={{ id: row.id }} className={`block space-y-3 rounded-card border bg-deep p-4 ${aperta ? "border-brass" : "border-line"}`}>
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="font-display text-2xl leading-tight">{riva ? row.localita || t("Senza località") : row.imbarcazione || t("Da riva")}</span>
+            {row.orarioInizio ? <span className="font-medium tabular-nums text-lagoon">{row.orarioInizio}</span> : null}
+          </span>
+          <span className="block text-sm text-mist">
+            {conData ? `${formatDay(row.data)} · ` : ""}
+            {!riva ? `${row.localita || t("Senza località")} · ` : ""}
+            {row.persone === 1 ? t("{n} persona", { n: row.persone }) : t("{n} persone", { n: row.persone })}
+            {!riva && row.guidaNome ? ` · ${row.guidaNome}` : ""}
+          </span>
+          <Tappe fase={row.fase} />
+          {row.fase === "chiusa" && mesiCompiuti(row.data, frame.oggi) ? <span className="block text-xs text-brass">{t("Sei mesi compiuti")}</span> : null}
+        </Link>
+      </li>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl pb-28">
       <Link to="/" className="text-sm text-lagoon">
         Home
       </Link>
       <h1 className="mt-2 text-3xl leading-none">{riva ? t("Registro attività") : t("Registro")}</h1>
+      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località e persone. Senza barca e senza guide.") : t("Un foglio per barca. Tocca un giorno per vedere le sue uscite.")}</p>
+
       {arrivi.map((viaggio) => (
         <div key={viaggio.id} className="mt-4 rounded-2xl border border-brass bg-deep px-4 py-3">
           <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio in arrivo")}</p>
@@ -226,186 +341,211 @@ function Elenco() {
           </button>
         </div>
       ))}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" aria-expanded={calendario} onClick={() => setCalendario((aperto) => !aperto)}>
-          {t("Data")}{periodo ? ` · ${periodo.da === periodo.a ? formatDay(periodo.da) : `${formatDay(periodo.da)} – ${formatDay(periodo.a)}`}` : ""}
-        </button>
-        <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={stampaElenco}>
-          {t("Download Lista")}
-        </button>
+
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <button type="button" className="min-h-11 min-w-11 text-lg text-lagoon" aria-label={t("Settimana precedente")} onClick={() => setGiorno(spostaGiorni(lunedi, -7))}>‹</button>
+        <p className="text-sm capitalize text-mist">{meseSettimana}</p>
+        <button type="button" className="min-h-11 min-w-11 text-lg text-lagoon" aria-label={t("Settimana successiva")} onClick={() => setGiorno(spostaGiorni(lunedi, 7))}>›</button>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5">
+        {settimana.map((iso) => {
+          const scelto = iso === giorno;
+          const punto = conViaggi.has(iso) ? "bg-brass" : conUscite.has(iso) ? (scelto ? "bg-ink" : "bg-lagoon") : "bg-transparent";
+          return (
+            <button
+              key={iso}
+              type="button"
+              aria-pressed={scelto}
+              onClick={() => setGiorno(iso)}
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border ${scelto ? "border-lagoon bg-lagoon text-ink" : "border-line"} ${iso === frame.oggi && !scelto ? "text-lagoon" : ""}`}
+            >
+              <span className={`text-[11px] uppercase tracking-wide ${scelto ? "text-ink" : "text-mist"}`}>{nomeGiorno(iso, "short").replace(".", "")}</span>
+              <span className="text-lg tabular-nums">{Number(iso.slice(8))}</span>
+              <span className={`size-1.5 rounded-full ${punto}`} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-mist">{t("Turchese: uscita. Ottone: viaggio.")}</p>
+        <div className="flex gap-2">
+          {giorno !== frame.oggi ? (
+            <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setGiorno(frame.oggi)}>
+              {t("Oggi")}
+            </button>
+          ) : null}
+          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" aria-expanded={calendario} onClick={() => setCalendario((aperto) => !aperto)}>
+            {t("Scarica lista")}
+          </button>
+        </div>
       </div>
       {calendario ? (
-        <MiniCalendario
-          mese={mese}
-          oggi={frame.oggi}
-          dal={periodo?.da ?? ""}
-          al={periodo?.a ?? ""}
-          segnati={(rows ?? []).map((row) => row.data.slice(0, 10))}
-          onMese={setMese}
-          onGiorno={scegliGiorno}
-          onPulisci={() => {
-            setDal("");
-            setAl("");
-          }}
-        />
+        <div className="mt-2">
+          <MiniCalendario
+            mese={mese}
+            oggi={frame.oggi}
+            dal={periodo?.da ?? ""}
+            al={periodo?.a ?? ""}
+            segnati={tutte.map((row) => row.data.slice(0, 10))}
+            onMese={setMese}
+            onGiorno={scegliGiorno}
+            onPulisci={() => {
+              setDal("");
+              setAl("");
+            }}
+          />
+          <button type="button" className="mt-2 min-h-11 w-full rounded-full bg-lagoon px-4 text-sm font-medium" onClick={stampaElenco}>
+            {periodo
+              ? t("Scarica la lista · {periodo}", { periodo: periodo.da === periodo.a ? formatDay(periodo.da) : `${formatDay(periodo.da)} – ${formatDay(periodo.a)}` })
+              : t("Scarica la lista · {periodo}", { periodo: formatDay(giorno) })}
+          </button>
+        </div>
       ) : null}
-      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località e persone. Senza barca e senza guide.") : t("Un foglio per barca. Sotto, i subacquei di ogni guida. Il PDF è sulla giornata chiusa.")}</p>
 
-      {aperta ? (
-      <form
-        className="mt-5 space-y-3 rounded-card border border-line bg-surface p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setBusy(true);
-          setError(null);
-          void creaUscita({
-            data: {
-              data,
-              localita,
-              punto,
-              orarioInizio: ora,
-              daRiva: riva || barca === "riva",
-              imbarcazioneId: riva || barca === "riva" ? 0 : Number(barca),
-              guideIds: riva ? [] : scelte,
-              passaggio: riva || passaggio,
-            },
-          })
-            .then((created) => {
-              window.location.assign(`/uscite?id=${created.id}`);
-            })
-            .catch((reason: unknown) => {
-              setError(messaggioErrore(reason, "Non riesco ad aprire l'uscita."));
-              setBusy(false);
-            });
-        }}
-      >
-        <h2 className="text-2xl">{t("Nuova uscita")}</h2>
-        <label className="block text-sm">
-          {t("Data")}
-          <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className={inputClass} />
-        </label>
-        {riva ? null : (
+      <p className="mt-6 text-xs font-medium uppercase tracking-widest text-lagoon">
+        {nomeGiorno(giorno, "long")} {formatDay(giorno)}
+      </p>
+      {rows === null ? <p className="mt-3 text-sm text-mist">{t("Apro il registro…")}</p> : null}
+      {rows && delGiorno.length === 0 ? (
+        <p className="mt-3 rounded-card border border-line bg-deep p-4 text-sm text-mist">{t("Nessuna uscita in questa data.")}</p>
+      ) : null}
+      <ul className="mt-3 space-y-3">{delGiorno.map((row) => cardUscita(row, false))}</ul>
+
+      {daChiudere.length ? (
         <>
-        <label className="block text-sm">
-          {t("Imbarcazione")}
-          <select required value={barca} onChange={(event) => setBarca(event.target.value)} className={inputClass}>
-            <option value="">{t("Scegli")}</option>
-            <option value="riva">{t("Da riva")}</option>
-            {(barche ?? []).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="text-sm text-mist">{t("Le barche si registrano nel profilo della scuola, da titolare. Da riva è per l'uscita senza barca.")}</p>
+          <p className="mt-6 text-xs font-medium uppercase tracking-widest text-brass">{t("Da chiudere, altri giorni")}</p>
+          <ul className="mt-3 space-y-3">{daChiudere.map((row) => cardUscita(row, true))}</ul>
         </>
-        )}
-        <label className="block text-sm">
-          {t("Località")}
-          <input required value={localita} onChange={(event) => setLocalita(event.target.value)} className={inputClass} />
-        </label>
-        <label className="block text-sm">
-          {t("Punto")}
-          <input value={punto} onChange={(event) => setPunto(event.target.value)} className={inputClass} />
-        </label>
-        <label className="block text-sm">
-          {t("Orario di inizio immersione")}
-          <input type="time" required value={ora} onChange={(event) => setOra(event.target.value)} className={inputClass} />
-        </label>
-        <fieldset className="space-y-2">
-          {riva ? null : (
-          <>
-          <legend className="text-sm">{t("Guide sulla barca")}</legend>
-          {(guide ?? []).filter((item) => item.puoUscire).map((item) => (
-            <label key={item.userId} className="flex min-h-11 items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                checked={scelte.includes(item.userId)}
-                onChange={() => toggleGuida(item.userId)}
-                className="h-5 w-5"
-              />
-              {item.cognome} {item.nome}
-            </label>
-          ))}
-          {(guide ?? []).filter((item) => item.puoUscire).length === 0 ? <p className="text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input type="checkbox" checked={passaggio} onChange={(event) => setPassaggio(event.target.checked)} className="h-5 w-5" />
-            {t("Solo passaggio, senza guida in acqua")}
-          </label>
-          </>
-          )}
-        </fieldset>
-        {error ? <p className="text-sm text-brass">{error}</p> : null}
-        <button type="submit" disabled={busy || (!riva && !scelte.length && !passaggio)} className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium disabled:opacity-60">
-          {busy ? t("Apro…") : t("Apri l'uscita")}
-        </button>
-        {(guide ?? []).some((item) => !item.puoUscire) && !riva ? (
-          <ul className="space-y-1 text-sm text-danger">
-            {guide?.filter((item) => !item.puoUscire).map((item) => (
-              <li key={item.userId}>
-                {item.cognome} {item.nome}: {item.motivo.split(". ").map((piece) => t(piece)).join(". ")}.
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </form>
-      ) : (
-        <button type="button" className="mt-5 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium" onClick={() => setAperta(true)}>
-          {t("Nuova uscita")}
-        </button>
-      )}
+      ) : null}
 
-      <ul className="mt-5 space-y-2">
-        {visibili
-          .slice()
-          .sort((a, b) => Number(a.fase === "chiusa") - Number(b.fase === "chiusa"))
-          .map((row) => {
-            const apertaUscita = row.fase !== "chiusa";
-            return (
-              <li key={row.id} className={`overflow-hidden rounded-card border ${apertaUscita ? "border-brass bg-amber" : "border-line"}`}>
-                <Link to="/uscite" search={{ id: row.id }} className="block px-4 py-3">
-                  <p className={`text-sm ${apertaUscita ? "text-brass" : ""}`}>
-                    {formatDay(row.data)} · {!riva && row.imbarcazione ? `${row.imbarcazione} · ` : ""}
-                    {row.localita || t("Senza località")}
-                    {apertaUscita ? ` · ${t("Da chiudere")}` : ""}
-                  </p>
-                  <p className={`mt-1 text-xs ${apertaUscita ? "text-brass" : "text-mist"}`}>
-                    {riva ? "" : `${row.guidaNome} · `}{row.persone === 1 ? t("{n} persona", { n: row.persone }) : t("{n} persone", { n: row.persone })} · {faseLabel(row.fase, t)}
-                    {row.fase === "chiusa" ? " · PDF" : ""}
-                    {row.fase === "chiusa" && mesiCompiuti(row.data, frame.oggi) ? ` · ${t("Sei mesi compiuti")}` : ""}
-                  </p>
-                </Link>
-                {apertaUscita && !(row.viaggioId && !mesiCompiuti(row.data, frame.oggi)) ? (
-                  <button
-                    type="button"
-                    disabled={cancellando === row.id}
-                    className="min-h-11 w-full border-t border-brass px-4 text-sm font-medium text-brass"
-                    onClick={() => {
-                      if (!window.confirm(t("Eliminare questo foglio? Non si recupera."))) return;
-                      setCancellando(row.id);
-                      setError(null);
-                      void eliminaGiornata({ data: { id: row.id } })
-                        .then(() => setRows((current) => (current ?? []).filter((item) => item.id !== row.id)))
-                        .catch((reason: unknown) => setError(messaggioErrore(reason, "Non eliminato.")))
-                        .finally(() => setCancellando(null));
-                    }}
-                  >
-                    {cancellando === row.id ? t("Elimino…") : t("Elimina foglio")}
-                  </button>
-                ) : apertaUscita && row.viaggioId ? (
-                  <p className="border-t border-brass px-4 py-3 text-xs text-brass">{t("Il registro di un viaggio resta per sei mesi.")}</p>
-                ) : null}
-              </li>
-            );
-          })}
-      </ul>
       {error && !aperta ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
-      {rows && rows.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessuna uscita, per ora.")}</p> : null}
-      {rows && rows.length > 0 && visibili.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessuna uscita in questa data.")}</p> : null}
       <Link to="/archivio" className="mt-6 inline-flex min-h-11 items-center text-sm text-lagoon">
         {t("Archivio moduli")}
       </Link>
+
+      <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep px-4 py-3 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
+        <div className="mx-auto max-w-3xl">
+          <button type="button" className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium" onClick={apriNuova}>
+            {t("+ Nuova uscita")}
+          </button>
+        </div>
+      </div>
+
+      {aperta ? (
+        <Foglio onChiudi={() => setAperta(false)}>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!pronta) return;
+              setBusy(true);
+              setError(null);
+              void creaUscita({
+                data: {
+                  data,
+                  localita: localita.trim(),
+                  punto: punto.trim(),
+                  orarioInizio: ora,
+                  daRiva: riva || barca === "riva",
+                  imbarcazioneId: riva || barca === "riva" ? 0 : Number(barca),
+                  guideIds: riva ? [] : scelte,
+                  passaggio: riva || passaggio,
+                },
+              })
+                .then((created) => {
+                  window.location.assign(`/uscite?id=${created.id}`);
+                })
+                .catch((reason: unknown) => {
+                  setError(messaggioErrore(reason, "Non riesco ad aprire l'uscita."));
+                  setBusy(false);
+                });
+            }}
+          >
+            <div>
+              <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-lagoon">
+                <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className="min-h-9 rounded-lg border border-line bg-transparent px-2 text-sm normal-case tracking-normal text-foam" aria-label={t("Data")} />
+              </label>
+              <h2 className="mt-2 font-display text-2xl">{t("Nuova uscita")}</h2>
+            </div>
+            {riva ? null : (
+              <div>
+                <p className="mb-2 text-xs text-mist">{t("Barca")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {(barche ?? []).map((item) => (
+                    <button key={item.id} type="button" className={chipClass(barca === String(item.id))} onClick={() => setBarca(String(item.id))}>
+                      {item.nome}
+                    </button>
+                  ))}
+                  <button type="button" className={chipClass(barca === "riva")} onClick={() => setBarca("riva")}>
+                    {t("Da riva")}
+                  </button>
+                </div>
+                {barche && barche.length === 0 ? <p className="mt-2 text-xs text-mist">{t("Le barche si registrano nel profilo della scuola, da titolare. Da riva è per l'uscita senza barca.")}</p> : null}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs text-mist" htmlFor="nuova-localita">{t("Località")}</label>
+              <input id="nuova-localita" required value={localita} onChange={(event) => setLocalita(event.target.value)} className={`${inputClass} mt-1`} />
+              {recenti.length ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {recenti.map((voce) => (
+                    <button key={voce} type="button" className={chipClass(localita === voce)} onClick={() => setLocalita(voce)}>
+                      {voce}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div>
+              <label className="block text-xs text-mist" htmlFor="nuova-punto">{t("Punto")}</label>
+              <input id="nuova-punto" value={punto} onChange={(event) => setPunto(event.target.value)} className={`${inputClass} mt-1`} />
+            </div>
+            <div>
+              <p className="mb-2 text-xs text-mist">{t("Orario di inizio immersione")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {orari.map((voce) => (
+                  <button key={voce} type="button" className={chipClass(ora === voce)} onClick={() => setOra(voce)}>
+                    {voce}
+                  </button>
+                ))}
+                <input type="time" required value={ora} onChange={(event) => setOra(event.target.value)} className="min-h-11 rounded-full border border-line bg-transparent px-3 text-foam" aria-label={t("Orario di inizio immersione")} />
+              </div>
+            </div>
+            {riva || barca === "" ? null : (
+              <div>
+                <p className="mb-2 text-xs text-mist">{t("Guide sulla barca")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {guideOk.map((item) => (
+                    <button key={item.userId} type="button" className={chipClass(scelte.includes(item.userId))} aria-pressed={scelte.includes(item.userId)} onClick={() => toggleGuida(item.userId)}>
+                      {item.cognome} {item.nome}
+                    </button>
+                  ))}
+                  <button type="button" className={chipClass(passaggio)} aria-pressed={passaggio} onClick={() => setPassaggio((value) => !value)}>
+                    {t("Supporto Logistico, senza guida in acqua")}
+                  </button>
+                </div>
+                {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
+                {(guide ?? []).some((item) => !item.puoUscire) ? (
+                  <ul className="mt-2 space-y-1 text-xs text-danger">
+                    {guide?.filter((item) => !item.puoUscire).map((item) => (
+                      <li key={item.userId}>
+                        {item.cognome} {item.nome}: {item.motivo.split(". ").map((piece) => t(piece)).join(". ")}.
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            )}
+            {error ? <p className="text-sm text-brass">{error}</p> : null}
+            <button type="submit" disabled={busy || !pronta} className="min-h-12 w-full rounded-full bg-lagoon px-5 font-medium disabled:opacity-50">
+              {busy ? t("Apro…") : t("Apri l'uscita")}
+            </button>
+            <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => setAperta(false)}>
+              {t("Annulla")}
+            </button>
+          </form>
+        </Foglio>
+      ) : null}
     </div>
   );
 }
@@ -478,12 +618,6 @@ function MiniCalendario({
   );
 }
 
-function faseLabel(fase: "prima" | "dopo" | "chiusa", t: Traduci) {
-  if (fase === "chiusa") return t("Registro chiuso");
-  if (fase === "dopo") return t("In acqua, da chiudere");
-  return t("Verifica brevetti aperta");
-}
-
 function testoMetriScheda(metri: number | null | undefined, t: Traduci): string {
   if (metri == null || !(metri > 0)) return t("profondità non indicata");
   const valore = Number.isInteger(metri) ? String(metri) : metri.toFixed(1).replace(".", ",");
@@ -538,6 +672,176 @@ function RigaSubScelta({
   );
 }
 
+type Rientro = Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">;
+type Comune = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
+type Coda = { righe?: ({ id: number } & Rientro)[]; verbale?: VerbaleUscita };
+type Memoria = { comune?: Comune; diversi?: number[]; rientri?: Record<number, Rientro>; appello?: Record<number, string>; coda?: Coda };
+
+const COMUNE_VUOTO: Comune = { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", gas: "Aria", o2: "", he: "" };
+
+function oraAdesso(): string {
+  const adesso = new Date();
+  return `${String(adesso.getHours()).padStart(2, "0")}:${String(adesso.getMinutes()).padStart(2, "0")}`;
+}
+
+/** «Trimix 18/45» → gas Trimix, 18% ossigeno, 45% elio. L'elio sta nel testo della miscela: il database non ha un campo apposta. */
+function leggiGas(miscela: string, percentualeO2: string): { gas: string; o2: string; he: string } {
+  const trimix = /^trimix\s*(\d{1,2})\s*\/\s*(\d{1,2})/i.exec(miscela.trim());
+  if (trimix) return { gas: "Trimix", o2: trimix[1], he: trimix[2] };
+  if (/^trimix/i.test(miscela)) return { gas: "Trimix", o2: percentualeO2, he: "" };
+  if (/^nitrox/i.test(miscela)) return { gas: "Nitrox", o2: percentualeO2, he: "" };
+  return { gas: miscela || "Aria", o2: percentualeO2, he: "" };
+}
+
+function scriviGas(gas: string, o2: string, he: string): Pick<Rientro, "miscela" | "percentualeO2"> {
+  if (gas === "Trimix") return { miscela: o2 && he ? `Trimix ${o2}/${he}` : "Trimix", percentualeO2: o2 };
+  if (gas === "Nitrox") return { miscela: "Nitrox", percentualeO2: o2 };
+  return { miscela: gas, percentualeO2: "" };
+}
+
+function gasCompleto(gas: string, o2: string, he: string): boolean {
+  if (gas === "Nitrox") return /^\d{2}$/.test(o2);
+  if (gas === "Trimix") return /^\d{1,2}$/.test(o2) && /^\d{1,2}$/.test(he);
+  return Boolean(gas);
+}
+
+function rientroDaComune(comune: Comune): Rientro {
+  return { orarioFine: comune.orarioFine, profondita: comune.profondita, autorespiratore: comune.autorespiratore, ...scriviGas(comune.gas, comune.o2, comune.he) };
+}
+
+function testoGas(row: Pick<Rientro, "miscela" | "percentualeO2">, t: Traduci): string {
+  const gas = leggiGas(row.miscela, row.percentualeO2);
+  if (gas.gas === "Trimix") return gas.o2 && gas.he ? `Trimix ${gas.o2}/${gas.he}` : t("Trimix");
+  if (gas.gas === "Nitrox") return gas.o2 ? `Nitrox ${gas.o2}%` : t("Nitrox");
+  return gas.gas ? t(gas.gas) : "";
+}
+
+/** Un errore di rete (niente segnale), non un errore dell'app. */
+function senzaRete(reason: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (reason instanceof TypeError) return true;
+  const testo = reason instanceof Error ? reason.message : String(reason ?? "");
+  return /failed to fetch|load failed|networkerror|network request failed/i.test(testo);
+}
+
+function leggiMemoria(id: number): Memoria {
+  try {
+    const raw = localStorage.getItem(`tritone-registro-${id}`);
+    return raw ? (JSON.parse(raw) as Memoria) : {};
+  } catch {
+    return {};
+  }
+}
+
+function scriviMemoria(id: number, memoria: Memoria) {
+  try {
+    localStorage.setItem(`tritone-registro-${id}`, JSON.stringify(memoria));
+  } catch {
+    // Telefono pieno o memoria bloccata: si lavora lo stesso, solo senza copia di riserva.
+  }
+}
+
+function cancellaMemoria(id: number) {
+  try {
+    localStorage.removeItem(`tritone-registro-${id}`);
+  } catch {
+    // niente da fare
+  }
+}
+
+function iniziali(cognome: string, nome: string): string {
+  return `${nome.trim()[0] ?? ""}${cognome.trim()[0] ?? ""}`.toUpperCase() || "·";
+}
+
+function CampiGas({ gas, o2, he, onChange, prefisso }: { gas: string; o2: string; he: string; onChange: (next: { gas: string; o2: string; he: string }) => void; prefisso: string }) {
+  const t = useT();
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="mb-2 text-xs text-mist">{t("Miscela")}</p>
+        <div className="flex flex-wrap gap-2">
+          {MIX.map((item) => (
+            <button key={item} type="button" className={chipClass(gas === item)} aria-pressed={gas === item} onClick={() => onChange({ gas: item, o2: item === gas ? o2 : "", he: item === gas ? he : "" })}>
+              {t(item)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {gas === "Nitrox" ? (
+        <div>
+          <p className="mb-2 text-xs text-mist">{t("Ossigeno %")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {NITROX.map((item) => (
+              <button key={item} type="button" className={chipClass(o2 === item)} onClick={() => onChange({ gas, o2: item, he: "" })}>
+                EAN {item}
+              </button>
+            ))}
+            <input id={`${prefisso}-o2`} inputMode="numeric" maxLength={2} placeholder={t("altro %")} aria-label={t("Ossigeno %")} value={NITROX.includes(o2 as (typeof NITROX)[number]) ? "" : o2} onChange={(event) => onChange({ gas, o2: event.target.value.replace(/\D/g, "").slice(0, 2), he: "" })} className="min-h-11 w-28 rounded-full border border-line bg-transparent px-4 text-foam" />
+          </div>
+        </div>
+      ) : null}
+      {gas === "Trimix" ? (
+        <div>
+          <p className="mb-2 text-xs text-mist">{t("Ossigeno / elio %")}</p>
+          <div className="flex flex-wrap gap-2">
+            {TRIMIX.map((item) => (
+              <button key={item} type="button" className={chipClass(`${o2}/${he}` === item)} onClick={() => onChange({ gas, o2: item.split("/")[0], he: item.split("/")[1] })}>
+                {item}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input id={`${prefisso}-tx-o2`} inputMode="numeric" maxLength={2} placeholder={t("O₂ %")} aria-label={t("Ossigeno %")} value={o2} onChange={(event) => onChange({ gas, o2: event.target.value.replace(/\D/g, "").slice(0, 2), he })} className="min-h-11 w-28 rounded-full border border-line bg-transparent px-4 text-foam" />
+            <input id={`${prefisso}-tx-he`} inputMode="numeric" maxLength={2} placeholder={t("elio %")} aria-label={t("Elio %")} value={he} onChange={(event) => onChange({ gas, o2, he: event.target.value.replace(/\D/g, "").slice(0, 2) })} className="min-h-11 w-28 rounded-full border border-line bg-transparent px-4 text-foam" />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CampiRientro({ value, onChange, prefisso }: { value: Comune; onChange: (next: Comune) => void; prefisso: string }) {
+  const t = useT();
+  const metri = Number(value.profondita.replace(",", "."));
+  const passo = (delta: number) => {
+    const base = Number.isFinite(metri) && metri > 0 ? metri : 18;
+    onChange({ ...value, profondita: String(Math.max(1, Math.min(150, Math.round(base + delta)))) });
+  };
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="mb-2 text-xs text-mist">{t("Ora di fine immersione")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={chipClass(false)} onClick={() => onChange({ ...value, orarioFine: oraAdesso() })}>
+            {t("Adesso")}
+          </button>
+          <input id={`${prefisso}-fine`} type="time" value={value.orarioFine} onChange={(event) => onChange({ ...value, orarioFine: event.target.value })} aria-label={t("Ora di fine immersione")} className="min-h-11 rounded-full border border-line bg-transparent px-3 text-foam" />
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-xs text-mist">{t("Profondità massima")}</p>
+        <div className="flex items-center gap-3">
+          <button type="button" className="size-12 rounded-full border border-line text-xl" aria-label={t("Meno")} onClick={() => passo(-1)}>−</button>
+          <input id={`${prefisso}-metri`} inputMode="decimal" value={value.profondita} placeholder="18" onChange={(event) => onChange({ ...value, profondita: event.target.value.replace(/[^\d.,]/g, "").slice(0, 5) })} aria-label={t("Profondità massima")} className="min-h-12 w-24 rounded-xl border border-line bg-transparent text-center font-display text-3xl tabular-nums text-foam" />
+          <span className="text-mist">m</span>
+          <button type="button" className="size-12 rounded-full border border-line text-xl" aria-label={t("Più")} onClick={() => passo(1)}>+</button>
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-xs text-mist">{t("Autorespiratore")}</p>
+        <div className="flex flex-wrap gap-2">
+          {KIT.map((item) => (
+            <button key={item} type="button" className={chipClass(value.autorespiratore === item)} aria-pressed={value.autorespiratore === item} onClick={() => onChange({ ...value, autorespiratore: item })}>
+              {t(item)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <CampiGas gas={value.gas} o2={value.o2} he={value.he} prefisso={prefisso} onChange={(gas) => onChange({ ...value, ...gas })} />
+    </div>
+  );
+}
+
 function SchedaUscita({ id }: { id: number }) {
   const frame = useFondale();
   const t = useT();
@@ -547,14 +851,18 @@ function SchedaUscita({ id }: { id: number }) {
   const [cerca, setCerca] = useState("");
   const [manuale, setManuale] = useState({ cognome: "", nome: "", didattica: "", livello: "", numero: "" });
   const [allievo, setAllievo] = useState({ cognome: "", nome: "", corso: "" });
-  const [modo, setModo] = useState<null | "archivio" | "brevetto" | "allievo">(null);
+  const [modo, setModo] = useState<"archivio" | "brevetto" | "allievo">("archivio");
   const [gruppoAperto, setGruppoAperto] = useState<number | null>(null);
   const [sceltoId, setSceltoId] = useState<string | null>(null);
-  const [comuni, setComuni] = useState<Record<number, { orarioFine: string; profondita: string; autorespiratore: string; miscela: string }>>({});
+  const [comune, setComune] = useState<Comune>(COMUNE_VUOTO);
+  const [diversi, setDiversi] = useState<number[]>([]);
   const [motivi, setMotivi] = useState<Record<number, string>>({});
-  const [rientri, setRientri] = useState<Record<number, Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">>>({});
+  const [rientri, setRientri] = useState<Record<number, Rientro>>({});
+  const [appello, setAppello] = useState<Record<number, string>>({});
+  const [persona, setPersona] = useState<number | null>(null);
+  const [bozza, setBozza] = useState<Comune>(COMUNE_VUOTO);
   const [guide, setGuide] = useState<GuidaUscita[]>([]);
-  const [nuovaGuida, setNuovaGuida] = useState("");
+  const [altraGuida, setAltraGuida] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [foglio, setFoglio] = useState<FoglioBarca | null>(null);
@@ -563,24 +871,38 @@ function SchedaUscita({ id }: { id: number }) {
   const [testa, setTesta] = useState({ data: "", localita: "", punto: "", ora: "", barca: "" });
   const [verbale, setVerbale] = useState<VerbaleUscita | null>(null);
   const [passo, setPasso] = useState<null | "domanda" | "scheda">(null);
+  const [conferma, setConferma] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [coda, setCoda] = useState<Coda | null>(null);
+  const pronta = useRef(false);
 
   function load(next: UscitaGiorno) {
     setUscita(next);
     setMotivi(Object.fromEntries(next.gruppi.map((gruppo) => [gruppo.id, gruppo.motivoRapporto])));
-    setRientri(
-      Object.fromEntries(
-        next.righe.map((row) => [
-          row.id,
-          {
-            orarioFine: row.orarioFine,
-            profondita: row.profondita,
-            autorespiratore: row.autorespiratore || "ARA monobombola",
-            miscela: row.miscela || "Aria",
-            percentualeO2: row.percentualeO2,
-          },
-        ]),
-      ),
+    const memoria = next.chiusaPrima && !next.chiusaDopo ? leggiMemoria(next.id) : {};
+    const dalServer: Record<number, Rientro> = Object.fromEntries(
+      next.righe.map((row) => [
+        row.id,
+        {
+          orarioFine: row.orarioFine,
+          profondita: row.profondita,
+          autorespiratore: row.autorespiratore || "ARA monobombola",
+          miscela: row.miscela || "Aria",
+          percentualeO2: row.percentualeO2,
+        },
+      ]),
     );
+    setRientri({ ...dalServer, ...(memoria.rientri ?? {}) });
+    const prima = next.righe[0];
+    const base: Comune = prima && prima.orarioFine
+      ? { orarioFine: prima.orarioFine, profondita: prima.profondita, autorespiratore: prima.autorespiratore || "ARA monobombola", ...leggiGas(prima.miscela, prima.percentualeO2) }
+      : COMUNE_VUOTO;
+    setComune(memoria.comune ?? base);
+    setDiversi(memoria.diversi ?? []);
+    const giaSu = next.chiusaDopo ? {} : next.righe.filter((row) => row.orarioFine).reduce<Record<number, string>>((acc, row) => ({ ...acc, [row.id]: row.orarioFine }), {});
+    setAppello(memoria.appello ?? (next.righe.some((row) => row.orarioFine) ? giaSu : {}));
+    setCoda(memoria.coda ?? null);
+    pronta.current = true;
     if (!riva) {
       void listaFoglioBarca({ data: { id: next.id } })
         .then(setFoglio)
@@ -609,13 +931,6 @@ function SchedaUscita({ id }: { id: number }) {
         })
         .catch(() => undefined);
     }
-    return () => {
-      live = false;
-    };
-  }, [id]);
-
-  useEffect(() => {
-    let live = true;
     leggiVerbale({ data: { id } })
       .then((item) => {
         if (live) setVerbale(item);
@@ -646,6 +961,56 @@ function SchedaUscita({ id }: { id: number }) {
       .catch(() => setBarche([]));
   }, [modifica, uscita?.id]);
 
+  // In mare il segnale va e viene: il rientro resta sul telefono finché il registro non è chiuso nell'app.
+  useEffect(() => {
+    if (!pronta.current || !uscita || !uscita.chiusaPrima || uscita.chiusaDopo) return;
+    scriviMemoria(id, { comune, diversi, rientri, appello, coda: coda ?? undefined });
+  }, [id, uscita, comune, diversi, rientri, appello, coda]);
+
+  useEffect(() => {
+    const aggiorna = () => setOnline(navigator.onLine);
+    aggiorna();
+    window.addEventListener("online", aggiorna);
+    window.addEventListener("offline", aggiorna);
+    return () => {
+      window.removeEventListener("online", aggiorna);
+      window.removeEventListener("offline", aggiorna);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (online && coda && !busy) void inviaCoda(coda);
+  }, [online, coda]);
+
+  async function inviaCoda(lavoro: Coda) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (lavoro.verbale) {
+        const salvato = await salvaVerbale({ data: { id, ...lavoro.verbale } });
+        setVerbale(salvato);
+      }
+      if (lavoro.righe) {
+        const next = await chiudiRegistro({ data: { id, righe: lavoro.righe } });
+        cancellaMemoria(id);
+        setCoda(null);
+        load(next);
+      } else {
+        setCoda(null);
+      }
+    } catch (reason) {
+      if (senzaRete(reason)) {
+        setCoda(lavoro);
+        scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+      } else {
+        setCoda(null);
+        setError(messaggioErrore(reason, "Registro non chiuso."));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!uscita) {
     return <p className="text-sm text-mist">{error ?? t("Apro il registro…")}</p>;
   }
@@ -653,6 +1018,7 @@ function SchedaUscita({ id }: { id: number }) {
   const giornata = uscita;
   const chiusaPrima = Boolean(giornata.chiusaPrima);
   const chiusaDopo = Boolean(giornata.chiusaDopo);
+  const fase: FaseUscita = chiusaDopo ? "chiusa" : chiusaPrima ? "dopo" : "prima";
   const giaDentro = new Set(giornata.righe.map((row) => row.userId).filter((value): value is string => Boolean(value)));
   const delGiorno = candidati.delGiorno.filter((item) => item.fonte && !giaDentro.has(item.userId));
   const parole = cerca.trim().toLowerCase();
@@ -663,6 +1029,39 @@ function SchedaUscita({ id }: { id: number }) {
         .slice(0, 8);
   const giaGuide = new Set(giornata.gruppi.map((gruppo) => gruppo.guidaUserId).filter((value): value is string => Boolean(value)));
   const haPassaggio = giornata.gruppi.some((gruppo) => gruppo.passaggio);
+  const nomeGruppo = (gruppo: GruppoUscita) => (gruppo.passaggio && riva ? t("Uscita da riva") : t(gruppo.guidaNome));
+  // In barca il gruppo senza guida (Supporto Logistico) non ha il limite di sei.
+  const senzaLimite = (gruppo: GruppoUscita) => gruppo.passaggio && giornata.imbarcazioneId != null;
+  const totale = giornata.righe.length;
+  const mancano = giornata.righe.filter((row) => !appello[row.id]);
+  // Chi ha fatto diverso tiene i suoi valori; quelli lasciati vuoti li prende da «uguale per tutti».
+  const rientroDi = (rigaId: number): Rientro => {
+    const base = rientroDaComune(comune);
+    const proprio = diversi.includes(rigaId) ? rientri[rigaId] : undefined;
+    if (!proprio) return base;
+    return {
+      orarioFine: proprio.orarioFine || base.orarioFine,
+      profondita: proprio.profondita || base.profondita,
+      autorespiratore: proprio.autorespiratore || base.autorespiratore,
+      miscela: proprio.miscela || base.miscela,
+      percentualeO2: proprio.miscela ? proprio.percentualeO2 : base.percentualeO2,
+    };
+  };
+  const incompleti = giornata.righe.filter((row) => {
+    const r = rientroDi(row.id);
+    const gas = leggiGas(r.miscela, r.percentualeO2);
+    return !/^\d{2}:\d{2}$/.test(r.orarioFine) || !r.profondita || !r.autorespiratore || !gasCompleto(gas.gas, gas.o2, gas.he);
+  });
+  const gruppoInAggiunta = giornata.gruppi.find((gruppo) => gruppo.id === gruppoAperto) ?? null;
+  const rigaPersona = giornata.righe.find((row) => row.id === persona) ?? null;
+
+  function aggiornaComune(next: Comune) {
+    setComune(next);
+  }
+
+  function righeDaInviare() {
+    return giornata.righe.map((row) => ({ id: row.id, ...rientroDi(row.id) }));
+  }
 
   function aggiungiDa(item: CandidatoUscita, gruppoId: number) {
     setSceltoId(item.userId);
@@ -683,26 +1082,13 @@ function SchedaUscita({ id }: { id: number }) {
     })
       .then((next) => {
         setCerca("");
-        setModo(null);
         load(next);
       })
-      .catch((reason: unknown) => setError(messaggioErrore(reason, "Non aggiunto.")))
+      .catch((reason: unknown) => setError(senzaRete(reason) ? t("Senza rete non posso aggiungere persone. Fallo in porto, poi in mare va avanti anche senza segnale.") : messaggioErrore(reason, "Non aggiunto.")))
       .finally(() => {
         setSceltoId(null);
         setBusy(false);
       });
-  }
-
-  function applicaGruppo(gruppo: GruppoUscita, next: { orarioFine: string; profondita: string; autorespiratore: string; miscela: string }) {
-    setComuni((current) => ({ ...current, [gruppo.id]: next }));
-    setRientri((current) => {
-      const copy = { ...current };
-      for (const row of gruppo.righe) {
-        const prev = copy[row.id] ?? { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", miscela: "Aria", percentualeO2: "" };
-        copy[row.id] = { ...prev, orarioFine: next.orarioFine, profondita: next.profondita, autorespiratore: next.autorespiratore, miscela: next.miscela };
-      }
-      return copy;
-    });
   }
 
   function etichettaBrevetto(row: FoglioBarca["righe"][number]): string {
@@ -717,20 +1103,23 @@ function SchedaUscita({ id }: { id: number }) {
   }
 
   function listaCorrente(): FoglioBarca {
-    if (foglio) return foglio;
+    if (foglio && foglio.righe.length === giornata.righe.length) return foglio;
     return {
       data: giornata.data,
       uscita: [giornata.imbarcazione, giornata.localita, giornata.punto].filter(Boolean).join(" · "),
       ora: giornata.orarioInizio,
-      righe: giornata.righe.map((row) => ({
-        cognome: row.cognome,
-        nome: row.nome,
-        didattica: row.didattica,
-        livello: row.livello,
-        numeroBrevetto: row.numeroBrevetto,
-        allievo: row.allievo,
-        profonditaMassima: null,
-      })),
+      righe: giornata.gruppi.flatMap((gruppo) =>
+        gruppo.righe.map((row) => ({
+          cognome: row.cognome,
+          nome: row.nome,
+          didattica: row.didattica,
+          livello: row.livello,
+          numeroBrevetto: row.numeroBrevetto,
+          allievo: row.allievo,
+          profonditaMassima: row.metriBrevetto,
+          gruppo: gruppo.passaggio ? "Solo passaggio" : gruppo.guidaNome,
+        })),
+      ),
     };
   }
 
@@ -745,7 +1134,6 @@ function SchedaUscita({ id }: { id: number }) {
   }
 
   async function condividiPdf() {
-    if (!frame.desk || frame.comeCliente) return;
     const listaPdf = listaCorrente();
     const bytes = scriviPdfFoglio({
       titolo: t("Foglio barca"),
@@ -756,7 +1144,10 @@ function SchedaUscita({ id }: { id: number }) {
         nome: `${row.cognome} ${row.nome}`.trim(),
         brevetto: etichettaBrevetto(row),
         profondita: metri(row),
+        gruppo: row.gruppo,
       })),
+      titoloGruppo: (gruppo, quanti) => (gruppo === "Supporto Logistico" ? `${t(gruppo)} · ${quanti}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: quanti })),
+      totale: t("Totale a bordo: {n}", { n: listaPdf.righe.length }),
     });
     const binario = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(binario).set(bytes);
@@ -783,76 +1174,117 @@ function SchedaUscita({ id }: { id: number }) {
     setError(t("Su questo telefono non posso allegare il PDF. L'ho scaricato."));
   }
 
+  function elimina() {
+    setBusy(true);
+    void eliminaGiornata({ data: { id: uscita!.id } })
+      .then(() => {
+        cancellaMemoria(id);
+        window.location.assign("/uscite");
+      })
+      .catch((reason: unknown) => {
+        setError(messaggioErrore(reason, "Non eliminato."));
+        setBusy(false);
+        setConferma(false);
+      });
+  }
+
+  function chiudiConVerbale(dato: VerbaleUscita | null) {
+    const lavoro: Coda = { righe: chiusaDopo ? undefined : righeDaInviare(), verbale: dato ?? undefined };
+    setPasso(null);
+    if (!online) {
+      setCoda(lavoro);
+      scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+      return;
+    }
+    void inviaCoda(lavoro);
+  }
+
   const lista = listaCorrente();
+  const puoCondividere = !riva && frame.desk && !frame.comeCliente;
+  const pulsanteSkipper = puoCondividere && totale ? (
+    <div className="flex gap-2">
+      <button type="button" className="min-h-12 flex-1 rounded-full bg-brass px-4 font-medium text-ink" onClick={() => void condividiPdf()}>
+        {t("Lista allo skipper ({n})", { n: totale })}
+      </button>
+      <button type="button" className="min-h-12 rounded-full border border-line px-4 text-sm" onClick={stampaLista}>
+        {t("Stampa")}
+      </button>
+    </div>
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-3xl pb-28">
+    <div className="mx-auto max-w-3xl pb-36">
       {riva ? null : (
-      <div className="print-only lista-skipper text-ink">
-        <p className="text-lg">{formatDay(lista.data)}</p>
-        <p>
-          {[lista.uscita, lista.ora ? t("uscita {ora}", { ora: lista.ora }) : ""].filter(Boolean).join(" · ")}
-        </p>
-        <table className="mt-4 w-full border-collapse text-left text-sm">
-          <thead>
-            <tr>
-              <th className="border-b border-rule py-1 pr-3">{t("Nome")}</th>
-              <th className="border-b border-rule py-1 pr-3">{t("Brevetto")}</th>
-              <th className="border-b border-rule py-1">{t("Profondità massima")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.righe.map((row, index) => (
-              <tr key={`${row.cognome}-${row.nome}-${index}`}>
-                <td className="border-b border-rule py-1 pr-3">{row.cognome} {row.nome}</td>
-                <td className="border-b border-rule py-1 pr-3">{etichettaBrevetto(row)}</td>
-                <td className="border-b border-rule py-1">
-                  {row.profonditaMassima == null ? t("Profondità non indicata") : metri(row)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <div className="print-only lista-skipper text-ink">
+          <p className="text-lg">{formatDay(lista.data)}</p>
+          <p>{[lista.uscita, lista.ora ? t("uscita {ora}", { ora: lista.ora }) : ""].filter(Boolean).join(" · ")}</p>
+          {[...new Set(lista.righe.map((row) => row.gruppo))].map((gruppo) => {
+            const righe = lista.righe.filter((row) => row.gruppo === gruppo);
+            return (
+              <div key={gruppo} className="mt-4">
+                <p className="font-medium">{gruppo === "Supporto Logistico" ? `${t(gruppo)} · ${righe.length}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: righe.length })}</p>
+                <table className="mt-1 w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr>
+                      <th className="border-b border-rule py-1 pr-3">{t("Nome")}</th>
+                      <th className="border-b border-rule py-1 pr-3">{t("Brevetto")}</th>
+                      <th className="border-b border-rule py-1">{t("Profondità massima")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {righe.map((row, index) => (
+                      <tr key={`${row.cognome}-${row.nome}-${index}`}>
+                        <td className="border-b border-rule py-1 pr-3">{index + 1}. {row.cognome} {row.nome}</td>
+                        <td className="border-b border-rule py-1 pr-3">{etichettaBrevetto(row)}</td>
+                        <td className="border-b border-rule py-1">{metri(row)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
+          <p className="mt-4 font-medium">{t("Totale a bordo: {n}", { n: lista.righe.length })}</p>
+        </div>
       )}
+
       <div className="no-print">
-        <Link to="/uscite" search={{ id: undefined }} className="text-sm text-lagoon">
-          {riva ? t("Attività") : t("Registro")}
-        </Link>
-        {frame.desk && !frame.comeCliente && !riva ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium" onClick={stampaLista}>
-              {t("Stampa")}
-            </button>
-            <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => void condividiPdf()}>
-              {t("Condividi PDF")}
-            </button>
-          </div>
-        ) : null}
-        <p className="mt-3 text-2xl leading-none text-lagoon">
-          {chiusaDopo ? t("Registro chiuso") : chiusaPrima ? t("Adesso: rientro") : t("Adesso: verifica brevetti")}
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/uscite" search={{ id: undefined }} className="inline-flex min-h-11 items-center text-sm text-lagoon">
+            ‹ {riva ? t("Attività") : t("Registro")}
+          </Link>
+          {giornata.orarioInizio ? <span className="font-medium tabular-nums text-lagoon">{giornata.orarioInizio}</span> : null}
+        </div>
+        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">
+          {formatDay(giornata.data)} · {giornata.localita}
+          {giornata.punto ? ` · ${giornata.punto}` : ""}
         </p>
-        {!chiusaDopo ? (
+        <h1 className="mt-1 text-3xl leading-tight">{giornata.imbarcazione || giornata.localita}</h1>
+        <div className="mt-4">
+          <Tappe fase={fase} />
+        </div>
+        {!online ? (
+          <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">
+            {coda ? t("Senza rete. Il registro è chiuso sul telefono: lo salvo nell'app appena torna il segnale.") : t("Senza rete. Puoi continuare: salvo tutto sul telefono.")}
+          </p>
+        ) : coda ? (
+          <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">{t("Salvo nell'app il registro chiuso senza rete…")}</p>
+        ) : null}
+        {!chiusaDopo && !modifica ? (
           <button
             type="button"
-            className="mt-3 min-h-12 w-full rounded-full border border-danger text-sm font-medium text-danger"
+            className="mt-2 min-h-11 text-sm text-lagoon"
             onClick={() => {
-              if (!window.confirm(t("Eliminare questo foglio? Non si recupera."))) return;
-              setBusy(true);
-              void eliminaGiornata({ data: { id: uscita.id } })
-                .then(() => {
-                  window.location.assign("/uscite");
-                })
-                .catch((reason: unknown) => {
-                  setError(messaggioErrore(reason, "Non eliminato."));
-                  setBusy(false);
-                });
+              sessionStorage.setItem(`registro-modifica-${id}`, "1");
+              setModifica(true);
             }}
           >
-            {t("Elimina questo foglio")}
+            {t("Modifica data, barca, località o ora")}
           </button>
         ) : null}
+        {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
       </div>
+
       {modifica && !chiusaDopo ? (
         <form
           className="no-print mt-4 space-y-3 rounded-card border border-line bg-surface p-4"
@@ -871,7 +1303,11 @@ function SchedaUscita({ id }: { id: number }) {
                 imbarcazioneId: riva || testa.barca === "riva" ? 0 : Number(testa.barca),
               },
             })
-              .then(load)
+              .then((next) => {
+                load(next);
+                sessionStorage.removeItem(`registro-modifica-${id}`);
+                setModifica(false);
+              })
               .catch((reason: unknown) => setError(messaggioErrore(reason, "Parametri non salvati.")))
               .finally(() => setBusy(false));
           }}
@@ -882,16 +1318,16 @@ function SchedaUscita({ id }: { id: number }) {
             <input type="date" required value={testa.data} onChange={(event) => setTesta({ ...testa, data: event.target.value })} className={inputClass} />
           </label>
           {riva ? null : (
-          <label className="block text-sm">
-            {t("Imbarcazione")}
-            <select required value={testa.barca} onChange={(event) => setTesta({ ...testa, barca: event.target.value })} className={inputClass}>
-              <option value="">{t("Scegli")}</option>
-              <option value="riva">{t("Da riva")}</option>
-              {barche.map((item) => (
-                <option key={item.id} value={item.id}>{item.nome}</option>
-              ))}
-            </select>
-          </label>
+            <label className="block text-sm">
+              {t("Imbarcazione")}
+              <select required value={testa.barca} onChange={(event) => setTesta({ ...testa, barca: event.target.value })} className={inputClass}>
+                <option value="">{t("Scegli")}</option>
+                <option value="riva">{t("Da riva")}</option>
+                {barche.map((item) => (
+                  <option key={item.id} value={item.id}>{item.nome}</option>
+                ))}
+              </select>
+            </label>
           )}
           <label className="block text-sm">
             {t("Località")}
@@ -905,60 +1341,269 @@ function SchedaUscita({ id }: { id: number }) {
             {t("Orario di inizio immersione")}
             <input type="time" required value={testa.ora} onChange={(event) => setTesta({ ...testa, ora: event.target.value })} className={inputClass} />
           </label>
-          {riva ? null : <p className="text-sm text-mist">{t("Le guide si aggiungono o si tolgono qui sotto, insieme ai subacquei.")}</p>}
-          <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
-            {busy ? t("Salvo…") : t("Salva i parametri")}
-          </button>
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
+              {busy ? t("Salvo…") : t("Salva i parametri")}
+            </button>
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-line px-4 text-sm"
+              onClick={() => {
+                sessionStorage.removeItem(`registro-modifica-${id}`);
+                setModifica(false);
+              }}
+            >
+              {t("Annulla")}
+            </button>
+          </div>
         </form>
       ) : null}
-      <article className="paper mt-3 rounded-card border border-rule bg-paper p-5 text-ink">
-        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Art. 12 · registro del centro")}</p>
-        <h1 className="mt-1 text-3xl text-ink">{uscita.imbarcazione || uscita.localita}</h1>
-        <p className="mt-1 text-sm text-ink-soft">
-          {formatDay(uscita.data)} · {uscita.localita}
-          {uscita.punto ? ` · ${uscita.punto}` : ""} · {t("uscita {ora}", { ora: uscita.orarioInizio })}
-        </p>
-        <p className="mt-1 text-sm text-ink-soft">{uscita.guidaNome}</p>
-        {uscita.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: uscita.chiusaPrima.replace("T", " ") })}</p> : null}
-        {uscita.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: uscita.chiusaDopo.replace("T", " ") })}</p> : null}
-        {chiusaDopo && mesiCompiuti(uscita.data, frame.oggi) ? (
-          <p className="no-print mt-3 rounded-xl bg-amber px-3 py-3 text-sm text-brass">
-            {t("Sei mesi compiuti. Puoi tenere questo registro o cancellare la giornata.")}
-            {frame.owner ? (
-              <button
-                type="button"
-                className="mt-3 block min-h-11 w-full rounded-full border border-brass px-4"
-                onClick={() => {
-                  if (!window.confirm(t("Cancellare questa giornata? Non si recupera."))) return;
-                  setBusy(true);
-                  void eliminaGiornata({ data: { id: uscita.id } })
-                    .then(() => {
-                      window.location.assign("/uscite");
-                    })
-                    .catch((reason: unknown) => {
-                      setError(messaggioErrore(reason, "Non cancellata."));
-                      setBusy(false);
-                    });
-                }}
-              >
-                {t("Cancella la giornata")}
-              </button>
-            ) : null}
-          </p>
-        ) : null}
-        {chiusaDopo ? (
+
+      {fase === "prima" ? (
+        <div className="no-print mt-5 space-y-4">
+          {pulsanteSkipper}
+          {giornata.gruppi.map((gruppo) => {
+            const quanti = gruppo.righe.length;
+            const posti = Math.max(6, quanti);
+            const libero = senzaLimite(gruppo);
+            return (
+              <section key={gruppo.id} className="space-y-3 rounded-card border border-line bg-deep p-4">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-tide text-sm font-medium text-foam">
+                    {gruppo.passaggio ? "·" : iniziali(gruppo.guidaNome.split(" ").slice(1).join(" "), gruppo.guidaNome.split(" ")[0] ?? "")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg leading-tight">{nomeGruppo(gruppo)}</h2>
+                    <p className={`text-xs ${quanti > 6 && !libero ? "text-brass" : "text-mist"}`}>
+                      {libero ? t("{n} a bordo · senza limite", { n: quanti }) : t("{n} di 6 posti", { n: quanti })}
+                      {quanti > 6 && !libero ? ` · ${t("oltre il rapporto di sei")}` : ""}
+                    </p>
+                  </div>
+                  {quanti === 0 && giornata.gruppi.length > 1 && !riva ? (
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-full border border-danger px-3 text-xs text-danger"
+                      onClick={() => {
+                        setBusy(true);
+                        void togliGruppoUscita({ data: { id, gruppoId: gruppo.id } })
+                          .then(load)
+                          .catch((reason: unknown) => setError(messaggioErrore(reason, "Guida non tolta.")))
+                          .finally(() => setBusy(false));
+                      }}
+                    >
+                      {t("Togli questa guida")}
+                    </button>
+                  ) : null}
+                </div>
+                {(riva && gruppo.passaggio) || libero ? null : (
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {Array.from({ length: posti }, (_, i) => {
+                      const row = gruppo.righe[i];
+                      return row ? (
+                        <span key={row.id} title={`${row.cognome} ${row.nome}`} className="grid aspect-square place-items-center rounded-xl bg-surface text-xs font-medium">
+                          {iniziali(row.cognome, row.nome)}
+                        </span>
+                      ) : (
+                        <button
+                          key={`vuoto-${i}`}
+                          type="button"
+                          aria-label={t("Aggiungi a {nome}", { nome: nomeGruppo(gruppo) })}
+                          className="grid aspect-square place-items-center rounded-xl border-[1.5px] border-dashed border-lagoon/50 text-lagoon"
+                          onClick={() => {
+                            setGruppoAperto(gruppo.id);
+                            setModo("archivio");
+                          }}
+                        >
+                          +
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {quanti ? (
+                  <ul className="space-y-1.5">
+                    {gruppo.righe.map((row) => (
+                      <li key={row.id} className="flex items-center gap-3 rounded-2xl border border-line bg-abyss px-3 py-2">
+                        <span className="min-w-0 flex-1">
+                          <span className="block">{row.cognome} {row.nome}</span>
+                          <span className="block text-xs text-mist">
+                            {rigaBrevetto(row, t)} · {testoMetriScheda(row.metriBrevetto, t)}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className="grid size-10 shrink-0 place-items-center rounded-full text-lg text-mist"
+                          aria-label={t("Togli {nome}", { nome: `${row.cognome} ${row.nome}` })}
+                          onClick={() => {
+                            setBusy(true);
+                            void togliPartecipante({ data: { id, rigaId: row.id } })
+                              .then(load)
+                              .catch((reason: unknown) => setError(messaggioErrore(reason, "Non tolto.")))
+                              .finally(() => setBusy(false));
+                          }}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {quanti > 6 && !libero ? (
+                  <label className="block rounded-2xl border border-brass p-3 text-sm text-brass">
+                    {t("Oltre 6 subacquei per {guida}. Scrivi perché", { guida: gruppo.guidaNome })}
+                    <textarea
+                      value={motivi[gruppo.id] ?? ""}
+                      onChange={(event) => setMotivi((current) => ({ ...current, [gruppo.id]: event.target.value }))}
+                      className={`${inputClass} mt-2 py-2`}
+                      rows={3}
+                    />
+                  </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-lagoon/60 text-sm font-medium text-lagoon"
+                  onClick={() => {
+                    setGruppoAperto(gruppo.id);
+                    setModo("archivio");
+                  }}
+                >
+                  {t("Aggiungi a {nome}", { nome: nomeGruppo(gruppo) })}
+                </button>
+              </section>
+            );
+          })}
+          {riva ? null : (
+            <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(true)}>
+              {t("+ Un'altra guida su questa uscita")}
+            </button>
+          )}
+          <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
+            {t("Elimina questo foglio")}
+          </button>
+        </div>
+      ) : null}
+
+      {fase === "dopo" ? (
+        <div className="no-print mt-5 space-y-4">
+          {puoCondividere ? (
+            <section className="space-y-3 rounded-card border border-brass bg-deep p-4">
+              <p className="text-xs font-medium uppercase tracking-widest text-brass">{t("Prima di entrare in acqua")}</p>
+              <p className="text-sm text-mist">{t("La lista per gruppi, con brevetto e profondità massima: lo skipper fa l'appello in barca.")}</p>
+              {pulsanteSkipper}
+            </section>
+          ) : null}
+          <div>
+            <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Appello")}</p>
+            <p className="text-sm text-mist">{t("Tocca il cerchio di ognuno quando risale in barca.")}</p>
+          </div>
+          {giornata.gruppi.map((gruppo) => (
+            <section key={gruppo.id} className="rounded-card border border-line bg-deep p-4">
+              <h2 className="text-lg leading-tight">{nomeGruppo(gruppo)}</h2>
+              <p className="text-xs text-mist">{t("{n} di {tot} risaliti", { n: gruppo.righe.filter((row) => appello[row.id]).length, tot: gruppo.righe.length })}</p>
+              <ul className="mt-2">
+                {gruppo.righe.map((row) => {
+                  const su = appello[row.id];
+                  const r = rientroDi(row.id);
+                  const diverso = diversi.includes(row.id);
+                  return (
+                    <li key={row.id} className="flex items-center gap-3 border-t border-line py-2">
+                      <button
+                        type="button"
+                        aria-pressed={Boolean(su)}
+                        aria-label={su ? t("{nome} risalito alle {ora}. Tocca per annullare", { nome: `${row.cognome} ${row.nome}`, ora: su }) : t("{nome} è risalito", { nome: `${row.cognome} ${row.nome}` })}
+                        className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${su ? "border-lagoon bg-lagoon text-ink" : "border-brass"}`}
+                        onClick={() => {
+                          setAppello((current) => {
+                            const next = { ...current };
+                            if (next[row.id]) delete next[row.id];
+                            else next[row.id] = oraAdesso();
+                            const tutti = giornata.righe.every((item) => next[item.id]);
+                            if (tutti && !comune.orarioFine) setComune((c) => ({ ...c, orarioFine: oraAdesso() }));
+                            return next;
+                          });
+                        }}
+                      >
+                        {su ? "✓" : ""}
+                      </button>
+                      <button
+                        type="button"
+                        className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                        onClick={() => {
+                          const attuale = rientroDi(row.id);
+                          setBozza({ orarioFine: attuale.orarioFine, profondita: attuale.profondita, autorespiratore: attuale.autorespiratore, ...leggiGas(attuale.miscela, attuale.percentualeO2) });
+                          setPersona(row.id);
+                        }}
+                      >
+                        <span className="min-w-0">
+                          <span className={`block ${su ? "" : "font-medium text-brass"}`}>{row.cognome} {row.nome}</span>
+                          <span className={`block text-xs ${su ? "text-mist" : "text-brass"}`}>{su ? t("su alle {ora}", { ora: su }) : t("in acqua")}</span>
+                        </span>
+                        <span className={`shrink-0 text-right text-xs tabular-nums ${diverso ? "text-brass" : "text-mist"}`}>
+                          {r.profondita ? `${r.profondita} m · ` : ""}
+                          {testoGas(r, t)}
+                          {diverso ? <span className="block">{t("diverso")}</span> : null}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          <section className="space-y-4 rounded-card border border-line bg-deep p-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Rientro · uguale per tutti")}</p>
+              <p className="text-sm text-mist">{t("Lo scrivi una volta. Se una persona ha fatto diverso, tocca il suo nome nell'appello.")}</p>
+            </div>
+            <CampiRientro value={comune} onChange={aggiornaComune} prefisso="comune" />
+          </section>
+        </div>
+      ) : null}
+
+      {fase === "chiusa" ? (
+        <div className="no-print mt-5 space-y-3">
+          <section className="space-y-2 rounded-card border border-line bg-deep p-5 text-center">
+            <p className="font-display text-5xl leading-none text-lagoon">✓</p>
+            <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
+            <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <div className="rounded-2xl border border-line bg-abyss py-2">
+                <p className="font-display text-2xl tabular-nums">{totale}</p>
+                <p className="text-xs text-mist">{totale === 1 ? t("subacqueo") : t("subacquei")}</p>
+              </div>
+              <div className="rounded-2xl border border-line bg-abyss py-2">
+                <p className="font-display text-2xl tabular-nums">{giornata.gruppi.length}</p>
+                <p className="text-xs text-mist">{giornata.gruppi.length === 1 ? t("gruppo") : t("gruppi")}</p>
+              </div>
+            </div>
+          </section>
+          {mesiCompiuti(giornata.data, frame.oggi) ? (
+            <p className="rounded-xl bg-amber px-3 py-3 text-sm text-brass">
+              {t("Sei mesi compiuti. Puoi tenere questo registro o cancellare la giornata.")}
+            </p>
+          ) : null}
+          {riva ? null : (
+            <button type="button" className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium text-ink" onClick={() => window.print()}>
+              {t("Stampa il PDF del giorno")}
+            </button>
+          )}
+          {verbale ? null : (
+            <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setPasso("scheda")}>
+              {t("Aggiungi un verbale")}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
-            className="no-print mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
+            className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
             onClick={() => {
               setBusy(true);
               setError(null);
               void riapriRegistro({ data: { id } })
                 .then((next) => {
-                  sessionStorage.setItem(`registro-modifica-${id}`, "1");
-                  setModifica(true);
                   load(next);
+                  const su = Object.fromEntries(next.righe.map((row) => [row.id, row.orarioFine || oraAdesso()]));
+                  setAppello(su);
                 })
                 .catch((reason: unknown) => setError(messaggioErrore(reason, "Registro non riaperto.")))
                 .finally(() => setBusy(false));
@@ -966,361 +1611,206 @@ function SchedaUscita({ id }: { id: number }) {
           >
             {t("Modifica")}
           </button>
-        ) : null}
-        {chiusaDopo && !riva ? (
-          <button type="button" className="no-print mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => window.print()}>
-            {t("Stampa il PDF del giorno")}
-          </button>
-        ) : null}
-        {chiusaDopo && frame.owner && !(uscita.viaggioId && !mesiCompiuti(uscita.data, frame.oggi)) ? (
-          <button
-            type="button"
-            className="no-print mt-3 min-h-12 w-full rounded-full border border-danger px-4 text-sm font-medium text-danger"
-            onClick={() => {
-              if (!window.confirm(t("Eliminare questo foglio? Non si recupera."))) return;
-              setBusy(true);
-              void eliminaGiornata({ data: { id: uscita.id } })
-                .then(() => {
-                  window.location.assign("/uscite");
-                })
-                .catch((reason: unknown) => {
-                  setError(messaggioErrore(reason, "Non eliminato."));
-                  setBusy(false);
-                });
-            }}
-          >
-            {t("Elimina questo foglio")}
-          </button>
-        ) : null}
+          {frame.owner && !(giornata.viaggioId && !mesiCompiuti(giornata.data, frame.oggi)) ? (
+            <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
+              {mesiCompiuti(giornata.data, frame.oggi) ? t("Cancella la giornata") : t("Elimina questo foglio")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-        {verbale ? <VerbaleLetto verbale={verbale} /> : chiusaDopo ? (
-          <button type="button" className="no-print mt-4 min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setPasso("scheda")}>
-            {t("Aggiungi un verbale")}
-          </button>
-        ) : null}
-
-        {uscita.gruppi.map((gruppo) => {
-          const comune = comuni[gruppo.id] ?? { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", miscela: "Aria" };
-          const nomeGruppo = riva && gruppo.passaggio ? t("Uscita da riva") : gruppo.guidaNome;
-          const oltreGruppo = gruppo.righe.length > 6;
-          return (
-            <section key={gruppo.id} className="mt-5 border-t border-rule pt-4">
-              <h2 className="text-xl text-ink">{nomeGruppo}</h2>
-              <p className="text-xs text-ink-soft">
-                {gruppo.righe.length === 1 ? t("{n} subacqueo", { n: gruppo.righe.length }) : t("{n} subacquei", { n: gruppo.righe.length })}
-                {gruppo.passaggio && !riva ? ` · ${t("nessuna guida in acqua")}` : ""}
-              </p>
-              <div className="screen-cards mt-3 space-y-3">
-                {chiusaPrima && !chiusaDopo ? (
-                  <div className="rounded-xl border border-rule p-3">
-                    <p className="text-sm font-medium">{t("Per questo gruppo")}</p>
-                    <p className="mt-1 text-xs text-ink-soft">{t("Lo scrivi una volta. Sotto puoi cambiare una persona.")}</p>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <input type="time" aria-label={t("Orario di fine per il gruppo")} value={comune.orarioFine} onChange={(event) => applicaGruppo(gruppo, { ...comune, orarioFine: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink" />
-                      <input inputMode="decimal" placeholder={t("Profondità m")} aria-label={t("Profondità per il gruppo")} value={comune.profondita} onChange={(event) => applicaGruppo(gruppo, { ...comune, profondita: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink" />
-                      <select aria-label={t("Autorespiratore per il gruppo")} value={comune.autorespiratore} onChange={(event) => applicaGruppo(gruppo, { ...comune, autorespiratore: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink">
-                        {KIT.map((item) => (
-                          <option key={item} value={item}>{t(item)}</option>
-                        ))}
-                      </select>
-                      <select aria-label={t("Miscela per il gruppo")} value={comune.miscela} onChange={(event) => applicaGruppo(gruppo, { ...comune, miscela: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink">
-                        {MIX.map((item) => (
-                          <option key={item} value={item}>{t(item)}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                ) : null}
+      <article className={`paper mt-5 rounded-card border border-rule bg-paper p-5 text-ink ${chiusaDopo ? "" : "print-only"}`}>
+        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Art. 12 · registro del centro")}</p>
+        <h1 className="mt-1 text-3xl text-ink">{giornata.imbarcazione || giornata.localita}</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          {formatDay(giornata.data)} · {giornata.localita}
+          {giornata.punto ? ` · ${giornata.punto}` : ""} · {t("uscita {ora}", { ora: giornata.orarioInizio })}
+        </p>
+        <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
+        {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
+        {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: giornata.chiusaDopo.replace("T", " ") })}</p> : null}
+        {verbale ? <VerbaleLetto verbale={verbale} /> : null}
+        {giornata.gruppi.map((gruppo) => (
+          <section key={gruppo.id} className="mt-5 border-t border-rule pt-4">
+            <h2 className="text-xl text-ink">{nomeGruppo(gruppo)}</h2>
+            <p className="text-xs text-ink-soft">
+              {gruppo.righe.length === 1 ? t("{n} subacqueo", { n: gruppo.righe.length }) : t("{n} subacquei", { n: gruppo.righe.length })}
+              {gruppo.passaggio && !riva ? ` · ${t("nessuna guida in acqua")}` : ""}
+            </p>
+            <div className="screen-cards mt-3 space-y-2">
+              {gruppo.righe.map((row) => (
+                <div key={row.id} className="rounded-xl border border-rule p-3">
+                  <p className="text-sm font-medium">{row.cognome} {row.nome}</p>
+                  <p className="mt-1 text-xs text-ink-soft">{rigaBrevetto(row, t)}</p>
+                  <p className="mt-1 text-sm">
+                    {t("Fine {ora}", { ora: row.orarioFine })} · {row.profondita} m · {row.autorespiratore ? t(row.autorespiratore) : ""} · {testoGas(row, t)}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <table className={`${riva ? "hidden" : "print-only"} mt-3 w-full border-collapse text-left text-xs`}>
+              <thead>
+                <tr>
+                  <th className="border-b border-rule py-1">{t("Subacqueo")}</th>
+                  <th className="border-b border-rule py-1">{t("Brevetto")}</th>
+                  <th className="border-b border-rule py-1">{t("Fine")}</th>
+                  <th className="border-b border-rule py-1">{t("Prof.")}</th>
+                  <th className="border-b border-rule py-1">{t("ARA")}</th>
+                  <th className="border-b border-rule py-1">{t("Miscela")}</th>
+                </tr>
+              </thead>
+              <tbody>
                 {gruppo.righe.map((row) => (
-                  <div key={row.id} className="rounded-xl border border-rule p-3">
-                    <p className="text-sm font-medium">{row.cognome} {row.nome}</p>
-                    <p className="mt-1 text-xs text-ink-soft">{testoMetriScheda(row.metriBrevetto, t)}</p>
-                    <p className="mt-1 text-xs text-ink-soft">{rigaBrevetto(row, t)}</p>
-                    {chiusaPrima && !chiusaDopo ? (
-                      <Rientro value={rientri[row.id]} onChange={(next) => setRientri((current) => ({ ...current, [row.id]: next }))} />
-                    ) : chiusaDopo ? (
-                      <p className="mt-2 text-sm">
-                        {t("Fine {ora}", { ora: row.orarioFine })} · {row.profondita} m · {row.autorespiratore ? t(row.autorespiratore) : ""} · {row.miscela ? t(row.miscela) : ""}
-                        {row.percentualeO2 ? ` ${row.percentualeO2}%` : ""}
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        className="no-print mt-2 text-sm text-danger"
-                        onClick={() => {
-                          setBusy(true);
-                          void togliPartecipante({ data: { id, rigaId: row.id } })
-                            .then(load)
-                            .catch((reason: unknown) => setError(messaggioErrore(reason, "Non tolto.")))
-                            .finally(() => setBusy(false));
-                        }}
-                      >
-                        {t("Togli")}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <table className={`${riva ? "hidden" : "print-only"} mt-3 w-full border-collapse text-left text-xs`}>
-                <thead>
-                  <tr>
-                    <th className="border-b border-rule py-1">{t("Subacqueo")}</th>
-                    <th className="border-b border-rule py-1">{t("Brevetto")}</th>
-                    <th className="border-b border-rule py-1">{t("Fine")}</th>
-                    <th className="border-b border-rule py-1">{t("Prof.")}</th>
-                    <th className="border-b border-rule py-1">{t("ARA")}</th>
-                    <th className="border-b border-rule py-1">{t("Miscela")}</th>
+                  <tr key={row.id}>
+                    <td className="border-b border-rule py-1">{row.cognome} {row.nome}</td>
+                    <td className="border-b border-rule py-1">{rigaBrevetto(row, t)}</td>
+                    <td className="border-b border-rule py-1">{row.orarioFine}</td>
+                    <td className="border-b border-rule py-1">{row.profondita}</td>
+                    <td className="border-b border-rule py-1">{row.autorespiratore ? t(row.autorespiratore) : ""}</td>
+                    <td className="border-b border-rule py-1">{testoGas(row, t)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {gruppo.righe.map((row) => (
-                    <tr key={row.id}>
-                      <td className="border-b border-rule py-1">{row.cognome} {row.nome}</td>
-                      <td className="border-b border-rule py-1">{rigaBrevetto(row, t)}</td>
-                      <td className="border-b border-rule py-1">{row.orarioFine}</td>
-                      <td className="border-b border-rule py-1">{row.profondita}</td>
-                      <td className="border-b border-rule py-1">{row.autorespiratore ? t(row.autorespiratore) : ""}</td>
-                      <td className="border-b border-rule py-1">{row.miscela ? t(row.miscela) : ""}{row.percentualeO2 ? ` ${row.percentualeO2}%` : ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {oltreGruppo ? (
-                <p className="mt-3 text-sm">
-                  {t("Oltre 6 subacquei per {guida}.", { guida: gruppo.guidaNome })}
-                  {gruppo.motivoRapporto ? ` ${t("Motivo: {motivo}", { motivo: gruppo.motivoRapporto })}` : ""}
-                </p>
-              ) : null}
-            </section>
-          );
-        })}
+                ))}
+              </tbody>
+            </table>
+            {gruppo.righe.length > 6 && !senzaLimite(gruppo) ? (
+              <p className="mt-3 text-sm">
+                {t("Oltre 6 subacquei per {guida}.", { guida: gruppo.guidaNome })}
+                {gruppo.motivoRapporto ? ` ${t("Motivo: {motivo}", { motivo: gruppo.motivoRapporto })}` : ""}
+              </p>
+            ) : null}
+          </section>
+        ))}
       </article>
 
-      <div className="no-print mt-4 space-y-3">
-        {error ? <p className="text-sm text-brass">{error}</p> : null}
-        {!chiusaPrima ? (
-          <>
-            {giornata.gruppi.map((gruppo) => (
-              <section key={gruppo.id} className="space-y-3 rounded-card border border-line p-4">
-                <h3 className="text-xl">{riva && gruppo.passaggio ? t("Uscita da riva") : gruppo.guidaNome}</h3>
-                <p className="text-sm text-mist">
-                  {gruppo.righe.length === 1 ? t("{n} subacqueo", { n: gruppo.righe.length }) : t("{n} subacquei", { n: gruppo.righe.length })}
-                  {gruppo.righe.length > 6 ? ` · ${t("oltre il rapporto di sei")}` : ""}
+      {fase !== "chiusa" ? (
+        <div className="no-print fixed inset-x-0 z-20 border-t-2 border-lagoon bg-deep px-4 py-3 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
+          <div className="mx-auto max-w-3xl space-y-1.5">
+            {fase === "prima" ? (
+              <>
+                <p className="text-center text-xs text-mist">{t("{n} a bordo", { n: totale })}</p>
+                <button
+                  type="button"
+                  disabled={busy || !totale}
+                  className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium disabled:opacity-50"
+                  onClick={() => {
+                    setBusy(true);
+                    setError(null);
+                    void chiudiVerifica({
+                      data: {
+                        id,
+                        motivi: giornata.gruppi.map((gruppo) => ({ gruppoId: gruppo.id, motivo: motivi[gruppo.id] ?? "" })),
+                      },
+                    })
+                      .then((next) => {
+                        load(next);
+                        window.scrollTo(0, 0);
+                      })
+                      .catch((reason: unknown) => setError(messaggioErrore(reason, "Verifica non chiusa.")))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  {t("Chiudi la verifica: tutti a bordo")}
+                </button>
+              </>
+            ) : coda ? (
+              <p className="py-3 text-center text-sm text-brass">{t("Registro chiuso sul telefono. Lo salvo nell'app appena torna la rete.")}</p>
+            ) : (
+              <>
+                <p className={`text-center text-xs ${mancano.length ? "text-brass" : "text-mist"}`}>
+                  {mancano.length
+                    ? t("In acqua: {nomi}", { nomi: mancano.map((row) => `${row.cognome} ${row.nome}`).join(", ") })
+                    : incompleti.length
+                      ? t("Manca qualcosa nel rientro di {nomi}", { nomi: incompleti.map((row) => `${row.cognome} ${row.nome}`).join(", ") })
+                      : t("Tutti su. Controlla e chiudi.")}
                 </p>
-                {gruppoAperto === gruppo.id ? (
-                  <>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          ["archivio", "Del giorno"],
-                          ["brevetto", "Con brevetto"],
-                          ["allievo", "Allievo"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`min-h-11 rounded-full px-2 text-sm ${modo === key ? "bg-lagoon font-medium" : "border border-line"}`}
-                          onClick={() => setModo(key)}
-                        >
-                          {t(label)}
-                        </button>
-                      ))}
-                    </div>
-                    {modo === "archivio" ? (
-                      <>
-                        <p className="text-sm">{t("Hanno mandato il modulo per questa data")}</p>
-                        {delGiorno.length === 0 ? (
-                          <p className="text-sm text-mist">{t("Nessuno per questa data. Cercali per cognome, oppure aggiungili a mano.")}</p>
-                        ) : (
-                          <ul className="grid gap-3">
-                            {delGiorno.map((item) => (
-                              <li key={item.userId}>
-                                <RigaSubScelta
-                                  selezionato={sceltoId === item.userId}
-                                  disabled={busy}
-                                  onClick={() => aggiungiDa(item, gruppo.id)}
-                                  nome={`${item.cognome} ${item.nome}`}
-                                  azione={t("Aggiungi")}
-                                >
-                                  <span className="mt-0.5 block text-xs text-mist">{testoMetriScheda(item.profondita, t)}</span>
-                                  {item.periodoInizio && item.periodoFine ? (
-                                    <span className="mt-0.5 block text-xs text-mist">
-                                      {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
-                                    </span>
-                                  ) : null}
-                                </RigaSubScelta>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <label className="block text-sm">
-                          {t("Cerca per cognome")}
-                          <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Almeno 2 lettere")} className={inputClass} />
-                        </label>
-                        {cerca.trim().length >= 2 && trovati.length === 0 ? <p className="text-sm text-mist">{t("Nessuno con questo cognome.")}</p> : null}
-                        <ul className="grid gap-3">
-                          {trovati.map((item) => (
-                            <li key={item.userId}>
-                              <RigaSubScelta
-                                selezionato={sceltoId === item.userId}
-                                disabled={busy}
-                                onClick={() => aggiungiDa(item, gruppo.id)}
-                                nome={`${item.cognome} ${item.nome}`}
-                                azione={t("Aggiungi")}
-                              >
-                                <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
-                              </RigaSubScelta>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : null}
-                    {modo === "brevetto" ? (
-                      <>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <input placeholder={t("Cognome")} value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Nome")} value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Didattica")} value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Livello")} value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Numero brevetto")} value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={`${inputClass} sm:col-span-2`} />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="min-h-11 rounded-full border border-line px-4 text-sm"
-                          onClick={() => {
-                            setBusy(true);
-                            setError(null);
-                            void aggiungiPartecipante({ data: { id, gruppoId: gruppo.id, userId: "", ...manuale, allievo: false } })
-                              .then((next) => {
-                                setManuale({ cognome: "", nome: "", didattica: "", livello: "", numero: "" });
-                                setModo(null);
-                                load(next);
-                              })
-                              .catch((reason: unknown) => setError(messaggioErrore(reason, "Non aggiunto.")))
-                              .finally(() => setBusy(false));
-                          }}
-                        >
-                          {t("Aggiungi")}
-                        </button>
-                      </>
-                    ) : null}
-                    {modo === "allievo" ? (
-                      <>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <input placeholder={t("Cognome")} value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Nome")} value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
-                          <input placeholder={t("Corso, se lo sai")} value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={`${inputClass} sm:col-span-2`} />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-                          onClick={() => {
-                            setBusy(true);
-                            setError(null);
-                            void aggiungiPartecipante({
-                              data: { id, gruppoId: gruppo.id, userId: "", cognome: allievo.cognome, nome: allievo.nome, didattica: "", livello: allievo.corso, numero: "", allievo: true },
-                            })
-                              .then((next) => {
-                                setAllievo({ cognome: "", nome: "", corso: "" });
-                                setModo(null);
-                                load(next);
-                              })
-                              .catch((reason: unknown) => setError(messaggioErrore(reason, "Allievo non aggiunto.")))
-                              .finally(() => setBusy(false));
-                          }}
-                        >
-                          {t("Aggiungi allievo")}
-                        </button>
-                      </>
-                    ) : null}
-                    <button type="button" className="min-h-11 text-sm text-mist" onClick={() => setGruppoAperto(null)}>
-                      {t("Chiudi")}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium"
-                    onClick={() => {
-                      setGruppoAperto(gruppo.id);
-                      setModo("archivio");
-                    }}
-                  >
-                    {t("Aggiungi a {nome}", { nome: riva && gruppo.passaggio ? t("Uscita da riva") : gruppo.guidaNome })}
-                  </button>
-                )}
-                {gruppo.righe.length === 0 && giornata.gruppi.length > 1 && !riva ? (
-                  <button
-                    type="button"
-                    className="min-h-11 text-sm text-danger"
-                    onClick={() => {
-                      setBusy(true);
-                      void togliGruppoUscita({ data: { id, gruppoId: gruppo.id } })
-                        .then(load)
-                        .catch((reason: unknown) => setError(messaggioErrore(reason, "Guida non tolta.")))
-                        .finally(() => setBusy(false));
-                    }}
-                  >
-                    {t("Togli questa guida")}
-                  </button>
-                ) : null}
-                {gruppo.righe.length > 6 ? (
-                  <label className="block text-sm">
-                    {t("Oltre 6 subacquei per {guida}. Scrivi perché", { guida: gruppo.guidaNome })}
-                    <textarea
-                      value={motivi[gruppo.id] ?? ""}
-                      onChange={(event) => setMotivi((current) => ({ ...current, [gruppo.id]: event.target.value }))}
-                      className={`${inputClass} py-2`}
-                      rows={3}
-                    />
-                  </label>
-                ) : null}
-              </section>
-            ))}
-            {riva ? null : (
-            <form
-              className="space-y-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!nuovaGuida) return;
-                setBusy(true);
-                setError(null);
-                void aggiungiGruppoUscita({ data: { id, guidaUserId: nuovaGuida } })
-                  .then((next) => {
-                    setNuovaGuida("");
-                    load(next);
-                  })
-                  .catch((reason: unknown) => setError(messaggioErrore(reason, "Guida non aggiunta.")))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              <label className="block text-sm">
-                {t("Aggiungi un'altra guida a questa uscita")}
-                <select value={nuovaGuida} onChange={(event) => setNuovaGuida(event.target.value)} className={inputClass}>
-                  <option value="">{t("Scegli")}</option>
-                  {haPassaggio ? null : <option value="passaggio">{t("Solo passaggio")}</option>}
-                  {guide.filter((item) => item.puoUscire && !giaGuide.has(item.userId)).map((item) => (
-                    <option key={item.userId} value={item.userId}>
-                      {item.cognome} {item.nome}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="submit" disabled={busy || !nuovaGuida} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
-                {t("Aggiungi la guida")}
-              </button>
-            </form>
+                <button
+                  type="button"
+                  disabled={busy || mancano.length > 0 || incompleti.length > 0}
+                  className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium disabled:opacity-50"
+                  onClick={() => setPasso("domanda")}
+                >
+                  {mancano.length ? t("Mancano {n} all'appello", { n: mancano.length }) : t("Tutti risaliti: chiudi il registro")}
+                </button>
+              </>
             )}
-          </>
-        ) : null}
-      </div>
-      {!chiusaDopo ? (
-        <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep px-4 py-3 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
-          <div className="mx-auto max-w-3xl">
-            {!chiusaPrima ? (
+          </div>
+        </div>
+      ) : null}
+
+      {gruppoInAggiunta ? (
+        <Foglio
+          onChiudi={() => {
+            setGruppoAperto(null);
+            setCerca("");
+          }}
+        >
+          <div>
+            <p className="text-xs font-medium uppercase tracking-widest text-lagoon">
+              {nomeGruppo(gruppoInAggiunta)} · {senzaLimite(gruppoInAggiunta) ? t("{n} a bordo · senza limite", { n: gruppoInAggiunta.righe.length }) : t("{n} di 6 posti", { n: gruppoInAggiunta.righe.length })}
+            </p>
+            <h2 className="mt-1 font-display text-2xl">{t("Chi sale a bordo?")}</h2>
+          </div>
+          {gruppoInAggiunta.righe.length >= 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-brass">{t("I 6 posti sono pieni. Puoi aggiungere ancora, ma poi scrivi il motivo.")}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["archivio", "Hanno il modulo"],
+                ["brevetto", "Senza app, con brevetto"],
+                ["allievo", "Allievo"],
+              ] as const
+            ).map(([key, label]) => (
+              <button key={key} type="button" className={chipClass(modo === key)} aria-pressed={modo === key} onClick={() => setModo(key)}>
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {modo === "archivio" ? (
+            <>
+              <p className="text-sm">{t("Hanno mandato il modulo per questa data")}</p>
+              {delGiorno.length === 0 ? (
+                <p className="text-sm text-mist">{t("Nessuno per questa data. Cercali per cognome, oppure aggiungili a mano.")}</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {delGiorno.map((item) => (
+                    <li key={item.userId}>
+                      <RigaSubScelta selezionato={sceltoId === item.userId} disabled={busy} onClick={() => aggiungiDa(item, gruppoInAggiunta.id)} nome={`${item.cognome} ${item.nome}`} azione={t("Aggiungi")}>
+                        <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
+                        {item.periodoInizio && item.periodoFine ? (
+                          <span className="mt-0.5 block text-xs text-mist">
+                            {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
+                          </span>
+                        ) : null}
+                      </RigaSubScelta>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label className="block text-sm">
+                {t("Cerca per cognome")}
+                <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Almeno 2 lettere")} className={inputClass} />
+              </label>
+              {cerca.trim().length >= 2 && trovati.length === 0 ? <p className="text-sm text-mist">{t("Nessuno con questo cognome.")}</p> : null}
+              <ul className="grid gap-2">
+                {trovati.map((item) => (
+                  <li key={item.userId}>
+                    <RigaSubScelta selezionato={sceltoId === item.userId} disabled={busy} onClick={() => aggiungiDa(item, gruppoInAggiunta.id)} nome={`${item.cognome} ${item.nome}`} azione={t("Aggiungi")}>
+                      <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
+                    </RigaSubScelta>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {modo === "brevetto" ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input placeholder={t("Cognome")} value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
+                <input placeholder={t("Nome")} value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
+                <input placeholder={t("Didattica")} value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
+                <input placeholder={t("Livello")} value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
+                <input placeholder={t("Numero brevetto")} value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+              </div>
               <button
                 type="button"
                 disabled={busy}
@@ -1328,109 +1818,166 @@ function SchedaUscita({ id }: { id: number }) {
                 onClick={() => {
                   setBusy(true);
                   setError(null);
-                  void chiudiVerifica({
-                    data: {
-                      id,
-                      motivi: giornata.gruppi.map((gruppo) => ({ gruppoId: gruppo.id, motivo: motivi[gruppo.id] ?? "" })),
-                    },
-                  })
-                    .then(load)
-                    .catch((reason: unknown) => setError(messaggioErrore(reason, "Verifica non chiusa.")))
+                  void aggiungiPartecipante({ data: { id, gruppoId: gruppoInAggiunta.id, userId: "", ...manuale, allievo: false } })
+                    .then((next) => {
+                      setManuale({ cognome: "", nome: "", didattica: "", livello: "", numero: "" });
+                      setModo("archivio");
+                      load(next);
+                    })
+                    .catch((reason: unknown) => setError(messaggioErrore(reason, "Non aggiunto.")))
                     .finally(() => setBusy(false));
                 }}
               >
-                {t("Chiudi la verifica")}
+                {t("Aggiungi")}
               </button>
-            ) : (
+            </>
+          ) : null}
+          {modo === "allievo" ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input placeholder={t("Cognome")} value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
+                <input placeholder={t("Nome")} value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
+                <input placeholder={t("Corso, se lo sai")} value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+              </div>
               <button
                 type="button"
                 disabled={busy}
                 className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
-                onClick={() => setPasso("domanda")}
+                onClick={() => {
+                  setBusy(true);
+                  setError(null);
+                  void aggiungiPartecipante({
+                    data: { id, gruppoId: gruppoInAggiunta.id, userId: "", cognome: allievo.cognome, nome: allievo.nome, didattica: "", livello: allievo.corso, numero: "", allievo: true },
+                  })
+                    .then((next) => {
+                      setAllievo({ cognome: "", nome: "", corso: "" });
+                      setModo("archivio");
+                      load(next);
+                    })
+                    .catch((reason: unknown) => setError(messaggioErrore(reason, "Allievo non aggiunto.")))
+                    .finally(() => setBusy(false));
+                }}
               >
-                {t("Chiudi il registro")}
+                {t("Aggiungi allievo")}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
+            onClick={() => {
+              setGruppoAperto(null);
+              setCerca("");
+            }}
+          >
+            {t("Fatto")}
+          </button>
+        </Foglio>
+      ) : null}
+
+      {altraGuida ? (
+        <Foglio onChiudi={() => setAltraGuida(false)}>
+          <h2 className="font-display text-2xl">{t("Un'altra guida")}</h2>
+          <div className="flex flex-wrap gap-2">
+            {haPassaggio ? null : (
+              <button type="button" className={chipClass(false)} disabled={busy} onClick={() => aggiungiGuida("passaggio")}>
+                {t("Supporto Logistico")}
               </button>
             )}
+            {guide.filter((item) => !giaGuide.has(item.userId)).map((item) =>
+              item.puoUscire ? (
+                <button key={item.userId} type="button" className={chipClass(false)} disabled={busy} onClick={() => aggiungiGuida(item.userId)}>
+                  {item.cognome} {item.nome}
+                </button>
+              ) : (
+                <span key={item.userId} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm opacity-50">
+                  {item.cognome} {item.nome} · {item.motivo.split(". ").map((piece) => t(piece)).join(". ")}
+                </span>
+              ),
+            )}
           </div>
-        </div>
+          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(false)}>
+            {t("Annulla")}
+          </button>
+        </Foglio>
       ) : null}
+
+      {rigaPersona ? (
+        <Foglio onChiudi={() => setPersona(null)}>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Solo per questa persona")}</p>
+            <h2 className="mt-1 font-display text-2xl">{rigaPersona.cognome} {rigaPersona.nome}</h2>
+          </div>
+          <CampiRientro value={bozza} onChange={setBozza} prefisso="persona" />
+          <button
+            type="button"
+            className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+            onClick={() => {
+              setRientri((current) => ({ ...current, [rigaPersona.id]: rientroDaComune(bozza) }));
+              setDiversi((current) => (current.includes(rigaPersona.id) ? current : [...current, rigaPersona.id]));
+              setPersona(null);
+            }}
+          >
+            {t("Salva")}
+          </button>
+          {diversi.includes(rigaPersona.id) ? (
+            <button
+              type="button"
+              className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
+              onClick={() => {
+                setDiversi((current) => current.filter((item) => item !== rigaPersona.id));
+                setPersona(null);
+              }}
+            >
+              {t("Come gli altri")}
+            </button>
+          ) : (
+            <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => setPersona(null)}>
+              {t("Annulla")}
+            </button>
+          )}
+        </Foglio>
+      ) : null}
+
+      {conferma ? (
+        <Foglio onChiudi={() => setConferma(false)}>
+          <h2 className="font-display text-2xl">{t("Eliminare questo foglio? Non si recupera.")}</h2>
+          <button type="button" disabled={busy} className="min-h-12 w-full rounded-full bg-danger px-4 font-medium text-ink" onClick={elimina}>
+            {busy ? t("Elimino…") : t("Sì, elimina")}
+          </button>
+          <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setConferma(false)}>
+            {t("Annulla")}
+          </button>
+        </Foglio>
+      ) : null}
+
       {passo ? (
         <VerbaleFoglio
           nomi={giornata.righe.map((row) => `${row.cognome} ${row.nome}`.trim())}
           soloSalva={chiusaDopo}
           busy={busy}
           onAnnulla={() => setPasso(null)}
-          onBene={() => {
-            setBusy(true);
-            setError(null);
-            void chiudiRegistro({
-              data: {
-                id,
-                righe: uscita.righe.map((row) => ({ id: row.id, ...(rientri[row.id] ?? { orarioFine: "", profondita: "", autorespiratore: "", miscela: "", percentualeO2: "" }) })),
-              },
-            })
-              .then((next) => {
-                setPasso(null);
-                load(next);
-              })
-              .catch((reason: unknown) => setError(messaggioErrore(reason, "Registro non chiuso.")))
-              .finally(() => setBusy(false));
-          }}
+          onBene={() => chiudiConVerbale(null)}
           onProblema={() => setPasso("scheda")}
-          onSalva={(dato) => {
-            setBusy(true);
-            setError(null);
-            void salvaVerbale({ data: { id, ...dato } })
-              .then(async (salvato) => {
-                setVerbale(salvato);
-                if (chiusaDopo) {
-                  setPasso(null);
-                  return;
-                }
-                const next = await chiudiRegistro({
-                  data: {
-                    id,
-                    righe: uscita.righe.map((row) => ({ id: row.id, ...(rientri[row.id] ?? { orarioFine: "", profondita: "", autorespiratore: "", miscela: "", percentualeO2: "" }) })),
-                  },
-                });
-                setPasso(null);
-                load(next);
-              })
-              .catch((reason: unknown) => setError(messaggioErrore(reason, "Verbale non salvato.")))
-              .finally(() => setBusy(false));
-          }}
+          onSalva={(dato) => chiudiConVerbale(dato)}
           passo={passo}
         />
       ) : null}
     </div>
   );
-}
 
-function Rientro({
-  value,
-  onChange,
-}: {
-  value?: Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">;
-  onChange: (next: Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">) => void;
-}) {
-  const t = useT();
-  const current = value ?? { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", miscela: "Aria", percentualeO2: "" };
-  return (
-    <div className="mt-2 grid grid-cols-2 gap-2">
-      <input type="time" value={current.orarioFine} onChange={(event) => onChange({ ...current, orarioFine: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink" />
-      <input inputMode="decimal" placeholder={t("Profondità m")} value={current.profondita} onChange={(event) => onChange({ ...current, profondita: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink" />
-      <select value={current.autorespiratore} onChange={(event) => onChange({ ...current, autorespiratore: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink">
-        {KIT.map((item) => (
-          <option key={item} value={item}>{t(item)}</option>
-        ))}
-      </select>
-      <select value={current.miscela} onChange={(event) => onChange({ ...current, miscela: event.target.value })} className="min-h-11 rounded-xl border border-rule bg-white px-2 text-ink">
-        {MIX.map((item) => (
-          <option key={item} value={item}>{t(item)}</option>
-        ))}
-      </select>
-    </div>
-  );
+  function aggiungiGuida(guidaUserId: string) {
+    setBusy(true);
+    setError(null);
+    void aggiungiGruppoUscita({ data: { id, guidaUserId } })
+      .then((next) => {
+        setAltraGuida(false);
+        load(next);
+      })
+      .catch((reason: unknown) => setError(messaggioErrore(reason, "Guida non aggiunta.")))
+      .finally(() => setBusy(false));
+  }
 }
 
 const COSE = [
