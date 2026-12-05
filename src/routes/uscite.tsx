@@ -35,9 +35,10 @@ import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 
 export const Route = createFileRoute("/uscite")({
-  validateSearch: (search: Record<string, unknown>) => {
+  validateSearch: (search: Record<string, unknown>): { id: number | undefined; nuova?: 1 } => {
     const id = Number(search.id);
-    return { id: Number.isInteger(id) && id > 0 ? id : undefined };
+    // `nuova=1` (dalla home): apre subito il foglio «Nuova uscita».
+    return { id: Number.isInteger(id) && id > 0 ? id : undefined, ...(String(search.nuova) === "1" ? { nuova: 1 as const } : {}) };
   },
   component: Page,
 });
@@ -76,7 +77,7 @@ function RegistroGiorno() {
   const search = Route.useSearch();
   if (!frame.abbonamento.scuolaAperta) return <ScuolaChiusa />;
   if (search.id) return <SchedaUscita id={search.id} />;
-  return <Elenco />;
+  return <Elenco nuova={search.nuova === 1} />;
 }
 
 /** Date in formato ISO (AAAA-MM-GG), senza fusi orari. */
@@ -133,7 +134,7 @@ function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => v
   );
 }
 
-function Elenco() {
+function Elenco({ nuova = false }: { nuova?: boolean }) {
   const frame = useFondale();
   const t = useT();
   const riva = !frame.club.mezzoNautico;
@@ -146,12 +147,12 @@ function Elenco() {
   const [localita, setLocalita] = useState("");
   const [punto, setPunto] = useState("");
   const [ora, setOra] = useState("");
-  const [barca, setBarca] = useState("");
+  const [barca, setBarca] = useState(riva ? "riva" : "");
   const [scelte, setScelte] = useState<string[]>([]);
   const [passaggio, setPassaggio] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [aperta, setAperta] = useState(false);
+  const [aperta, setAperta] = useState(nuova);
   const [calendario, setCalendario] = useState(false);
   const [mese, setMese] = useState(frame.oggi.slice(0, 7));
   const [dal, setDal] = useState("");

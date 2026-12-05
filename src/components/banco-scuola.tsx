@@ -1,25 +1,59 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Calendar, ClipboardList, FolderOpen, Users } from "lucide-react";
+import { BarChart3, Calendar, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
-import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli } from "@/lib/fondale.functions";
+import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { entroUnMese } from "@/lib/prezzi";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
-import { messaggioErrore, useT } from "@/lib/i18n";
+import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
+
+type UscitaHome = Awaited<ReturnType<typeof listUscite>>[number];
+
+/** «Sabato 5 dicembre», nella lingua dell'app. */
+function giornoLungo(iso: string): string {
+  const data = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(data.getTime())) return iso;
+  return new Intl.DateTimeFormat(linguaAttuale() === "en" ? "en-GB" : "it-IT", { weekday: "long", day: "numeric", month: "long" }).format(data);
+}
+
+/** Le tre tappe dell'uscita (imbarco, in acqua, chiuso), come nel registro. */
+function TappeHome({ fase }: { fase: UscitaHome["fase"] }) {
+  const t = useT();
+  const indice = fase === "prima" ? 0 : fase === "dopo" ? 1 : 2;
+  const nomi = [t("Imbarco"), t("In acqua"), t("Chiuso")];
+  const stato = (i: number) => (fase === "chiusa" || i < indice ? "fatta" : i === indice ? "ora" : "dopo");
+  return (
+    <span className="block" aria-label={nomi[indice]}>
+      <span className="grid grid-cols-3 gap-1">
+        {nomi.map((nome, i) => (
+          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-brass" : "bg-surface"}`} />
+        ))}
+      </span>
+      <span className="mt-1 grid grid-cols-3 gap-1 text-[11px]">
+        {nomi.map((nome, i) => (
+          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-brass" : "text-mist"}>
+            {nome}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
 
 export function BancoScuola() {
   const frame = useFondale();
   const t = useT();
   const navigate = useNavigate();
   const [daLeggereN, setDaLeggereN] = useState<number | null>(null);
-  const [scadenze, setScadenze] = useState(0);
-  const [aperte, setAperte] = useState<{ id: number; data: string; localita: string; imbarcazione: string }[]>([]);
+  const [scadenze, setScadenze] = useState<SubmissionListItem[]>([]);
+  const [aperte, setAperte] = useState<UscitaHome[]>([]);
+  const [chiuseOggi, setChiuseOggi] = useState<UscitaHome[]>([]);
   const [arrivi, setArrivi] = useState<ViaggioBreve[]>([]);
-  const [inAttesa, setInAttesa] = useState(0);
+  const [inAttesa, setInAttesa] = useState<string[]>([]);
   const [scuolaAperta, setScuolaAperta] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
@@ -38,10 +72,11 @@ export function BancoScuola() {
         return stato === "scaduta" || stato === "in-scadenza";
       });
       setDaLeggereN(daLeggere);
-      setScadenze(inScadenza.length);
-      setAperte(uscite.filter((item) => item.fase !== "chiusa").map((item) => ({ id: item.id, data: item.data, localita: item.localita, imbarcazione: item.imbarcazione })));
+      setScadenze(inScadenza.sort((a, b) => (a.scadenza ?? "").localeCompare(b.scadenza ?? "")));
+      setAperte(uscite.filter((item) => item.fase !== "chiusa"));
+      setChiuseOggi(uscite.filter((item) => item.fase === "chiusa" && item.data.slice(0, 10) === frame.oggi));
       setArrivi(viaggi.filter((item) => item.mio === "ospito" && item.stato === "inviato"));
-      setInAttesa(soci.inAttesa.length);
+      setInAttesa(soci.inAttesa.map((socio) => `${socio.nome} ${socio.cognome}`.trim()));
     });
   }
 
@@ -59,96 +94,201 @@ export function BancoScuola() {
 
   if (!frame.abbonamento.scuolaAperta) return <ScuolaChiusa />;
 
-  const uscita = aperte[0];
-  const viaggio = arrivi[0];
   const moduli = daLeggereN ?? 0;
   const registroNome = frame.club.mezzoNautico ? "Registro" : "Registro attività";
-  const registroN = aperte.length - (uscita ? 1 : 0) + arrivi.length - (!uscita && viaggio ? 1 : 0);
-  const moduliN = (!uscita && !viaggio && moduli > 0 ? 0 : moduli) + scadenze - (!uscita && !viaggio && moduli === 0 && scadenze > 0 ? 1 : 0);
+  const barca = frame.club.mezzoNautico;
+  const diOggi = aperte.concat(chiuseOggi).filter((item) => item.data.slice(0, 10) === frame.oggi).sort((a, b) => (a.orarioInizio || "99").localeCompare(b.orarioInizio || "99") || a.id - b.id);
+  const indietro = aperte.filter((item) => item.data.slice(0, 10) < frame.oggi);
+  const aBordo = diOggi.reduce((somma, item) => somma + item.persone, 0);
 
-  let kicker = "Da fare adesso";
-  let titolo = "";
-  let dettaglio = "";
-  let azione = "Apri";
-  let vai: () => void = () => {
-    void navigate({ to: "/uscite", search: { id: undefined } });
-  };
-  if (uscita) {
-    titolo = t("Chiudi il registro");
-    dettaglio = `${formatDay(uscita.data)} · ${frame.club.mezzoNautico && uscita.imbarcazione ? `${uscita.imbarcazione} · ` : ""}${uscita.localita || t("Senza località")}`;
-    vai = () => {
-      void navigate({ to: "/uscite", search: { id: uscita.id } });
-    };
-  } else if (viaggio) {
-    titolo = t("È arrivato un viaggio");
-    dettaglio = `${viaggio.titolo} · ${viaggio.club}`;
-    azione = "Accetta";
-    vai = () => {
-      if (busy) return;
-      setBusy(true);
-      setErrore(null);
-      void accettaViaggio({ data: { id: viaggio.id } })
-        .then(() => carica())
-        .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco ad accettare.")))
-        .finally(() => setBusy(false));
-    };
-  } else if (moduli > 0) {
-    titolo = moduli === 1 ? t("1 modulo da leggere") : t("{n} moduli da leggere", { n: moduli });
-    dettaglio = t("Sono nell'archivio.");
-    azione = "Leggi";
-    vai = () => navigate({ to: "/archivio" });
-  } else if (scadenze > 0) {
-    titolo = scadenze === 1 ? t("1 documento in scadenza") : t("{n} documenti in scadenza", { n: scadenze });
-    dettaglio = t("Medico, assicurazione o attrezzatura.");
-    vai = () => navigate({ to: "/archivio" });
-  } else {
-    kicker = "Oggi";
-    titolo = t("Niente in sospeso");
-    dettaglio = t("Puoi aprire l'uscita di oggi.");
-    azione = "Apri l'uscita di oggi";
+  function accetta(id: number) {
+    if (busy) return;
+    setBusy(true);
+    setErrore(null);
+    void accettaViaggio({ data: { id } })
+      .then(() => carica())
+      .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco ad accettare.")))
+      .finally(() => setBusy(false));
   }
+
+  const cose: { chiave: string; n: number; tono: "rosso" | "oro" | "verde"; titolo: string; dettaglio: string; vai: () => void }[] = [];
+  if (indietro.length) {
+    const prima = indietro[0];
+    cose.push({
+      chiave: "registri",
+      n: indietro.length,
+      tono: "rosso",
+      titolo: indietro.length === 1 ? t("Registro da chiudere") : t("{n} registri da chiudere", { n: indietro.length }),
+      dettaglio: indietro
+        .slice(0, 2)
+        .map((item) => [formatDay(item.data), barca ? item.imbarcazione : "", item.localita].filter(Boolean).join(" · "))
+        .join(" · "),
+      vai: () => void navigate({ to: "/uscite", search: { id: indietro.length === 1 ? prima.id : undefined } }),
+    });
+  }
+  if (moduli > 0) {
+    cose.push({
+      chiave: "moduli",
+      n: moduli,
+      tono: "oro",
+      titolo: moduli === 1 ? t("1 modulo da leggere") : t("{n} moduli da leggere", { n: moduli }),
+      dettaglio: t("Sono nell'archivio."),
+      vai: () => void navigate({ to: "/archivio" }),
+    });
+  }
+  if (scadenze.length) {
+    const nomi = scadenze.slice(0, 2).map((row) => `${row.subjectName} · ${formatDay(row.scadenza)}`);
+    cose.push({
+      chiave: "scadenze",
+      n: scadenze.length,
+      tono: "oro",
+      titolo: scadenze.length === 1 ? t("1 documento in scadenza") : t("{n} documenti in scadenza", { n: scadenze.length }),
+      dettaglio: nomi.join(" · ") + (scadenze.length > 2 ? " …" : ""),
+      vai: () => (scadenze.length === 1 ? void navigate({ to: "/scheda/$id", params: { id: String(scadenze[0].id) } }) : void navigate({ to: "/archivio" })),
+    });
+  }
+  if (inAttesa.length) {
+    cose.push({
+      chiave: "soci",
+      n: inAttesa.length,
+      tono: "verde",
+      titolo: inAttesa.length === 1 ? t("1 richiesta di iscrizione") : t("{n} richieste di iscrizione", { n: inAttesa.length }),
+      dettaglio: inAttesa.slice(0, 3).join(", ") + (inAttesa.length > 3 ? " …" : ""),
+      vai: () => void navigate({ to: "/soci" }),
+    });
+  }
+  const daSistemare = cose.length + arrivi.length;
+  const riassunto = [
+    diOggi.length === 0 ? t("Nessuna uscita in programma") : diOggi.length === 1 ? t("1 uscita") : t("{n} uscite", { n: diOggi.length }),
+    aBordo ? (aBordo === 1 ? t("1 persona") : t("{n} persone", { n: aBordo })) : "",
+    daSistemare === 0 ? t("niente in sospeso") : daSistemare === 1 ? t("1 cosa da sistemare") : t("{n} cose da sistemare", { n: daSistemare }),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const tono = { rosso: "bg-danger/15 text-danger", oro: "bg-brass/15 text-brass", verde: "bg-lagoon/15 text-lagoon" } as const;
+  const riquadro = "relative flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
 
   return (
     <div className="mx-auto max-w-3xl">
       <ConvalideInAttesa />
-      <section className="rounded-3xl border border-brass bg-deep px-4 py-4">
-        <p className="text-xs uppercase tracking-wide text-brass">{t(kicker)}</p>
-        <h2 className="mt-2 text-2xl leading-none">{titolo}</h2>
-        <p className="mt-2 text-sm text-mist">{dettaglio}</p>
-        {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
-        <button type="button" disabled={busy} className="mt-4 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={vai}>
-          {busy ? t("Accetto…") : t(azione)}
-        </button>
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>
+      <h1 className="mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
+      <p className="mt-1 text-sm text-mist">{riassunto}</p>
+
+      <section className="mt-6">
+        <h2 className="mb-3 text-xl">{t("Uscite di oggi")}</h2>
+        <div className="grid gap-3">
+          {diOggi.map((item) => {
+            const guide = item.guidaNome ? item.guidaNome.split(", ").filter(Boolean) : [];
+            return (
+              <Link
+                key={item.id}
+                to="/uscite"
+                search={{ id: item.id }}
+                className={`grid gap-3 rounded-3xl border bg-deep p-4 transition-transform duration-100 active:scale-[0.98] ${item.fase === "dopo" ? "border-brass" : "border-line"}`}
+              >
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="font-display text-2xl leading-tight">{(barca && item.imbarcazione) || item.localita || t("Uscita")}</span>
+                  {item.orarioInizio ? <span className="font-semibold tabular-nums text-lagoon">{item.orarioInizio.slice(0, 5)}</span> : null}
+                </span>
+                {barca && item.imbarcazione && item.localita ? <span className="-mt-2 text-sm text-mist">{item.localita}</span> : null}
+                <TappeHome fase={item.fase} />
+                <span className="flex flex-wrap gap-1.5">
+                  <span className={`rounded-full border px-2.5 py-1 text-xs ${item.fase === "dopo" ? "border-brass text-brass" : "border-line text-mist"}`}>
+                    {barca ? t("{n} a bordo", { n: item.persone }) : item.persone === 1 ? t("1 persona") : t("{n} persone", { n: item.persone })}
+                  </span>
+                  {guide.map((nome) => (
+                    <span key={nome} className="rounded-full border border-line px-2.5 py-1 text-xs text-mist">
+                      {t(nome)}
+                    </span>
+                  ))}
+                </span>
+              </Link>
+            );
+          })}
+          {diOggi.length ? (
+            <Link to="/uscite" search={{ id: undefined, nuova: 1 }} className="flex min-h-14 items-center justify-center rounded-2xl border-[1.5px] border-dashed border-lagoon/50 text-sm font-semibold text-lagoon">
+              {t("+ Nuova uscita")}
+            </Link>
+          ) : (
+            <div className="grid gap-3 rounded-3xl border border-line bg-deep p-4">
+              <p className="text-sm text-mist">{t("Oggi non c'è ancora nessuna uscita.")}</p>
+              <Link to="/uscite" search={{ id: undefined, nuova: 1 }} className="flex min-h-12 items-center justify-center rounded-full bg-lagoon text-sm font-semibold text-ink">
+                {t("+ Nuova uscita")}
+              </Link>
+            </div>
+          )}
+        </div>
       </section>
-      <div className="mt-4 grid gap-3">
-        <Link to="/uscite" search={{ id: undefined }} className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4">
-          <Calendar className="size-5 shrink-0 text-lagoon" aria-hidden />
-          <span className="flex-1 text-base font-medium">{t(registroNome)}</span>
-          {registroN > 0 ? <span className="text-sm text-brass">{registroN}</span> : null}
+
+      <section className="mt-6">
+        <h2 className="mb-3 text-xl">{t("Da sistemare")}</h2>
+        {errore ? <p className="mb-2 text-sm text-brass">{errore}</p> : null}
+        <div className="grid gap-2.5">
+          {cose.map((cosa) => (
+            <button key={cosa.chiave} type="button" onClick={cosa.vai} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-3.5 py-3 text-left transition-transform duration-100 active:scale-[0.98]">
+              <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums ${tono[cosa.tono]}`}>{cosa.n}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{cosa.titolo}</span>
+                {cosa.dettaglio ? <span className="mt-0.5 block text-xs text-mist">{cosa.dettaglio}</span> : null}
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-mist" aria-hidden />
+            </button>
+          ))}
+          {arrivi.map((viaggio) => (
+            <div key={viaggio.id} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-deep px-3.5 py-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lagoon/15 text-lagoon">
+                <Plane className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{t("È arrivato un viaggio")}</span>
+                <span className="mt-0.5 block text-xs text-mist">{`${viaggio.titolo} · ${viaggio.club}`}</span>
+              </span>
+              <button type="button" disabled={busy} onClick={() => accetta(viaggio.id)} className="min-h-10 shrink-0 rounded-full bg-brass px-4 text-sm font-semibold text-ink disabled:opacity-60">
+                {busy ? t("Accetto…") : t("Accetta")}
+              </button>
+            </div>
+          ))}
+          {daSistemare === 0 && daLeggereN !== null ? (
+            <p className="flex items-center gap-2.5 rounded-2xl border border-line bg-deep px-4 py-3.5 text-sm text-mist">
+              <span className="size-2.5 shrink-0 rounded-full bg-lagoon" aria-hidden />
+              {t("Tutto in ordine: niente registri aperti, moduli o scadenze.")}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="mt-6 grid grid-cols-2 gap-2.5">
+        <Link to="/uscite" search={{ id: undefined }} className={riquadro}>
+          <Calendar className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t(registroNome)}</span>
         </Link>
-        <Link to="/soci" className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4">
-          <Users className="size-5 shrink-0 text-lagoon" aria-hidden />
-          <span className="flex-1 text-base font-medium">{t("Persone")}</span>
-          {inAttesa > 0 ? <span className="text-sm text-brass">{inAttesa}</span> : null}
+        <Link to="/soci" className={riquadro}>
+          <Users className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Persone")}</span>
+          {inAttesa.length ? <span className="absolute right-3 top-3 rounded-full bg-brass px-2 text-xs font-semibold text-ink">{inAttesa.length}</span> : null}
         </Link>
-        <Link to={moduli > 0 || scadenze > 0 ? "/archivio" : "/moduli"} className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4">
-          <ClipboardList className="size-5 shrink-0 text-lagoon" aria-hidden />
-          <span className="flex-1 text-base font-medium">{t("Moduli")}</span>
-          {moduliN > 0 ? <span className="text-sm text-brass">{moduliN}</span> : null}
+        <Link to="/archivio" className={riquadro}>
+          <FolderOpen className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Archivio moduli")}</span>
         </Link>
-        <Link to="/archivio" className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4">
-          <FolderOpen className="size-5 shrink-0 text-lagoon" aria-hidden />
-          <span className="flex-1 text-base font-medium">{t("Archivio moduli")}</span>
+        <Link to="/grafici" className={riquadro}>
+          <BarChart3 className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Statistiche")}</span>
         </Link>
-        <Link to="/grafici" className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4">
-          <BarChart3 className="size-5 shrink-0 text-lagoon" aria-hidden />
-          <span className="flex-1 text-base font-medium">{t("Statistiche")}</span>
+        <Link to="/moduli" className={riquadro}>
+          <ClipboardList className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Moduli")}</span>
+        </Link>
+        <Link to="/condizioni" className={riquadro}>
+          <Waves className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Condizioni marine")}</span>
         </Link>
       </div>
       {frame.owner ? (
         <section className="mt-4">
           <button type="button" className="flex min-h-14 w-full items-center rounded-2xl border border-line px-4 text-left text-base font-medium" onClick={() => setScuolaAperta((value) => !value)}>
-            <span className="flex-1">{t("Scuola")}</span>
+            <span className="flex-1">{t("Amministrazione")}</span>
             {!frame.club.hasChiave || entroUnMese(frame.oggi, frame.club.attivoFino) ? <span className="text-sm text-brass">{t("Da vedere")}</span> : null}
           </button>
           {scuolaAperta ? (
@@ -165,7 +305,8 @@ export function BancoScuola() {
                 </Link>
               )}
               <Link to="/profilo" search={{ scuola: true }} className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
-                {t("Barche, codici e chiave")}
+                {t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}
+                <span className="mt-1 block text-xs text-mist">{t("Barche, codici e chiave")}</span>
                 {!frame.club.hasChiave ? <span className="mt-1 block text-xs text-brass">{t("Senza la chiave, i moduli sanitari non si aprono.")}</span> : null}
               </Link>
               <ReportControlli compatto />

@@ -179,7 +179,7 @@ function ProfilePage() {
     return (
       <div className="mx-auto max-w-xl">
         <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
-        <h1 className="mt-2 text-3xl leading-none">{t("Scuola")}</h1>
+        <h1 className="mt-2 text-3xl leading-none">{t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}</h1>
         {sezioneScuola}
         {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
       </div>
@@ -396,7 +396,7 @@ function ProfilePage() {
       </details>
       {owner ? (
         <details className="porta">
-          <summary>{t("Scuola")}</summary>
+          <summary>{t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}</summary>
           {sezioneScuola}
         </details>
       ) : null}
