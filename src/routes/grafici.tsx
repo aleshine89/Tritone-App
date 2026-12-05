@@ -122,8 +122,8 @@ function Grafici() {
             <h2 className="px-1 text-sm font-medium">{t("Soci dell'anno in corso")}</h2>
             <div className="mt-3 h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dato.sociMesi.map((row) => ({ ...row, nome: t(row.chiave) }))}>
-                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <BarChart data={dato.sociMesi.map((row) => ({ ...row, nome: t(row.chiave).replace(/\.$/, "") }))}>
+                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
                   <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                   <Bar dataKey="n" name={t("Soci")} fill={barra} radius={[6, 6, 0, 0]} maxBarSize={22} />
@@ -135,8 +135,8 @@ function Grafici() {
             <h2 className="px-1 text-sm font-medium">{t(periodo === "anno" ? "Uscite per mese" : "Uscite per giorno")}</h2>
             <div className="mt-3 h-56">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dato.barre.map((row) => ({ ...row, nome: t(row.chiave) }))}>
-                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} interval={periodo === "mese" ? 2 : 0} />
+                <BarChart data={dato.barre.map((row) => ({ ...row, nome: t(row.chiave).replace(/\.$/, "") }))}>
+                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: periodo === "anno" ? 10 : 11 }} axisLine={false} tickLine={false} interval={periodo === "mese" ? 2 : 0} />
                   <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                   <Bar dataKey="uscite" fill={barra} radius={[6, 6, 0, 0]} maxBarSize={28} />

@@ -5051,7 +5051,7 @@ export type ReportUscita = {
   localita: string;
   punto: string;
   orarioInizio: string;
-  gruppi: { guida: string; passaggio: boolean; persone: ReportSub[] }[];
+  gruppi: { guida: string; passaggio: boolean; logistico?: boolean; persone: ReportSub[] }[];
 };
 
 export type ReportStaff = {
@@ -5107,8 +5107,9 @@ export const reportControlli = createServerFn({ method: "POST" })
       punto: string;
       orario_inizio: string;
       guida_nome: string;
+      imbarcazione_id: number | null;
     }>`
-      select id, data::text as data, localita, punto, orario_inizio, guida_nome
+      select id, data::text as data, localita, punto, orario_inizio, guida_nome, imbarcazione_id
       from uscite
       where club_id = ${club.id} and data >= ${data.dal}::date and data <= ${data.al}::date
       order by data, id
@@ -5175,7 +5176,9 @@ export const reportControlli = createServerFn({ method: "POST" })
       return Number.isInteger(metri) ? String(metri) : String(metri);
     };
     const persona = (row: (typeof righeRows)[number], giorno: string): ReportSub => {
-      const miscela = [row.miscela, row.percentuale_o2 ? `O2 ${row.percentuale_o2}%` : ""].filter(Boolean).join(" · ");
+      // Il Trimix porta già O2/He nel nome («Trimix 18/45»): niente O2 ripetuto.
+      const trimix = /^trimix\b/i.test(row.miscela ?? "");
+      const miscela = [row.miscela, row.percentuale_o2 && !trimix ? `O2 ${row.percentuale_o2}%` : ""].filter(Boolean).join(" · ");
       return {
         cognome: row.cognome,
         nome: row.nome,
@@ -5195,12 +5198,13 @@ export const reportControlli = createServerFn({ method: "POST" })
       const gruppi = gruppiRows.filter((gruppo) => Number(gruppo.uscita_id) === Number(uscita.id));
       const righe = righeRows.filter((riga) => Number(riga.uscita_id) === Number(uscita.id));
       const assegnate = new Set<number>();
-      const voci = gruppi.map((gruppo) => {
+      const voci: ReportUscita["gruppi"] = gruppi.map((gruppo) => {
         const sue = righe.filter((riga) => Number(riga.gruppo_id) === Number(gruppo.id));
         for (const riga of sue) assegnate.add(Number(riga.id));
         return {
           guida: gruppo.guida_nome || (gruppo.passaggio ? "" : uscita.guida_nome),
           passaggio: Boolean(gruppo.passaggio),
+          logistico: Boolean(gruppo.passaggio) && uscita.imbarcazione_id != null,
           persone: sue.map((riga) => persona(riga, giorno)),
         };
       });

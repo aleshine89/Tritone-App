@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
-import { Copyright } from "@/components/copyright";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
 import { ScaricoDocumento } from "@/components/scarico-doc";
@@ -402,11 +401,7 @@ function ProfilePage() {
         </details>
       ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? <ContiIscritti /> : null}
-      <section className="mt-10 border-t border-line pt-4">
-        <h2 className="text-sm text-mist">{t("Informazioni")}</h2>
-        <Copyright className="mt-2" />
-      </section>
-      <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="mt-6 block text-sm text-lagoon">
+      <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="mt-10 block border-t border-line pt-4 text-sm text-lagoon">
         {t("Segnala un miglioramento o un bug")}
       </a>
     </div>

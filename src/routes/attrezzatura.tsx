@@ -72,7 +72,6 @@ function Gear() {
         </Link>
       </div>
       {rows === null ? <p className="mt-6 text-sm text-mist">{t("Controllo le scadenze…")}</p> : null}
-      {rows && rows.length === 0 ? <p className="mt-6 text-sm text-mist">{t("Nessun intervento in registro.")}</p> : null}
       {grouped.map((bucket) =>
         bucket.items.length ? (
           <section key={bucket.key} className="mt-8">

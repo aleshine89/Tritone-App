@@ -1117,7 +1117,7 @@ function SchedaUscita({ id }: { id: number }) {
           numeroBrevetto: row.numeroBrevetto,
           allievo: row.allievo,
           profonditaMassima: row.metriBrevetto,
-          gruppo: gruppo.passaggio ? "Solo passaggio" : gruppo.guidaNome,
+          gruppo: gruppo.guidaNome,
         })),
       ),
     };
@@ -1146,7 +1146,7 @@ function SchedaUscita({ id }: { id: number }) {
         profondita: metri(row),
         gruppo: row.gruppo,
       })),
-      titoloGruppo: (gruppo, quanti) => (gruppo === "Supporto Logistico" ? `${t(gruppo)} · ${quanti}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: quanti })),
+      titoloGruppo: (gruppo, quanti) => (gruppo === "Supporto Logistico" || gruppo === "Solo passaggio" ?`${t(gruppo)} · ${quanti}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: quanti })),
       totale: t("Totale a bordo: {n}", { n: listaPdf.righe.length }),
     });
     const binario = new ArrayBuffer(bytes.byteLength);
@@ -1222,7 +1222,7 @@ function SchedaUscita({ id }: { id: number }) {
             const righe = lista.righe.filter((row) => row.gruppo === gruppo);
             return (
               <div key={gruppo} className="mt-4">
-                <p className="font-medium">{gruppo === "Supporto Logistico" ? `${t(gruppo)} · ${righe.length}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: righe.length })}</p>
+                <p className="font-medium">{gruppo === "Supporto Logistico" || gruppo === "Solo passaggio" ? `${t(gruppo)} · ${righe.length}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: righe.length })}</p>
                 <table className="mt-1 w-full border-collapse text-left text-sm">
                   <thead>
                     <tr>
