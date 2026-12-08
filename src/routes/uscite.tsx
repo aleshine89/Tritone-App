@@ -524,20 +524,17 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                       {item.cognome} {item.nome}
                     </button>
                   ))}
+                  {guide?.filter((item) => !item.puoUscire).map((item) => (
+                    <span key={item.userId} className="inline-flex min-h-11 flex-col justify-center rounded-2xl border border-danger/50 px-4 py-1.5 text-sm opacity-80">
+                      <span className="line-through decoration-danger/60">{item.cognome} {item.nome}</span>
+                      <span className="text-xs text-danger">{item.motivo.split(". ").map((piece) => t(piece)).join(". ")}</span>
+                    </span>
+                  ))}
                   <button type="button" className={chipClass(passaggio)} aria-pressed={passaggio} onClick={() => setPassaggio((value) => !value)}>
                     {t("Supporto Logistico, senza guida in acqua")}
                   </button>
                 </div>
                 {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
-                {(guide ?? []).some((item) => !item.puoUscire) ? (
-                  <ul className="mt-2 space-y-1 text-xs text-danger">
-                    {guide?.filter((item) => !item.puoUscire).map((item) => (
-                      <li key={item.userId}>
-                        {item.cognome} {item.nome}: {item.motivo.split(". ").map((piece) => t(piece)).join(". ")}.
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
               </div>
             )}
             {error ? <p className="text-sm text-brass">{error}</p> : null}
@@ -640,6 +637,27 @@ function testoBrevetto(item: CandidatoUscita, t: Traduci): string {
 function rigaBrevetto(row: { allievo: boolean; didattica: string; livello: string; numeroBrevetto: string }, t: Traduci) {
   if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: row.livello }) : t("Allievo, senza brevetto");
   return [row.didattica, row.livello, row.numeroBrevetto].filter(Boolean).join(" ");
+}
+
+/** Riga con la spunta: si tocca per scegliere più persone, poi un solo tasto le aggiunge. */
+function RigaSpunta({ spuntato, disabled, onClick, nome, children }: { spuntato: boolean; disabled: boolean; onClick: () => void; nome: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={spuntato}
+      onClick={onClick}
+      className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors disabled:opacity-60 ${spuntato ? "border-lagoon bg-lagoon/15" : "border-line bg-deep"}`}
+    >
+      <span className={`grid size-7 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold ${spuntato ? "border-lagoon bg-lagoon text-ink" : "border-mist/60"}`} aria-hidden>
+        {spuntato ? "✓" : ""}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg leading-tight">{nome}</span>
+        {children}
+      </span>
+    </button>
+  );
 }
 
 function RigaSubScelta({
@@ -858,6 +876,7 @@ function SchedaUscita({ id }: { id: number }) {
   const [modo, setModo] = useState<"archivio" | "brevetto" | "allievo">("archivio");
   const [gruppoAperto, setGruppoAperto] = useState<number | null>(null);
   const [sceltoId, setSceltoId] = useState<string | null>(null);
+  const [scelti, setScelti] = useState<string[]>([]);
   const [comune, setComune] = useState<Comune>(COMUNE_VUOTO);
   const [diversi, setDiversi] = useState<number[]>([]);
   const [motivi, setMotivi] = useState<Record<number, string>>({});
@@ -1099,6 +1118,39 @@ function SchedaUscita({ id }: { id: number }) {
       });
   }
 
+  function spunta(userId: string) {
+    setScelti((current) => (current.includes(userId) ? current.filter((value) => value !== userId) : [...current, userId]));
+  }
+
+  // Aggiunge in fila tutti i nomi spuntati, poi chiude il foglio.
+  async function aggiungiScelti(gruppoId: number) {
+    const tutti = [...delGiorno, ...candidati.archivio];
+    const daAggiungere = scelti.map((userId) => tutti.find((item) => item.userId === userId)).filter((item): item is CandidatoUscita => Boolean(item));
+    if (!daAggiungere.length) return;
+    setBusy(true);
+    setError(null);
+    let ultimo: UscitaGiorno | null = null;
+    let fatti = 0;
+    try {
+      for (const item of daAggiungere) {
+        ultimo = await aggiungiPartecipante({
+          data: { id, gruppoId, userId: item.userId, cognome: item.cognome, nome: item.nome, didattica: item.didattica, livello: item.livello, numero: item.numero, allievo: false },
+        });
+        fatti += 1;
+      }
+      setScelti([]);
+      setCerca("");
+      setGruppoAperto(null);
+      mostraConferma(fatti === 1 ? t("1 aggiunto") : t("{n} aggiunti", { n: fatti }));
+    } catch (reason) {
+      setScelti((current) => current.slice(fatti));
+      setError(senzaRete(reason) ? t("Senza rete non posso aggiungere persone. Fallo in porto, poi in mare va avanti anche senza segnale.") : messaggioErrore(reason, "Non aggiunto."));
+    } finally {
+      if (ultimo) load(ultimo);
+      setBusy(false);
+    }
+  }
+
   function etichettaBrevetto(row: FoglioBarca["righe"][number]): string {
     if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: row.livello }) : t("Allievo, senza brevetto");
     return [row.didattica, row.livello, row.numeroBrevetto].filter(Boolean).join(" ") || t("Brevetto non indicato");
@@ -1210,6 +1262,17 @@ function SchedaUscita({ id }: { id: number }) {
 
   const lista = listaCorrente();
   const puoCondividere = !riva && frame.desk && !frame.comeCliente;
+  // Il passo da fare adesso, scritto in chiaro in cima al registro.
+  const prossimo =
+    fase === "chiusa"
+      ? null
+      : fase === "prima"
+        ? totale === 0
+          ? { n: 1, titolo: t("Aggiungi chi sale a bordo"), sotto: giornata.gruppi.length > 1 ? t("Tocca «Aggiungi» nel gruppo della guida.") : t("Tocca «Aggiungi subacquei» qui sotto.") }
+          : { n: 2, titolo: t("Controlla la lista e chiudi la verifica"), sotto: t("Quando sono tutti a bordo, tocca il tasto verde in basso.") }
+        : mancano.length
+          ? { n: 3, titolo: t("Appello: segna chi risale"), sotto: t("Tocca il cerchio o scorri il nome verso destra.") }
+          : { n: 4, titolo: t("Scrivi il rientro e chiudi il registro"), sotto: t("Ora di fine, profondità e gas, poi il tasto verde in basso.") };
   const pulsanteSkipper = puoCondividere && totale ? (
     <div className="flex gap-2">
       <button type="button" className="min-h-12 flex-1 rounded-full bg-brass px-4 font-medium text-ink" onClick={() => void condividiPdf()}>
@@ -1272,6 +1335,16 @@ function SchedaUscita({ id }: { id: number }) {
         <div className="mt-4">
           <Tappe fase={fase} />
         </div>
+        {prossimo ? (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl border border-lagoon/40 bg-lagoon/10 px-4 py-3" role="status">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lagoon font-display text-lg text-ink">{prossimo.n}</span>
+            <span className="min-w-0">
+              <span className="block text-xs font-medium uppercase tracking-widest text-lagoon">{t("Adesso · passo {n} di 4", { n: prossimo.n })}</span>
+              <span className="mt-0.5 block text-lg font-medium leading-tight">{prossimo.titolo}</span>
+              <span className="mt-0.5 block text-sm text-mist">{prossimo.sotto}</span>
+            </span>
+          </div>
+        ) : null}
         {!online ? (
           <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">
             {coda ? t("Senza rete. Il registro è chiuso sul telefono: lo salvo nell'app appena torna il segnale.") : t("Senza rete. Puoi continuare: salvo tutto sul telefono.")}
@@ -1477,7 +1550,7 @@ function SchedaUscita({ id }: { id: number }) {
                     setModo("archivio");
                   }}
                 >
-                  {t("Aggiungi a {nome}", { nome: nomeGruppo(gruppo) })}
+                  {giornata.gruppi.length > 1 ? t("Aggiungi a {nome}", { nome: nomeGruppo(gruppo) }) : t("Aggiungi subacquei")}
                 </button>
               </section>
             );
@@ -1753,136 +1826,188 @@ function SchedaUscita({ id }: { id: number }) {
           onChiudi={() => {
             setGruppoAperto(null);
             setCerca("");
+            setScelti([]);
           }}
         >
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">
-              {nomeGruppo(gruppoInAggiunta)} · {senzaLimite(gruppoInAggiunta) ? t("{n} a bordo · senza limite", { n: gruppoInAggiunta.righe.length }) : t("{n} di 6 posti", { n: gruppoInAggiunta.righe.length })}
+              {senzaLimite(gruppoInAggiunta) ? t("{n} a bordo · senza limite", { n: gruppoInAggiunta.righe.length }) : t("{n} di 6 posti", { n: gruppoInAggiunta.righe.length })}
             </p>
             <h2 className="mt-1 font-display text-2xl">{t("Chi sale a bordo?")}</h2>
           </div>
-          {gruppoInAggiunta.righe.length >= 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-brass">{t("I 6 posti sono pieni. Puoi aggiungere ancora, ma poi scrivi il motivo.")}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["archivio", "Hanno il modulo"],
-                ["brevetto", "Senza app, con brevetto"],
-                ["allievo", "Allievo"],
-              ] as const
-            ).map(([key, label]) => (
-              <button key={key} type="button" className={chipClass(modo === key)} aria-pressed={modo === key} onClick={() => setModo(key)}>
-                {t(label)}
-              </button>
-            ))}
-          </div>
+          {giornata.gruppi.length > 1 ? (
+            <div>
+              <p className="mb-1.5 text-xs text-mist">{t("Stai aggiungendo al gruppo di")}</p>
+              <div className="flex flex-wrap gap-2">
+                {giornata.gruppi.map((gruppo) => (
+                  <button key={gruppo.id} type="button" className={chipClass(gruppo.id === gruppoInAggiunta.id)} aria-pressed={gruppo.id === gruppoInAggiunta.id} onClick={() => setGruppoAperto(gruppo.id)}>
+                    {nomeGruppo(gruppo)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {gruppoInAggiunta.righe.length + scelti.length > 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-brass">{t("Oltre i 6 posti: si può, ma poi scrivi il motivo.")}</p> : null}
           {error ? <p className="text-sm text-brass">{error}</p> : null}
           {modo === "archivio" ? (
             <>
-              <p className="text-sm">{t("Hanno mandato il modulo per questa data")}</p>
-              {delGiorno.length === 0 ? (
-                <p className="text-sm text-mist">{t("Nessuno per questa data. Cercali per cognome, oppure aggiungili a mano.")}</p>
+              {delGiorno.length ? (
+                <div>
+                  <p className="mb-1.5 text-sm">{t("Hanno mandato il modulo per oggi. Tocca i nomi:")}</p>
+                  <ul className="grid gap-2">
+                    {delGiorno.map((item) => (
+                      <li key={item.userId}>
+                        <RigaSpunta spuntato={scelti.includes(item.userId)} disabled={busy} onClick={() => spunta(item.userId)} nome={`${item.cognome} ${item.nome}`}>
+                          <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
+                          {item.periodoInizio && item.periodoFine ? (
+                            <span className="mt-0.5 block text-xs text-mist">
+                              {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
+                            </span>
+                          ) : null}
+                        </RigaSpunta>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : (
-                <ul className="grid gap-2">
-                  {delGiorno.map((item) => (
-                    <li key={item.userId}>
-                      <RigaSubScelta selezionato={sceltoId === item.userId} disabled={busy} onClick={() => aggiungiDa(item, gruppoInAggiunta.id)} nome={`${item.cognome} ${item.nome}`} azione={t("Aggiungi")}>
-                        <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
-                        {item.periodoInizio && item.periodoFine ? (
-                          <span className="mt-0.5 block text-xs text-mist">
-                            {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
-                          </span>
-                        ) : null}
-                      </RigaSubScelta>
-                    </li>
-                  ))}
-                </ul>
+                <p className="text-sm text-mist">{t("Per oggi nessuno ha ancora mandato il modulo.")}</p>
               )}
               <label className="block text-sm">
                 {t("Cerca per cognome")}
-                <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Almeno 2 lettere")} className={inputClass} />
+                <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Scrivi almeno 2 lettere")} className={inputClass} />
               </label>
-              {cerca.trim().length >= 2 && trovati.length === 0 ? <p className="text-sm text-mist">{t("Nessuno con questo cognome.")}</p> : null}
-              <ul className="grid gap-2">
-                {trovati.map((item) => (
-                  <li key={item.userId}>
-                    <RigaSubScelta selezionato={sceltoId === item.userId} disabled={busy} onClick={() => aggiungiDa(item, gruppoInAggiunta.id)} nome={`${item.cognome} ${item.nome}`} azione={t("Aggiungi")}>
-                      <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
-                    </RigaSubScelta>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {modo === "brevetto" ? (
-            <>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input placeholder={t("Cognome")} value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
-                <input placeholder={t("Nome")} value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
-                <input placeholder={t("Didattica")} value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
-                <input placeholder={t("Livello")} value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
-                <input placeholder={t("Numero brevetto")} value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={`${inputClass} sm:col-span-2`} />
-              </div>
+              {trovati.length ? (
+                <ul className="grid gap-2">
+                  {trovati.map((item) => (
+                    <li key={item.userId}>
+                      <RigaSpunta spuntato={scelti.includes(item.userId)} disabled={busy} onClick={() => spunta(item.userId)} nome={`${item.cognome} ${item.nome}`}>
+                        <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
+                      </RigaSpunta>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {cerca.trim().length >= 2 && trovati.length === 0 ? <p className="text-sm text-mist">{t("Nessuno con questo cognome nell'app.")}</p> : null}
               <button
                 type="button"
-                disabled={busy}
-                className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+                className={`min-h-12 w-full rounded-2xl border-[1.5px] border-dashed px-4 text-sm font-medium ${cerca.trim().length >= 2 && trovati.length === 0 ? "border-lagoon text-lagoon" : "border-line text-mist"}`}
                 onClick={() => {
-                  setBusy(true);
-                  setError(null);
-                  void aggiungiPartecipante({ data: { id, gruppoId: gruppoInAggiunta.id, userId: "", ...manuale, allievo: false } })
-                    .then((next) => {
-                      setManuale({ cognome: "", nome: "", didattica: "", livello: "", numero: "" });
-                      setModo("archivio");
-                      load(next);
-                    })
-                    .catch((reason: unknown) => setError(messaggioErrore(reason, "Non aggiunto.")))
-                    .finally(() => setBusy(false));
+                  const parola = cerca.trim();
+                  const cognome = parola ? parola.charAt(0).toUpperCase() + parola.slice(1) : "";
+                  setManuale((m) => ({ ...m, cognome: m.cognome || cognome }));
+                  setAllievo((a) => ({ ...a, cognome: a.cognome || cognome }));
+                  setModo("brevetto");
                 }}
               >
-                {t("Aggiungi")}
+                {t("Non c'è? Aggiungilo a mano")}
               </button>
-            </>
-          ) : null}
-          {modo === "allievo" ? (
-            <>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input placeholder={t("Cognome")} value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
-                <input placeholder={t("Nome")} value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
-                <input placeholder={t("Corso, se lo sai")} value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+              <div className="sticky bottom-0 -mx-1 grid gap-2 bg-deep px-1 pt-2">
+                <button
+                  type="button"
+                  disabled={busy || scelti.length === 0}
+                  className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium disabled:opacity-40"
+                  onClick={() => void aggiungiScelti(gruppoInAggiunta.id)}
+                >
+                  {busy
+                    ? t("Aggiungo…")
+                    : scelti.length === 0
+                      ? t("Tocca i nomi da aggiungere")
+                      : scelti.length === 1
+                        ? t("Aggiungi 1 a {guida}", { guida: nomeGruppo(gruppoInAggiunta) })
+                        : t("Aggiungi {n} a {guida}", { n: scelti.length, guida: nomeGruppo(gruppoInAggiunta) })}
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 w-full text-sm text-mist"
+                  onClick={() => {
+                    setGruppoAperto(null);
+                    setCerca("");
+                    setScelti([]);
+                  }}
+                >
+                  {t("Chiudi")}
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
-                onClick={() => {
-                  setBusy(true);
-                  setError(null);
-                  void aggiungiPartecipante({
-                    data: { id, gruppoId: gruppoInAggiunta.id, userId: "", cognome: allievo.cognome, nome: allievo.nome, didattica: "", livello: allievo.corso, numero: "", allievo: true },
-                  })
-                    .then((next) => {
-                      setAllievo({ cognome: "", nome: "", corso: "" });
-                      setModo("archivio");
-                      load(next);
-                    })
-                    .catch((reason: unknown) => setError(messaggioErrore(reason, "Allievo non aggiunto.")))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                {t("Aggiungi allievo")}
-              </button>
             </>
-          ) : null}
-          <button
-            type="button"
-            className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
-            onClick={() => {
-              setGruppoAperto(null);
-              setCerca("");
-            }}
-          >
-            {t("Fatto")}
-          </button>
+          ) : (
+            <>
+              <button type="button" className="block min-h-11 text-sm text-lagoon" onClick={() => setModo("archivio")}>
+                ‹ {t("Torna alla lista")}
+              </button>
+              <p className="text-sm">{t("Chi è?")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={chipClass(modo === "brevetto")} aria-pressed={modo === "brevetto"} onClick={() => setModo("brevetto")}>
+                  {t("Ha il brevetto")}
+                </button>
+                <button type="button" className={chipClass(modo === "allievo")} aria-pressed={modo === "allievo"} onClick={() => setModo("allievo")}>
+                  {t("È un allievo")}
+                </button>
+              </div>
+              {modo === "brevetto" ? (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input placeholder={t("Cognome")} value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Nome")} value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Didattica")} value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Livello")} value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Numero brevetto")} value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+                    onClick={() => {
+                      setBusy(true);
+                      setError(null);
+                      void aggiungiPartecipante({ data: { id, gruppoId: gruppoInAggiunta.id, userId: "", ...manuale, allievo: false } })
+                        .then((next) => {
+                          setManuale({ cognome: "", nome: "", didattica: "", livello: "", numero: "" });
+                          setCerca("");
+                          setModo("archivio");
+                          load(next);
+                          mostraConferma(t("Aggiunto"));
+                        })
+                        .catch((reason: unknown) => setError(messaggioErrore(reason, "Non aggiunto.")))
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {t("Aggiungi a {guida}", { guida: nomeGruppo(gruppoInAggiunta) })}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input placeholder={t("Cognome")} value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Nome")} value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
+                    <input placeholder={t("Corso, se lo sai")} value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+                    onClick={() => {
+                      setBusy(true);
+                      setError(null);
+                      void aggiungiPartecipante({
+                        data: { id, gruppoId: gruppoInAggiunta.id, userId: "", cognome: allievo.cognome, nome: allievo.nome, didattica: "", livello: allievo.corso, numero: "", allievo: true },
+                      })
+                        .then((next) => {
+                          setAllievo({ cognome: "", nome: "", corso: "" });
+                          setCerca("");
+                          setModo("archivio");
+                          load(next);
+                          mostraConferma(t("Allievo aggiunto"));
+                        })
+                        .catch((reason: unknown) => setError(messaggioErrore(reason, "Allievo non aggiunto.")))
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {t("Aggiungi allievo a {guida}", { guida: nomeGruppo(gruppoInAggiunta) })}
+                  </button>
+                </>
+              )}
+            </>
+          )}
         </Foglio>
       ) : null}
 
