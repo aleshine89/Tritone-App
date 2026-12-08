@@ -215,6 +215,9 @@
   .barra-sotto a > span:first-child { transition: transform 0.15s ease, background-color 0.2s ease; }
   .barra-sotto a:active > span:first-child { transform: scale(0.88); }
 
+  /* Condizioni marine: l'onda della scheda che scorre (durata = periodo dell'onda). */
+  .onda-viva { animation: onda-va 5s linear infinite; }
+
   /* Striscia di conferma. */
   @keyframes conferma-su {
     from { opacity: 0; transform: translateY(14px); }
@@ -254,7 +257,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tira-giu .gira .bolle i, .apertura .logo, .apertura .acqua svg { animation: none; }
-    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-bolla { animation: none; }
+    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-bolla, .onda-viva { animation: none; }
     .spunta path { animation: none; stroke-dashoffset: 0; }
   }
 }

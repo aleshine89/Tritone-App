@@ -3681,7 +3681,7 @@ export const esportaLogbook = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ xml: string; nome: string }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{
       id: number;
       dive_date: string;
@@ -4662,7 +4662,7 @@ export const listChecklist = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     await ensureChecklist(sql, context.userId);
     const rows = await sql<{ id: number; label: string; done: boolean | string }>`
       select id, label, done
@@ -4684,7 +4684,7 @@ export const saveChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (data.id) {
@@ -4716,7 +4716,7 @@ export const toggleChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{ id: number }>`
       update checklist_voci set done = not done
       where id = ${data.id} and user_id = ${context.userId}
@@ -4735,7 +4735,7 @@ export const deleteChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{ id: number }>`
       delete from checklist_voci where id = ${data.id} and user_id = ${context.userId} returning id
     `;
@@ -4747,7 +4747,7 @@ export const clearChecklist = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     await sql`update checklist_voci set done = false where user_id = ${context.userId}`;
@@ -8237,6 +8237,60 @@ export const listUscite = createServerFn({ method: "POST" })
     }));
   });
 
+export type LuogoDiving = { id: number; tipo: "partenza" | "punto"; nome: string };
+
+/** Posti fissi del diving (porti di partenza e punti di immersione), salvati dallo staff col «+». */
+export const listaLuoghi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
+export const aggiungiLuogo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { tipo?: unknown; nome?: unknown };
+    const tipo = raw.tipo === "punto" ? "punto" : raw.tipo === "partenza" ? "partenza" : null;
+    const nome = asText(raw.nome).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!tipo) throw new Error("Tipo di posto non valido.");
+    if (nome.length < 2) throw new Error("Scrivi il nome del posto.");
+    return { tipo, nome };
+  })
+  .handler(async ({ context, data }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await sql`
+      insert into luoghi_diving (club_id, tipo, nome) values (${profile.clubId}, ${data.tipo}, ${data.nome})
+      on conflict (club_id, tipo, lower(nome)) do nothing
+    `;
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
+export const togliLuogo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Posto non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await sql`delete from luoghi_diving where id = ${data.id} and club_id = ${profile.clubId}`;
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
 export const getUscita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -8278,7 +8332,8 @@ export const creaUscita = createServerFn({ method: "POST" })
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
     const nautico = club ? (club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico)) : true;
-    if (!nautico && (!data.daRiva || data.guideIds.length)) throw new Error("Questa scuola non ha un mezzo nautico.");
+    // Club senza barca: solo uscite da riva, ma con le guide (sua richiesta del 9/12).
+    if (!nautico && !data.daRiva) throw new Error("Questa scuola non ha un mezzo nautico.");
     let imbarcazione = "Da riva";
     let imbarcazioneId: number | null = null;
     if (!data.daRiva) {
@@ -8834,8 +8889,8 @@ export const aggiungiGruppoUscita = createServerFn({ method: "POST" })
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
-    const nautico = club ? (club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico)) : true;
-    if (!nautico && data.guidaUserId !== "passaggio") throw new Error("Questa scuola non ha un mezzo nautico.");
+    // Anche i club senza barca possono aggiungere guide alle uscite da riva.
+    void club;
     await uscitaAperta(sql, clubId, data.id, "prima");
     const presenti = await sql<{ guida_user_id: string | null; passaggio: boolean }>`
       select guida_user_id, passaggio from uscita_gruppi where uscita_id = ${data.id}

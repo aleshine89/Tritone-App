@@ -48,17 +48,6 @@ export function AccountGestore() {
     const inverso = `${row.cognome} ${row.nome}`.toLowerCase();
     return diretto.includes(filtro) || inverso.includes(filtro);
   });
-  const conMezzo = (diving ?? []).filter((row) => row.mezzoNautico);
-  const senzaMezzo = (diving ?? []).filter((row) => !row.mezzoNautico);
-
-  function salvaMezzo(row: DivingPiano, attivo: boolean) {
-    setBusyId(`m-${row.id}`);
-    setError(null);
-    void impostaMezzoNautico({ data: { id: row.id, attivo } })
-      .then(() => carica())
-      .catch((reason: unknown) => setError(messaggioErrore(reason, "Non salvato.")))
-      .finally(() => setBusyId(null));
-  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -91,35 +80,6 @@ export function AccountGestore() {
         {account ? t("{n} account", { n: account.length }) : t("Carico gli account…")}. {senza.length ? t("{n} senza ruolo.", { n: senza.length }) : t("Tutti hanno un ruolo.")} {t("Nessuna cancellazione.")}
       </p>
       {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
-
-      <ListaCentri
-        titolo="Diving con mezzo nautico"
-        righe={conMezzo}
-        busyId={busyId}
-        onSave={(row, piano, provaFino) => {
-          setBusyId(`d-${row.id}`);
-          setError(null);
-          void impostaPianoDiving({ data: { id: row.id, piano, provaFino } })
-            .then(() => carica())
-            .catch((reason: unknown) => setError(messaggioErrore(reason, "Non salvato.")))
-            .finally(() => setBusyId(null));
-        }}
-        onMezzo={salvaMezzo}
-      />
-      <ListaCentri
-        titolo="Scuole/Club senza mezzo nautico"
-        righe={senzaMezzo}
-        busyId={busyId}
-        onSave={(row, piano, provaFino) => {
-          setBusyId(`d-${row.id}`);
-          setError(null);
-          void impostaPianoDiving({ data: { id: row.id, piano, provaFino } })
-            .then(() => carica())
-            .catch((reason: unknown) => setError(messaggioErrore(reason, "Non salvato.")))
-            .finally(() => setBusyId(null));
-        }}
-        onMezzo={salvaMezzo}
-      />
 
       <section className="mt-8">
         <h2 className="text-2xl">{t("Persone")}</h2>
@@ -163,80 +123,51 @@ function csvAccount(righe: { nome: string; cognome: string; email: string; ruolo
   return `\uFEFF${["nome", "cognome", "email", "ruolo", "data_registrazione", "stato"].join(",")}\n${righeCsv.join("\n")}\n`;
 }
 
-function ListaCentri({
-  titolo,
-  righe,
-  busyId,
-  onSave,
-  onMezzo,
-}: {
-  titolo: string;
-  righe: DivingPiano[];
-  busyId: string | null;
-  onSave: (row: DivingPiano, piano: string, provaFino: string) => void;
-  onMezzo: (row: DivingPiano, attivo: boolean) => void;
-}) {
-  const t = useT();
-  return (
-    <section className="mt-6">
-      <h2 className="text-2xl">{t(titolo)}</h2>
-      {righe.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessuno, per ora.")}</p> : null}
-      <ul className="mt-3 space-y-3">
-        {righe.map((row) => (
-          <DivingRiga
-            key={row.id}
-            row={row}
-            busy={busyId === `d-${row.id}` || busyId === `m-${row.id}`}
-            onSave={(piano, provaFino) => onSave(row, piano, provaFino)}
-            onMezzo={(attivo) => onMezzo(row, attivo)}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function DivingRiga({
-  row,
-  busy,
-  onSave,
-  onMezzo,
-}: {
-  row: DivingPiano;
-  busy: boolean;
-  onSave: (piano: string, provaFino: string) => void;
-  onMezzo: (attivo: boolean) => void;
-}) {
+/** Mezzo nautico e piano del diving: stanno nella scheda della scuola, nella pagina gestore. */
+export function PianoScuola({ row, onSalvato }: { row: DivingPiano; onSalvato: () => Promise<unknown> }) {
   const t = useT();
   const [piano, setPiano] = useState(row.piano || "trial");
   const [provaFino, setProvaFino] = useState(row.provaFino);
+  const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  function esegui(lavoro: () => Promise<unknown>) {
+    setBusy(true);
+    setErrore(null);
+    void lavoro()
+      .then(() => onSalvato())
+      .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non salvato.")))
+      .finally(() => setBusy(false));
+  }
   return (
-    <li className="rounded-card border border-line bg-surface p-4">
-      <p className="text-lg">{row.nome}</p>
-      <p className="mt-1 text-xs text-mist">{t("Stato scuola: {stato}. Il piano è un'altra cosa.", { stato: t(row.stato === "attiva" ? "attiva" : row.stato === "sospesa" ? "sospesa" : row.stato) })}</p>
+    <div className="mt-4 space-y-3">
       <button
         type="button"
         role="switch"
         aria-checked={row.mezzoNautico}
         disabled={busy}
-        className="mt-3 flex min-h-11 w-full items-center justify-between rounded-full border border-line px-4 text-sm disabled:opacity-60"
-        onClick={() => onMezzo(!row.mezzoNautico)}
+        className="flex min-h-11 w-full items-center justify-between rounded-full border border-line px-4 text-sm disabled:opacity-60"
+        onClick={() => esegui(() => impostaMezzoNautico({ data: { id: row.id, attivo: !row.mezzoNautico } }))}
       >
         <span>{t("Mezzo nautico")}</span>
-        <span className={`rounded-full px-3 py-1 ${row.mezzoNautico ? "bg-lagoon" : "border border-line"}`}>{row.mezzoNautico ? t("acceso") : t("spento")}</span>
+        <span className={`rounded-full px-3 py-1 ${row.mezzoNautico ? "bg-lagoon text-ink" : "border border-line"}`}>{row.mezzoNautico ? t("acceso") : t("spento")}</span>
       </button>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <select value={piano} onChange={(event) => setPiano(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3">
-          <option value="trial">{t("trial")}</option>
-          <option value="active">{t("active")}</option>
-          <option value="sospeso">{t("sospeso")}</option>
-        </select>
-        <input type="date" value={provaFino} onChange={(event) => setProvaFino(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3" />
+      <p className="text-xs text-mist">{row.mezzoNautico ? t("Diving con barca: barche, guide sulla barca e lista allo skipper.") : t("Scuola/Club senza barca: uscite da riva, con le guide.")}</p>
+      <div>
+        <p className="text-sm">{t("Piano")}</p>
+        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          <select value={piano} onChange={(event) => setPiano(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3">
+            <option value="trial">{t("trial")}</option>
+            <option value="active">{t("active")}</option>
+            <option value="sospeso">{t("sospeso")}</option>
+          </select>
+          <input type="date" value={provaFino} onChange={(event) => setProvaFino(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3" aria-label={t("Prova fino al")} />
+        </div>
+        <button type="button" disabled={busy} className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => esegui(() => impostaPianoDiving({ data: { id: row.id, piano, provaFino } }))}>
+          {busy ? t("Salvo…") : t("Salva piano")}
+        </button>
       </div>
-      <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60" onClick={() => onSave(piano, provaFino)}>
-        {busy ? t("Salvo…") : t("Salva diving")}
-      </button>
-    </li>
+      {errore ? <p className="text-sm text-danger">{errore}</p> : null}
+    </div>
   );
 }
 
@@ -257,17 +188,15 @@ function PersonaRiga({
   const [provaFino, setProvaFino] = useState(row.provaFino);
   const [scuolaId, setScuolaId] = useState(row.scuolaId ? String(row.scuolaId) : "");
   return (
-    <li className="rounded-card border border-line bg-surface p-4">
+    <li className="rounded-card border border-line bg-deep p-4">
       <p className="text-lg">{[row.cognome, row.nome].filter(Boolean).join(" ") || row.email}</p>
-      <p className="mt-1 text-sm text-mist">{row.email}</p>
-      {!row.ruolo ? <p className="mt-1 text-sm text-brass">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
-      {row.senzaProfilo ? <p className="mt-1 text-sm text-brass">{t("Senza profilo. Non lo creo da qui.")}</p> : null}
-      <p className="mt-1 text-xs text-mist">{t("Ruolo nell'app: {ruolo}. Scuola: {scuola}.", { ruolo: row.ruoloApp ? ruoloVisibile(row.ruoloApp, t) : "—", scuola: row.scuola || t("nessuna") })}</p>
-      {row.ruoloApp === "piattaforma" ? (
-        <p className="mt-3 text-sm text-mist">{t("Gestore esente. Nessuna scadenza, nessun piano.")}</p>
-      ) : row.senzaProfilo ? null : (
-        <>
-          <div className="mt-3 grid gap-2">
+      <p className="mt-1 select-all text-sm text-lagoon">{row.email}</p>
+      <p className="mt-1 text-xs text-mist">{[row.ruoloApp ? ruoloVisibile(row.ruoloApp, t) : "", row.scuola].filter(Boolean).join(" · ")}</p>
+      {row.ruoloApp === "piattaforma" || row.senzaProfilo ? null : (
+        <details className="mt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs text-mist underline decoration-line underline-offset-4">{t("Ruolo e piano (raramente serve)")}</summary>
+          {!row.ruolo ? <p className="mt-1 text-sm text-brass">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
+          <div className="mt-2 grid gap-2">
             <select
               value={ruolo}
               onChange={(event) => {
@@ -319,7 +248,7 @@ function PersonaRiga({
           >
             {busy ? t("Salvo…") : t("Salva account")}
           </button>
-        </>
+        </details>
       )}
     </li>
   );

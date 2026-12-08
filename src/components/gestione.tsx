@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
-import { AccountGestore } from "@/components/account-gestore";
+import { AccountGestore, PianoScuola } from "@/components/account-gestore";
 import { ClubLogo } from "@/components/club-logo";
-import { inviaCodiceAffiliazione, listAffiliazioni, listChiusure, listRichiesteMezzo, listScuole, openOwnDiving, scaricaCopiaGestore, scaricaDatabaseGestore, caricaDatabaseGestore, setScuolaStato, eliminaScuola, tieniScuola, confermaMezzoNautico, elencoAbbonamenti, confrontaModuliUtente, ripristinaModuliUtente, contaCollegati, type Affiliazione, type ChiusuraScuola, type RichiestaMezzo, type ScuolaAffiliata, type AccountGestore as AccountRiga, type ModuloMancante } from "@/lib/fondale.functions";
+import { inviaCodiceAffiliazione, listAffiliazioni, listChiusure, listRichiesteMezzo, listScuole, openOwnDiving, scaricaDatabaseGestore, caricaDatabaseGestore, setScuolaStato, eliminaScuola, tieniScuola, confermaMezzoNautico, elencoAbbonamenti, confrontaModuliUtente, ripristinaModuliUtente, contaCollegati, type Affiliazione, type ChiusuraScuola, type RichiestaMezzo, type ScuolaAffiliata, type DivingPiano, type AccountGestore as AccountRiga, type ModuloMancante } from "@/lib/fondale.functions";
 import { formByKey } from "@/lib/forms";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
@@ -30,7 +30,11 @@ export function Gestione() {
   const [database, setDatabase] = useState(false);
   const [carico, setCarico] = useState(false);
   const [copiaNota, setCopiaNota] = useState<string | null>(null);
-  const [schermo, setSchermo] = useState<"scuole" | "account">("scuole");
+  const [schermo, setSchermo] = useState<"gestire" | "scuole" | "account" | "pagamenti" | "strumenti">("gestire");
+  const [schedaId, setSchedaId] = useState<number | null>(null);
+  const [piani, setPiani] = useState<DivingPiano[] | null>(null);
+  const [caricaAperto, setCaricaAperto] = useState(false);
+  const [parolaCarica, setParolaCarica] = useState("");
 
   async function load() {
     const [scuole, domande, chiusureAperte, richiesteMezzo] = await Promise.all([listScuole(), listAffiliazioni(), listChiusure(), listRichiesteMezzo()]);
@@ -38,10 +42,16 @@ export function Gestione() {
     setRichieste(domande);
     setChiusure(chiusureAperte);
     setMezzi(richiesteMezzo);
+    setPiani((await elencoAbbonamenti()).diving);
   }
 
   useEffect(() => {
     let live = true;
+    elencoAbbonamenti()
+      .then((dati) => {
+        if (live) setPiani(dati.diving);
+      })
+      .catch(() => undefined);
     Promise.all([listScuole(), listAffiliazioni(), listChiusure(), listRichiesteMezzo()])
       .then(([items, domande, chiusureAperte, richiesteMezzo]) => {
         if (!live) return;
@@ -60,185 +70,67 @@ export function Gestione() {
 
   const attive = (rows ?? []).filter((row) => row.stato === "attiva").length;
   const mine = frame.club.id;
+  const pianoDi = (id: number) => piani?.find((item) => item.id === id) ?? null;
   const ago = q.trim().toLowerCase();
   const visibili = (rows ?? []).filter((row) => {
     if (!ago) return true;
     return `${row.nome} ${row.sede} ${row.email}`.toLowerCase().includes(ago);
   });
 
+  const daGestire = (richieste ?? []).length + (mezzi ?? []).length + (chiusure ?? []).length;
+  const linguetta = (chiave: typeof schermo, etichetta: string, conto?: number) => (
+    <button
+      type="button"
+      aria-pressed={schermo === chiave}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+      onClick={() => setSchermo(chiave)}
+    >
+      {etichetta}
+      {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink">{conto}</span> : null}
+    </button>
+  );
+
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-xs text-mist">{t("Gestore")}</p>
-      <h1 className="mt-2 text-3xl leading-none">{t("Scuole affiliate")}</h1>
-      <CollegatiOra />
-      <p className="mt-2 text-sm text-mist">
-        {rows ? t("{attive} attive su {totale}", { attive, totale: rows.length }) : t("Carico le scuole…")}. {t("Vedi le scuole, non i loro moduli. Ogni diving ha un titolare.")}
-      </p>
-      <RegistroPagamenti />
-      <button
-        type="button"
-        disabled={copiando}
-        className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60"
-        onClick={() => {
-          setCopiando(true);
-          setCopiaNota(null);
-          setError(null);
-          void scaricaCopiaGestore()
-            .then((data) => {
-              const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = "tritone-copia.json";
-              link.click();
-              URL.revokeObjectURL(url);
-              const { account, moduli, moduliInviati } = data.conteggi;
-              setCopiaNota(t("{account} account, {moduli} moduli ({inviati} inviati). Senza password.", { account, moduli, inviati: moduliInviati }));
-            })
-            .catch((reason: unknown) => setError(messaggioErrore(reason, "Copia non scaricata.")))
-            .finally(() => setCopiando(false));
-        }}
-      >
-        {copiando ? t("Preparo la copia…") : t("Scarica copia")}
-      </button>
-      <label className={`ml-2 mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm font-medium ${carico ? "opacity-60" : ""}`}>
-        {carico ? t("Carico il database…") : t("Carica database completo utenti")}
-        <input
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          disabled={carico}
-          onChange={(event) => {
-            const scelto = event.target.files?.[0];
-            event.target.value = "";
-            if (!scelto) return;
-            setCarico(true);
-            setCopiaNota(null);
-            setError(null);
-            void scelto
-              .text()
-              .then(async (testo) => {
-                const json = JSON.parse(testo) as { tabelle?: Record<string, Record<string, unknown>[]> };
-                const tabelle = json.tabelle;
-                if (!tabelle || typeof tabelle !== "object") throw new Error("Questo non è il file del database completo.");
-                const utenti = (tabelle.user ?? []).map((row) => ({ id: String(row.id ?? ""), email: String(row.email ?? "") }));
-                const ordine = [
-                  "user", "account", "profiles", "club", "submissions", "notifications", "notification_reads",
-                  "brevetti", "kit_personale", "documenti_personali", "logbook_entries", "logbook_photos", "logbook_voice",
-                  "logbook_specie", "logbook_condivisioni", "scubadex_viste", "scubadex_proprie", "platform", "staff_membri",
-                  "affiliazioni", "uscite", "uscita_righe", "uscita_gruppi", "imbarcazioni", "privacy_accettazioni",
-                  "scheda_aperture", "scheda_modifiche", "guida_accettazioni", "responsabilita_accettazioni",
-                  "accettazioni_legali", "titolare_trattamento", "chiusure_scuola", "avvisi_push", "soci",
-                  "soci_attivita", "soci_attivita_iscrizioni", "soci_documenti", "soci_comunicazioni",
-                  "soci_comunicazioni_destinatari", "soci_comunicazioni_file", "tool_files", "checklist_voci",
-                ];
-                let saltate = 0;
-                const invia = async (tabella: string, righe: Record<string, unknown>[]) => {
-                  if (!righe.length) return;
-                  if (righe.length > 1 && JSON.stringify(righe).length > 2_500_000) {
-                    const meta = Math.ceil(righe.length / 2);
-                    await invia(tabella, righe.slice(0, meta));
-                    await invia(tabella, righe.slice(meta));
-                    return;
-                  }
-                  setCopiaNota(t("Carico {tabella}…", { tabella }));
-                  try {
-                    await caricaDatabaseGestore({ data: { tabella, righe, utenti } });
-                  } catch (reason) {
-                    const message = reason instanceof Error ? reason.message : "";
-                    if (righe.length > 1) {
-                      for (const riga of righe) await invia(tabella, [riga]);
-                      return;
-                    }
-                    if (/payload|too large|entity|function|troppo/i.test(message) || !message) {
-                      saltate += 1;
-                      return;
-                    }
-                    throw reason;
-                  }
-                };
-                for (const tabella of ordine) await invia(tabella, tabelle[tabella] ?? []);
-                return {
-                  account: tabelle.user?.length ?? tabelle.profiles?.length ?? 0,
-                  immersioni: tabelle.logbook_entries?.length ?? 0,
-                  foto: Math.max(0, (tabelle.logbook_photos?.length ?? 0) - saltate),
-                  saltate,
-                };
-              })
-              .then((esito) => {
-                setCopiaNota(esito.saltate
-                  ? t("Caricati {account} account, {immersioni} immersioni e {foto} foto. {saltate} schede non sono entrate.", esito)
-                  : t("Caricati {account} account, {immersioni} immersioni e {foto} foto.", esito));
-              })
-              .catch((reason: unknown) => setError(messaggioErrore(reason, "Database non caricato.")))
-              .finally(() => setCarico(false));
-          }}
-        />
-      </label>
-      <button
-        type="button"
-        disabled={database}
-        className="ml-2 mt-4 min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60"
-        onClick={() => {
-          setDatabase(true);
-          setCopiaNota(null);
-          setError(null);
-          void (async () => {
-            const indice = await scaricaDatabaseGestore({ data: { tabella: "", da: 0 } });
-            if (indice.tipo !== "indice") throw new Error("Database non scaricato.");
-            const tabelle: Record<string, { [key: string]: string | number | boolean | null }[]> = {};
-            const conteggi: Record<string, number> = {};
-            for (const nome of indice.tabelle) {
-              setCopiaNota(t("Preparo {tabella}…", { tabella: nome }));
-              const righe: { [key: string]: string | number | boolean | null }[] = [];
-              let da = 0;
-              for (;;) {
-                const pezzo = await scaricaDatabaseGestore({ data: { tabella: nome, da } });
-                if (pezzo.tipo !== "pezzo") throw new Error("Database non scaricato.");
-                righe.push(...pezzo.righe);
-                if (pezzo.finito) break;
-                da = pezzo.prossimo;
-              }
-              tabelle[nome] = righe;
-              conteggi[nome] = righe.length;
-            }
-            const data = { esportatoIl: indice.esportatoIl, conteggi, tabelle };
-            const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = "tritone-database.json";
-            link.click();
-            URL.revokeObjectURL(url);
-            setCopiaNota(t("{logbook} immersioni e {foto} foto. Non include la password di Google.", { logbook: conteggi.logbook_entries ?? 0, foto: conteggi.logbook_photos ?? 0 }));
-          })()
-            .catch((reason: unknown) => setError(messaggioErrore(reason, "Database non scaricato.")))
-            .finally(() => setDatabase(false));
-        }}
-      >
-        {database ? t("Preparo il database…") : t("Scarica database")}
-      </button>
-      <RipristinoModuli />
-      {copiaNota ? <p className="mt-2 text-sm text-mist">{copiaNota}</p> : null}
+      <h1 className="text-3xl leading-none">{t("Gestore")}</h1>
+      <p className="mt-2 text-sm text-mist">{t("Vedi le scuole, non i loro moduli. Ogni diving ha un titolare.")}</p>
+
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="rounded-2xl border border-line bg-deep px-3 py-2.5">
+          <p className="font-display text-3xl leading-none text-lagoon">{rows ? attive : "…"}</p>
+          <p className="mt-1 text-xs text-mist">{rows ? t("scuole attive su {n}", { n: rows.length }) : t("Carico le scuole…")}</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-deep px-3 py-2.5">
+          <CollegatiOra />
+          <p className="mt-1 text-xs text-mist">{t("collegati ora")}</p>
+        </div>
+        <button type="button" onClick={() => setSchermo("gestire")} className="flex flex-col justify-start rounded-2xl border border-line bg-deep px-3 py-2.5 text-left">
+          <p className={`font-display text-3xl leading-none ${daGestire ? "text-brass" : "text-lagoon"}`}>{daGestire}</p>
+          <p className="mt-1 text-xs text-mist">{t("da gestire")}</p>
+        </button>
+      </div>
+
       {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
-      <div className="mt-4 flex gap-2">
-        <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${schermo === "scuole" ? "bg-lagoon font-medium" : "border border-line"}`} onClick={() => setSchermo("scuole")}>
-          {t("Scuole")}
-        </button>
-        <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${schermo === "account" ? "bg-lagoon font-medium" : "border border-line"}`} onClick={() => setSchermo("account")}>
-          {t("Account")}
-        </button>
-        <Link to="/accettazioni" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+
+      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t("Sezioni")}>
+        {linguetta("gestire", t("Da gestire"), daGestire)}
+        {linguetta("scuole", t("Scuole"))}
+        {linguetta("account", t("Account"))}
+        {linguetta("pagamenti", t("Pagamenti"))}
+        <Link to="/accettazioni" className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-sm">
           {t("Accettazioni legali")}
         </Link>
+        {linguetta("strumenti", t("Strumenti"))}
       </div>
-      {schermo === "account" ? (
-        <div className="mt-6">
-          <AccountGestore />
-        </div>
-      ) : null}
-      {schermo === "scuole" ? (
+
+      {schermo === "gestire" ? (
       <>
+      {daGestire === 0 && richieste && mezzi && chiusure ? (
+        <p className="mt-6 flex items-center gap-2.5 rounded-2xl border border-line bg-deep px-4 py-3.5 text-sm text-mist">
+          <span className="size-2.5 shrink-0 rounded-full bg-lagoon" aria-hidden />
+          {t("Niente da gestire. Tutto in ordine.")}
+        </p>
+      ) : null}
       {(richieste ?? []).length > 0 ? (
         <section className="mt-6">
           <h2 className="text-2xl">{t("Richieste di affiliazione")}</h2>
@@ -389,7 +281,72 @@ export function Gestione() {
           </ul>
         </section>
       ) : null}
+      </>
+      ) : null}
 
+      {schermo === "account" ? (
+        <div className="mt-6">
+          <AccountGestore />
+        </div>
+      ) : null}
+
+      {schermo === "pagamenti" ? <RegistroPagamenti /> : null}
+
+      {schermo === "strumenti" ? (
+      <div className="mt-6 space-y-3">
+        <section className="rounded-card border border-line bg-deep p-4">
+          <h2 className="text-lg">{t("Scarica backup")}</h2>
+          <p className="mt-1 text-sm text-mist">{t("Tutto il database in un file: account, moduli, logbook, foto. Tienilo al sicuro. Serve anche per ripristinare i moduli di una persona.")}</p>
+      <button
+        type="button"
+        disabled={database}
+        className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60"
+        onClick={() => {
+          setDatabase(true);
+          setCopiaNota(null);
+          setError(null);
+          void (async () => {
+            const indice = await scaricaDatabaseGestore({ data: { tabella: "", da: 0 } });
+            if (indice.tipo !== "indice") throw new Error("Database non scaricato.");
+            const tabelle: Record<string, { [key: string]: string | number | boolean | null }[]> = {};
+            const conteggi: Record<string, number> = {};
+            for (const nome of indice.tabelle) {
+              setCopiaNota(t("Preparo {tabella}…", { tabella: nome }));
+              const righe: { [key: string]: string | number | boolean | null }[] = [];
+              let da = 0;
+              for (;;) {
+                const pezzo = await scaricaDatabaseGestore({ data: { tabella: nome, da } });
+                if (pezzo.tipo !== "pezzo") throw new Error("Database non scaricato.");
+                righe.push(...pezzo.righe);
+                if (pezzo.finito) break;
+                da = pezzo.prossimo;
+              }
+              tabelle[nome] = righe;
+              conteggi[nome] = righe.length;
+            }
+            const data = { esportatoIl: indice.esportatoIl, conteggi, tabelle };
+            const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "tritone-backup.json";
+            link.click();
+            URL.revokeObjectURL(url);
+            setCopiaNota(t("{logbook} immersioni e {foto} foto. Non include la password di Google.", { logbook: conteggi.logbook_entries ?? 0, foto: conteggi.logbook_photos ?? 0 }));
+          })()
+            .catch((reason: unknown) => setError(messaggioErrore(reason, "Database non scaricato.")))
+            .finally(() => setDatabase(false));
+        }}
+      >
+        {database ? t("Preparo il database…") : t("Scarica backup")}
+      </button>
+          {copiaNota ? <p className="mt-2 text-sm text-mist">{copiaNota}</p> : null}
+        </section>
+        <section className="rounded-card border border-line bg-deep p-4">
+          <h2 className="text-lg">{t("Ripristina moduli di un utente")}</h2>
+          <p className="mt-1 text-sm text-mist">{t("Se a qualcuno mancano dei moduli, li riprendi dal file del backup.")}</p>
+          <RipristinoModuli />
+        </section>
       {mine ? null : (
         <form
           className="mt-6 space-y-3 rounded-card border border-line bg-surface p-4"
@@ -432,7 +389,108 @@ export function Gestione() {
           </button>
         </form>
       )}
+        <section className="rounded-card border border-danger/60 bg-deep p-4">
+          <h2 className="text-lg text-danger">{t("Carica database completo")}</h2>
+          <p className="mt-1 text-sm text-mist">{t("Scrive nel database vero. Usalo solo per rimettere a posto tutto da un backup.")}</p>
+          {caricaAperto ? (
+            <div className="mt-3">
+              <label className="block text-sm text-danger">
+                {t("Per continuare scrivi CARICA")}
+                <input value={parolaCarica} onChange={(event) => setParolaCarica(event.target.value)} autoComplete="off" className="mt-1 min-h-11 w-full rounded-xl border border-danger bg-transparent px-3 text-foam" />
+              </label>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {parolaCarica.trim().toUpperCase() === "CARICA" ? (
+                  <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border border-danger px-4 text-sm font-medium text-danger ${carico ? "opacity-60" : ""}`}>
+                    {carico ? t("Carico il database…") : t("Scegli il file e carica")}
+        <input
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          disabled={carico}
+          onChange={(event) => {
+            const scelto = event.target.files?.[0];
+            event.target.value = "";
+            if (!scelto) return;
+            setCarico(true);
+            setCopiaNota(null);
+            setError(null);
+            void scelto
+              .text()
+              .then(async (testo) => {
+                const json = JSON.parse(testo) as { tabelle?: Record<string, Record<string, unknown>[]> };
+                const tabelle = json.tabelle;
+                if (!tabelle || typeof tabelle !== "object") throw new Error("Questo non è il file del database completo.");
+                const utenti = (tabelle.user ?? []).map((row) => ({ id: String(row.id ?? ""), email: String(row.email ?? "") }));
+                const ordine = [
+                  "user", "account", "profiles", "club", "submissions", "notifications", "notification_reads",
+                  "brevetti", "kit_personale", "documenti_personali", "logbook_entries", "logbook_photos", "logbook_voice",
+                  "logbook_specie", "logbook_condivisioni", "scubadex_viste", "scubadex_proprie", "platform", "staff_membri",
+                  "affiliazioni", "uscite", "uscita_righe", "uscita_gruppi", "imbarcazioni", "privacy_accettazioni",
+                  "scheda_aperture", "scheda_modifiche", "guida_accettazioni", "responsabilita_accettazioni",
+                  "accettazioni_legali", "titolare_trattamento", "chiusure_scuola", "avvisi_push", "soci",
+                  "soci_attivita", "soci_attivita_iscrizioni", "soci_documenti", "soci_comunicazioni",
+                  "soci_comunicazioni_destinatari", "soci_comunicazioni_file", "tool_files", "checklist_voci",
+                ];
+                let saltate = 0;
+                const invia = async (tabella: string, righe: Record<string, unknown>[]) => {
+                  if (!righe.length) return;
+                  if (righe.length > 1 && JSON.stringify(righe).length > 2_500_000) {
+                    const meta = Math.ceil(righe.length / 2);
+                    await invia(tabella, righe.slice(0, meta));
+                    await invia(tabella, righe.slice(meta));
+                    return;
+                  }
+                  setCopiaNota(t("Carico {tabella}…", { tabella }));
+                  try {
+                    await caricaDatabaseGestore({ data: { tabella, righe, utenti } });
+                  } catch (reason) {
+                    const message = reason instanceof Error ? reason.message : "";
+                    if (righe.length > 1) {
+                      for (const riga of righe) await invia(tabella, [riga]);
+                      return;
+                    }
+                    if (/payload|too large|entity|function|troppo/i.test(message) || !message) {
+                      saltate += 1;
+                      return;
+                    }
+                    throw reason;
+                  }
+                };
+                for (const tabella of ordine) await invia(tabella, tabelle[tabella] ?? []);
+                return {
+                  account: tabelle.user?.length ?? tabelle.profiles?.length ?? 0,
+                  immersioni: tabelle.logbook_entries?.length ?? 0,
+                  foto: Math.max(0, (tabelle.logbook_photos?.length ?? 0) - saltate),
+                  saltate,
+                };
+              })
+              .then((esito) => {
+                setCopiaNota(esito.saltate
+                  ? t("Caricati {account} account, {immersioni} immersioni e {foto} foto. {saltate} schede non sono entrate.", esito)
+                  : t("Caricati {account} account, {immersioni} immersioni e {foto} foto.", esito));
+              })
+              .catch((reason: unknown) => setError(messaggioErrore(reason, "Database non caricato.")))
+              .finally(() => setCarico(false));
+          }}
+        />
+                  </label>
+                ) : null}
+                <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => { setCaricaAperto(false); setParolaCarica(""); }}>
+                  {t("Annulla")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="mt-3 min-h-11 rounded-full border border-danger px-4 text-sm text-danger" onClick={() => setCaricaAperto(true)}>
+              {t("Carica database…")}
+            </button>
+          )}
+        </section>
+      </div>
+      ) : null}
 
+      {schermo === "scuole" ? (
+      <>
       <label className="mt-6 block text-sm">
         <span className="mb-1 block text-mist">{t("Cerca una scuola")}</span>
         <input
@@ -441,42 +499,42 @@ export function Gestione() {
           className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon"
         />
       </label>
-
-      <ul className="mt-4 space-y-3">
-        {visibili.map((row) => (
-          <li key={row.id} className="rounded-card border border-line bg-surface p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <ClubLogo id={row.id} hasLogo={row.hasLogo} name={row.nome} className="h-12 w-12 shrink-0 rounded-xl bg-white object-contain" />
-                <div className="min-w-0">
-                  <p className="text-xl">{row.nome}</p>
-                  <p className="mt-1 text-sm text-mist">
-                    {[row.sede, row.email, row.telefono].filter(Boolean).join(" · ") || t("Sede non indicata")}
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-2 text-xs text-mist">
+      <ul className="mt-4 space-y-2">
+        {visibili.map((row) => {
+          const aperta = schedaId === row.id;
+          return (
+          <li key={row.id} className="rounded-card border border-line bg-deep">
+            <button type="button" aria-expanded={aperta} className="flex w-full items-center gap-3 px-3 py-3 text-left" onClick={() => setSchedaId(aperta ? null : row.id)}>
+              <ClubLogo id={row.id} hasLogo={row.hasLogo} name={row.nome} className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">{row.nome}</span>
+                <span className="block truncate text-xs text-mist">
+                  {[row.sede || t("Sede non indicata"), row.allievi === 1 ? t("{n} subacqueo", { n: row.allievi }) : t("{n} subacquei", { n: row.allievi })].join(" · ")}
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-mist">
                 <span className={`size-2.5 rounded-full ${row.stato === "attiva" ? "bg-lagoon" : "bg-brass"}`} aria-hidden="true" />
                 {row.stato === "attiva" ? t("Attiva") : t("Sospesa")}
               </span>
-            </div>
-            <p className="mt-3 text-sm text-mist">
-              {row.allievi === 1 ? t("{n} subacqueo", { n: row.allievi }) : t("{n} subacquei", { n: row.allievi })}
-              {" · "}
-              {t("{n} schede inviate", { n: row.schede })}
-              {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
-            </p>
-            <PostiStaff row={row} onSalvato={load} />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {row.id === mine ? (
-                <button
-                  type="button"
-                  className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-                  onClick={() => frame.setVista("club")}
-                >
-                  {t("Entra come diving")}
-                </button>
-              ) : null}
+              <span className={`shrink-0 text-xl text-mist transition-transform ${aperta ? "rotate-90" : ""}`} aria-hidden>›</span>
+            </button>
+            {aperta ? (
+            <div className="border-t border-line px-4 pb-4 pt-2">
+              <p className="text-sm text-mist">
+                {[row.email, row.telefono].filter(Boolean).join(" · ")}
+              </p>
+              <p className="mt-1 text-sm text-mist">
+                {t("{n} schede inviate", { n: row.schede })}
+                {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
+              </p>
+              <PostiStaff row={row} onSalvato={load} />
+              {(() => {
+                const piano = pianoDi(row.id);
+                return piano ? <PianoScuola key={`${piano.id}-${piano.mezzoNautico}-${piano.piano}-${piano.provaFino}`} row={piano} onSalvato={load} /> : null;
+              })()}
+              <div className="mt-4 rounded-2xl border border-danger/50 p-3">
+                <p className="text-xs uppercase tracking-widest text-danger">{t("Zona delicata")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busyId === row.id}
@@ -518,9 +576,13 @@ export function Gestione() {
                   {busyId === row.id ? t("Elimino…") : t("Elimina")}
                 </button>
               ) : null}
+                </div>
+              </div>
             </div>
+            ) : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {rows && visibili.length === 0 ? (
         <p className="mt-6 text-sm text-mist">{rows.length === 0 ? t("Nessuna scuola ancora. Quando una scuola crea il suo account, compare qui.") : t("Nessuna scuola con questo nome.")}</p>
@@ -560,7 +622,7 @@ function CollegatiOra() {
     };
   }, []);
 
-  return <p className="mt-3 text-sm">{t("Collegati ora: {n}", { n: n ?? "…" })}</p>;
+  return <p className="font-display text-3xl leading-none text-lagoon" aria-label={t("Collegati ora: {n}", { n: n ?? "…" })}>{n ?? "…"}</p>;
 }
 
 function PostiStaff({ row, onSalvato }: { row: ScuolaAffiliata; onSalvato: () => Promise<void> }) {
@@ -654,14 +716,26 @@ function RipristinoModuli() {
   }
 
   function leggiFile(persona: AccountRiga, testo: string, nomeFile: string) {
-    let copia: { account?: { id?: string; email?: string; nome?: string; cognome?: string }[]; moduli?: unknown } | null = null;
+    type Copia = { account?: { id?: string; email?: string; nome?: string; cognome?: string }[]; moduli?: unknown; tabelle?: Record<string, Record<string, unknown>[]> };
+    let copia: Copia | null = null;
     try {
-      copia = JSON.parse(testo) as { account?: { id?: string; email?: string; nome?: string; cognome?: string }[]; moduli?: unknown };
+      copia = JSON.parse(testo) as Copia;
     } catch {
       copia = null;
     }
+    // Il backup (database completo) ha le tabelle: ne ricavo account e moduli come nella vecchia copia.
+    if (copia && !Array.isArray(copia.moduli) && copia.tabelle && Array.isArray(copia.tabelle.submissions)) {
+      const profili = new Map((copia.tabelle.profiles ?? []).map((row) => [String(row.user_id ?? ""), row]));
+      copia = {
+        account: (copia.tabelle.user ?? []).map((row) => {
+          const profilo = profili.get(String(row.id ?? ""));
+          return { id: String(row.id ?? ""), email: String(row.email ?? ""), nome: String(profilo?.nome ?? ""), cognome: String(profilo?.cognome ?? "") };
+        }),
+        moduli: copia.tabelle.submissions,
+      };
+    }
     if (!copia || !Array.isArray(copia.moduli)) {
-      setErrore(t("Questo non è il file della copia."));
+      setErrore(t("Questo non è il file del backup."));
       setCandidati([]);
       setMancanti(null);
       return;
@@ -753,7 +827,7 @@ function RipristinoModuli() {
           {scelto ? <p className="mt-3 text-sm font-medium">{scelto.cognome} {scelto.nome}</p> : null}
           {scelto ? (
             <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-tide px-4 text-sm font-medium text-white">
-              {t("Carica il file JSON della copia")}
+              {t("Carica il file del backup")}
               <input
                 type="file"
                 accept="application/json,.json"

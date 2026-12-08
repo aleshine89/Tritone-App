@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { conferma, Sagome } from "@/components/bello";
-import { Lock } from "lucide-react";
 import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { AnteprimaFile, AnteprimaLocale, FotoPiena, useAllegato } from "@/components/foto-vista";
@@ -659,13 +658,7 @@ function Area() {
           <Lucchetto chiusura={frame.abbonamento.chiusura} />
         )
       ) : null}
-      {voce === "checklist" ? (
-        frame.abbonamento.proAperto ? (
-          <ChecklistPanel onCount={setCheckCount} />
-        ) : (
-          <ChiusoPro />
-        )
-      ) : null}
+      {voce === "checklist" ? <ChecklistPanel onCount={setCheckCount} /> : null}
       {voce === "mod" ? (
         frame.profile?.role === "subacqueo" || frame.comeCliente ? (
           <div className="mt-4 grid gap-3">
@@ -689,17 +682,6 @@ function specieAperta(abb: { proAperto: boolean; ruolo: string }) {
   return abb.proAperto || abb.ruolo === "staff" || abb.ruolo === "titolare";
 }
 
-function ChiusoPro() {
-  const t = useT();
-  return (
-    <section className="mt-8">
-      <p className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm">
-        <Lock className="size-4 text-brass" aria-hidden />
-        {t("Disponibile con Pro")}
-      </p>
-    </section>
-  );
-}
 function Emergenze() {
   const t = useT();
   const numeri = [
