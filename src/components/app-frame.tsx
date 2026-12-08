@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, ClipboardList, LogOut, Settings, Ship, Waves } from "lucide-react";
+import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
@@ -537,6 +538,7 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         <BarraTipi />
         <RigaNome conto={conto} path={path} />
+        <Conferme />
         <AvvisoRinnovo />
         <PrimaVolta />
         <ScaricoAggiornamento />
@@ -631,12 +633,13 @@ function BarraTipi() {
   if (!mostra) return null;
 
   return (
-    <header className="no-print sticky top-0 z-20 bg-abyss/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
-      <div className="flex w-full gap-1">
+    <header className="no-print sticky top-0 z-20 bg-abyss/90 px-4 pb-1.5 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur md:px-8">
+      <div role="group" aria-label={t("Cambia vista")} className="interruttore mx-auto flex w-full max-w-sm rounded-full border border-line bg-deep/70 p-0.5">
         {frame.platform ? (
           <button
             type="button"
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-brass font-medium text-ink" : "border border-line text-foam"}`}
+            aria-pressed={gestoreAttivo}
+            className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${gestoreAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
             onClick={() => apri("gestore")}
           >
             {t("Gestore")}
@@ -645,7 +648,8 @@ function BarraTipi() {
         {frame.owner || isStaff(frame.profile?.role) || frame.platform ? (
           <button
             type="button"
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-brass font-medium text-ink" : "border border-line text-foam"}`}
+            aria-pressed={divingAttivo}
+            className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${divingAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
             onClick={() => apri("diving")}
           >
             {frame.platform && !frame.owner && !isStaff(frame.profile?.role) ? t("Diving") : latoDiving}
@@ -653,7 +657,8 @@ function BarraTipi() {
         ) : null}
         <button
           type="button"
-          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-brass font-medium text-ink" : "border border-line text-foam"}`}
+          aria-pressed={comeCliente}
+          className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${comeCliente ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
           onClick={() => apri("sub")}
         >
           {t("Subacqueo")}
@@ -698,7 +703,7 @@ function NomeIntero({ nome, pro, argento }: { nome: string; pro?: boolean; argen
   const ref = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [passo, setPasso] = useState(0);
-  const misure = ["text-3xl", "text-2xl", "text-xl", "text-lg", "text-base", "text-sm"];
+  const misure = ["text-2xl", "text-xl", "text-lg", "text-base", "text-sm"];
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return;
@@ -739,10 +744,10 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
     : [frame.profile?.nome, frame.profile?.cognome].filter(Boolean).join(" ");
 
   return (
-    <div className="no-print flex items-center justify-between gap-3 border-b border-line bg-deep px-4 py-3">
+    <div className="no-print flex items-center justify-between gap-3 border-b border-line/60 px-4 py-2 md:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {nelDiving ? (
-          <ClubLogo id={frame.club.id} hasLogo={frame.club.hasLogo} name={frame.club.nome} className="h-12 w-12 shrink-0 rounded-2xl bg-white object-contain" />
+          <ClubLogo id={frame.club.id} hasLogo={frame.club.hasLogo} name={frame.club.nome} className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain" />
         ) : null}
         <NomeIntero
           nome={nome}

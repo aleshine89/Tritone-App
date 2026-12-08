@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
+import { conferma } from "@/components/bello";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
@@ -530,6 +531,7 @@ function Logbook() {
         await frame.refresh();
         close();
         setSaved(t("Salvata"));
+        conferma(t("Immersione salvata"));
         void navigate({ to: "/logbook", search: { nuova: undefined, condivisione: undefined } });
         return;
       }
@@ -559,6 +561,7 @@ function Logbook() {
       });
       close();
       setSaved(t("Salvata"));
+      conferma(t("Immersione salvata"));
     } catch (reason) {
       setError(messaggioErrore(reason, "Non salvata. Controlla data e località, poi tocca Salva."));
     } finally {

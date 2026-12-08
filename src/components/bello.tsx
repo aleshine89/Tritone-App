@@ -239,6 +239,42 @@ export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unkno
   );
 }
 
+/** Mostra la striscia «Salvato ✓» in basso (la ascolta <Conferme />, montata una volta nell'app). */
+export function conferma(testo: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("tritone-conferma", { detail: testo }));
+}
+
+/** La striscia di conferma: compare in basso, sopra la barra, e sparisce da sola. */
+export function Conferme() {
+  const [testo, setTesto] = useState<string | null>(null);
+  const [giro, setGiro] = useState(0);
+  useEffect(() => {
+    let timer = 0;
+    const ascolta = (e: Event) => {
+      setTesto(String((e as CustomEvent).detail ?? ""));
+      setGiro((n) => n + 1);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setTesto(null), 2400);
+    };
+    window.addEventListener("tritone-conferma", ascolta);
+    return () => {
+      window.removeEventListener("tritone-conferma", ascolta);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-8">
+      {testo ? (
+        <div key={giro} className="conferma-striscia flex items-center gap-2 rounded-full bg-foam px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg">
+          <Spunta className="size-5 [&_path]:stroke-tide" />
+          <span>{testo}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Spunta che si disegna, per le conferme importanti. */
 export function Spunta({ className = "" }: { className?: string }) {
   return (
