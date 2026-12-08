@@ -520,15 +520,6 @@ export function Gestione() {
                 {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
               </p>
               <PostiStaff row={row} onSalvato={load} />
-              {row.id === mine ? (
-                <button
-                  type="button"
-                  className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-                  onClick={() => frame.setVista("club")}
-                >
-                  {t("Entra come diving")}
-                </button>
-              ) : null}
               <div className="mt-4 rounded-2xl border border-danger/50 p-3">
                 <p className="text-xs uppercase tracking-widest text-danger">{t("Zona delicata")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
