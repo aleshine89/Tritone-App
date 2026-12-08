@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
-import { AccountGestore } from "@/components/account-gestore";
+import { AccountGestore, PianoScuola } from "@/components/account-gestore";
 import { ClubLogo } from "@/components/club-logo";
-import { inviaCodiceAffiliazione, listAffiliazioni, listChiusure, listRichiesteMezzo, listScuole, openOwnDiving, scaricaDatabaseGestore, caricaDatabaseGestore, setScuolaStato, eliminaScuola, tieniScuola, confermaMezzoNautico, elencoAbbonamenti, confrontaModuliUtente, ripristinaModuliUtente, contaCollegati, type Affiliazione, type ChiusuraScuola, type RichiestaMezzo, type ScuolaAffiliata, type AccountGestore as AccountRiga, type ModuloMancante } from "@/lib/fondale.functions";
+import { inviaCodiceAffiliazione, listAffiliazioni, listChiusure, listRichiesteMezzo, listScuole, openOwnDiving, scaricaDatabaseGestore, caricaDatabaseGestore, setScuolaStato, eliminaScuola, tieniScuola, confermaMezzoNautico, elencoAbbonamenti, confrontaModuliUtente, ripristinaModuliUtente, contaCollegati, type Affiliazione, type ChiusuraScuola, type RichiestaMezzo, type ScuolaAffiliata, type DivingPiano, type AccountGestore as AccountRiga, type ModuloMancante } from "@/lib/fondale.functions";
 import { formByKey } from "@/lib/forms";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
@@ -32,6 +32,7 @@ export function Gestione() {
   const [copiaNota, setCopiaNota] = useState<string | null>(null);
   const [schermo, setSchermo] = useState<"gestire" | "scuole" | "account" | "pagamenti" | "strumenti">("gestire");
   const [schedaId, setSchedaId] = useState<number | null>(null);
+  const [piani, setPiani] = useState<DivingPiano[] | null>(null);
   const [caricaAperto, setCaricaAperto] = useState(false);
   const [parolaCarica, setParolaCarica] = useState("");
 
@@ -41,10 +42,16 @@ export function Gestione() {
     setRichieste(domande);
     setChiusure(chiusureAperte);
     setMezzi(richiesteMezzo);
+    setPiani((await elencoAbbonamenti()).diving);
   }
 
   useEffect(() => {
     let live = true;
+    elencoAbbonamenti()
+      .then((dati) => {
+        if (live) setPiani(dati.diving);
+      })
+      .catch(() => undefined);
     Promise.all([listScuole(), listAffiliazioni(), listChiusure(), listRichiesteMezzo()])
       .then(([items, domande, chiusureAperte, richiesteMezzo]) => {
         if (!live) return;
@@ -63,6 +70,7 @@ export function Gestione() {
 
   const attive = (rows ?? []).filter((row) => row.stato === "attiva").length;
   const mine = frame.club.id;
+  const pianoDi = (id: number) => piani?.find((item) => item.id === id) ?? null;
   const ago = q.trim().toLowerCase();
   const visibili = (rows ?? []).filter((row) => {
     if (!ago) return true;
@@ -520,6 +528,10 @@ export function Gestione() {
                 {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
               </p>
               <PostiStaff row={row} onSalvato={load} />
+              {(() => {
+                const piano = pianoDi(row.id);
+                return piano ? <PianoScuola key={`${piano.id}-${piano.mezzoNautico}-${piano.piano}-${piano.provaFino}`} row={piano} onSalvato={load} /> : null;
+              })()}
               <div className="mt-4 rounded-2xl border border-danger/50 p-3">
                 <p className="text-xs uppercase tracking-widest text-danger">{t("Zona delicata")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">

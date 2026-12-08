@@ -185,9 +185,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
         if (live) setLuoghi(items);
       })
       .catch(() => undefined);
-    if (riva) return () => {
-      live = false;
-    };
+    // Le guide servono anche ai club senza barca (uscite da riva con la guida).
     listGuideUscita()
       .then((items) => {
         if (live) setGuide(items);
@@ -195,6 +193,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       .catch(() => {
         if (live) setGuide([]);
       });
+    if (riva) return () => {
+      live = false;
+    };
     listImbarcazioni()
       .then((items) => {
         if (live) setBarche(items);
@@ -324,7 +325,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
             {conData ? `${formatDay(row.data)} · ` : ""}
             {!riva ? `${row.localita || t("Senza località")} · ` : ""}
             {row.persone === 1 ? t("{n} persona", { n: row.persone }) : t("{n} persone", { n: row.persone })}
-            {!riva && row.guidaNome ? ` · ${row.guidaNome}` : ""}
+            {row.guidaNome && row.guidaNome !== "Solo passaggio" ? ` · ${row.guidaNome}` : ""}
           </span>
           <Tappe fase={row.fase} />
           {row.fase === "chiusa" && mesiCompiuti(row.data, frame.oggi) ? <span className="block text-xs text-brass">{t("Sei mesi compiuti")}</span> : null}
@@ -343,7 +344,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
         Home
       </Link>
       <h1 className="mt-2 text-3xl leading-none">{riva ? t("Registro attività") : t("Registro")}</h1>
-      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località e persone. Senza barca e senza guide.") : t("Un foglio per barca. Tocca un giorno per vedere le sue uscite.")}</p>
+      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località, guide e persone.") : t("Un foglio per barca. Tocca un giorno per vedere le sue uscite.")}</p>
 
       {arrivi.map((viaggio) => (
         <div key={viaggio.id} className="mt-4 rounded-2xl border border-brass bg-deep px-4 py-3">
@@ -477,8 +478,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                   orarioInizio: ora,
                   daRiva: riva || barca === "riva",
                   imbarcazioneId: riva || barca === "riva" ? 0 : Number(barca),
-                  guideIds: riva ? [] : scelte,
-                  passaggio: riva || passaggio,
+                  guideIds: scelte,
+                  // Da riva senza guide scelte: un gruppo «senza guida», come prima.
+                  passaggio: riva ? passaggio || scelte.length === 0 : passaggio,
                 },
               })
                 .then((created) => {
@@ -544,9 +546,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                 <input type="time" required value={ora} onChange={(event) => setOra(event.target.value)} className="min-h-11 rounded-full border border-line bg-transparent px-3 text-foam" aria-label={t("Orario di inizio immersione")} />
               </div>
             </div>
-            {riva || barca === "" ? null : (
+            {barca === "" ? null : (
               <div>
-                <p className="mb-2 text-xs text-mist">{t("Guide sulla barca")}</p>
+                <p className="mb-2 text-xs text-mist">{riva || barca === "riva" ? t("Guide") : t("Guide sulla barca")}</p>
                 <div className="flex flex-wrap gap-2">
                   {guideOk.map((item) => (
                     <button key={item.userId} type="button" className={chipClass(scelte.includes(item.userId))} aria-pressed={scelte.includes(item.userId)} onClick={() => toggleGuida(item.userId)}>
@@ -560,9 +562,10 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                     </span>
                   ))}
                   <button type="button" className={chipClass(passaggio)} aria-pressed={passaggio} onClick={() => setPassaggio((value) => !value)}>
-                    {t("Supporto Logistico, senza guida in acqua")}
+                    {riva || barca === "riva" ? t("Senza guida") : t("Supporto Logistico, senza guida in acqua")}
                   </button>
                 </div>
+                {riva ? <p className="mt-2 text-xs text-mist">{t("Se non scegli nessuna guida, l'uscita si apre senza guida.")}</p> : null}
                 {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
               </div>
             )}
@@ -1045,13 +1048,11 @@ function SchedaUscita({ id }: { id: number }) {
         if (live) setCandidati(items);
       })
       .catch(() => undefined);
-    if (!riva) {
-      listGuideUscita()
-        .then((items) => {
-          if (live) setGuide(items);
-        })
-        .catch(() => undefined);
-    }
+    listGuideUscita()
+      .then((items) => {
+        if (live) setGuide(items);
+      })
+      .catch(() => undefined);
     leggiVerbale({ data: { id } })
       .then((item) => {
         if (live) setVerbale(item);
@@ -1154,7 +1155,7 @@ function SchedaUscita({ id }: { id: number }) {
         .slice(0, 8);
   const giaGuide = new Set(giornata.gruppi.map((gruppo) => gruppo.guidaUserId).filter((value): value is string => Boolean(value)));
   const haPassaggio = giornata.gruppi.some((gruppo) => gruppo.passaggio);
-  const nomeGruppo = (gruppo: GruppoUscita) => (gruppo.passaggio && riva ? t("Uscita da riva") : t(gruppo.guidaNome));
+  const nomeGruppo = (gruppo: GruppoUscita) => (gruppo.passaggio && riva ? (giornata.gruppi.length > 1 ? t("Senza guida") : t("Uscita da riva")) : t(gruppo.guidaNome));
   // In barca il gruppo senza guida (Supporto Logistico) non ha il limite di sei.
   const senzaLimite = (gruppo: GruppoUscita) => gruppo.passaggio && giornata.imbarcazioneId != null;
   const totale = giornata.righe.length;
@@ -1429,7 +1430,7 @@ function SchedaUscita({ id }: { id: number }) {
           {formatDay(giornata.data)} · {giornata.localita}
           {giornata.punto ? ` · ${giornata.punto}` : ""}
         </p>
-        <h1 className="mt-1 text-3xl leading-tight">{giornata.imbarcazione || giornata.localita}</h1>
+        <h1 className="mt-1 text-3xl leading-tight">{riva ? giornata.punto || giornata.localita : giornata.imbarcazione || giornata.localita}</h1>
         <div className="mt-4">
           <Tappe fase={fase} />
         </div>
@@ -1559,7 +1560,7 @@ function SchedaUscita({ id }: { id: number }) {
                       {quanti > 6 && !libero ? ` · ${t("oltre il rapporto di sei")}` : ""}
                     </p>
                   </div>
-                  {quanti === 0 && giornata.gruppi.length > 1 && !riva ? (
+                  {quanti === 0 && giornata.gruppi.length > 1 ? (
                     <button
                       type="button"
                       className="min-h-11 rounded-full border border-danger px-3 text-xs text-danger"
@@ -1653,11 +1654,9 @@ function SchedaUscita({ id }: { id: number }) {
               </section>
             );
           })}
-          {riva ? null : (
-            <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(true)}>
-              {t("+ Un'altra guida su questa uscita")}
-            </button>
-          )}
+          <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(true)}>
+            {t("+ Un'altra guida su questa uscita")}
+          </button>
           <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
             {t("Elimina questo foglio")}
           </button>
@@ -2115,7 +2114,7 @@ function SchedaUscita({ id }: { id: number }) {
           <div className="flex flex-wrap gap-2">
             {haPassaggio ? null : (
               <button type="button" className={chipClass(false)} disabled={busy} onClick={() => aggiungiGuida("passaggio")}>
-                {t("Supporto Logistico")}
+                {riva ? t("Senza guida") : t("Supporto Logistico")}
               </button>
             )}
             {guide.filter((item) => !giaGuide.has(item.userId)).map((item) =>

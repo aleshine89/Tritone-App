@@ -8332,7 +8332,8 @@ export const creaUscita = createServerFn({ method: "POST" })
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
     const nautico = club ? (club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico)) : true;
-    if (!nautico && (!data.daRiva || data.guideIds.length)) throw new Error("Questa scuola non ha un mezzo nautico.");
+    // Club senza barca: solo uscite da riva, ma con le guide (sua richiesta del 9/12).
+    if (!nautico && !data.daRiva) throw new Error("Questa scuola non ha un mezzo nautico.");
     let imbarcazione = "Da riva";
     let imbarcazioneId: number | null = null;
     if (!data.daRiva) {
@@ -8888,8 +8889,8 @@ export const aggiungiGruppoUscita = createServerFn({ method: "POST" })
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
-    const nautico = club ? (club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico)) : true;
-    if (!nautico && data.guidaUserId !== "passaggio") throw new Error("Questa scuola non ha un mezzo nautico.");
+    // Anche i club senza barca possono aggiungere guide alle uscite da riva.
+    void club;
     await uscitaAperta(sql, clubId, data.id, "prima");
     const presenti = await sql<{ guida_user_id: string | null; passaggio: boolean }>`
       select guida_user_id, passaggio from uscita_gruppi where uscita_id = ${data.id}
