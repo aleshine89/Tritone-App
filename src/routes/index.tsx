@@ -202,7 +202,7 @@ function HomeBody() {
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">
                 {t(voce.nome)}
-                {voce.voce === "checklist" && frame.abbonamento.proAperto ? <SegnoPro /> : null}
+                {voce.voce === "specie" ? <SegnoPro /> : null}
               </span>
               <span className="mt-0.5 block text-xs text-mist">{t(voce.riga)}</span>
             </span>

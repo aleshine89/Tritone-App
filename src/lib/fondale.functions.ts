@@ -3681,7 +3681,7 @@ export const esportaLogbook = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ xml: string; nome: string }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{
       id: number;
       dive_date: string;
@@ -4662,7 +4662,7 @@ export const listChecklist = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     await ensureChecklist(sql, context.userId);
     const rows = await sql<{ id: number; label: string; done: boolean | string }>`
       select id, label, done
@@ -4684,7 +4684,7 @@ export const saveChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (data.id) {
@@ -4716,7 +4716,7 @@ export const toggleChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{ id: number }>`
       update checklist_voci set done = not done
       where id = ${data.id} and user_id = ${context.userId}
@@ -4735,7 +4735,7 @@ export const deleteChecklist = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const rows = await sql<{ id: number }>`
       delete from checklist_voci where id = ${data.id} and user_id = ${context.userId} returning id
     `;
@@ -4747,7 +4747,7 @@ export const clearChecklist = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await requirePro(sql, context.userId);
+    // Base (gratis): checklist ed esportazione del logbook sono di tutti.
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     await sql`update checklist_voci set done = false where user_id = ${context.userId}`;

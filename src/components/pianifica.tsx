@@ -1405,7 +1405,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
               className="rounded-2xl border border-lagoon px-4 py-4 text-left disabled:opacity-60"
               onClick={() => scegli("tecnico")}
             >
-              <span className="block text-base font-medium">{t("Pianificatore tecnico")}{tecnicoChiuso ? null : <SegnoPro />}</span>
+              <span className="block text-base font-medium">{t("Pianificatore tecnico")}<SegnoPro /></span>
               <span className="mt-1 block text-sm text-mist">
                 {tecnicoChiuso ? t("Disponibile con Pro") : t("CCR, bailout, livelli, gas")}
               </span>
@@ -1566,7 +1566,8 @@ function esitoRipetitiva(
 function Ricreativo({ onCambia }: { onCambia: () => void }) {
   const t = useT();
   const frame = useFondale();
-  const chiusa = !frame.abbonamento.proAperto;
+  // Il ricreativo, ripetitiva compresa, è nella versione base: niente lucchetto.
+  const chiusa = false;
   const [gas, setGas] = useState<GasRicreativo>("aria");
   const [depth, setDepth] = useState("18");
   const [ripetitiva, setRipetitiva] = useState(false);
@@ -1645,7 +1646,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
           onClick={() => setRipetitiva((ora) => !ora)}
         >
           <span>
-            <span className="block text-base font-medium">{t("Immersione ripetitiva")}<SegnoPro /></span>
+            <span className="block text-base font-medium">{t("Immersione ripetitiva")}</span>
             <span className="mt-0.5 block text-sm text-mist">{t("Prima immersione, intervallo e NDL della successiva")}</span>
           </span>
         </button>

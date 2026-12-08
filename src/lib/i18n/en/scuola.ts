@@ -1,5 +1,9 @@
 export const EN_SCUOLA: Record<string, string> = {
   "Voto del giorno, da 0 a 10": "Day score, 0 to 10",
+  "I prossimi 7 giorni, il voto e la visibilità": "The next 7 days, the score and the visibility",
+  "Con Pro vedi quando conviene immergersi. Qui sotto il mare di oggi.": "With Pro you see when it is worth diving. Below, today's sea.",
+  "Il mare di oggi. Non è un via libera.": "Today's sea. It is not a go-ahead.",
+  "Con Pro: specie e Scubadex, foto e note vocali nel logbook, import dal computer, pianificatore tecnico, condizioni dei 7 giorni. Moduli, logbook, checklist ed emergenze restano sempre gratis. Il Pro costa 14,90 € l'anno.": "With Pro: species and Scubadex, photos and voice notes in the logbook, import from your computer, technical planner, 7-day conditions. Forms, logbook, checklist and emergencies always stay free. Pro is €14.90 a year.",
   "★ il giorno migliore": "★ the best day",
   "il giorno migliore": "the best day",
   "uscita oggi": "outing today",

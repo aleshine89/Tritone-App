@@ -629,10 +629,10 @@ function Logbook() {
             {t("Stampa")}
           </button>
           <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setScambio((current) => (current === "importa" ? null : "importa"))}>
-            {t("Importa logbook")}{frame.abbonamento.proAperto ? <SegnoPro /> : null}
+            {t("Importa logbook")}<SegnoPro />
           </button>
           <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setScambio((current) => (current === "esporta" ? null : "esporta"))}>
-            {t("Esporta logbook")}{frame.abbonamento.proAperto ? <SegnoPro /> : null}
+            {t("Esporta logbook")}
           </button>
         </div>
       </div>
@@ -643,8 +643,8 @@ function Logbook() {
         <Stat label={t("Max metri")} value={items === null ? "…" : deepest ? String(deepest) : "—"} />
       </dl>
 
-      {scambio && !frame.abbonamento.proAperto ? <div className="no-print mt-4"><Lucchetto chiusura={frame.abbonamento.chiusura} /></div> : null}
-      {scambio && frame.abbonamento.proAperto ? (
+      {scambio === "importa" && !frame.abbonamento.proAperto ? <div className="no-print mt-4"><Lucchetto chiusura={frame.abbonamento.chiusura} /></div> : null}
+      {scambio && (scambio === "esporta" || frame.abbonamento.proAperto) ? (
         <ScambioLogbook
           modo={scambio}
           righe={rows}

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
+import { SegnoPro } from "@/components/segno-pro";
 import { formatDay } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
@@ -7,8 +8,8 @@ export function Lucchetto({ chiusura }: { chiusura: "prova" | "prezzo" }) {
   const t = useT();
   return (
     <section className="mx-auto max-w-3xl rounded-card border border-line bg-surface p-5">
-      <h2 className="text-2xl">{chiusura === "prova" ? t("Prova fino al {data}", { data: formatDay("2027-03-31") }) : t("Sblocca con Pro")}</h2>
-      <p className="mt-2 text-sm text-mist">{t("Pianifica, specie, MOD e checklist. I moduli da inviare restano aperti. Il Pro costa 14,90 € l'anno.")}</p>
+      <h2 className="flex items-center gap-1 text-2xl">{chiusura === "prova" ? t("Prova fino al {data}", { data: formatDay("2027-03-31") }) : t("Sblocca con Pro")}<SegnoPro className="size-7" /></h2>
+      <p className="mt-2 text-sm text-mist">{t("Con Pro: specie e Scubadex, foto e note vocali nel logbook, import dal computer, pianificatore tecnico, condizioni dei 7 giorni. Moduli, logbook, checklist ed emergenze restano sempre gratis. Il Pro costa 14,90 € l'anno.")}</p>
       {chiusura === "prezzo" ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
           {t("Sblocca con Pro")}
