@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
+import { FondaleVuoto, Iniziali, Sagome, ScorriPerSegnare, Spunta, TiraGiu, vibra } from "@/components/bello";
 import {
   aggiungiGruppoUscita,
   aggiungiPartecipante,
@@ -309,6 +310,10 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
 
   return (
     <div className="mx-auto max-w-3xl pb-28">
+      <TiraGiu
+        onAggiorna={() => Promise.all([listUscite().then(setRows), listaViaggi().then((items) => setArrivi(items.filter((item) => item.mio === "ospito" && item.stato === "inviato")))])}
+        testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }}
+      />
       <Link to="/" className="text-sm text-lagoon">
         Home
       </Link>
@@ -406,11 +411,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       <p className="mt-6 text-xs font-medium uppercase tracking-widest text-lagoon">
         {nomeGiorno(giorno, "long")} {formatDay(giorno)}
       </p>
-      {rows === null ? <p className="mt-3 text-sm text-mist">{t("Apro il registro…")}</p> : null}
-      {rows && delGiorno.length === 0 ? (
-        <p className="mt-3 rounded-card border border-line bg-deep p-4 text-sm text-mist">{t("Nessuna uscita in questa data.")}</p>
-      ) : null}
-      <ul className="mt-3 space-y-3">{delGiorno.map((row) => cardUscita(row, false))}</ul>
+      {rows === null ? <Sagome className="mt-3" righe={2} /> : null}
+      {rows && delGiorno.length === 0 ? <FondaleVuoto className="mt-3" titolo={t("Nessuna uscita in questa data.")} /> : null}
+      <ul className="entra mt-3 space-y-3">{delGiorno.map((row) => cardUscita(row, false))}</ul>
 
       {daChiudere.length ? (
         <>
@@ -983,7 +986,7 @@ function SchedaUscita({ id }: { id: number }) {
     if (online && coda && !busy) void inviaCoda(coda);
   }, [online, coda]);
 
-  async function inviaCoda(lavoro: Coda) {
+  async function inviaCoda(lavoro: Coda, aMano = false) {
     setBusy(true);
     setError(null);
     try {
@@ -996,6 +999,7 @@ function SchedaUscita({ id }: { id: number }) {
         cancellaMemoria(id);
         setCoda(null);
         load(next);
+        if (aMano) vibra();
       } else {
         setCoda(null);
       }
@@ -1195,9 +1199,10 @@ function SchedaUscita({ id }: { id: number }) {
     if (!online) {
       setCoda(lavoro);
       scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+      if (lavoro.righe) vibra();
       return;
     }
-    void inviaCoda(lavoro);
+    void inviaCoda(lavoro, true);
   }
 
   const lista = listaCorrente();
@@ -1425,6 +1430,7 @@ function SchedaUscita({ id }: { id: number }) {
                   <ul className="space-y-1.5">
                     {gruppo.righe.map((row) => (
                       <li key={row.id} className="flex items-center gap-3 rounded-2xl border border-line bg-abyss px-3 py-2">
+                        <Iniziali cognome={row.cognome} nome={row.nome} />
                         <span className="min-w-0 flex-1">
                           <span className="block">{row.cognome} {row.nome}</span>
                           <span className="block text-xs text-mist">
@@ -1495,7 +1501,7 @@ function SchedaUscita({ id }: { id: number }) {
           ) : null}
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Appello")}</p>
-            <p className="text-sm text-mist">{t("Tocca il cerchio di ognuno quando risale in barca.")}</p>
+            <p className="text-sm text-mist">{t("Quando uno risale in barca, tocca il suo cerchio o scorri il nome verso destra.")}</p>
           </div>
           {giornata.gruppi.map((gruppo) => (
             <section key={gruppo.id} className="rounded-card border border-line bg-deep p-4">
@@ -1506,23 +1512,24 @@ function SchedaUscita({ id }: { id: number }) {
                   const su = appello[row.id];
                   const r = rientroDi(row.id);
                   const diverso = diversi.includes(row.id);
+                  const segna = () => {
+                    setAppello((current) => {
+                      const next = { ...current };
+                      if (next[row.id]) delete next[row.id];
+                      else next[row.id] = oraAdesso();
+                      const tutti = giornata.righe.every((item) => next[item.id]);
+                      if (tutti && !comune.orarioFine) setComune((c) => ({ ...c, orarioFine: oraAdesso() }));
+                      return next;
+                    });
+                  };
                   return (
-                    <li key={row.id} className="flex items-center gap-3 border-t border-line py-2">
+                    <ScorriPerSegnare key={row.id} segnato={Boolean(su)} testo={su ? t("Di nuovo in acqua") : t("Risalito ✓")} onSegna={segna} className="border-t border-line">
                       <button
                         type="button"
                         aria-pressed={Boolean(su)}
                         aria-label={su ? t("{nome} risalito alle {ora}. Tocca per annullare", { nome: `${row.cognome} ${row.nome}`, ora: su }) : t("{nome} è risalito", { nome: `${row.cognome} ${row.nome}` })}
                         className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${su ? "border-lagoon bg-lagoon text-ink" : "border-brass"}`}
-                        onClick={() => {
-                          setAppello((current) => {
-                            const next = { ...current };
-                            if (next[row.id]) delete next[row.id];
-                            else next[row.id] = oraAdesso();
-                            const tutti = giornata.righe.every((item) => next[item.id]);
-                            if (tutti && !comune.orarioFine) setComune((c) => ({ ...c, orarioFine: oraAdesso() }));
-                            return next;
-                          });
-                        }}
+                        onClick={segna}
                       >
                         {su ? "✓" : ""}
                       </button>
@@ -1545,7 +1552,7 @@ function SchedaUscita({ id }: { id: number }) {
                           {diverso ? <span className="block">{t("diverso")}</span> : null}
                         </span>
                       </button>
-                    </li>
+                    </ScorriPerSegnare>
                   );
                 })}
               </ul>
@@ -1564,7 +1571,7 @@ function SchedaUscita({ id }: { id: number }) {
       {fase === "chiusa" ? (
         <div className="no-print mt-5 space-y-3">
           <section className="space-y-2 rounded-card border border-line bg-deep p-5 text-center">
-            <p className="font-display text-5xl leading-none text-lagoon">✓</p>
+            <Spunta className="mx-auto size-14" />
             <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
             <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
             <div className="grid grid-cols-2 gap-2 pt-2">

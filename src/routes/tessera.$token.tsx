@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
 import { Waves } from "lucide-react";
 import { verificaTessera, type VerificaTessera } from "@/lib/fondale.functions";
@@ -28,7 +29,7 @@ function Page() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
       <p className="text-xs uppercase tracking-wide text-brass">{t("Verifica tessera")}</p>
-      {dato === undefined ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {dato === undefined ? <Sagome className="mt-4" /> : null}
       {dato === null ? <p className="mt-4 text-sm text-brass">{t("Tessera non trovata.")}</p> : null}
       {dato ? (
         <article className="mt-4 overflow-hidden rounded-2xl border border-line bg-deep">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
@@ -119,7 +120,7 @@ export function AreaSoci() {
   return (
     <div>
       {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
-      {!dato ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <div className="mt-4">
           <div className="flex flex-wrap gap-2">
@@ -221,6 +222,7 @@ export function AreaSoci() {
                 {visibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
                     <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero}</span>
+                    <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">{row.brevetto || t("Brevetto non indicato")}</span>
@@ -276,6 +278,7 @@ export function AreaSoci() {
                 {rifiutatiVisibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
                     <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero ?? "—"}</span>
+                    <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">

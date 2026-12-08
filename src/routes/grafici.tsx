@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -87,7 +88,7 @@ function Grafici() {
       </div>
       {dato ? <p className="mt-3 text-xs text-mist">{formatDay(dato.dal)} – {formatDay(dato.al)}</p> : null}
       {errore ? <p className="mt-4 text-sm text-brass">{t("Non riesco a leggere le statistiche.")}</p> : null}
-      {!dato && !errore ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dato && !errore ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3">

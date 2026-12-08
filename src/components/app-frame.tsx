@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, BookOpen, ClipboardList, LogOut, Settings, Waves } from "lucide-react";
+import { Anchor, Bell, BookOpen, ClipboardList, LogOut, Settings, Ship, Waves } from "lucide-react";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
@@ -177,10 +177,17 @@ function InformativaGate({ onDone }: { onDone: (next: SessionContext) => void })
 function Splash({ label, children }: { label: string; children?: ReactNode }) {
   const t = useT();
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-abyss px-4 text-foam">
-      <img src="/brand/mark.png?v=12" alt="" className="h-24 w-24 object-contain" />
-      {label ? <p className="mt-6 text-sm text-mist">{t(label)}</p> : null}
-      {children}
+    <div className="apertura flex min-h-dvh flex-col items-center justify-center bg-abyss px-4 text-foam">
+      <div className="acqua" aria-hidden>
+        <svg viewBox="0 0 400 18" preserveAspectRatio="none">
+          <path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9 V18 H0Z" />
+        </svg>
+      </div>
+      <img src="/brand/mark.png?v=12" alt="" className="logo h-28 w-28 object-contain" />
+      <div className="etichetta flex flex-col items-center">
+        {label ? <p className="mt-6 text-sm text-mist">{t(label)}</p> : null}
+        {children}
+      </div>
     </div>
   );
 }
@@ -492,7 +499,7 @@ function Shell({ children }: { children: ReactNode }) {
         : staff
           ? [
               { to: "/", label: "Home", icon: Waves, exact: true },
-              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: SmileMark, exact: false, also: ["/smile", "/archivio", "/attrezzatura"] },
+              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile", "/archivio", "/attrezzatura"] },
               { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda"] },
             ]
           : [
@@ -535,8 +542,8 @@ function Shell({ children }: { children: ReactNode }) {
         <ScaricoAggiornamento />
         <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main>
       </div>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t-2 border-lagoon bg-deep px-2 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] md:hidden">
-        {rigaProva ? <p className="mx-auto mb-1 max-w-lg px-2 text-center text-xs text-brass">{rigaProva}</p> : null}
+      <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+        {rigaProva ? <p className="mx-auto mb-0.5 max-w-lg px-2 text-center text-[11px] text-brass/80">{rigaProva}</p> : null}
         <div className="mx-auto flex max-w-lg gap-1">
           {links.map((link) => {
             const active = link.exact
@@ -547,10 +554,13 @@ function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={link.to}
                 to={link.to}
-                className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl ${active ? "bg-tide text-foam" : "text-foam"}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 ${active ? "text-lagoon" : "text-mist"}`}
               >
-                <Icon className="size-6 shrink-0" strokeWidth={1.75} />
-                <span className="text-sm font-medium leading-tight">{t(link.label)}</span>
+                <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
+                  <Icon className="size-6 shrink-0" strokeWidth={active ? 2 : 1.6} />
+                </span>
+                <span className={`text-xs leading-tight ${active ? "font-semibold" : "font-medium"}`}>{t(link.label)}</span>
               </Link>
             );
           })}
@@ -763,14 +773,6 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
         </Link>
       </div>
     </div>
-  );
-}
-
-function SmileMark({ className }: { className?: string; strokeWidth?: number }) {
-  return (
-    <span className={`grid shrink-0 place-items-center rounded-md bg-white ${className ?? "size-6"}`}>
-      <img src="/brand/mark.png?v=11" alt="" className="h-4/5 w-4/5 object-contain" />
-    </span>
   );
 }
 

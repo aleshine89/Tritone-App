@@ -21,7 +21,7 @@ self.addEventListener("push", (event) => {
       if (visibile && !payload.foreground) return;
       return self.registration.showNotification(payload.title, {
         body: payload.body,
-        icon: "/brand/mark-192.png",
+        icon: "/brand/icona-192.png",
         badge: "/brand/mark-192.png",
         data: { url: payload.url || "/notifiche" },
       });

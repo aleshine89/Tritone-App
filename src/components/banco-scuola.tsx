@@ -10,6 +10,7 @@ import { scriviPdfReport } from "@/lib/foglio-pdf";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
+import { Conta, FondaleVuoto, Onda, Sagome, TiraGiu } from "@/components/bello";
 
 type UscitaHome = Awaited<ReturnType<typeof listUscite>>[number];
 
@@ -167,15 +168,40 @@ export function BancoScuola() {
     .join(", ");
   const tono = { rosso: "bg-danger/15 text-danger", oro: "bg-brass/15 text-brass", verde: "bg-lagoon/15 text-lagoon" } as const;
   const riquadro = "relative flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
+  const pronta = daLeggereN !== null;
+  const numero = "rounded-2xl border border-line bg-deep px-3 py-2.5";
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="entra mx-auto max-w-3xl">
+      <TiraGiu onAggiorna={carica} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <ConvalideInAttesa />
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>
-      <h1 className="mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
-      <p className="mt-1 text-sm text-mist">{riassunto}</p>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>
+        <h1 className="mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
+        <Onda className="-mx-4 mt-1" />
+        {pronta ? (
+          <div className="mt-2 grid grid-cols-3 gap-2" aria-label={riassunto}>
+            <div className={numero}>
+              <p className="font-display text-3xl leading-none text-lagoon"><Conta n={diOggi.length} /></p>
+              <p className="mt-1 text-xs text-mist">{diOggi.length === 1 ? t("uscita oggi") : t("uscite oggi")}</p>
+            </div>
+            <div className={numero}>
+              <p className="font-display text-3xl leading-none text-lagoon"><Conta n={aBordo} /></p>
+              <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")}</p>
+            </div>
+            <div className={numero}>
+              <p className={`font-display text-3xl leading-none ${daSistemare ? "text-brass" : "text-lagoon"}`}><Conta n={daSistemare} /></p>
+              <p className="mt-1 text-xs text-mist">{t("da sistemare")}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-mist">{riassunto}</p>
+        )}
+      </div>
 
-      <section className="mt-6">
+      {!pronta ? <Sagome className="mt-6" righe={3} /> : null}
+
+      <section className={pronta ? "mt-6" : "hidden"}>
         <h2 className="mb-3 text-xl">{t("Uscite di oggi")}</h2>
         <div className="grid gap-3">
           {diOggi.map((item) => {
@@ -211,23 +237,22 @@ export function BancoScuola() {
               {t("+ Nuova uscita")}
             </Link>
           ) : (
-            <div className="grid gap-3 rounded-3xl border border-line bg-deep p-4">
-              <p className="text-sm text-mist">{t("Oggi non c'è ancora nessuna uscita.")}</p>
-              <Link to="/uscite" search={{ id: undefined, nuova: 1 }} className="flex min-h-12 items-center justify-center rounded-full bg-lagoon text-sm font-semibold text-ink">
+            <FondaleVuoto titolo={t("Oggi non c'è ancora nessuna uscita.")}>
+              <Link to="/uscite" search={{ id: undefined, nuova: 1 }} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon text-sm font-semibold text-ink">
                 {t("+ Nuova uscita")}
               </Link>
-            </div>
+            </FondaleVuoto>
           )}
         </div>
       </section>
 
-      <section className="mt-6">
+      <section className={pronta ? "mt-6" : "hidden"}>
         <h2 className="mb-3 text-xl">{t("Da sistemare")}</h2>
         {errore ? <p className="mb-2 text-sm text-brass">{errore}</p> : null}
         <div className="grid gap-2.5">
           {cose.map((cosa) => (
             <button key={cosa.chiave} type="button" onClick={cosa.vai} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-3.5 py-3 text-left transition-transform duration-100 active:scale-[0.98]">
-              <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums ${tono[cosa.tono]}`}>{cosa.n}</span>
+              <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums ${tono[cosa.tono]}`}><Conta n={cosa.n} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{cosa.titolo}</span>
                 {cosa.dettaglio ? <span className="mt-0.5 block text-xs text-mist">{cosa.dettaglio}</span> : null}
