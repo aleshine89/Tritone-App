@@ -17,6 +17,7 @@ import {
   listGuideUscita,
   listImbarcazioni,
   listUscite,
+  puntiUsati,
   riapriRegistro,
   salvaVerbale,
   leggiVerbale,
@@ -147,6 +148,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const [data, setData] = useState(frame.oggi);
   const [localita, setLocalita] = useState("");
   const [punto, setPunto] = useState("");
+  const [punti, setPunti] = useState<{ localita: string; punto: string }[]>([]);
   const [ora, setOra] = useState("");
   const [barca, setBarca] = useState(riva ? "riva" : "");
   const [scelte, setScelte] = useState<string[]>([]);
@@ -175,6 +177,11 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       .catch(() => {
         if (live) setArrivi([]);
       });
+    puntiUsati()
+      .then((items) => {
+        if (live) setPunti(items);
+      })
+      .catch(() => undefined);
     if (riva) return () => {
       live = false;
     };
@@ -277,6 +284,18 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const delGiorno = tutte.filter((row) => row.data.slice(0, 10) === giorno);
   const daChiudere = tutte.filter((row) => row.fase !== "chiusa" && row.data.slice(0, 10) !== giorno);
   const recenti = [...new Set(tutte.map((row) => row.localita.trim()).filter(Boolean))].slice(0, 4);
+  // Punti già usati: prima quelli della località scelta, poi gli altri; niente doppioni.
+  const puntiDaScegliere = (() => {
+    const scelta = localita.trim().toLowerCase();
+    const ordinati = scelta ? [...punti.filter((p) => p.localita.toLowerCase() === scelta), ...punti.filter((p) => p.localita.toLowerCase() !== scelta)] : punti;
+    const visti = new Set<string>();
+    return ordinati.filter((p) => {
+      const chiave = p.punto.toLowerCase();
+      if (visti.has(chiave)) return false;
+      visti.add(chiave);
+      return true;
+    }).slice(0, 8);
+  })();
   const orari = [...new Set(tutte.map((row) => row.orarioInizio).filter((value) => /^\d{2}:\d{2}$/.test(value)))].slice(0, 4);
   const periodo = intervallo();
   const lingua = linguaAttuale() === "en" ? "en-GB" : "it-IT";
@@ -488,8 +507,8 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               </div>
             )}
             <div>
-              <label className="block text-xs text-mist" htmlFor="nuova-localita">{t("Località")}</label>
-              <input id="nuova-localita" required value={localita} onChange={(event) => setLocalita(event.target.value)} className={`${inputClass} mt-1`} />
+              <label className="block text-xs text-mist" htmlFor="nuova-localita">{t("Località o porto di partenza")}</label>
+              <input id="nuova-localita" required value={localita} placeholder={t("es. Porto di Ancona")} onChange={(event) => setLocalita(event.target.value)} className={`${inputClass} mt-1`} />
               {recenti.length ? (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {recenti.map((voce) => (
@@ -501,8 +520,25 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               ) : null}
             </div>
             <div>
-              <label className="block text-xs text-mist" htmlFor="nuova-punto">{t("Punto")}</label>
-              <input id="nuova-punto" value={punto} onChange={(event) => setPunto(event.target.value)} className={`${inputClass} mt-1`} />
+              <label className="block text-xs text-mist" htmlFor="nuova-punto">{t("Punto di immersione")}</label>
+              <input id="nuova-punto" value={punto} placeholder={t("es. Secca del Trave")} onChange={(event) => setPunto(event.target.value)} className={`${inputClass} mt-1`} />
+              {puntiDaScegliere.length ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {puntiDaScegliere.map((voce) => (
+                    <button
+                      key={`${voce.localita}|${voce.punto}`}
+                      type="button"
+                      className={chipClass(punto === voce.punto)}
+                      onClick={() => {
+                        setPunto(voce.punto);
+                        if (!localita.trim() && voce.localita) setLocalita(voce.localita);
+                      }}
+                    >
+                      {voce.punto}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div>
               <p className="mb-2 text-xs text-mist">{t("Orario di inizio immersione")}</p>
@@ -1412,11 +1448,11 @@ function SchedaUscita({ id }: { id: number }) {
             </label>
           )}
           <label className="block text-sm">
-            {t("Località")}
+            {t("Località o porto di partenza")}
             <input required value={testa.localita} onChange={(event) => setTesta({ ...testa, localita: event.target.value })} className={inputClass} />
           </label>
           <label className="block text-sm">
-            {t("Punto")}
+            {t("Punto di immersione")}
             <input value={testa.punto} onChange={(event) => setTesta({ ...testa, punto: event.target.value })} className={inputClass} />
           </label>
           <label className="block text-sm">

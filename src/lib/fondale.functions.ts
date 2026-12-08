@@ -8237,6 +8237,24 @@ export const listUscite = createServerFn({ method: "POST" })
     }));
   });
 
+/** Punti di immersione già usati dal diving (i più recenti prima), per sceglierli di nuovo con un tocco. Solo lettura. */
+export const puntiUsati = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ localita: string; punto: string }[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const rows = await sql<{ localita: string; punto: string }>`
+      select localita, punto
+      from uscite
+      where club_id = ${profile.clubId} and coalesce(trim(punto), '') <> ''
+      group by localita, punto
+      order by max(data) desc, max(id) desc
+      limit 40
+    `;
+    return rows.map((row) => ({ localita: (row.localita ?? "").trim(), punto: (row.punto ?? "").trim() }));
+  });
+
 export const getUscita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
