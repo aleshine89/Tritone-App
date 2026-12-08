@@ -38,15 +38,23 @@ export function SpecieSezione({ pro }: { pro: boolean }) {
   return (
     <div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          aria-pressed={aperta === "riconosci"}
-          className={`flex min-h-28 flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center ${aperta === "riconosci" ? "border-lagoon bg-lagoon/15" : "border-line bg-surface"}`}
-          onClick={() => scegli("riconosci")}
-        >
-          <span className="text-2xl">{t("Riconosci")}</span>
-          <span className="mt-1 text-sm text-mist">{t("Fotografa e identifica")}</span>
-        </button>
+        {pro ? (
+          <button
+            type="button"
+            aria-pressed={aperta === "riconosci"}
+            className={`flex min-h-28 flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center ${aperta === "riconosci" ? "border-lagoon bg-lagoon/15" : "border-line bg-surface"}`}
+            onClick={() => scegli("riconosci")}
+          >
+            <span className="text-2xl">{t("Riconosci")}<SegnoPro /></span>
+            <span className="mt-1 text-sm text-mist">{t("Fotografa e identifica")}</span>
+          </button>
+        ) : (
+          <button type="button" disabled className="flex min-h-28 cursor-not-allowed flex-col items-center justify-center rounded-2xl border border-line bg-deep px-4 py-5 text-center">
+            <Lock className="size-5 text-brass" aria-hidden />
+            <span className="mt-2 text-2xl">{t("Riconosci")}<SegnoPro /></span>
+            <span className="mt-1 text-sm text-brass">{t("Disponibile con Pro")}</span>
+          </button>
+        )}
         {pro ? (
           <button
             type="button"
@@ -65,7 +73,7 @@ export function SpecieSezione({ pro }: { pro: boolean }) {
           </button>
         )}
       </div>
-      {aperta === "riconosci" ? <Riconosci pro={pro} /> : null}
+      {aperta === "riconosci" && pro ? <Riconosci pro={pro} /> : null}
       {aperta === "scubadex" && pro ? (
         <>
           <CercaNome />

@@ -397,7 +397,9 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     const nota = typeof body.nota === "string" ? body.nota.replace(/\s+/g, " ").trim().slice(0, 400) : "";
     return { data: jpeg, nota, scartate: nomiBrevi(body && "scartate" in body ? body.scartate : [], 8), memoria: memoriaBreve(body && "memoria" in body ? body.memoria : []) };
   })
-  .handler(async ({ data }): Promise<Riconoscimento> => {
+  .handler(async ({ context, data }): Promise<Riconoscimento> => {
+    // Il riconoscimento usa l'intelligenza artificiale a pagamento: è nel Pro (staff e titolari compresi).
+    await requireSpeciePro(await getSql(), context.userId);
     const apiKey = chiaveGemini();
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
 
