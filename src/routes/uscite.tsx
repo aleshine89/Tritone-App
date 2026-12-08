@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
-import { FondaleVuoto, Iniziali, Sagome, ScorriPerSegnare, Spunta, TiraGiu, vibra } from "@/components/bello";
+import { conferma as mostraConferma, FondaleVuoto, Iniziali, Sagome, ScorriPerSegnare, Spunta, TiraGiu, vibra } from "@/components/bello";
 import {
   aggiungiGruppoUscita,
   aggiungiPartecipante,
@@ -999,7 +999,10 @@ function SchedaUscita({ id }: { id: number }) {
         cancellaMemoria(id);
         setCoda(null);
         load(next);
-        if (aMano) vibra();
+        if (aMano) {
+          vibra();
+          mostraConferma(t("Registro chiuso"));
+        }
       } else {
         setCoda(null);
       }
@@ -1627,7 +1630,7 @@ function SchedaUscita({ id }: { id: number }) {
         </div>
       ) : null}
 
-      <article className={`paper mt-5 rounded-card border border-rule bg-paper p-5 text-ink ${chiusaDopo ? "" : "print-only"}`}>
+      <article className={`paper foglio-schermo mt-5 rounded-card border border-rule bg-paper p-5 text-ink ${chiusaDopo ? "" : "print-only"}`}>
         <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Art. 12 · registro del centro")}</p>
         <h1 className="mt-1 text-3xl text-ink">{giornata.imbarcazione || giornata.localita}</h1>
         <p className="mt-1 text-sm text-ink-soft">
@@ -1691,7 +1694,7 @@ function SchedaUscita({ id }: { id: number }) {
       </article>
 
       {fase !== "chiusa" ? (
-        <div className="no-print fixed inset-x-0 z-20 border-t-2 border-lagoon bg-deep px-4 py-3 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
+        <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep/90 px-4 py-3 backdrop-blur-md bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
           <div className="mx-auto max-w-3xl space-y-1.5">
             {fase === "prima" ? (
               <>

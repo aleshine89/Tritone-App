@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
+import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
@@ -193,6 +194,7 @@ function ProfilePage() {
       await task();
       await frame.refresh();
       setNote(ok);
+      conferma(t(ok));
     } catch (reason) {
       setNote(messaggioErrore(reason, "Non salvato."));
     } finally {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Sagome } from "@/components/bello";
+import { conferma, Sagome } from "@/components/bello";
 import { Lock } from "lucide-react";
 import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -240,6 +240,7 @@ function Area() {
       setCard(emptyCard);
       setCardOpen(false);
       setSaved(t("Salvata"));
+      conferma(t("Brevetto salvato"));
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         void avvisaScadenze(await listScadenze(), frame.oggi);
       }
@@ -275,6 +276,7 @@ function Area() {
       setPiece(emptyPiece);
       setPieceOpen(false);
       setSaved(t("Salvata"));
+      conferma(t("Manutenzione salvata"));
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         avvisaScadenze(await listScadenze(), frame.oggi);
       }
@@ -314,6 +316,7 @@ function Area() {
       });
       await load();
       setSaved(t("Salvata"));
+      conferma(t("Documento salvato"));
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         void avvisaScadenze(await listScadenze(), frame.oggi);
       }
