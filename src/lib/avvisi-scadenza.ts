@@ -92,7 +92,7 @@ async function scheduleAhead(items: ScadenzaPersonale[]): Promise<void> {
     try {
       await registration.showNotification("Tritone", {
         body: phrase(item, item.scadenza),
-        icon: "/brand/mark-192.png",
+        icon: "/brand/icona-192.png",
         tag,
         data: { url: "/personale" },
         showTrigger: new Trigger(when),

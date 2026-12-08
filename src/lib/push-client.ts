@@ -33,7 +33,7 @@ export async function mostraAvviso(title: string, body: string, url = "/notifich
     const registration = await navigator.serviceWorker.ready;
     await registration.showNotification(title, {
       body,
-      icon: "/brand/mark-192.png",
+      icon: "/brand/icona-192.png",
       tag: "diving-hub-avviso",
       data: { url },
     });

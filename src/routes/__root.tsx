@@ -24,10 +24,10 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-title", content: "Tritone" },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/brand/mark-192.png?v=13" },
+      { rel: "icon", type: "image/png", href: "/brand/icona-192.png?v=14" },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/brand/mark-192.png?v=13" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/brand/icona-180.png?v=14" },
     ],
   }),
   component: () => (
