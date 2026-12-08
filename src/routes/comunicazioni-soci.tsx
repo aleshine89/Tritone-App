@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
@@ -129,7 +130,7 @@ function Comunicazioni() {
       <h1 className="mt-2 text-3xl leading-none">{t("Comunicazioni e documenti")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Il messaggio arriva ai soci dell'anno in corso. PDF e immagini si aprono e si scaricano da I miei diving.")}</p>
       {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
-      {!dato ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>
           <div className="mt-4 rounded-2xl border border-line bg-deep px-4 py-4">

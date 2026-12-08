@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
@@ -119,7 +120,7 @@ export function AreaSoci() {
   return (
     <div>
       {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
-      {!dato ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <div className="mt-4">
           <div className="flex flex-wrap gap-2">

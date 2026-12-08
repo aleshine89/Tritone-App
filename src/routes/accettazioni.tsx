@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { listaAccettazioniLegali, type AccettazioneLegale } from "@/lib/fondale.functions";
@@ -156,7 +157,7 @@ function Elenco() {
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={scaricaPdf}>{t("Esporta PDF")}</button>
       </div>
       {errore ? <p className="mt-4 text-sm text-brass">{t(errore)}</p> : null}
-      {!rows && !errore ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!rows && !errore ? <Sagome className="mt-4" /> : null}
       <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
         <table className="w-full min-w-[46rem] text-left text-sm">
           <thead className="bg-deep text-xs text-mist">

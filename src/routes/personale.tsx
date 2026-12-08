@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Sagome } from "@/components/bello";
 import { Lock } from "lucide-react";
 import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -1153,7 +1154,7 @@ function DocBlock({
         {fileError ? <p className="mt-2 text-sm text-brass">{fileError}</p> : null}
         </>
       )}
-      {open || visto ? null : items === null ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {open || visto ? null : items === null ? <Sagome className="mt-4" /> : null}
       {open || visto ? null : items && items.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Niente ancora.")}</p> : null}
       {open || visto ? null : (
       <ul className="mt-3 grid gap-2">

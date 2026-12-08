@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sagome } from "@/components/bello";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
@@ -230,7 +231,7 @@ function Attivita() {
         </section>
       ) : null}
       {ricerca.viaggio ? <SchedaViaggio id={ricerca.viaggio} onChiudi={chiudiViaggio} /> : null}
-      {!dato && !ricerca.viaggio ? <p className="mt-4 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dato && !ricerca.viaggio ? <Sagome className="mt-4" /> : null}
       {dato?.puoCreare && !soloSocio && !ricerca.viaggio ? (
         <div className="mt-4 flex gap-2">
           <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${composizione === "attivita" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setComposizione((value) => (value === "attivita" ? null : "attivita"))}>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
+import { FondaleVuoto, Sagome, Spunta, vibra } from "@/components/bello";
 import {
   aggiungiGruppoUscita,
   aggiungiPartecipante,
@@ -406,11 +407,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       <p className="mt-6 text-xs font-medium uppercase tracking-widest text-lagoon">
         {nomeGiorno(giorno, "long")} {formatDay(giorno)}
       </p>
-      {rows === null ? <p className="mt-3 text-sm text-mist">{t("Apro il registro…")}</p> : null}
-      {rows && delGiorno.length === 0 ? (
-        <p className="mt-3 rounded-card border border-line bg-deep p-4 text-sm text-mist">{t("Nessuna uscita in questa data.")}</p>
-      ) : null}
-      <ul className="mt-3 space-y-3">{delGiorno.map((row) => cardUscita(row, false))}</ul>
+      {rows === null ? <Sagome className="mt-3" righe={2} /> : null}
+      {rows && delGiorno.length === 0 ? <FondaleVuoto className="mt-3" titolo={t("Nessuna uscita in questa data.")} /> : null}
+      <ul className="entra mt-3 space-y-3">{delGiorno.map((row) => cardUscita(row, false))}</ul>
 
       {daChiudere.length ? (
         <>
@@ -983,7 +982,7 @@ function SchedaUscita({ id }: { id: number }) {
     if (online && coda && !busy) void inviaCoda(coda);
   }, [online, coda]);
 
-  async function inviaCoda(lavoro: Coda) {
+  async function inviaCoda(lavoro: Coda, aMano = false) {
     setBusy(true);
     setError(null);
     try {
@@ -996,6 +995,7 @@ function SchedaUscita({ id }: { id: number }) {
         cancellaMemoria(id);
         setCoda(null);
         load(next);
+        if (aMano) vibra();
       } else {
         setCoda(null);
       }
@@ -1195,9 +1195,10 @@ function SchedaUscita({ id }: { id: number }) {
     if (!online) {
       setCoda(lavoro);
       scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+      if (lavoro.righe) vibra();
       return;
     }
-    void inviaCoda(lavoro);
+    void inviaCoda(lavoro, true);
   }
 
   const lista = listaCorrente();
@@ -1564,7 +1565,7 @@ function SchedaUscita({ id }: { id: number }) {
       {fase === "chiusa" ? (
         <div className="no-print mt-5 space-y-3">
           <section className="space-y-2 rounded-card border border-line bg-deep p-5 text-center">
-            <p className="font-display text-5xl leading-none text-lagoon">✓</p>
+            <Spunta className="mx-auto size-14" />
             <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
             <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
             <div className="grid grid-cols-2 gap-2 pt-2">

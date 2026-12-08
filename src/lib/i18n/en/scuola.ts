@@ -1,4 +1,9 @@
 export const EN_SCUOLA: Record<string, string> = {
+  "uscita oggi": "outing today",
+  "uscite oggi": "outings today",
+  "persona": "person",
+  "persone": "people",
+  "da sistemare": "to sort out",
   "Soci": "Members",
   "Anno {anno}": "Year {anno}",
   "Nessun socio in questo anno.": "No members in this year.",
