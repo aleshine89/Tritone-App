@@ -10,7 +10,7 @@ import { scriviPdfReport } from "@/lib/foglio-pdf";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
-import { Conta, FondaleVuoto, Onda, Sagome } from "@/components/bello";
+import { Conta, FondaleVuoto, Onda, Sagome, TiraGiu } from "@/components/bello";
 
 type UscitaHome = Awaited<ReturnType<typeof listUscite>>[number];
 
@@ -173,6 +173,7 @@ export function BancoScuola() {
 
   return (
     <div className="entra mx-auto max-w-3xl">
+      <TiraGiu onAggiorna={carica} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <ConvalideInAttesa />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>

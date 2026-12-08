@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Vibrazione breve di conferma (solo dove il telefono la permette, di solito Android). */
 export function vibra(schema: number | number[] = [18, 40, 28]) {
@@ -75,6 +75,166 @@ export function FondaleVuoto({ titolo, children, className = "" }: { titolo: str
       </svg>
       <p className="font-medium">{titolo}</p>
       {children}
+    </div>
+  );
+}
+
+const TINTE = ["#5eead4", "#e8b86d", "#7dd3fc", "#f0a58f", "#a7f3d0", "#c4b5fd", "#fcd34d", "#93c5fd"];
+
+/** Cerchietto con le iniziali: il colore dipende dal nome, quindi è sempre lo stesso. */
+export function Iniziali({ cognome, nome, className = "" }: { cognome?: string | null; nome?: string | null; className?: string }) {
+  const intero = `${cognome ?? ""} ${nome ?? ""}`.trim();
+  let h = 0;
+  for (let i = 0; i < intero.length; i++) h = (h * 31 + intero.charCodeAt(i)) >>> 0;
+  const lettere = `${(cognome ?? "").trim().charAt(0)}${(nome ?? "").trim().charAt(0)}`.toUpperCase() || "?";
+  return (
+    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-[#06141a] ${className}`} style={{ background: TINTE[h % TINTE.length] }}>
+      {lettere}
+    </span>
+  );
+}
+
+/**
+ * Riga che si segna scorrendola verso destra (appello). Il tocco normale resta com'era:
+ * dopo uno scorrimento vero il clic viene ignorato, così non si apre niente per sbaglio.
+ */
+export function ScorriPerSegnare({ segnato, testo, onSegna, children, className = "" }: { segnato: boolean; testo: string; onSegna: () => void; children: ReactNode; className?: string }) {
+  const [dx, setDx] = useState(0);
+  const inizio = useRef<{ x: number; y: number; id: number } | null>(null);
+  const orizzontale = useRef(false);
+  const appenaScorso = useRef(false);
+  const soglia = 80;
+  return (
+    <li className={`relative overflow-hidden ${className}`}>
+      <span aria-hidden className={`absolute inset-0 flex items-center pl-4 text-sm font-semibold transition-opacity ${segnato ? "bg-brass/80 text-ink" : "bg-lagoon text-ink"}`} style={{ opacity: dx > 8 ? 1 : 0 }}>
+        {testo}
+      </span>
+      <div
+        className="relative flex items-center gap-3 bg-deep py-2"
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: inizio.current ? "none" : "transform 0.25s ease", touchAction: "pan-y" }}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          inizio.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          orizzontale.current = false;
+        }}
+        onPointerMove={(e) => {
+          const s = inizio.current;
+          if (!s || s.id !== e.pointerId) return;
+          const mx = e.clientX - s.x;
+          const my = e.clientY - s.y;
+          if (!orizzontale.current) {
+            if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
+              inizio.current = null;
+              setDx(0);
+              return;
+            }
+            if (mx > 10) {
+              orizzontale.current = true;
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            }
+          }
+          if (orizzontale.current) setDx(Math.max(0, Math.min(160, mx)));
+        }}
+        onPointerUp={() => {
+          if (orizzontale.current) {
+            appenaScorso.current = true;
+            window.setTimeout(() => (appenaScorso.current = false), 350);
+            if (dx > soglia) {
+              onSegna();
+              vibra(15);
+            }
+          }
+          inizio.current = null;
+          orizzontale.current = false;
+          setDx(0);
+        }}
+        onPointerCancel={() => {
+          inizio.current = null;
+          orizzontale.current = false;
+          setDx(0);
+        }}
+        onClickCapture={(e) => {
+          if (appenaScorso.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** Tira giù dall'alto della pagina per aggiornare: salgono le bollicine mentre ricarica. */
+export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unknown>; testi: { tira: string; lascia: string; aggiorno: string } }) {
+  const [h, setH] = useState(0);
+  const [gira, setGira] = useState(false);
+  const stato = useRef({ y0: null as number | null, h: 0, gira: false });
+  const callback = useRef(onAggiorna);
+  callback.current = onAggiorna;
+  const soglia = 64;
+
+  useEffect(() => {
+    const radice = document.documentElement;
+    const prima = radice.style.overscrollBehaviorY;
+    radice.style.overscrollBehaviorY = "contain";
+    const giu = (e: TouchEvent) => {
+      if (stato.current.gira || window.scrollY > 0 || e.touches.length !== 1) return;
+      stato.current.y0 = e.touches[0].clientY;
+    };
+    const muovi = (e: TouchEvent) => {
+      const s = stato.current;
+      if (s.y0 === null) return;
+      const dy = e.touches[0].clientY - s.y0;
+      if (dy <= 0 || window.scrollY > 0) {
+        if (s.h) setH((s.h = 0));
+        return;
+      }
+      s.h = Math.min(96, dy * 0.5);
+      setH(s.h);
+    };
+    const su = () => {
+      const s = stato.current;
+      if (s.y0 === null) return;
+      s.y0 = null;
+      if (s.h >= soglia) {
+        s.gira = true;
+        setGira(true);
+        setH((s.h = soglia));
+        const minimo = new Promise((ok) => window.setTimeout(ok, 700));
+        void Promise.all([callback.current().catch(() => undefined), minimo]).finally(() => {
+          s.gira = false;
+          setGira(false);
+          setH((s.h = 0));
+        });
+      } else {
+        setH((s.h = 0));
+      }
+    };
+    window.addEventListener("touchstart", giu, { passive: true });
+    window.addEventListener("touchmove", muovi, { passive: true });
+    window.addEventListener("touchend", su);
+    window.addEventListener("touchcancel", su);
+    return () => {
+      radice.style.overscrollBehaviorY = prima;
+      window.removeEventListener("touchstart", giu);
+      window.removeEventListener("touchmove", muovi);
+      window.removeEventListener("touchend", su);
+      window.removeEventListener("touchcancel", su);
+    };
+  }, []);
+
+  return (
+    <div aria-live="polite" className="tira-giu overflow-hidden" style={{ height: h, transition: stato.current.y0 === null ? "height 0.25s ease" : "none" }}>
+      <div className={`grid h-16 place-items-center content-center gap-1 text-xs text-mist ${gira ? "gira" : ""}`}>
+        <span className="bolle" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>{gira ? testi.aggiorno : h >= soglia ? testi.lascia : testi.tira}</span>
+      </div>
     </div>
   );
 }

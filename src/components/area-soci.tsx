@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sagome } from "@/components/bello";
+import { Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
@@ -222,6 +222,7 @@ export function AreaSoci() {
                 {visibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
                     <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero}</span>
+                    <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">{row.brevetto || t("Brevetto non indicato")}</span>
@@ -277,6 +278,7 @@ export function AreaSoci() {
                 {rifiutatiVisibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
                     <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero ?? "—"}</span>
+                    <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">
