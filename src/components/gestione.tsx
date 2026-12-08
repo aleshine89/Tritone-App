@@ -545,10 +545,18 @@ function CollegatiOra() {
         .catch(() => undefined);
     };
     leggi();
-    const timer = window.setInterval(leggi, 15000);
+    // Solo con la pagina in vista, così il database può spegnersi.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") leggi();
+    }, 15000);
+    const tornata = () => {
+      if (document.visibilityState === "visible") leggi();
+    };
+    document.addEventListener("visibilitychange", tornata);
     return () => {
       live = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tornata);
     };
   }, []);
 

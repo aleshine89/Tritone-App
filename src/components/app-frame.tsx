@@ -276,11 +276,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
       void segnaPresenza().catch(() => undefined);
     };
     beat();
+    // Solo con la pagina davanti agli occhi: una scheda in secondo piano non
+    // deve tenere sveglio il database (Neon si spegne dopo 5 minuti senza richieste).
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
       void refresh().catch(() => undefined);
       beat();
     }, 25000);
-    return () => window.clearInterval(timer);
+    const tornata = () => {
+      if (document.visibilityState !== "visible") return;
+      void refresh().catch(() => undefined);
+      beat();
+    };
+    document.addEventListener("visibilitychange", tornata);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tornata);
+    };
   }, [session?.profile?.userId]);
 
   useEffect(() => {
