@@ -1,4 +1,7 @@
 export const EN_SCUOLA: Record<string, string> = {
+  "Voto del giorno, da 0 a 10": "Day score, 0 to 10",
+  "★ il giorno migliore": "★ the best day",
+  "il giorno migliore": "the best day",
   "uscita oggi": "outing today",
   "uscite oggi": "outings today",
   "persona": "person",
