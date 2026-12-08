@@ -193,3 +193,110 @@ Polychaeta,Verme di fuoco,Eurythoe complanata,Oceani tropicali,Detriti,Fondali r
 Polychaeta,Verme albero di Natale,Spirobranchus giganteus,Barriere tropicali,Plancton,Coralli,Differenze minime,Fino a 5 cm di corona,Corona colorata
 Poriferi,Spugna barile,Xestospongia muta,Caraibi,Filtra plancton,Barriere,Differenze minime,Fino a 2 m,Molto grande
 Poriferi,Spugna rossa,Crambe crambe,Mediterraneo,Filtra plancton,Fondali rocciosi,Differenze minime,Fino a 20 cm,Colore rosso acceso
+Actinopterygii,Sciarrano,Serranus scriba,Fondali rocciosi e praterie di posidonia,Piccoli pesci e crostacei,Su roccia e posidonia da 1 a 30 m,Ermafrodita simultaneo,Fino a 35 cm,Ha una macchia blu sul ventre e disegni simili a scritte sul muso
+Actinopterygii,Perchia,Serranus cabrilla,Fondali rocciosi e misti,Pesci e crostacei,Su roccia e detrito da 5 a 100 m,Ermafrodita simultaneo,Fino a 40 cm,Ha strisce orizzontali sui fianchi e spesso si lascia avvicinare
+Actinopterygii,Sacchetto,Serranus hepatus,Fondali sabbiosi e fangosi,Piccoli crostacei,Sul fondo mobile da 10 a 100 m,Ermafrodita simultaneo,Fino a 25 cm,Ha una macchia scura sulla pinna dorsale
+Actinopterygii,Cernia dorata,Epinephelus costae,Fondali rocciosi e misti,Pesci e cefalopodi,Su roccia e sabbia da 5 a 80 m,Ermafrodita proteroginico,Fino a 140 cm,Da giovane ha strisce scure orizzontali che poi sbiadiscono
+Actinopterygii,Cernia nera,Epinephelus caninus,Fondali rocciosi profondi,Pesci e cefalopodi,Su roccia oltre i 30 m,Ermafrodita proteroginico,Fino a 150 cm,Ha due linee scure sulla guancia ed è più rara della cernia bruna
+Actinopterygii,Castagnola rossa,Anthias anthias,Pareti e grotte in penombra,Plancton,Davanti a pareti e anfratti da 20 a 300 m,Maschi con pinne più allungate,Fino a 27 cm,Vive in gruppi davanti alle pareti coralligene
+Actinopterygii,Tanuta,Spondyliosoma cantharus,Fondali rocciosi e praterie,Alghe e piccoli invertebrati,Sopra roccia e posidonia da 5 a 50 m,Ermafrodita proteroginico,Fino a 60 cm,Il maschio scava un nido nella sabbia e lo sorveglia
+Actinopterygii,Sarago pizzuto,Diplodus puntazzo,Fondali rocciosi costieri,Alghe e invertebrati,Su roccia da 1 a 50 m,Ermafrodita proterandrico,Fino a 60 cm,Riconoscibile dal muso appuntito e dalle bande verticali scure
+Actinopterygii,Sparaglione,Diplodus annularis,Praterie di posidonia e sabbia,Piccoli invertebrati,In posidonia vicino alla costa,Ermafrodita proterandrico,Fino a 24 cm,Ha un anello nero alla base della coda
+Actinopterygii,Sarago faraone,Diplodus cervinus,Fondali rocciosi,Invertebrati del fondo,Su roccia da 10 a 50 m,Non evidente,Fino a 55 cm,Ha larghe bande verticali scure su fondo dorato
+Actinopterygii,Pagro,Pagrus pagrus,Fondali rocciosi e detritici,Crostacei molluschi e pesci,Su fondali misti da 10 a 250 m,Ermafrodita proteroginico,Fino a 75 cm,Il corpo è rosato con piccoli punti azzurri
+Actinopterygii,Pagello fragolino,Pagellus erythrinus,Fondali sabbiosi e fangosi,Invertebrati e piccoli pesci,Sul fondo mobile da 20 a 200 m,Ermafrodita proteroginico,Fino a 50 cm,Ha il dorso rosa e la punta della pinna caudale scura
+Actinopterygii,Menola,Spicara maena,Praterie e fondali misti,Plancton,In banchi sopra la posidonia,Maschi più colorati in riproduzione,Fino a 25 cm,I maschi in riproduzione diventano bluastri e fanno il nido
+Actinopterygii,Zerro,Spicara smaris,Praterie e fondali sabbiosi,Plancton,In banchi a mezz'acqua,Maschi più colorati,Fino a 20 cm,Forma banchi numerosi sopra i fondali di posidonia
+Actinopterygii,Tordo pavone,Symphodus tinca,Fondali rocciosi e praterie,Piccoli invertebrati,Su roccia e posidonia da 1 a 30 m,Maschi più colorati,Fino a 44 cm,Il maschio costruisce un nido di alghe in primavera
+Actinopterygii,Tordo ocellato,Symphodus ocellatus,Fondali rocciosi con alghe,Piccoli invertebrati,Tra le alghe da 1 a 30 m,Maschi più colorati,Fino a 12 cm,Ha una macchia a occhio sull'opercolo
+Actinopterygii,Donzella pavonina,Thalassoma pavo,Fondali rocciosi poco profondi,Piccoli invertebrati,Su roccia vicino alla superficie,Maschi con bande blu e rosse,Fino a 25 cm,Specie di acque calde in espansione nel Mediterraneo
+Actinopterygii,Tordo nero,Labrus merula,Fondali rocciosi e praterie,Molluschi e crostacei,Su roccia e posidonia da 1 a 50 m,Non evidente,Fino a 45 cm,Ha il corpo scuro con riflessi bluastri sulle pinne
+Actinopterygii,Tordo fischietto,Labrus mixtus,Fondali rocciosi,Crostacei e molluschi,Su roccia da 10 a 80 m,Maschi blu e arancio femmine rosate,Fino a 40 cm,Uno dei labridi con la differenza di colore più marcata tra i sessi
+Actinopterygii,Corvina,Sciaena umbra,Fondali rocciosi con tane,Crostacei e piccoli pesci,Vicino a tane e massi da 5 a 50 m,Non evidente,Fino a 70 cm,Emette suoni con la vescica natatoria e vive spesso in piccoli gruppi
+Actinopterygii,Ombrina,Umbrina cirrosa,Fondali sabbiosi vicino a scogliere,Invertebrati del fondo,Su sabbia vicino a rocce da 2 a 30 m,Non evidente,Fino a 100 cm,Ha un piccolo barbiglio sotto il mento
+Actinopterygii,Triglia di fango,Mullus barbatus,Fondali sabbiosi e fangosi,Invertebrati del fondo,Sul fondo mobile da 10 a 300 m,Non evidente,Fino a 30 cm,Fruga nel fondo con i due barbigli sotto la bocca
+Actinopterygii,Scorfano nero,Scorpaena porcus,Fondali rocciosi e praterie,Piccoli pesci e crostacei,Immobile su roccia e posidonia,Non evidente,Fino a 37 cm,Le spine della pinna dorsale sono velenose
+Actinopterygii,Scorfanotto,Scorpaena notata,Fondali rocciosi e grotte,Piccoli pesci e crostacei,In anfratti e grotte da 5 a 700 m,Non evidente,Fino a 20 cm,Ha una macchia scura sulla pinna dorsale e spine velenose
+Actinopterygii,Ghiozzo boccarossa,Gobius cruentatus,Fondali misti di sabbia e roccia,Piccoli invertebrati,Su sabbia vicino a rocce da 1 a 40 m,Non evidente,Fino a 18 cm,Riconoscibile dalle labbra rosse
+Actinopterygii,Bavosa ruggine,Parablennius gattorugine,Fondali rocciosi,Piccoli invertebrati,In fori e fessure della roccia,Maschi più grandi in riproduzione,Fino a 30 cm,Ha piccoli tentacoli ramificati sopra gli occhi
+Actinopterygii,Peperoncino giallo,Tripterygion delaisi,Pareti rocciose in ombra,Piccoli crostacei,Su pareti verticali da 3 a 50 m,Maschio giallo con testa nera in riproduzione,Fino a 9 cm,Il maschio in riproduzione diventa giallo con la testa nera
+Actinopterygii,Pesce prete,Uranoscopus scaber,Fondali sabbiosi e fangosi,Piccoli pesci,Sepolto nella sabbia con solo gli occhi fuori,Non evidente,Fino a 40 cm,Ha gli occhi rivolti verso l'alto e una spina velenosa
+Actinopterygii,Tracina drago,Trachinus draco,Fondali sabbiosi,Piccoli pesci e crostacei,Sepolta nella sabbia,Non evidente,Fino a 45 cm,Le spine della prima dorsale sono molto velenose
+Actinopterygii,Pesce lucertola,Synodus saurus,Fondali sabbiosi,Piccoli pesci,Fermo sulla sabbia o semisepolto,Non evidente,Fino a 40 cm,Caccia con scatti rapidi partendo da fermo
+Actinopterygii,Grongo,Conger conger,Fondali rocciosi e relitti,Pesci crostacei e cefalopodi,In tane e relitti,Femmine più grandi,Fino a 300 cm,Esce dalla tana soprattutto di notte
+Actinopterygii,Musdea,Phycis phycis,Fondali rocciosi e grotte,Piccoli pesci e crostacei,In grotte e anfratti,Non evidente,Fino a 65 cm,Ha un lungo filamento sulle pinne ventrali che usa come sensore
+Actinopterygii,Luccio di mare,Sphyraena sphyraena,Acque costiere,Piccoli pesci,In banchi a mezz'acqua,Non evidente,Fino a 165 cm,Forma banchi immobili a mezz'acqua
+Actinopterygii,Pesce serra,Pomatomus saltatrix,Acque costiere e al largo,Pesci,In branchi in movimento,Non evidente,Fino a 120 cm,Predatore vorace che caccia in branco
+Actinopterygii,Leccia,Lichia amia,Acque costiere,Pesci,In mare aperto vicino alla costa,Non evidente,Fino a 200 cm,Grande predatore che si avvicina spesso ai subacquei
+Actinopterygii,Sugarello,Trachurus trachurus,Acque costiere e al largo,Plancton e piccoli pesci,In banchi a mezz'acqua,Non evidente,Fino a 70 cm,Ha una fila di placche ossee lungo i fianchi
+Actinopterygii,Aguglia,Belone belone,Acque superficiali,Piccoli pesci,Vicino alla superficie,Non evidente,Fino a 90 cm,Ha il becco lungo e le ossa verdi
+Actinopterygii,Cefalo,Mugil cephalus,Acque costiere e lagune,Alghe e detrito,Vicino alla superficie e nei porti,Non evidente,Fino a 100 cm,Vive bene anche in acque salmastre
+Actinopterygii,Latterino,Atherina boyeri,Acque costiere e lagune,Plancton,In banchi vicino alla superficie,Non evidente,Fino a 10 cm,Ha una banda argentea lungo i fianchi
+Actinopterygii,Acciuga,Engraulis encrasicolus,Mare aperto e costiero,Plancton,In grandi banchi a mezz'acqua,Non evidente,Fino a 20 cm,Forma banchi enormi che si muovono come un solo corpo
+Actinopterygii,Sardina,Sardina pilchardus,Mare aperto e costiero,Plancton,In grandi banchi,Non evidente,Fino a 25 cm,Specie fondamentale nella catena alimentare del Mediterraneo
+Actinopterygii,Pesce civetta,Dactylopterus volitans,Fondali sabbiosi,Crostacei e piccoli invertebrati,Sulla sabbia,Non evidente,Fino a 50 cm,Apre le grandi pinne pettorali come ali quando si sente minacciato
+Actinopterygii,Rana pescatrice,Lophius piscatorius,Fondali sabbiosi e fangosi,Pesci,Mimetizzata sul fondo,Femmine più grandi,Fino a 200 cm,Attira le prede con un filamento sulla testa
+Actinopterygii,Rombo di rena,Bothus podas,Fondali sabbiosi,Piccoli invertebrati e pesci,Sulla sabbia poco profonda,Maschi con occhi più distanti,Fino a 45 cm,Cambia colore per confondersi con il fondo
+Actinopterygii,Sogliola,Solea solea,Fondali sabbiosi e fangosi,Invertebrati del fondo,Sepolta nella sabbia,Non evidente,Fino a 70 cm,Entrambi gli occhi stanno sul lato destro del corpo
+Actinopterygii,Pesce flauto,Fistularia commersonii,Fondali misti e praterie,Piccoli pesci,A mezz'acqua sopra il fondo,Non evidente,Fino a 160 cm,Arrivato nel Mediterraneo dal Mar Rosso attraverso il canale di Suez
+Actinopterygii,Pesce coniglio scuro,Siganus luridus,Fondali rocciosi poco profondi,Alghe,Su roccia vicino alla superficie,Non evidente,Fino a 30 cm,Specie arrivata dal Mar Rosso con spine velenose
+Actinopterygii,Idolo moresco,Zanclus cornutus,Barriere coralline tropicali,Spugne e invertebrati,Sul reef da 1 a 180 m,Non evidente,Fino a 23 cm,Ha una lunga pinna dorsale a forma di frusta
+Actinopterygii,Pesce scatola giallo,Ostracion cubicus,Barriere coralline tropicali,Alghe e invertebrati,Tra i coralli,Non evidente,Fino a 45 cm,Il corpo è racchiuso in una corazza di placche ossee
+Actinopterygii,Pesce angelo reale,Pygoplites diacanthus,Barriere coralline tropicali,Spugne e ascidie,Vicino a grotte e pareti del reef,Non evidente,Fino a 25 cm,Ha bande verticali bianche e arancioni bordate di blu
+Actinopterygii,Pesce pappagallo bisonte,Bolbometopon muricatum,Barriere coralline tropicali,Coralli e alghe,In gruppi sul reef,Non evidente,Fino a 130 cm,Rompe il corallo con la testa e i denti
+Chondrichthyes,Gattuccio,Scyliorhinus canicula,Fondali sabbiosi e fangosi,Invertebrati e piccoli pesci,Sul fondo da 10 a 400 m,Non evidente,Fino a 100 cm,Depone uova in capsule chiamate borse di sirena
+Chondrichthyes,Gattopardo,Scyliorhinus stellaris,Fondali rocciosi e con alghe,Crostacei e pesci,Sul fondo da 20 a 60 m,Non evidente,Fino a 160 cm,Ha macchie scure più grandi del gattuccio
+Chondrichthyes,Squadro,Squatina squatina,Fondali sabbiosi,Pesci e invertebrati,Sepolto nella sabbia,Non evidente,Fino a 240 cm,Specie in pericolo critico che si mimetizza nella sabbia
+Chondrichthyes,Squalo capopiatto,Hexanchus griseus,Acque profonde,Pesci e altri squali,Di solito oltre i 200 m,Femmine più grandi,Fino a 480 cm,Ha sei fessure branchiali invece delle cinque della maggior parte degli squali
+Chondrichthyes,Pastinaca,Dasyatis pastinaca,Fondali sabbiosi e fangosi,Invertebrati del fondo,Sepolta nella sabbia,Non evidente,Fino a 140 cm,Ha un aculeo velenoso sulla coda
+Chondrichthyes,Palombo,Mustelus mustelus,Fondali sabbiosi e fangosi,Crostacei e molluschi,Vicino al fondo,Non evidente,Fino a 160 cm,Ha denti piatti per schiacciare i gusci
+Chondrichthyes,Spinarolo,Squalus acanthias,Acque costiere e al largo,Pesci e invertebrati,Vicino al fondo,Femmine più grandi,Fino a 160 cm,Ha una spina davanti a ciascuna pinna dorsale
+Chondrichthyes,Diavolo di mare,Mobula mobular,Mare aperto,Plancton e piccoli pesci,Vicino alla superficie in mare aperto,Non evidente,Fino a 520 cm,Grande razza filtratrice protetta nel Mediterraneo
+Chondrichthyes,Torpedine occhiuta,Torpedo torpedo,Fondali sabbiosi,Piccoli pesci,Sepolta nella sabbia,Non evidente,Fino a 60 cm,Ha macchie blu a forma di occhio e produce scariche elettriche
+Cephalopoda,Polpo macropo,Octopus macropus,Fondali sabbiosi e misti,Crostacei e molluschi,Di notte su sabbia e detrito,Non evidente,Fino a 150 cm con le braccia,Ha macchie bianche su fondo rosso e braccia molto lunghe
+Cephalopoda,Seppiola,Sepiola rondeletii,Fondali sabbiosi,Piccoli crostacei,Di notte sulla sabbia,Non evidente,Fino a 6 cm,Si nasconde sotto la sabbia durante il giorno
+Cephalopoda,Moscardino muschiato,Eledone moschata,Fondali sabbiosi e fangosi,Crostacei e molluschi,Sul fondo mobile,Non evidente,Fino a 40 cm,Ha una sola fila di ventose su ogni braccio
+Cephalopoda,Argonauta,Argonauta argo,Mare aperto,Piccoli organismi del plancton,Vicino alla superficie,Femmine molto più grandi con conchiglia,Fino a 30 cm la conchiglia,La femmina costruisce una conchiglia sottile per le uova
+Gastropoda,Tritone,Charonia lampas,Fondali rocciosi e detritici,Stelle e ricci di mare,Su roccia e detrito,Non evidente,Fino a 33 cm,Grande gasteropode protetto che caccia stelle marine
+Gastropoda,Botte,Tonna galea,Fondali sabbiosi,Oloturie e altri invertebrati,Sulla sabbia soprattutto di notte,Non evidente,Fino a 30 cm,Paralizza le prede con una saliva acida
+Gastropoda,Murice spinoso,Bolinus brandaris,Fondali sabbiosi e fangosi,Bivalvi,Sul fondo mobile,Non evidente,Fino a 9 cm,In antichità se ne ricavava la porpora
+Gastropoda,Orecchia di mare,Haliotis tuberculata,Fondali rocciosi,Alghe,Sotto i sassi e nelle fessure,Non evidente,Fino a 10 cm,L'interno della conchiglia è madreperla
+Gastropoda,Vacchetta di mare,Peltodoris atromaculata,Fondali rocciosi con spugne,Spugne,Sulla spugna Petrosia ficiformis,Ermafrodita,Fino a 12 cm,Ha macchie nere su fondo bianco come una mucca
+Gastropoda,Felimare tricolore,Felimare tricolor,Fondali rocciosi,Spugne,Su roccia e coralligeno,Ermafrodita,Fino a 4 cm,È blu con una riga gialla e una bianca
+Gastropoda,Ombrello di mare,Umbraculum umbraculum,Fondali rocciosi e detritici,Spugne,Su roccia e detrito,Ermafrodita,Fino a 20 cm,Ha una piccola conchiglia piatta sopra il corpo
+Gastropoda,Elisia,Elysia timida,Fondali rocciosi poco profondi,Alghe,Sulle alghe vicino alla superficie,Ermafrodita,Fino a 1 cm,Trattiene i cloroplasti delle alghe che mangia
+Gastropoda,Phyllidia,Phyllidia varicosa,Barriere coralline tropicali,Spugne,Sul reef,Ermafrodita,Fino a 11 cm,Secerne sostanze tossiche che la difendono dai predatori
+Bivalvia,Ostrica spinosa,Spondylus gaederopus,Fondali rocciosi,Plancton filtrato,Attaccata alla roccia,Non evidente,Fino a 12 cm,La valva superiore è spesso ricoperta di spugne e alghe
+Bivalvia,Arca di Noè,Arca noae,Fondali rocciosi,Plancton filtrato,Attaccata a rocce e sassi,Non evidente,Fino a 10 cm,Ha una forma allungata simile a una barca
+Malacostraca,Magnosa,Scyllarides latus,Fondali rocciosi e grotte,Molluschi,In grotte e anfratti,Non evidente,Fino a 45 cm,Non ha chele e le antenne sono larghe placche
+Malacostraca,Cicala di mare,Scyllarus arctus,Fondali rocciosi e misti,Piccoli invertebrati,In fessure e sotto i sassi,Non evidente,Fino a 16 cm,Parente piccola della magnosa
+Malacostraca,Grancevola,Maja squinado,Fondali rocciosi e sabbiosi,Alghe e invertebrati,Su roccia e sabbia,Maschi con chele più lunghe,Fino a 20 cm il carapace,Si copre di alghe e spugne per mimetizzarsi
+Malacostraca,Granchio facchino,Dromia personata,Fondali rocciosi,Invertebrati,Su roccia,Non evidente,Fino a 10 cm,Porta sul dorso una spugna che tiene con le zampe
+Malacostraca,Gamberetto pulitore,Lysmata seticaudata,Fondali rocciosi e grotte,Parassiti e resti organici,In anfratti e grotte,Ermafrodita,Fino a 6 cm,Pulisce i pesci e a volte le mani dei subacquei
+Malacostraca,Stenopo,Stenopus spinosus,Fondali rocciosi e grotte,Parassiti e piccoli invertebrati,In grotte e anfratti in coppia,Non evidente,Fino a 7 cm,Vive in coppia e ha chele lunghe e sottili
+Malacostraca,Paguro,Dardanus calidus,Fondali sabbiosi e detritici,Detrito e invertebrati,Sulla sabbia,Non evidente,Fino a 12 cm,Porta spesso un'attinia sulla conchiglia in cui vive
+Malacostraca,Galatea,Galathea strigosa,Fondali rocciosi,Detrito e piccoli invertebrati,Sotto i sassi e nelle fessure,Non evidente,Fino a 10 cm,Ha strisce blu sul corpo rosso
+Malacostraca,Granchio melograno,Calappa granulata,Fondali sabbiosi,Molluschi,Sepolto nella sabbia,Non evidente,Fino a 11 cm,Usa le chele come uno scudo davanti alla bocca
+Anthozoa,Gorgonia gialla,Eunicella cavolini,Pareti rocciose,Plancton,Su pareti da 10 a 100 m,Non evidente,Fino a 50 cm,Forma ventagli gialli o arancioni sulle pareti
+Anthozoa,Gorgonia bianca,Eunicella singularis,Fondali rocciosi,Plancton,Su roccia illuminata da 5 a 40 m,Non evidente,Fino a 60 cm,Ospita alghe simbionti per questo vive in acque più illuminate
+Anthozoa,Margherita di mare,Parazoanthus axinellae,Pareti rocciose e grotte,Plancton,Su pareti in ombra,Non evidente,Fino a 2 cm il singolo polipo,Forma tappeti di piccoli polipi giallo arancio
+Anthozoa,Madrepora arancione,Astroides calycularis,Pareti rocciose poco profonde,Plancton,Su pareti in ombra vicino alla superficie,Non evidente,Fino a 1 cm il singolo polipo,Corallo arancione del Mediterraneo occidentale e meridionale
+Anthozoa,Madrepora gialla,Leptopsammia pruvoti,Grotte e pareti in ombra,Plancton,Sotto le volte delle grotte,Non evidente,Fino a 2 cm,Corallo giallo solitario che vive al buio
+Anthozoa,Pomodoro di mare,Actinia equina,Scogli in superficie,Piccoli invertebrati,Sugli scogli vicino alla superficie,Non evidente,Fino a 7 cm,Fuori dall'acqua si chiude come una pallina rossa
+Anthozoa,Falso corallo nero,Savalia savaglia,Fondali rocciosi profondi,Plancton,Su gorgonie oltre i 20 m,Non evidente,Fino a 100 cm,Ricopre e soffoca le gorgonie su cui cresce
+Scyphozoa e Hydrozoa,Cassiopea mediterranea,Cotylorhiza tuberculata,Mare aperto e costiero,Plancton,Vicino alla superficie in estate,Non evidente,Fino a 35 cm,Ha la forma di un uovo al tegamino ed è poco urticante
+Scyphozoa e Hydrozoa,Medusa bussola,Chrysaora hysoscella,Mare aperto e costiero,Plancton e piccoli pesci,Vicino alla superficie,Non evidente,Fino a 30 cm,Ha sedici bande a V che ricordano una bussola
+Scyphozoa e Hydrozoa,Porpita,Porpita porpita,Superficie del mare aperto,Plancton,Galleggiante in superficie,Non evidente,Fino a 3 cm,È una colonia di polipi che galleggia come un disco blu
+Echinoidea,Riccio nero,Arbacia lixula,Scogli poco profondi,Alghe e piccoli invertebrati,Su roccia vicino alla superficie,Non evidente,Fino a 6 cm,A differenza del riccio femmina non si copre di detriti
+Echinoidea,Riccio melone,Sphaerechinus granularis,Fondali rocciosi e praterie,Alghe e posidonia,Su roccia e posidonia,Non evidente,Fino a 13 cm,Uno dei ricci più grandi del Mediterraneo
+Echinoidea,Riccio diadema,Centrostephanus longispinus,Fondali rocciosi e grotte,Alghe e detrito,In anfratti da 20 a 200 m,Non evidente,Fino a 6 cm senza aculei,Ha aculei lunghissimi con bande chiare e scure
+Asteroidea,Stella arancione,Hacelia attenuata,Fondali rocciosi,Detrito e piccoli invertebrati,Su roccia e coralligeno,Non evidente,Fino a 25 cm,Ha braccia arancioni lisce e robuste
+Asteroidea,Stella pettine,Astropecten aranciacus,Fondali sabbiosi,Molluschi ed echinodermi,Sepolta nella sabbia,Non evidente,Fino a 50 cm,Ha spine sui bordi delle braccia come un pettine
+Crinoidea,Comatula,Antedon mediterranea,Fondali rocciosi e coralligeno,Plancton,Su gorgonie e rocce,Non evidente,Fino a 20 cm,Nuota battendo le braccia piumate
+Polychaeta,Protula,Protula tubularia,Fondali rocciosi,Plancton filtrato,Su roccia in zone d'ombra,Non evidente,Fino a 10 cm il tubo,Vive in un tubo calcareo bianco e ritira il ciuffo se disturbata
+Poriferi,Clatrina gialla,Clathrina clathrus,Grotte e pareti in ombra,Particelle filtrate,In grotte e anfratti,Non evidente,Fino a 10 cm,Forma un intreccio di tubicini gialli
+Poriferi,Spugna patata,Petrosia ficiformis,Fondali rocciosi e grotte,Particelle filtrate,Su roccia e in grotta,Non evidente,Fino a 30 cm,Al buio diventa quasi bianca
+Poriferi,Spugna rognone,Chondrosia reniformis,Fondali rocciosi,Particelle filtrate,Su roccia poco profonda,Non evidente,Fino a 30 cm,Ha una consistenza gommosa e la forma di un rene
+Ascidiacea,Ascidia rossa,Halocynthia papillosa,Fondali rocciosi,Particelle filtrate,Su roccia e coralligeno,Ermafrodita,Fino a 10 cm,Ha due sifoni rossi con cui filtra l'acqua
+Ascidiacea,Clavellina,Clavelina lepadiformis,Fondali rocciosi e porti,Particelle filtrate,Su roccia e strutture sommerse,Ermafrodita,Fino a 2 cm,È trasparente con sottili linee bianche
+Bryozoa,Falso corallo,Myriapora truncata,Fondali rocciosi in ombra,Particelle filtrate,Su pareti e volte da 10 a 100 m,Non evidente,Fino a 10 cm,Colonia arancione che ricorda il corallo rosso ma è più fragile
