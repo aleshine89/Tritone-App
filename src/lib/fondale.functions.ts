@@ -8237,6 +8237,60 @@ export const listUscite = createServerFn({ method: "POST" })
     }));
   });
 
+export type LuogoDiving = { id: number; tipo: "partenza" | "punto"; nome: string };
+
+/** Posti fissi del diving (porti di partenza e punti di immersione), salvati dallo staff col «+». */
+export const listaLuoghi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
+export const aggiungiLuogo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { tipo?: unknown; nome?: unknown };
+    const tipo = raw.tipo === "punto" ? "punto" : raw.tipo === "partenza" ? "partenza" : null;
+    const nome = asText(raw.nome).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!tipo) throw new Error("Tipo di posto non valido.");
+    if (nome.length < 2) throw new Error("Scrivi il nome del posto.");
+    return { tipo, nome };
+  })
+  .handler(async ({ context, data }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await sql`
+      insert into luoghi_diving (club_id, tipo, nome) values (${profile.clubId}, ${data.tipo}, ${data.nome})
+      on conflict (club_id, tipo, lower(nome)) do nothing
+    `;
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
+export const togliLuogo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Posto non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<LuogoDiving[]> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await sql`delete from luoghi_diving where id = ${data.id} and club_id = ${profile.clubId}`;
+    const rows = await sql<{ id: number; tipo: string; nome: string }>`
+      select id, tipo, nome from luoghi_diving where club_id = ${profile.clubId} order by lower(nome)
+    `;
+    return rows.map((row) => ({ id: Number(row.id), tipo: row.tipo === "punto" ? "punto" : "partenza", nome: row.nome }));
+  });
+
 export const getUscita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
