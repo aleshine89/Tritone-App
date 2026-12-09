@@ -316,3 +316,7 @@ html.chiara :is(a, button).bg-tide {
   .paper.foglio-schermo .text-ink-soft { color: var(--color-mist); }
   .paper.foglio-schermo .border-rule { border-color: var(--color-line); }
 }
+/* logo della pagina di accesso: sul fondo scuro il nero del png sparisce */
+html:not(.chiara) .logo-accesso {
+  mix-blend-mode: lighten;
+}

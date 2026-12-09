@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { ClubLogo } from "@/components/club-logo";
+import { luogoDiving as luogoDi, piega } from "@/components/scelta-diving";
 import { listaDivingNautici, type DivingTrovato } from "@/lib/fondale.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
@@ -144,19 +145,6 @@ function Cerca() {
       </ul>
     </div>
   );
-}
-
-function piega(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-}
-
-function luogoDi(item: DivingTrovato): string {
-  const citta = item.citta.trim();
-  const provincia = item.provincia.trim();
-  const sede = item.sede.trim();
-  const base = citta || sede;
-  if (base && provincia && !piega(base).includes(piega(provincia))) return `${base} · ${provincia}`;
-  return base || provincia;
 }
 
 function emailOk(value: string): string {

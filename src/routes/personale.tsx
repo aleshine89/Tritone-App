@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { conferma, Sagome } from "@/components/bello";
-import { Navigate, createFileRoute } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { AnteprimaFile, AnteprimaLocale, FotoPiena, useAllegato } from "@/components/foto-vista";
 import { ChecklistPanel, ToolsPanel } from "@/components/mio-panels";
@@ -349,6 +350,12 @@ function Area() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
+        <ArrowLeft className="size-4" />
+        {t("Home")}
+      </Link>
+      {voce === "mod" ? <h1 className="mt-2 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
+      {voce === "specie" ? <h1 className="mt-2 text-3xl leading-none">{t("Specie")}</h1> : null}
       {ritaglio.pannello}
       {conChiave && !chiaveMia() ? <ChiaveFile /> : null}
       {permission === "denied" ? (
@@ -358,8 +365,8 @@ function Area() {
       {leggendo ? <LetturaInCorso /> : saved && !error ? <p className="mt-3 text-sm text-foam">{saved}</p> : null}
 
       {voce === "brevetti" ? (
-      <section className="mt-8">
-        <h2 className="text-2xl">{t("Brevetti")}</h2>
+      <section>
+        <h1 className="mt-2 text-3xl leading-none">{t("Brevetti")}</h1>
         {cardOpen ? (
           <form
             className="mt-3 rounded-card border border-line bg-surface p-4"
@@ -472,18 +479,14 @@ function Area() {
           />
         ) : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium" onClick={() => { setCard(emptyCard); setCardOpen(true); setError(null); }}>
-              {t("Aggiungi brevetto")}
-            </button>
-            <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => scanCardRef.current?.click()}>
-              {t("Scatta foto")}
-            </button>
-            <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => galleriaCardRef.current?.click()}>
-              {t("Foto dal telefono")}
-            </button>
-            <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileCardRef.current?.click()}>
-              {t("Scansiona file")}
-            </button>
+            <SceltaAggiungi
+              label={t("Aggiungi brevetto")}
+              occupato={leggendo}
+              onManuale={() => { setCard(emptyCard); setCardOpen(true); setError(null); }}
+              onFoto={() => scanCardRef.current?.click()}
+              onGalleria={() => galleriaCardRef.current?.click()}
+              onFile={() => fileCardRef.current?.click()}
+            />
             <input
               ref={scanCardRef}
               type="file"
@@ -571,8 +574,8 @@ function Area() {
       ) : null}
 
       {voce === "attrezzatura" ? (
-      <section className="mt-8">
-        <h2 className="text-2xl">{t("Manutenzioni attrezzatura")}</h2>
+      <section>
+        <h1 className="mt-2 text-3xl leading-none">{t("Manutenzioni attrezzatura")}</h1>
         <p className="mt-2 text-sm text-mist">{t("Per ogni pezzo: data di collaudo e scadenza. Non è il registro del centro.")}</p>
         {pieceOpen ? (
           <form
@@ -792,8 +795,8 @@ Lesioni da spine (razze, scorfani e simili):
   ];
 
   return (
-    <section className="mt-6">
-      <h2 className="text-2xl">{t("Emergenze")}</h2>
+    <section>
+      <h1 className="mt-2 text-3xl leading-none">{t("Emergenze")}</h1>
       <p className="mt-3 text-sm">{t("In pericolo di vita chiama prima il 112.")}</p>
       <button
         type="button"
@@ -1000,9 +1003,9 @@ function DocBlock({
   }
 
   return (
-    <section className="mt-10">
+    <section>
       {ritaglioDoc.pannello}
-      <h2 className="text-2xl">{title}</h2>
+      <h1 className="mt-2 text-3xl leading-none">{title}</h1>
       <p className="mt-2 text-sm text-mist">{hint}</p>
       {leggendoDoc ? <LetturaInCorso /> : scanNote ? <p className="mt-2 text-sm text-mist">{scanNote}</p> : null}
       {open ? (
@@ -1139,26 +1142,18 @@ function DocBlock({
       ) : (
         <>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-            onClick={() => {
+          <SceltaAggiungi
+            label={addLabel}
+            occupato={leggendoDoc}
+            onManuale={() => {
               setDraft(emptyDoc(kind));
               setScanNote(null);
               setOpen(true);
             }}
-          >
-            {addLabel}
-          </button>
-          <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => scanRef.current?.click()}>
-            {t("Scatta foto")}
-          </button>
-          <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => galleriaRef.current?.click()}>
-            {t("Foto dal telefono")}
-          </button>
-          <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileListaRef.current?.click()}>
-            {t("Scansiona file")}
-          </button>
+            onFoto={() => scanRef.current?.click()}
+            onGalleria={() => galleriaRef.current?.click()}
+            onFile={() => fileListaRef.current?.click()}
+          />
         </div>
         <input
           ref={scanRef}
@@ -1394,5 +1389,51 @@ function ChiaveFile() {
       </button>
       {note ? <p className="text-xs text-brass">{note}</p> : null}
     </form>
+  );
+}
+
+/** Un solo tasto «Aggiungi»: poi si sceglie come (foto, foto già fatta, file o a mano). Con la foto o il file i dati si leggono da soli. */
+function SceltaAggiungi({
+  label,
+  occupato,
+  onManuale,
+  onFoto,
+  onGalleria,
+  onFile,
+}: {
+  label: string;
+  occupato: boolean;
+  onManuale: () => void;
+  onFoto: () => void;
+  onGalleria: () => void;
+  onFile: () => void;
+}) {
+  const t = useT();
+  const [aperta, setAperta] = useState(false);
+  const scegli = (fai: () => void) => () => {
+    setAperta(false);
+    fai();
+  };
+  if (occupato) return <p className="text-sm text-mist">{t("Leggo il documento…")}</p>;
+  if (!aperta) {
+    return (
+      <button type="button" className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium text-ink" onClick={() => setAperta(true)}>
+        {label}
+      </button>
+    );
+  }
+  const voce = "flex min-h-12 w-full items-center rounded-xl border border-line bg-deep px-4 text-left text-sm";
+  return (
+    <div className="w-full rounded-2xl border border-lagoon/60 bg-surface p-3">
+      <p className="px-1 pb-2 text-sm font-medium">{t("Come lo aggiungi?")}</p>
+      <div className="grid gap-2">
+        <button type="button" className={voce} onClick={scegli(onFoto)}>{t("Scatta una foto")}</button>
+        <button type="button" className={voce} onClick={scegli(onGalleria)}>{t("Scegli una foto dal telefono")}</button>
+        <button type="button" className={voce} onClick={scegli(onFile)}>{t("Da un file (PDF o immagine)")}</button>
+        <button type="button" className={voce} onClick={scegli(onManuale)}>{t("Scrivo i dati a mano")}</button>
+      </div>
+      <p className="px-1 pt-2 text-xs text-mist">{t("Con la foto o il file i dati si compilano da soli: poi li controlli.")}</p>
+      <button type="button" className="mt-1 min-h-11 px-1 text-sm text-mist" onClick={() => setAperta(false)}>{t("Annulla")}</button>
+    </div>
   );
 }

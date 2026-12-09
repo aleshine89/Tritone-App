@@ -126,8 +126,8 @@ function Notices() {
       ? "Richieste di apertura diving, con anagrafica completa o i campi mancanti. Senza moduli, brevetti o certificati medici. Ogni nuova iscrizione: nome, cognome e tipo di account."
       : vista === "scuola"
         ? "I moduli nuovi di questo diving. Le notifiche sul telefono si attivano dal Profilo."
-        : "L'esito della tua richiesta di apertura.";
-  const vuoto = vista === "gestore" ? "Nessuna richiesta e nessuna iscrizione." : vista === "scuola" ? "Nessuna registrazione nuova." : "Nessuna richiesta.";
+        : "Le risposte che ti riguardano, per esempio sulla richiesta di aprire un diving.";
+  const vuoto = vista === "gestore" ? "Nessuna richiesta e nessuna iscrizione." : vista === "scuola" ? "Nessuna registrazione nuova." : "Nessun avviso, per ora.";
 
   if (!allowed) {
     return (

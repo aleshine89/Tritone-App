@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Award, Cross, Cylinder, Shield } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { listBrevetti, listDocumenti, listKit, type Brevetto, type Documento, type Pezzo } from "@/lib/fondale.functions";
@@ -63,24 +62,28 @@ export function DocumentiHome() {
   const attrezzo = dataUtile((kit ?? []).map((item) => item.scadenza), oggi);
 
   const righe = [
-    { voce: "medico" as const, label: "Certificato medico", giorno: medico, icona: Cross },
-    { voce: "assicurazione" as const, label: "Assicurazione", giorno: assicurazione, icona: Shield },
-    { voce: "brevetti" as const, label: "Brevetti", giorno: brevetto, icona: Award },
-    { voce: "attrezzatura" as const, label: "Attrezzatura personale", giorno: attrezzo, icona: Cylinder },
+    { voce: "medico" as const, label: "Certificato medico", giorno: medico },
+    { voce: "assicurazione" as const, label: "Assicurazione", giorno: assicurazione },
+    { voce: "brevetti" as const, label: "Brevetti", giorno: brevetto },
+    { voce: "attrezzatura" as const, label: "Attrezzatura personale", giorno: attrezzo },
   ];
 
   return (
-    <section className="mt-6 rounded-card border border-line bg-deep px-4">
+    <>
+    <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("I tuoi documenti")}</p>
+    <section className="mt-2 rounded-card border border-line bg-deep px-4">
       <ul>
         {righe.map((riga) => {
           const stato = scadenzaStato(riga.giorno, oggi);
           const scaduta = stato === "scaduta";
           const vicina = stato === "in-scadenza";
+          // semaforo: verde a posto, oro entro 30 giorni, rosso scaduto o mancante
+          const luce = scaduta || stato === "mancante" ? "bg-danger shadow-[0_0_8px_rgba(248,113,113,0.55)]" : vicina ? "bg-brass shadow-[0_0_8px_rgba(232,184,109,0.55)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]";
           return (
             <li key={riga.voce} className={`-mx-4 border-b border-line/70 px-4 last:border-b-0 ${scaduta ? "bg-danger/10 ring-1 ring-inset ring-danger/40" : ""}`}>
               <Link to="/personale" search={{ voce: riga.voce }} className="flex min-h-12 items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-3">
-                  <riga.icona className="size-5 shrink-0 text-lagoon" strokeWidth={1.5} />
+                  <span className={`size-2.5 shrink-0 rounded-full ${luce}`} aria-hidden />
                   <span className="truncate text-sm">{t(riga.label)}</span>
                 </span>
                 <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-brass" : ""}`}>
@@ -92,5 +95,11 @@ export function DocumentiHome() {
         })}
       </ul>
     </section>
+    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-mist">
+      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-400" />{t("a posto")}</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brass" />{t("scade entro 30 giorni")}</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />{t("scaduto o manca")}</span>
+    </p>
+    </>
   );
 }

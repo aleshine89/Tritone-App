@@ -1,4 +1,12 @@
 export const EN_SHELL: Record<string, string> = {
+  "Il tuo logbook e i moduli per il diving, in un'app sola.": "Your logbook and your dive centre forms, in one app.",
+  "Benvenuto": "Welcome",
+  "Come ti chiami?": "What's your name?",
+  "Inizia": "Start",
+  "Installa Tritone sul telefono": "Install Tritone on your phone",
+  "Si apre a tutto schermo, come un'app, senza l'indirizzo in alto.": "It opens full screen, like an app, without the address bar.",
+  "In Safari tocca Condividi, poi «Aggiungi a Home».": "In Safari tap Share, then “Add to Home Screen”.",
+  "In Chrome tocca il menu ⋮, poi «Installa app».": "In Chrome tap the ⋮ menu, then “Install app”.",
   "In acqua": "In the water",
   "Biologia marina": "Marine biology",
   "Fisiologia": "Physiology",

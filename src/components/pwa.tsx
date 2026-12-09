@@ -35,17 +35,34 @@ export function RegisterPwa() {
   return null;
 }
 
+type Telefono = "iphone" | "android" | null;
+
+/** Che telefono è, solo se Tritone non è già installata: installata, o sul computer, il riquadro non serve. */
+function telefonoDaInstallare(): Telefono {
+  try {
+    const installata = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (installata) return null;
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iphone";
+    if (/Android/.test(ua)) return "android";
+  } catch {
+    /* senza informazioni non si mostra */
+  }
+  return null;
+}
+
 export function InstallApp() {
   const t = useT();
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
-  const [visibile, setVisibile] = useState(false);
+  const [telefono, setTelefono] = useState<Telefono>(null);
 
   useEffect(() => {
     try {
-      setVisibile(localStorage.getItem("tritone-installa-chiuso") !== "1");
+      if (localStorage.getItem("tritone-installa-chiuso") === "1") return;
     } catch {
-      setVisibile(false);
+      return;
     }
+    setTelefono(telefonoDaInstallare());
   }, []);
 
   useEffect(() => {
@@ -53,11 +70,17 @@ export function InstallApp() {
       event.preventDefault();
       setPrompt(event as InstallPrompt);
     };
+    // installata dal tasto: il riquadro sparisce
+    const onInstallata = () => setTelefono(null);
     window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstallata);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstallata);
+    };
   }, []);
 
-  if (!visibile) return null;
+  if (!telefono) return null;
 
   function chiudi() {
     try {
@@ -65,19 +88,23 @@ export function InstallApp() {
     } catch {
       /* il telefono può bloccare la memoria locale */
     }
-    setVisibile(false);
+    setTelefono(null);
   }
 
   return (
     <div className="mt-8 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
-      <p>{t("Per non vedere l’indirizzo in alto, installa Tritone. Una scorciatoia del browser lo lascia visibile.")}</p>
-      <p className="mt-2">{t("iPhone: apri il link pubblicato in Safari, tocca Condividi, poi Aggiungi a Home. Si apre a tutto schermo.")}</p>
-      <p className="mt-1">{t("Android: apri lo stesso link in Chrome, menu, Installa app. Non usare «Aggiungi a schermata Home».")}</p>
+      <p className="font-medium">{t("Installa Tritone sul telefono")}</p>
+      <p className="mt-1 text-mist">{t("Si apre a tutto schermo, come un'app, senza l'indirizzo in alto.")}</p>
+      {telefono === "iphone" ? (
+        <p className="mt-2">{t("In Safari tocca Condividi, poi «Aggiungi a Home».")}</p>
+      ) : prompt ? null : (
+        <p className="mt-2">{t("In Chrome tocca il menu ⋮, poi «Installa app».")}</p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
-        {prompt ? (
+        {telefono === "android" && prompt ? (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium"
+            className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
             onClick={() => {
               void prompt.prompt().finally(() => setPrompt(null));
             }}

@@ -257,10 +257,10 @@ function LoginCard() {
     <main className="min-h-dvh bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto grid max-w-5xl gap-10 md:grid-cols-2 md:items-center">
         <section>
-          <img src="/brand/logo.png?v=12" alt="Tritone" className="mx-auto h-40 w-auto max-w-full object-contain" />
+          <img src="/brand/logo.png?v=12" alt="Tritone" className="logo-accesso mx-auto h-56 w-auto max-w-full object-contain" />
           <h1 className="sr-only">Tritone</h1>
-          <p className="mt-4 max-w-md text-base text-mist">
-            {t("Una app per tante scuole subacquee. La scuola entra nella propria area. Il subacqueo invia i moduli solo a lei.")}
+          <p className="mx-auto mt-2 max-w-md text-center text-base text-mist md:mx-0 md:text-left">
+            {t("Il tuo logbook e i moduli per il diving, in un'app sola.")}
           </p>
         </section>
         <section className="rounded-card border border-line bg-deep p-5">
@@ -344,7 +344,7 @@ function LoginCard() {
             <button
               type="submit"
               disabled={busy || !authEnabled}
-              className="min-h-11 w-full rounded-full bg-lagoon font-medium text-foam disabled:opacity-60"
+              className="min-h-12 w-full rounded-full bg-lagoon font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] disabled:opacity-60"
             >
               {busy ? t("Attendi…") : mode === "up" ? t("Crea l'account") : mode === "reset" ? t("Invia il link") : t("Entra")}
             </button>
