@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ClubLogo } from "@/components/club-logo";
 import { useT } from "@/lib/i18n";
 import type { DivingScelta } from "@/lib/fondale.functions";
+import { FoglioBasso } from "@/components/foglio-basso";
 
 /** Oltre questo numero la lista completa non si mostra: si cerca. */
 const TUTTI_FINO_A = 8;
@@ -119,7 +120,7 @@ export function SceltaDiving({
     );
   };
 
-  if (corrente && !aperto) {
+  const cartaScelto = (corrente: DivingScelta) => {
     const posto = luogoDiving(corrente);
     const extra = nota?.(corrente);
     return (
@@ -137,7 +138,8 @@ export function SceltaDiving({
         ) : null}
       </div>
     );
-  }
+  };
+  if (corrente && !aperto) return cartaScelto(corrente);
 
   const q = piega(cerca);
   const ordinati = ordina ? [...lista].sort(ordina) : lista;
@@ -150,8 +152,8 @@ export function SceltaDiving({
   const pochi = lista.length <= TUTTI_FINO_A;
   const trovati = q ? ordinati.filter((item) => corrisponde(item, q)) : pochi ? ordinati.filter((item) => !tuoi.includes(item)) : [];
 
-  return (
-    <div className="mt-2">
+  const scelta = (
+    <div className={stile === "app" && corrente ? "" : "mt-2"}>
       {tuoi.length ? (
         <>
           <p className={s.etichetta}>{t("I tuoi diving")}</p>
@@ -183,4 +185,23 @@ export function SceltaDiving({
       ) : null}
     </div>
   );
+  // in Moduli, «Cambia» apre la scelta in un foglio dal basso e il diving scelto resta al suo posto
+  if (stile === "app" && corrente) {
+    return (
+      <>
+        {cartaScelto(corrente)}
+        <FoglioBasso
+          aperto={aperto}
+          onChiudi={() => {
+            setAperto(false);
+            setCerca("");
+          }}
+          titolo={t("Scegli il diving")}
+        >
+          {scelta}
+        </FoglioBasso>
+      </>
+    );
+  }
+  return scelta;
 }
