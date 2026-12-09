@@ -9,7 +9,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "scaduto o manca": "expired or missing",
   "Condizioni": "Conditions",
   "Mare di oggi": "Today’s sea",
-  "Prossime uscite": "Upcoming dives",
+  "Piano d'immersione": "Dive plan",
   "Riconosci e cerca": "Identify and search",
   "Tabelle e file tuoi": "Your tables and files",
   "Calcolatori": "Calculators",

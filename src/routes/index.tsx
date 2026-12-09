@@ -129,7 +129,7 @@ function HomeBody() {
         {(
           [
             { nome: "Condizioni", riga: "Mare di oggi", icona: Waves, to: "/condizioni" as const },
-            { nome: "Pianifica", riga: "Prossime uscite", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
+            { nome: "Pianifica", riga: "Piano d'immersione", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
             { nome: "Specie", riga: "Riconosci e cerca", icona: Fish, to: "/personale" as const, voce: "specie" as const },
             { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
             { nome: "MOD & CNS", riga: "Calcolatori", icona: FileText, to: "/personale" as const, voce: "mod" as const },
