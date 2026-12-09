@@ -214,3 +214,23 @@ export const salvaSpecieImmersione = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+/** Le specie viste nelle immersioni di un anno (per «Il tuo anno sott'acqua», gratis per tutti: sono dati del subacqueo stesso). */
+export const specieDellAnno = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const anno = Number((input as { anno?: unknown } | null)?.anno);
+    if (!Number.isInteger(anno) || anno < 2000 || anno > 2100) throw new Error("Anno non valido.");
+    return { anno };
+  })
+  .handler(async ({ context, data }): Promise<{ id: string; nome: string }[]> => {
+    const sql = await getSql();
+    const rows = await sql<{ specie_id: string; nome: string | null }>`
+      select distinct ls.specie_id, sp.nome
+      from logbook_specie ls
+      join logbook_entries e on e.id = ls.entry_id and e.user_id = ${context.userId}
+      left join scubadex_proprie sp on sp.id = ls.specie_id and sp.user_id = ${context.userId}
+      where ls.user_id = ${context.userId} and left(e.dive_date::text, 4) = ${String(data.anno)}
+    `;
+    return rows.map((row) => ({ id: row.specie_id, nome: row.nome ?? "" }));
+  });

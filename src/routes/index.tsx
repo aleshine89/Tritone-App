@@ -7,6 +7,7 @@ import { Gestione } from "@/components/gestione";
 import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
+import { InvitoAnno } from "@/components/anno-sottacqua";
 import { getFotoProfilo, listLogbook, listSubmissions, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
 import { isStaff } from "@/lib/forms";
 import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
@@ -115,6 +116,8 @@ function HomeBody() {
           <span className="mt-1.5 block text-[11px] text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>
       </div>
+
+      <InvitoAnno nome={profile ? `${profile.nome} ${profile.cognome}`.trim() : ""} />
 
       {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
 

@@ -17,6 +17,7 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { isStaff } from "@/lib/forms";
 import { prepareFile } from "@/lib/prepare-file";
 import { SpecieLogbook } from "@/components/specie-sezione";
+import { CartolinaImmersione } from "@/components/cartolina-immersione";
 import { salvaSpecieImmersione } from "@/lib/scubadex.functions";
 import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
@@ -684,6 +685,7 @@ function Logbook() {
               onPreview={setPreview}
               preview={preview}
               specie={{ entryId: draft.id, pro: speciePro, giorno: draft.data, ids: specieIds, onChange: cambiaSpecie }}
+              numero={numeri.get(draft.id) ?? null}
             />
           </div>
         ) : open ? (
@@ -1454,6 +1456,7 @@ function VistaImmersione({
   onRichiesta,
   onPreview,
   specie,
+  numero,
 }: {
   draft: {
     id: number;
@@ -1501,6 +1504,7 @@ function VistaImmersione({
   onRichiesta: (nome: string) => void;
   onPreview: (src: string | null) => void;
   specie: { entryId: number; pro: boolean; giorno: string; ids: string[]; onChange: (ids: string[]) => void };
+  numero: number | null;
 }) {
   const t = useT();
   const frame = useFondale();
@@ -1605,6 +1609,22 @@ function VistaImmersione({
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onCondividi}>
           {t("Condividi con compagni")}
         </button>
+        <CartolinaImmersione
+          specieIds={specie.ids}
+          dati={{
+            numero,
+            data: draft.data,
+            punto: draft.punto,
+            luogo: nomeSito(draft.localita, t),
+            centro: draft.centro,
+            profondita: Number(draft.profondita.replace(",", ".")) || null,
+            minuti: Number(draft.minuti.replace(",", ".")) || null,
+            temperatura: draft.temperatura.trim() && Number.isFinite(Number(draft.temperatura.replace(",", "."))) ? Number(draft.temperatura.replace(",", ".")) : null,
+            profilo: draft.profilo,
+            nome: frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}`.trim() : "",
+            foto: shots[0]?.data ?? "",
+          }}
+        />
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onChiudi}>
           {t("Chiudi")}
         </button>

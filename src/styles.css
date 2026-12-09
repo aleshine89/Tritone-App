@@ -331,3 +331,36 @@ html.chiara :is(a, button).bg-tide {
 html:not(.chiara) .logo-accesso {
   mix-blend-mode: lighten;
 }
+
+/* «Il tuo anno sott'acqua» (components/anno-sottacqua.tsx) */
+.invito-anno { background: radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, var(--color-brass) 25%, transparent), transparent 60%), linear-gradient(135deg, var(--color-surface), var(--color-deep)); }
+.anno-racconto { transition: background 0.5s ease; }
+.anno-acqua { background: radial-gradient(90% 55% at 50% -5%, rgb(94 234 212 / 28%), transparent 70%), linear-gradient(180deg, #0b3a45 0%, #08222c 45%, #050d12 100%); }
+.anno-fondo { background: linear-gradient(180deg, #0c2731 0%, #061620 55%, #02080c 100%); }
+.anno-oro { background: radial-gradient(80% 50% at 80% 10%, rgb(232 184 109 / 22%), transparent 70%), linear-gradient(180deg, #13252c, #050d12); }
+.anno-racconto { color: #f4f1ea; }
+.anno-occhiello { font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: #5eead4; }
+.anno-titolo { font-family: var(--font-display); font-weight: 600; font-size: 2.4rem; line-height: 1.05; margin-top: 0.75rem; text-wrap: balance; }
+.anno-titolo em { font-style: normal; color: #e8b86d; }
+.anno-nota { margin-top: 1rem; font-size: 1rem; line-height: 1.45; color: #c4d4db; }
+.anno-numero { margin-top: 1rem; font-size: 6.5rem; font-weight: 600; line-height: 0.9; letter-spacing: -0.05em; }
+.anno-numero small { font-size: 1.8rem; letter-spacing: 0; font-weight: 500; color: #c4d4db; margin-left: 0.4rem; }
+.anno-casella { display: block; border: 1px solid rgb(255 255 255 / 16%); border-radius: 1rem; padding: 0.8rem; background: rgb(5 13 18 / 45%); }
+.anno-casella strong { display: block; font-size: 1.8rem; font-weight: 600; line-height: 1; }
+.anno-casella small { color: #c4d4db; font-size: 0.8rem; }
+.anno-cartolina { display: flex; flex-direction: column; min-height: 22rem; border-radius: 1.5rem; padding: 1.4rem 1.25rem; border: 1px solid rgb(255 255 255 / 18%); background: radial-gradient(90% 50% at 50% 0%, rgb(94 234 212 / 30%), transparent 70%), linear-gradient(180deg, #0b3a45, #050d12 80%); box-shadow: 0 20px 60px rgb(0 0 0 / 50%); }
+.anno-raggi { position: absolute; inset: -20% -30% auto; height: 70%; pointer-events: none; background: repeating-linear-gradient(100deg, transparent 0 38px, rgb(255 255 255 / 5%) 38px 60px); filter: blur(6px); animation: anno-raggi 9s ease-in-out infinite alternate; }
+@keyframes anno-raggi { to { transform: translateX(40px) skewX(-4deg); } }
+@keyframes anno-riempi { from { width: 0; } to { width: 100%; } }
+.anno-riempi { width: 0; animation: anno-riempi linear forwards; }
+@keyframes anno-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.anno-quadro { animation: anno-entra 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anno-compare { opacity: 0; animation: anno-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.anno-sub { transition: top 2.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes anno-accendi { 0% { opacity: 0; transform: scale(0.2); } 70% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+.anno-punto { opacity: 0; transform-box: fill-box; transform-origin: center; animation: anno-accendi 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.anno-zona:active { transform: none; filter: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .anno-raggi, .anno-quadro, .anno-compare, .anno-punto { animation: none; opacity: 1; }
+  .anno-sub { transition: none; }
+}
