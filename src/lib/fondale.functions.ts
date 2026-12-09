@@ -119,6 +119,9 @@ export type SubmissionListItem = {
   clubNome: string;
   clubId: number | null;
   letto?: boolean;
+  /** giorni dell'uscita scelti nel modulo (AAAA-MM-GG), vuoti se il modulo non li ha */
+  periodoDal?: string;
+  periodoAl?: string;
 };
 
 export type Notice = {
@@ -742,6 +745,9 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
     if (/^\d+$/.test(scelto)) data.brevetto_id = scelto;
     const metri = metriIndicati(testoCampo(source, "profondita_massima"));
     if (metri != null) data.profondita_massima = Number.isInteger(metri) ? String(metri) : String(metri);
+  }
+  // giorni dell'uscita (scheda subacqueo e moduli del giorno): un giorno o più giorni di fila
+  if (form.fields.some((field) => field.type === "periodo")) {
     const inizio = giornoIso(typeof source.data_inizio === "string" ? source.data_inizio : "");
     const fine = giornoIso(typeof source.data_fine === "string" ? source.data_fine : "");
     if (inizio && fine && fine >= inizio) {
@@ -1930,7 +1936,7 @@ export const saveSubmission = createServerFn({ method: "POST" })
     }
     const destinationId = Number(club.id);
     const payload = cleanPayload(form, data.payload);
-    if (form.key === "registro-immersione" && data.status === "inviato") controllaPeriodoScheda(payload);
+    if (form.fields.some((field) => field.type === "periodo") && data.status === "inviato") controllaPeriodoScheda(payload);
     if (form.key === "questionario-medico" || haCampiChiusi(form)) {
       if (data.status === "inviato" && !payload.cifrato) {
         throw new Error("Chiudi i dati sul telefono prima di inviare.");
@@ -2486,7 +2492,10 @@ export const listSubmissions = createServerFn({ method: "GET" })
     const items = rows.map((row) => {
       const payload = asPayload(row.payload);
       const extra = extraOf(row.form_key, payload);
+      const periodo = periodoIndicato(payload);
       return {
+        periodoDal: periodo?.inizio ?? "",
+        periodoAl: periodo?.fine ?? "",
         id: Number(row.id),
         userId: row.user_id,
         authorName: row.author_name,

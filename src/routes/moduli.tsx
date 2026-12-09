@@ -30,6 +30,12 @@ const ICONE: Record<string, LucideIcon> = {
 const RICORDA = "tritone-diving-moduli";
 const SOCIO = "scheda-socio";
 
+/** Un modulo del giorno vale oggi se oggi è tra i giorni dell'uscita scelti; senza giorni scelti, se è stato mandato oggi. */
+function valeOggi(item: SubmissionListItem, oggi: string): boolean {
+  if (item.periodoDal && item.periodoAl) return item.periodoDal <= oggi && oggi <= item.periodoAl;
+  return item.createdAt.slice(0, 10) === oggi;
+}
+
 /** Giorno (AAAA-MM-GG) nell'ora del telefono, così «oggi» cambia a mezzanotte italiana e non a quella UTC. */
 function giornoLocale(iso: string): string {
   const d = new Date(iso);
@@ -100,7 +106,7 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
       if (item.clubId !== club.id) continue;
       const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
       // la scheda socio vale l'anno: conta l'ultima; gli altri moduli valgono solo il giorno in cui si mandano
-      if (key !== SOCIO && giornoLocale(item.createdAt) !== oggi) continue;
+      if (key !== SOCIO && !valeOggi(item, oggi)) continue;
       const prima = out.get(key);
       // l'inviato vale più della bozza; tra due uguali, il più recente
       if (!prima || (prima.status !== "inviato" && item.status === "inviato") || (prima.status === item.status && item.createdAt > prima.createdAt)) out.set(key, item);
@@ -115,7 +121,7 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
     if (!club) return null;
     const riga = stato.get(form.key);
     if (riga?.status === "inviato") {
-      return { testo: form.key === SOCIO ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato oggi"), fatto: true };
+      return { testo: form.key === SOCIO ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato per oggi"), fatto: true };
     }
     return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
   };
@@ -160,7 +166,7 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
           </svg>
           <div>
             <p className="font-display text-2xl leading-none">{t("{n} di {totale}", { n: inviati, totale: delGiorno.length })}</p>
-            <p className="mt-1 text-sm text-mist">{t("inviati oggi a {nome}", { nome: club.nome })}</p>
+            <p className="mt-1 text-sm text-mist">{t("inviati per oggi a {nome}", { nome: club.nome })}</p>
           </div>
         </div>
       ) : (
