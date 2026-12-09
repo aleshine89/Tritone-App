@@ -870,8 +870,14 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
   }
 
   return (
+    <>
     <section className="mt-6 space-y-3 border-t border-line pt-4">
-      <h3 className="text-xl">{t("Diving")}</h3>
+      <h3 className="text-xl">{t("Moduli in arrivo")}</h3>
+      <p className="text-sm text-mist">
+        {accetta
+          ? t("Se li sospendi, i subacquei non possono mandarti moduli nuovi. Lo staff sì.")
+          : t("Ora sono sospesi: i subacquei non possono mandarti moduli nuovi. Lo staff sì.")}
+      </p>
       <button
         type="button"
         disabled={busy}
@@ -887,7 +893,14 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
       >
         {accetta ? t("Sospendi i nuovi moduli") : t("Riapri i moduli")}
       </button>
-      <p className="text-sm text-mist">{t("Il passaggio crea un codice nuovo. Quello vecchio non apre più le schede. Consegnalo al nuovo titolare prima di confermare.")}</p>
+    </section>
+    <details className="group mt-6 border-t border-line pt-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl">
+        {t("Cedi il diving a un altro titolare")}
+        <span className="shrink-0 text-2xl leading-none text-mist transition-transform group-open:rotate-90">›</span>
+      </summary>
+      <div className="mt-2 space-y-3">
+      <p className="text-sm text-mist">{t("Una persona dello staff diventa titolare al posto tuo.")} {t("Il passaggio crea un codice nuovo. Quello vecchio non apre più le schede. Consegnalo al nuovo titolare prima di confermare.")}</p>
       <select
         value={userId}
         onChange={(event) => {
@@ -929,8 +942,10 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
         </button>
       )}
       {people && people.length === 0 ? <p className="text-sm text-mist">{t("Prima qualcuno deve entrare nello staff, con il codice.")}</p> : null}
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
-    </section>
+      </div>
+    </details>
+    {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
+    </>
   );
 }
 
