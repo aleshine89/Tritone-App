@@ -47,13 +47,14 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, filter 0.14s ease;
   }
   button:not(:disabled):active,
   a:active,
   summary:active,
   [role="button"]:not(:disabled):active {
-    transform: scale(0.98);
+    transform: scale(0.97);
+    filter: brightness(1.08);
   }
   :is(a, button, summary, [role="button"]):is(.rounded-2xl, .rounded-xl, .rounded-full, .rounded-card, .porta > summary):active {
     box-shadow: inset 0 0 0 2px var(--color-lagoon);
@@ -63,10 +64,18 @@
     box-shadow: none;
   }
   @keyframes pagina-entra {
-    from { opacity: 0; transform: translateX(18px); }
+    from { opacity: 0; transform: translateX(28px); }
     to { opacity: 1; transform: none; }
   }
-  .pagina { animation: pagina-entra 0.22s ease; }
+  .pagina { animation: pagina-entra 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* numeri allineati: le cifre hanno tutte la stessa larghezza */
+  body { font-variant-numeric: tabular-nums; }
+  /* foglio dal basso (FoglioBasso) */
+  @keyframes foglio-sale { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes velo-appare { from { opacity: 0; } to { opacity: 1; } }
+  .foglio-basso .foglio-pannello { animation: foglio-sale 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); transition: transform 0.2s ease; }
+  .foglio-basso .foglio-velo { animation: velo-appare 0.25s ease; }
+  .foglio-basso .foglio-velo:active { transform: none; filter: none; }
   .porta {
     margin-top: 0.75rem;
     overflow: hidden;
@@ -95,8 +104,8 @@
   .porta[open] > summary::after { transform: rotate(45deg); }
   .porta > :not(summary) { padding: 0 1rem 1rem; }
   @media (prefers-reduced-motion: reduce) {
-    .pagina { animation: none; }
-    button:active, a:active, summary:active { transform: none; }
+    .pagina, .foglio-basso .foglio-pannello, .foglio-basso .foglio-velo { animation: none; }
+    button:active, a:active, summary:active { transform: none; filter: none; }
   }
   h1 {
     font-family: var(--font-display);

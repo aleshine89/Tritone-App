@@ -36,6 +36,7 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { LetturaInCorso } from "@/components/wizard-sub";
+import { FoglioBasso } from "@/components/foglio-basso";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { cifraFile, decifraFile, importaChiaveMia, chiaveMia } from "@/lib/cifrario";
 
@@ -1415,25 +1416,22 @@ function SceltaAggiungi({
     fai();
   };
   if (occupato) return <p className="text-sm text-mist">{t("Leggo il documento…")}</p>;
-  if (!aperta) {
-    return (
+  const voce = "flex min-h-12 w-full items-center rounded-xl border border-line bg-surface px-4 text-left text-sm";
+  return (
+    <>
       <button type="button" className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium text-ink" onClick={() => setAperta(true)}>
         {label}
       </button>
-    );
-  }
-  const voce = "flex min-h-12 w-full items-center rounded-xl border border-line bg-deep px-4 text-left text-sm";
-  return (
-    <div className="w-full rounded-2xl border border-lagoon/60 bg-surface p-3">
-      <p className="px-1 pb-2 text-sm font-medium">{t("Come lo aggiungi?")}</p>
-      <div className="grid gap-2">
-        <button type="button" className={voce} onClick={scegli(onFoto)}>{t("Scatta una foto")}</button>
-        <button type="button" className={voce} onClick={scegli(onGalleria)}>{t("Scegli una foto dal telefono")}</button>
-        <button type="button" className={voce} onClick={scegli(onFile)}>{t("Da un file (PDF o immagine)")}</button>
-        <button type="button" className={voce} onClick={scegli(onManuale)}>{t("Scrivo i dati a mano")}</button>
-      </div>
-      <p className="px-1 pt-2 text-xs text-mist">{t("Con la foto o il file i dati si compilano da soli: poi li controlli.")}</p>
-      <button type="button" className="mt-1 min-h-11 px-1 text-sm text-mist" onClick={() => setAperta(false)}>{t("Annulla")}</button>
-    </div>
+      <FoglioBasso aperto={aperta} onChiudi={() => setAperta(false)} titolo={t("Come lo aggiungi?")}>
+        <div className="grid gap-2">
+          <button type="button" className={voce} onClick={scegli(onFoto)}>{t("Scatta una foto")}</button>
+          <button type="button" className={voce} onClick={scegli(onGalleria)}>{t("Scegli una foto dal telefono")}</button>
+          <button type="button" className={voce} onClick={scegli(onFile)}>{t("Da un file (PDF o immagine)")}</button>
+          <button type="button" className={voce} onClick={scegli(onManuale)}>{t("Scrivo i dati a mano")}</button>
+        </div>
+        <p className="px-1 pt-2 text-xs text-mist">{t("Con la foto o il file i dati si compilano da soli: poi li controlli.")}</p>
+        <button type="button" className="mt-1 min-h-11 px-1 text-sm text-mist" onClick={() => setAperta(false)}>{t("Annulla")}</button>
+      </FoglioBasso>
+    </>
   );
 }
