@@ -117,6 +117,7 @@ export type SubmissionListItem = {
   scadenza: string | null;
   esito: string | null;
   clubNome: string;
+  clubId: number | null;
   letto?: boolean;
 };
 
@@ -2460,7 +2461,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
     const limite = data.archivio ? 5000 : 1000;
     const text = `
       select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.payload,
-             to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome,
+             to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
              (s.letto_il is not null) as letto
       from submissions s
       left join club c on c.id = s.club_id
@@ -2479,6 +2480,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
       payload: unknown;
       created_at: string;
       club_nome: string | null;
+      club_id: number | null;
       letto: boolean | string | null;
     }>(text, params);
     const items = rows.map((row) => {
@@ -2498,6 +2500,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
         scadenza: extra.scadenza,
         esito: extra.esito,
         clubNome: row.club_nome ?? "",
+        clubId: row.club_id == null ? null : Number(row.club_id),
         letto: row.letto === true || row.letto === "t" || row.letto === "true",
       } satisfies SubmissionListItem;
     });

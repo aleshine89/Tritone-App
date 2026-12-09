@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Award, BadgeCheck, ClipboardList, HeartPulse, PenLine, UserRound, Waves, Wrench, type LucideIcon } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { useT } from "@/lib/i18n";
-import { DISCLAIMER, FORMS, GROUP_LABEL, type FormGroup } from "@/lib/forms";
+import { formatDay } from "@/lib/format";
+import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
+import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -14,6 +17,35 @@ function Page() {
   );
 }
 
+const ICONE: Record<string, LucideIcon> = {
+  "scheda-socio": UserRound,
+  "registro-immersione": Waves,
+  "questionario-medico": HeartPulse,
+  "brevetto-esperienza": Award,
+  "informativa-consenso": PenLine,
+  "scheda-istruttore": BadgeCheck,
+  "registro-attrezzatura": Wrench,
+};
+
+const RICORDA = "tritone-diving-moduli";
+
+function leggiRicordato(): number | null {
+  try {
+    const value = Number(localStorage.getItem(RICORDA));
+    return Number.isInteger(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function ricorda(id: number) {
+  try {
+    localStorage.setItem(RICORDA, String(id));
+  } catch {
+    /* va bene anche senza */
+  }
+}
+
 function Catalog() {
   const t = useT();
   const frame = useFondale();
@@ -21,48 +53,164 @@ function Catalog() {
   const forms = FORMS.filter((form) => {
     if (form.key === "scheda-istruttore" && !frame.owner) return false;
     if (form.group === "attrezzatura" && !latoScuola) return false;
+    if (!latoScuola && form.group === "staff") return false;
     return true;
   });
-  const groups: FormGroup[] = ["persone", "immersioni", "staff", "attrezzatura"];
-  const [aperto, setAperto] = useState<FormGroup | null>(null);
+  return latoScuola ? <CatalogoScuola forms={forms} /> : <CatalogoSub forms={forms} />;
+}
+
+/** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
+function CatalogoSub({ forms }: { forms: FormDef[] }) {
+  const t = useT();
+  const [diving, setDiving] = useState<DivingScelta[] | null>(null);
+  const [mie, setMie] = useState<SubmissionListItem[]>([]);
+  const [scelto, setScelto] = useState<number | "">("");
+
+  useEffect(() => {
+    let live = true;
+    void Promise.all([listDivingScelte().catch(() => [] as DivingScelta[]), listSubmissions({ data: { personali: true } }).catch(() => [] as SubmissionListItem[])]).then(([lista, schede]) => {
+      if (!live) return;
+      setDiving(lista);
+      setMie(schede);
+      const ids = new Set(lista.map((item) => item.id));
+      const ricordato = leggiRicordato();
+      const ultimo = schede.find((item) => item.clubId != null && ids.has(item.clubId))?.clubId ?? null;
+      const primo = ricordato && ids.has(ricordato) ? ricordato : ultimo;
+      if (primo) setScelto(primo);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const club = diving?.find((item) => item.id === scelto) ?? null;
+  const stato = useMemo(() => {
+    const out = new Map<string, SubmissionListItem>();
+    if (!club) return out;
+    for (const item of mie) {
+      if (item.clubId !== club.id) continue;
+      const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
+      const prima = out.get(key);
+      // l'inviato vale più della bozza; tra due uguali, il più recente
+      if (!prima || (prima.status !== "inviato" && item.status === "inviato") || (prima.status === item.status && item.createdAt > prima.createdAt)) out.set(key, item);
+    }
+    return out;
+  }, [mie, club]);
+  const inviati = forms.filter((form) => stato.get(form.key)?.status === "inviato").length;
+  const giro = forms.length ? Math.round((inviati / forms.length) * 100) : 0;
+
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
-      <p className="mt-2 text-sm text-mist">
-        {forms.length === 1 ? t("1 modulo") : t("{n} moduli", { n: forms.length })} · {t("scegli il diving quando invii")}
-      </p>
-      {groups.map((group) => {
-        const items = forms.filter((form) => form.group === group);
-        if (!items.length) return null;
-        return (
-          <section key={group} className="mt-4">
-            <button
-              type="button"
-              className="flex min-h-14 w-full items-center justify-between rounded-card border border-line bg-surface px-4 text-left"
-              onClick={() => setAperto((current) => (current === group ? null : group))}
-            >
-              <span>{t(group === "persone" ? "Personali" : GROUP_LABEL[group])}</span>
-              <span className="text-sm text-mist">{aperto === group ? t("Chiudi") : items.length}</span>
-            </button>
-            {aperto === group ? (
-              <ul className="mt-2 space-y-2">
-                {items.map((form) => (
-                  <li key={form.key}>
-                    <Link
-                      to="/nuova/$formKey"
-                      params={{ formKey: form.key }}
-                      className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line px-4 text-sm"
-                    >
-                      {t(form.title)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        );
-      })}
-      <p className="mt-8 text-xs leading-relaxed text-mist">{t(DISCLAIMER)}</p>
+      <label className="mt-5 block" htmlFor="diving-moduli">
+        <span className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</span>
+        <select
+          id="diving-moduli"
+          value={scelto}
+          onChange={(event) => {
+            const id = Number(event.target.value);
+            setScelto(id || "");
+            if (id) ricorda(id);
+          }}
+          className="mt-2 min-h-12 w-full rounded-full border border-lagoon bg-surface px-4 text-base font-medium text-foam"
+        >
+          <option value="">{diving === null ? t("Carico…") : t("Scegli il diving")}</option>
+          {(diving ?? []).map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+      {club ? (
+        <div className="mt-4 flex items-center gap-4">
+          <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>
+            <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-line" strokeWidth="3" />
+            <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-lagoon" strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(4, giro)} 100`} />
+          </svg>
+          <div>
+            <p className="font-display text-2xl leading-none">{t("{n} di {totale}", { n: inviati, totale: forms.length })}</p>
+            <p className="mt-1 text-sm text-mist">{t("inviati a {nome}", { nome: club.nome })}</p>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-mist">{t("Scegli il diving: i moduli che compili vanno a lui, e qui vedi quali hai già mandato.")}</p>
+      )}
+      <ul className="mt-5 grid gap-2.5">
+        {forms.map((form) => {
+          const riga = stato.get(form.key);
+          const etichetta = riga?.status === "inviato" ? t("Inviato il {data}", { data: formatDay(riga.createdAt.slice(0, 10)) }) : riga?.status === "bozza" ? t("Bozza") : t("Da inviare");
+          return (
+            <li key={form.key}>
+              <SchedaModulo form={form} diving={club?.id} stato={club ? { testo: etichetta, fatto: riga?.status === "inviato" } : null} />
+            </li>
+          );
+        })}
+      </ul>
+      <Avvertenza />
     </div>
+  );
+}
+
+/** Centro: i moduli da compilare, senza scelta del diving (vanno al proprio centro). */
+function CatalogoScuola({ forms }: { forms: FormDef[] }) {
+  const t = useT();
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
+      <p className="mt-2 text-sm text-mist">{forms.length === 1 ? t("1 modulo") : t("{n} moduli", { n: forms.length })}</p>
+      <Link to="/archivio" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-lagoon/60 bg-surface px-4">
+        <span className="font-medium">{t("Archivio moduli")}</span>
+        <span className="text-sm text-lagoon">{t("Apri")}</span>
+      </Link>
+      <ul className="mt-5 grid gap-2.5">
+        {forms.map((form) => (
+          <li key={form.key}>
+            <SchedaModulo form={form} stato={null} />
+          </li>
+        ))}
+      </ul>
+      <Avvertenza />
+    </div>
+  );
+}
+
+function SchedaModulo({ form, diving, stato }: { form: FormDef; diving?: number; stato: { testo: string; fatto: boolean } | null }) {
+  const t = useT();
+  const Icona = ICONE[form.key] ?? ClipboardList;
+  const fonte = fonteModulo(form.key);
+  return (
+    <Link
+      to="/nuova/$formKey"
+      params={{ formKey: form.key }}
+      search={diving ? { diving } : {}}
+      className={`flex items-center gap-3 rounded-2xl border px-3 py-3 ${stato?.fatto ? "border-lagoon/50" : "border-line"} bg-deep`}
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-lagoon">
+        <Icona className="size-5" strokeWidth={1.7} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{t(form.title)}</span>
+        <span className="block text-sm text-mist">{t(form.summary)}</span>
+        {fonte.testo ? (
+          <span className={`mt-1 inline-block rounded-full border px-2 text-[11px] ${fonte.legge ? "border-danger/70 text-danger" : "border-line text-mist"}`}>{t(fonte.testo)}</span>
+        ) : null}
+      </span>
+      {stato ? (
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-brass/15 text-brass"}`}>{stato.testo}</span>
+      ) : null}
+    </Link>
+  );
+}
+
+function Avvertenza() {
+  const t = useT();
+  return (
+    <details className="mt-6 text-xs text-mist">
+      <summary className="min-h-11 cursor-pointer list-none py-3 [&::-webkit-details-marker]:hidden">
+        {t("Modelli allineati alla legge 70/2026 e alla prassi del settore.")} <span className="text-lagoon">{t("Leggi di più")}</span>
+      </summary>
+      <p className="leading-relaxed">{t(DISCLAIMER)}</p>
+    </details>
   );
 }

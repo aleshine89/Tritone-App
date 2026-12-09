@@ -50,7 +50,9 @@ function Archive() {
   const [immersione, setImmersione] = useState("");
   const [rows, setRows] = useState<SubmissionListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [vista, setVista] = useState<"calendario" | "lista">("calendario");
+  // si apre sulla lista: prima quello da leggere; il calendario diventa un filtro
+  const [vista, setVista] = useState<"calendario" | "lista">("lista");
+  const [lette, setLette] = useState(false);
   const [giorno, setGiorno] = useState<string | null>(null);
   const [mese, setMese] = useState("");
 
@@ -85,6 +87,7 @@ function Archive() {
   }, [frame.oggi]);
 
   if (!staff) return null;
+  const visibili = (rows ?? []).filter((row) => Boolean(row.letto) === lette);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -120,12 +123,35 @@ function Archive() {
             placeholder={t("Cerca per cognome o nome")}
             className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-brass"
           />
-          <button type="button" className="shrink-0 text-sm text-lagoon" onClick={() => setVista((current) => (current === "calendario" ? "lista" : "calendario"))}>
-            {vista === "calendario" ? t("Lista") : t("Calendario")}
-          </button>
           <button type="button" className="shrink-0 text-sm text-lagoon" aria-expanded={filtri} onClick={() => setFiltri((aperto) => !aperto)}>
             {t("Filtri")}
           </button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ["da", t("Da leggere · {n}", { n: (rows ?? []).filter((row) => !row.letto).length })],
+            ["lette", t("Lette")],
+            ["cal", t("Calendario")],
+          ] as const).map(([id, label]) => {
+            const attivo = id === "cal" ? vista === "calendario" : vista === "lista" && (id === "lette") === lette;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={attivo}
+                className={`min-h-10 rounded-full px-4 text-sm ${attivo ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                onClick={() => {
+                  if (id === "cal") setVista("calendario");
+                  else {
+                    setVista("lista");
+                    setLette(id === "lette");
+                  }
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
         {filtri ? (
           <div className="mt-3 grid gap-3 rounded-2xl border border-line bg-deep p-3">
@@ -199,11 +225,13 @@ function Archive() {
           onGiorno={setGiorno}
         />
       ) : null}
-      {vista === "lista" && rows && rows.length === 0 ? <p className="mt-6 text-sm text-mist">{t("Nessuna scheda con questi filtri.")}</p> : null}
+      {vista === "lista" && rows && visibili.length === 0 ? (
+        <p className="mt-6 text-sm text-mist">{lette ? t("Nessuna scheda con questi filtri.") : t("Niente da leggere: le schede nuove arrivano qui.")}</p>
+      ) : null}
 
       {vista === "lista" ? (
       <div className="screen-cards mt-4 space-y-2">
-        {rows?.map((row) => (
+        {visibili.map((row) => (
           <RowCard key={row.id} row={row} />
         ))}
       </div>

@@ -9,7 +9,7 @@ import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, lis
 import { cifra, decifra, chiaveMia, chiaveSulTelefono, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
-import { emptyData, campiMancanti, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
+import { emptyData, campiMancanti, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
 import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
 import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -45,8 +45,11 @@ export function SchedaEditor({
   existing,
   soloLettura = false,
   viaggio,
+  divingFisso,
 }: {
   formKey: string;
+  /** diving scelto nella pagina Moduli: dentro il modulo non si cambia */
+  divingFisso?: number;
   existing?: {
     id: number;
     status: "bozza" | "inviato";
@@ -80,7 +83,7 @@ export function SchedaEditor({
     return base;
   });
   const [scuole, setScuole] = useState<DivingScelta[]>([]);
-  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? "");
+  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? divingFisso ?? "");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -413,6 +416,10 @@ export function SchedaEditor({
   }
 
   const scelto = scuole.find((item) => item.id === scuolaId);
+  // chi riceve questo modulo: per i dati chiusi serve la chiave del centro
+  const riceve = (item: DivingScelta) => Boolean(item.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form));
+  // diving scelto in Moduli: nel modulo nuovo si vede e basta
+  const bloccato = !existing && !viaggio && divingFisso ? (scuole.find((item) => item.id === divingFisso && riceve(item)) ?? null) : null;
 
   const alert = form.key === "questionario-medico" && medicalAlert(data);
   const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data)];
@@ -672,11 +679,13 @@ export function SchedaEditor({
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
             <p className="mt-1 text-sm text-ink-soft">{viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : scelto?.nome || t("Scegli il diving destinatario")}</p>
           </div>
-          <div className="grid h-16 w-16 shrink-0 rotate-6 place-items-center rounded-full border-2 border-danger text-center text-xs font-medium leading-tight text-danger">
-            L. 70
-            <br />
-            2026
-          </div>
+          {fonteModulo(form.key).legge ? (
+            <div className="grid h-16 w-16 shrink-0 rotate-6 place-items-center rounded-full border-2 border-danger text-center text-xs font-medium leading-tight text-danger">
+              L. 70
+              <br />
+              2026
+            </div>
+          ) : null}
         </header>
         <p className={`no-print border-b border-rule px-5 py-3 text-sm text-ink-soft ${modifica ? "hidden" : ""}`}>
           {t("Passo {n} di {totale}", { n: viaggio ? passo : passo + 1, totale: viaggio ? sezioni.length : sezioni.length + 1 })}
@@ -688,6 +697,17 @@ export function SchedaEditor({
         <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
           <div className={`sm:col-span-2 ${passo === 0 && !modifica ? "" : "passo-nascosto hidden"}`}>
               <p className="text-sm text-ink">{t("Invia a")}</p>
+              {bloccato ? (
+                <div className="mt-2 flex min-h-14 items-center gap-3 rounded-xl border-2 border-lagoon bg-white px-3 py-2">
+                  <ClubLogo id={bloccato.id} hasLogo={bloccato.hasLogo} name={bloccato.nome} className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-ink">{bloccato.nome}</span>
+                    <span className="block text-xs text-ink-soft">{t("Scelto in Moduli")}</span>
+                  </span>
+                  <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>
+                </div>
+              ) : (
+              <>
               <input
                 value={cerca}
                 onChange={(event) => setCerca(event.target.value)}
@@ -701,6 +721,8 @@ export function SchedaEditor({
                     if (!q) return true;
                     return item.nome.toLowerCase().includes(q) || item.sede.toLowerCase().includes(q);
                   })
+                  // prima i diving che possono ricevere questo modulo, poi gli altri
+                  .sort((a, b) => Number(!riceve(a)) - Number(!riceve(b)))
                   .map((item) => {
                   const chosen = scuolaId === item.id;
                   return (
@@ -708,7 +730,7 @@ export function SchedaEditor({
                       <button
                         type="button"
                         onClick={() => setScuolaId(item.id)}
-                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${chosen ? "border-lagoon bg-white" : "border-rule"}`}
+                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${chosen ? "border-lagoon bg-white" : "border-rule"} ${riceve(item) ? "" : "opacity-60"}`}
                       >
                         <ClubLogo
                           id={item.id}
@@ -738,6 +760,8 @@ export function SchedaEditor({
               }) ? (
                 <p className="mt-2 text-xs text-ink-soft">{t("Nessuna scuola con questo nome.")}</p>
               ) : null}
+              </>
+              )}
               <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff delle altre scuole non lo vede.")}</p>
               <p className={`mt-3 text-sm font-medium ${vuotiOra.length ? "text-brass" : "text-ink"}`}>
                 {vuotiOra.length === 0 ? t("Pronto da inviare.") : vuotiOra.length === 1 ? t("Manca 1 campo.") : t("Mancano {n} campi.", { n: vuotiOra.length })}

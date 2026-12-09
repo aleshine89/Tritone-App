@@ -975,3 +975,25 @@ export function emptyData(
   if ("tipo_documento" in data) data.tipo_documento = "Carta di identità";
   return data;
 }
+
+/** Da dove viene il modulo: la legge 70/2026 solo dove la chiede davvero, altrimenti la fonte (DAN, prassi). */
+export function fonteModulo(key: string): { testo: string; legge: boolean } {
+  switch (key) {
+    case "registro-immersione":
+      return { testo: "Legge 70 · art. 12", legge: true };
+    case "brevetto-esperienza":
+      return { testo: "Legge 70 · art. 12", legge: true };
+    case "informativa-consenso":
+      return { testo: "Legge 70 · art. 10", legge: true };
+    case "scheda-istruttore":
+      return { testo: "Legge 70 · art. 11", legge: true };
+    case "registro-attrezzatura":
+      return { testo: "Legge 70 · art. 11", legge: true };
+    case "questionario-medico":
+      return { testo: "DAN 2022 · buona pratica", legge: false };
+    case "scheda-socio":
+      return { testo: "Tesseramento", legge: false };
+    default:
+      return { testo: "", legge: false };
+  }
+}
