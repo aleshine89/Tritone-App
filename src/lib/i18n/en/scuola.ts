@@ -1,4 +1,9 @@
 export const EN_SCUOLA: Record<string, string> = {
+  "Moduli in arrivo": "Incoming forms",
+  "Se li sospendi, i subacquei non possono mandarti moduli nuovi. Lo staff sì.": "If you pause them, divers cannot send you new forms. Staff still can.",
+  "Ora sono sospesi: i subacquei non possono mandarti moduli nuovi. Lo staff sì.": "Paused now: divers cannot send you new forms. Staff still can.",
+  "Cedi il diving a un altro titolare": "Hand the dive centre over to another owner",
+  "Una persona dello staff diventa titolare al posto tuo.": "A staff member becomes the owner instead of you.",
   "Chiave del diving": "Dive centre key",
   "Un diving può avere due titolari. Il secondo ha gli stessi poteri. Sul suo telefono deve inserire il codice di recupero del diving.": "A dive centre can have two owners. The second has the same powers. On their phone they must enter the dive centre's recovery code.",
   "Ho copiato, passa il diving": "I have copied it, hand over the dive centre",
