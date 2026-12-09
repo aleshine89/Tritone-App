@@ -41,6 +41,7 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
   const [tenuta, setTenuta] = useState<{ scientifico: string; nome: string; catalogo: string | null } | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const cat = useCatalogo();
+  const camera = useRef<HTMLInputElement>(null);
   const schedaCatalogo = (nome: string) => cat?.schedaCatalogo(nome) ?? null;
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -171,7 +172,6 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
 
   return (
     <section className="mt-4">
-      <h2 className="text-2xl">{t("Riconosci")}</h2>
       <input
         ref={input}
         type="file"
@@ -179,14 +179,35 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
         className="hidden"
         onChange={(event) => void onFile(event.target.files?.[0])}
       />
-      <button
-        type="button"
-        disabled={busy}
-        className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60"
-        onClick={() => input.current?.click()}
-      >
-        {t("Foto dal telefono")}
-      </button>
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(event) => {
+          void onFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          className="min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
+          onClick={() => camera.current?.click()}
+        >
+          📷 {t("Scatta una foto")}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          className="min-h-12 rounded-full border border-lagoon px-4 text-sm text-lagoon disabled:opacity-60"
+          onClick={() => input.current?.click()}
+        >
+          🖼️ {t("Dalla galleria")}
+        </button>
+      </div>
       {scatto ? (
         <div className="relative mt-4">
           <button type="button" className="block w-full overflow-hidden rounded-card" onClick={() => setPiena({ src: scatto, alt: t("La tua foto") })}>
