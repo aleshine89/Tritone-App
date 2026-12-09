@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
 import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
+import { SceltaDiving } from "@/components/scelta-diving";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -28,6 +29,18 @@ const ICONE: Record<string, LucideIcon> = {
 };
 
 const RICORDA = "tritone-diving-moduli";
+/** scritto da Cerca Diving con «Invia un modulo»: vale più del diving ricordato */
+const DA_CERCA = "tritone-diving-scelto";
+
+function prendiDaCerca(): number | null {
+  try {
+    const value = Number(sessionStorage.getItem(DA_CERCA));
+    sessionStorage.removeItem(DA_CERCA);
+    return Number.isInteger(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
 const SOCIO = "scheda-socio";
 const STAFF = "scheda-istruttore";
 
@@ -97,10 +110,14 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
       setDiving(lista);
       setMie(schede);
       const ids = new Set(lista.map((item) => item.id));
+      const daCerca = prendiDaCerca();
       const ricordato = leggiRicordato();
       const ultimo = schede.find((item) => item.clubId != null && ids.has(item.clubId))?.clubId ?? null;
-      const primo = ricordato && ids.has(ricordato) ? ricordato : ultimo;
-      if (primo) setScelto(primo);
+      const primo = daCerca && ids.has(daCerca) ? daCerca : ricordato && ids.has(ricordato) ? ricordato : ultimo;
+      if (primo) {
+        setScelto(primo);
+        if (primo === daCerca) ricorda(primo);
+      }
     });
     return () => {
       live = false;
@@ -108,6 +125,16 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   }, []);
 
   const club = diving?.find((item) => item.id === scelto) ?? null;
+  // i diving già usati, dal più recente: si toccano senza cercare
+  const recenti = useMemo(() => {
+    const out: number[] = [];
+    const ricordato = leggiRicordato();
+    if (ricordato) out.push(ricordato);
+    for (const item of [...mie].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      if (item.clubId != null && !out.includes(item.clubId)) out.push(item.clubId);
+    }
+    return out;
+  }, [mie, scelto]);
   const oggi = giornoLocale(new Date().toISOString());
   const stato = useMemo(() => {
     const out = new Map<string, SubmissionListItem>();
@@ -147,26 +174,18 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
-      <label className="mt-5 block" htmlFor="diving-moduli">
-        <span className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</span>
-        <select
-          id="diving-moduli"
-          value={scelto}
-          onChange={(event) => {
-            const id = Number(event.target.value);
-            setScelto(id || "");
-            if (id) ricorda(id);
+      <div className="mt-5">
+        <p className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</p>
+        <SceltaDiving
+          lista={diving}
+          scelto={scelto}
+          recenti={recenti}
+          onScegli={(id) => {
+            setScelto(id);
+            ricorda(id);
           }}
-          className="mt-2 min-h-12 w-full rounded-full border border-lagoon bg-surface px-4 text-base font-medium text-foam"
-        >
-          <option value="">{diving === null ? t("Carico…") : t("Scegli il diving")}</option>
-          {(diving ?? []).map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.nome}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
       {socio ? (
         <div className="mt-5">
           <p className="text-xs uppercase tracking-widest text-mist">{t("Iscrizione, vale un anno")}</p>

@@ -4904,6 +4904,8 @@ export type DivingScelta = {
   id: number;
   nome: string;
   sede: string;
+  citta: string;
+  provincia: string;
   hasLogo: boolean;
   chiavePubblica: string;
   /** se tessera i soci, il sub vede la scheda socio */
@@ -4915,8 +4917,8 @@ export const listDivingScelte = createServerFn({ method: "POST" })
   .handler(async (): Promise<DivingScelta[]> => {
     const sql = await getSql();
     const oggi = todayRome();
-    const rows = await sql.query<{ id: number; nome: string; sede: string; has_logo: boolean | string | null; chiave_pubblica: string; tessera_soci: boolean | string | null }>(
-      `select c.id, c.nome, c.sede, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci
+    const rows = await sql.query<{ id: number; nome: string; sede: string; citta: string | null; provincia: string | null; has_logo: boolean | string | null; chiave_pubblica: string; tessera_soci: boolean | string | null }>(
+      `select c.id, c.nome, c.sede, c.citta, c.provincia, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci
        from club c
        where c.stato = 'attiva'
          and c.accetta_moduli
@@ -4935,7 +4937,9 @@ export const listDivingScelte = createServerFn({ method: "POST" })
     return rows.map((row) => ({
       id: Number(row.id),
       nome: row.nome,
-      sede: row.sede,
+      sede: row.sede ?? "",
+      citta: row.citta ?? "",
+      provincia: row.provincia ?? "",
       hasLogo: asBool(row.has_logo),
       chiavePubblica: row.chiave_pubblica ?? "",
       tesseraSoci: row.tessera_soci == null ? true : asBool(row.tessera_soci),

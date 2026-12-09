@@ -1,5 +1,11 @@
 export const EN_SCUOLA: Record<string, string> = {
   "Riconosci da foto": "Identify from a photo",
+  "I tuoi diving": "Your dive centres",
+  "Cerca per nome, paese o regione": "Search by name, town or region",
+  "Nessun diving trovato. Prova col paese o la regione.": "No dive centre found. Try the town or the region.",
+  "Scrivi per cercare tra {n} diving.": "Type to search among {n} dive centres.",
+  "Resta su {nome}": "Stay with {nome}",
+  "Cambia": "Change",
   "Per quale diving?": "For which dive centre?",
   "Scegli il diving": "Choose the dive centre",
   "inviati a {nome}": "sent to {nome}",

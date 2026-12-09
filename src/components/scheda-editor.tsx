@@ -6,6 +6,7 @@ import { DecisioneSocio } from "@/components/area-soci";
 import { DocumentiSocio } from "@/components/documenti-socio";
 import { ClubLogo } from "@/components/club-logo";
 import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, listBrevetti, listDivingScelte, listDocumenti, salvaAnagrafica, saveSubmission, ultimaDataLogbook, verificaLogbookBrevetto, type Brevetto, type DivingScelta, type Documento, type VerificaLogbook } from "@/lib/fondale.functions";
+import { SceltaDiving } from "@/components/scelta-diving";
 import { cifra, decifra, chiaveMia, chiaveSulTelefono, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
@@ -92,7 +93,6 @@ export function SchedaEditor({
   const [inviatoA, setInviatoA] = useState<{ nome: string; id: number | null; hasLogo: boolean } | null>(null);
   const [passo, setPasso] = useState(viaggio ? 1 : 0);
   const [pronto, setPronto] = useState(!viaggio);
-  const [cerca, setCerca] = useState("");
   const [modifica, setModifica] = useState(false);
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
@@ -708,60 +708,24 @@ export function SchedaEditor({
                   <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>
                 </div>
               ) : (
-              <>
-              <input
-                value={cerca}
-                onChange={(event) => setCerca(event.target.value)}
-                placeholder={t("Cerca scuola")}
-                className="mt-2 min-h-11 w-full border-0 border-b border-rule bg-transparent text-ink outline-none focus-visible:border-lagoon"
+              <SceltaDiving
+                lista={scuole}
+                scelto={scuolaId}
+                onScegli={setScuolaId}
+                stile="carta"
+                // prima i diving che possono ricevere questo modulo, poi gli altri
+                ordina={(a, b) => Number(!riceve(a)) - Number(!riceve(b))}
+                attenuato={(item) => !riceve(item)}
+                nota={(item) =>
+                  !item.chiavePubblica ? (
+                    form.key === "questionario-medico" ? (
+                      <span className="block text-xs text-brass">{t("Non riceve ancora i questionari")}</span>
+                    ) : haCampiChiusi(form) ? (
+                      <span className="block text-xs text-brass">{t("Non riceve ancora le schede con documento")}</span>
+                    ) : null
+                  ) : null
+                }
               />
-              <ul className="mt-2 space-y-2">
-                {scuole
-                  .filter((item) => {
-                    const q = cerca.trim().toLowerCase();
-                    if (!q) return true;
-                    return item.nome.toLowerCase().includes(q) || item.sede.toLowerCase().includes(q);
-                  })
-                  // prima i diving che possono ricevere questo modulo, poi gli altri
-                  .sort((a, b) => Number(!riceve(a)) - Number(!riceve(b)))
-                  .map((item) => {
-                  const chosen = scuolaId === item.id;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => setScuolaId(item.id)}
-                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${chosen ? "border-lagoon bg-white" : "border-rule"} ${riceve(item) ? "" : "opacity-60"}`}
-                      >
-                        <ClubLogo
-                          id={item.id}
-                          hasLogo={item.hasLogo}
-                          name={item.nome}
-                          className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain"
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-ink">{item.nome}</span>
-                          {item.sede ? <span className="block truncate text-xs text-ink-soft">{item.sede}</span> : null}
-                          {form.key === "questionario-medico" && !item.chiavePubblica ? (
-                            <span className="block text-xs text-brass">{t("Non riceve ancora i questionari")}</span>
-                          ) : null}
-                          {form.key !== "questionario-medico" && haCampiChiusi(form) && !item.chiavePubblica ? (
-                            <span className="block text-xs text-brass">{t("Non riceve ancora le schede con documento")}</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {scuole.length === 0 ? <p className="mt-2 text-xs text-ink-soft">{t("Nessun diving affiliato, per ora.")}</p> : null}
-              {scuole.length > 0 && cerca.trim() && !scuole.some((item) => {
-                const q = cerca.trim().toLowerCase();
-                return item.nome.toLowerCase().includes(q) || item.sede.toLowerCase().includes(q);
-              }) ? (
-                <p className="mt-2 text-xs text-ink-soft">{t("Nessuna scuola con questo nome.")}</p>
-              ) : null}
-              </>
               )}
               <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff delle altre scuole non lo vede.")}</p>
               <p className={`mt-3 text-sm font-medium ${vuotiOra.length ? "text-brass" : "text-ink"}`}>
