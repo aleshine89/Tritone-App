@@ -270,6 +270,24 @@ function Archive() {
   );
 }
 
+/** Tutti i giorni in cui il diving ritrova il modulo: i giorni dell'uscita scelti (al massimo 60), altrimenti il giorno solito. */
+function giorniModulo(row: SubmissionListItem): string[] {
+  const dal = row.periodoDal ?? "";
+  const al = row.periodoAl ?? "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dal) && /^\d{4}-\d{2}-\d{2}$/.test(al) && al >= dal) {
+    const out: string[] = [];
+    const d = new Date(`${dal}T12:00:00Z`);
+    while (out.length < 60) {
+      const giorno = d.toISOString().slice(0, 10);
+      if (giorno > al) break;
+      out.push(giorno);
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  }
+  return [giornoModulo(row)];
+}
+
 function giornoModulo(row: SubmissionListItem): string {
   const arrivato = (row.createdAt || "").slice(0, 10);
   const dive = (row.diveDate || "").slice(0, 10);
@@ -315,15 +333,16 @@ function Calendario({
   const t = useT();
   const conteggi = new Map<string, number>();
   for (const row of rows) {
-    const data = giornoModulo(row);
-    if (!data.startsWith(mese)) continue;
-    conteggi.set(data, (conteggi.get(data) ?? 0) + 1);
+    for (const data of giorniModulo(row)) {
+      if (!data.startsWith(mese)) continue;
+      conteggi.set(data, (conteggi.get(data) ?? 0) + 1);
+    }
   }
   const [anno, numero] = mese.split("-").map(Number);
   const titolo = new Intl.DateTimeFormat(linguaAttuale() === "en" ? "en-GB" : "it-IT", { month: "long", year: "numeric" }).format(new Date(anno, numero - 1, 1));
   const scelti = giorno
     ? rows
-        .filter((row) => giornoModulo(row) === giorno)
+        .filter((row) => giorniModulo(row).includes(giorno))
         .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id - b.id))
     : [];
   return (

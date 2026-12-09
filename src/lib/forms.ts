@@ -73,6 +73,12 @@ export const GROUP_LABEL: Record<FormGroup | "tutti", string> = {
   attrezzatura: "Attrezzatura",
 };
 
+/** Moduli del giorno: un giorno o più giorni di fila; il diving li ritrova in ognuno di quei giorni (la scheda socio no, vale l'anno). */
+const giorniUscita = (): Field[] => [
+  { type: "section", title: "Uscita", inline: true },
+  { type: "periodo", key: "data_immersione", label: "Giorni dell'uscita" },
+];
+
 const person = (extra: Field[] = []): Field[] => [
   { type: "section", title: "Anagrafica" },
   { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
@@ -373,6 +379,7 @@ export const FORMS: FormDef[] = [
     dateKey: "data_compilazione",
     subject: joinName,
     fields: [
+      ...giorniUscita(),
       { type: "section", title: "Partecipante" },
       { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
       { type: "text", key: "nome", label: "Nome", required: true, half: true },
@@ -485,6 +492,8 @@ export const FORMS: FormDef[] = [
     dateKey: "ultima_immersione",
     subject: joinName,
     fields: [
+      ...giorniUscita(),
+      { type: "section", title: "Brevetto ed esperienza", inline: true },
       { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
       { type: "text", key: "nome", label: "Nome", required: true, half: true },
       {
@@ -566,6 +575,8 @@ export const FORMS: FormDef[] = [
       },
     ],
     fields: [
+      ...giorniUscita(),
+      { type: "section", title: "Informativa e consenso", inline: true },
       { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
       { type: "text", key: "nome", label: "Nome", required: true, half: true },
       { type: "date", key: "data_compilazione", label: "Data", required: true, half: true },
@@ -972,6 +983,12 @@ export function emptyData(
   if ("email" in data && seed.email) data.email = seed.email;
   if ("centro" in data && seed.centro) data.centro = seed.centro;
   if (form.dateKey && seed.oggi && PREFILL_DATES.has(form.dateKey)) data[form.dateKey] = seed.oggi;
+  // giorni dell'uscita: si parte da oggi, poi si tocca un altro giorno per il periodo
+  if (seed.oggi && form.fields.some((field) => field.type === "periodo")) {
+    data.data_immersione = seed.oggi;
+    data.data_inizio = seed.oggi;
+    data.data_fine = seed.oggi;
+  }
   if ("tipo_documento" in data) data.tipo_documento = "Carta di identità";
   return data;
 }

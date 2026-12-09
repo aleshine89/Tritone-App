@@ -166,7 +166,7 @@ export function SchedaEditor({
         centro: viaggio.clubNome,
         oggi: frame.oggi,
       });
-      if (form.key === "registro-immersione") {
+      if (form.fields.some((field) => field.type === "periodo")) {
         if (viaggio.dal) {
           seed.data_inizio = viaggio.dal;
           seed.data_immersione = viaggio.dal;
