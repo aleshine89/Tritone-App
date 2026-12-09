@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, FileText, Fish, Gauge, ListChecks, Phone, Waves } from "lucide-react";
+import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ListChecks, Phone, Plus, Search, Waves } from "lucide-react";
 import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { BancoScuola } from "@/components/banco-scuola";
@@ -7,11 +7,11 @@ import { Gestione } from "@/components/gestione";
 import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
-import { getFotoProfilo, listDocumenti, listLogbook, listSubmissions, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
-import { CHECKLIST, formByKey, isStaff } from "@/lib/forms";
-import { scadenzaStato } from "@/lib/format";
+import { getFotoProfilo, listLogbook, listSubmissions, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { isStaff } from "@/lib/forms";
+import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
 import { prepareFotoProfilo } from "@/lib/prepare-file";
-import { useT, messaggioErrore, type Traduci } from "@/lib/i18n";
+import { useT, messaggioErrore } from "@/lib/i18n";
 import { wizardGiaVisto } from "@/components/wizard-sub";
 import { SegnoPro } from "@/components/segno-pro";
 import { ConvalideInAttesa } from "@/components/convalida-log";
@@ -33,7 +33,6 @@ function HomeBody() {
   const profile = frame.profile;
   const [rows, setRows] = useState<SubmissionListItem[] | null>(null);
   const [anno, setAnno] = useState<{ immersioni: number; minuti: number; media: number; massima: number } | null>(null);
-  const [medico, setMedico] = useState<"?" | "manca" | "scaduto" | "ok">("?");
   const [apriWizard, setApriWizard] = useState(false);
 
   const cliente = Boolean(frame.comeCliente && (frame.owner || frame.platform || isStaff(profile?.role)));
@@ -52,17 +51,6 @@ function HomeBody() {
       })
       .catch(() => {
         if (live) setRows([]);
-      });
-    listDocumenti()
-      .then((docs) => {
-        if (!live) return;
-        const medici = docs.filter((item) => item.kind === "medico");
-        if (!medici.length) setMedico("manca");
-        else if (medici.some((item) => item.scadenza && scadenzaStato(item.scadenza, frame.oggi) !== "ok")) setMedico("scaduto");
-        else setMedico("ok");
-      })
-      .catch(() => {
-        if (live) setMedico("ok");
       });
     listLogbook()
       .then((entries) => {
@@ -85,26 +73,10 @@ function HomeBody() {
   if (!cliente && frame.platform && (frame.vista !== "club" || !frame.club.id)) return <Gestione />;
   if (!cliente && frame.desk) return <BancoScuola />;
   if (apriWizard) return <Navigate to="/inizia" />;
-  const mine = (rows ?? []).filter((row) => row.mine && row.status === "inviato");
-  // la scheda socio serve solo se il diving tessera i soci: la home non la propone a tutti (sta in Moduli)
-  const needed = CHECKLIST[cliente ? "subacqueo" : profile.role].filter((key) => key !== "scheda-socio");
-  const gear = (rows ?? []).filter((row) => row.formKey === "registro-attrezzatura" && row.scadenza);
-  const due = gear.filter((row) => {
-    const state = scadenzaStato(row.scadenza, frame.oggi);
-    return state === "scaduta" || state === "in-scadenza";
-  });
-  const nextKey = needed.find((key) => !mine.some((row) => row.formKey === key));
-  const scadenza = due[0];
-  const azione = prossimaAzione({
-    medico,
-    immersioni: anno?.immersioni ?? null,
-    nextKey,
-    scadenza,
-  }, t);
+  const iniziato = rows ? giornoIniziato(rows, giornoLocale(new Date().toISOString())) : null;
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-sm text-mist">{t("Subacqueo")}</p>
       <ConvalideInAttesa />
       {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-3 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
@@ -118,79 +90,56 @@ function HomeBody() {
       ) : null}
       <BannerViaggi />
 
-      <div className="mt-5 flex items-stretch gap-4 rounded-card border border-line bg-deep p-3">
-        <FotoProfilo />
-        <Link to="/logbook" search={{ nuova: anno && anno.immersioni === 0 ? 1 : undefined, condivisione: undefined }} className="flex min-w-0 flex-1 flex-col justify-center py-1">
-          <span className="text-sm text-mist">{t("Ore in acqua")}</span>
-          <span className="mt-1 font-display leading-none">
-            <span className="text-5xl">{anno ? oreNumero(anno.minuti) : "—"}</span>
-            {anno ? <span className="ml-1 text-2xl">h</span> : null}
+      <div className="mt-4 rounded-card border border-line bg-deep p-3">
+        <div className="flex items-stretch gap-4">
+          <FotoProfilo />
+          <Link to="/logbook" search={{ nuova: anno && anno.immersioni === 0 ? 1 : undefined, condivisione: undefined }} className="flex min-w-0 flex-1 flex-col justify-center py-1">
+            <span className="text-sm text-mist">{t("Ore in acqua")}</span>
+            <span className="mt-1 font-display leading-none">
+              <span className="text-5xl">{anno ? oreNumero(anno.minuti) : "—"}</span>
+              {anno ? <span className="ml-1 text-2xl">h</span> : null}
+            </span>
+            <span className="my-3 block border-t border-line/80" />
+            <span className="text-sm text-mist">{t("Media")}</span>
+            <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? `${anno.media} m` : "—"}</span>
+          </Link>
+        </div>
+        <Link to="/logbook" search={{ nuova: undefined, condivisione: undefined }} className="mt-3 block px-1 pb-1">
+          <span className="flex items-baseline justify-between gap-3 text-sm">
+            <span>{t("{n} di {totale} immersioni", { n: anno?.immersioni ?? 0, totale: 20 })}</span>
+            {anno?.massima ? <span className="text-brass">{t("massima {m} m", { m: anno.massima })}</span> : null}
           </span>
-          <span className="my-3 block border-t border-line/80" />
-          <span className="text-sm text-mist">{t("Media")}</span>
-          <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? `${anno.media} m` : "—"}</span>
+          <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
+            <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.immersioni / 20) * 100))) : 0}%` }} />
+          </span>
+          <span className="mt-1.5 block text-[11px] text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>
       </div>
 
-      <div className="mt-4 flex items-center gap-4">
-        <div className="relative size-20 shrink-0">
-          <svg viewBox="0 0 36 36" className="size-20 -rotate-90" aria-hidden>
-            <circle cx="18" cy="18" r="13.5" fill="none" className="text-lagoon" stroke="currentColor" strokeWidth="4.5" />
-            <circle
-              cx="18"
-              cy="18"
-              r="13.5"
-              fill="none"
-              className="text-foam"
-              stroke="currentColor"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-              pathLength="100"
-              strokeDasharray={`${anno ? Math.min(100, Math.round((anno.immersioni / 20) * 100)) : 0} 100`}
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-xl font-medium leading-none text-foam">{anno?.immersioni ?? 0}</span>
-        </div>
-        <div className="min-w-0">
-          <p className="text-2xl leading-none text-foam">{t("{n} di {totale}", { n: anno?.immersioni ?? 0, totale: 20 })}</p>
-          <p className="mt-1 text-sm text-mist">{t("immersioni")}</p>
-          <p className="mt-1 text-xs text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</p>
-          {anno?.massima ? <p className="mt-1 text-xs text-brass">{t("massima {m} m", { m: anno.massima })}</p> : null}
-        </div>
-      </div>
+      {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
 
-      <ModuliOggi righe={rows} />
-
-      {azione ? <AzioneGrande azione={azione} /> : null}
-
-      <div className="mt-5 grid gap-3">
-        <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="flex min-h-12 items-center justify-center rounded-2xl bg-tide text-sm font-medium text-white transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84]">
-          {t("Nuova immersione (Logbook)")}
-        </Link>
-        <Link to="/moduli" className="flex min-h-12 items-center justify-center rounded-2xl bg-tide text-sm font-medium text-white transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84]">
-          {t("Invia un modulo")}
-        </Link>
-        <Link to="/cerca-diving" className="flex min-h-12 items-center justify-center rounded-2xl bg-tide text-sm font-medium text-white transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84]">
-          {t("Cerca Diving")}
-        </Link>
-      </div>
+      <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-lagoon text-base font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]">
+        <Plus className="size-5" strokeWidth={2.4} />
+        {t("Nuova immersione")}
+      </Link>
 
       <IMieiDiving />
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         {(
           [
-            { nome: "Condizioni marine", riga: "Onde, acqua e trasparenza", icona: Waves, to: "/condizioni" as const },
-            { nome: "Pianifica", riga: "Programma immersioni", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
-            { nome: "Specie", riga: "Catalogo specie marine", icona: Fish, to: "/personale" as const, voce: "specie" as const },
-            { nome: "Tools", riga: "Strumenti e calcolatori", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
-            { nome: "MOD & CNS", riga: "Moduli e report", icona: FileText, to: "/personale" as const, voce: "mod" as const },
-            { nome: "Checklist", riga: "Controlli pre-immersione", icona: ListChecks, to: "/personale" as const, voce: "checklist" as const },
-            { nome: "Emergenze", riga: "Numeri da chiamare", icona: Phone, to: "/personale" as const, voce: "emergenze" as const },
+            { nome: "Condizioni", riga: "Mare di oggi", icona: Waves, to: "/condizioni" as const },
+            { nome: "Pianifica", riga: "Prossime uscite", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
+            { nome: "Specie", riga: "Riconosci e cerca", icona: Fish, to: "/personale" as const, voce: "specie" as const },
+            { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
+            { nome: "MOD & CNS", riga: "Calcolatori", icona: FileText, to: "/personale" as const, voce: "mod" as const },
+            { nome: "Checklist", riga: "Prima di entrare", icona: ListChecks, to: "/personale" as const, voce: "checklist" as const },
+            { nome: "Cerca Diving", riga: "Trova un centro", icona: Search, to: "/cerca-diving" as const },
+            { nome: "Emergenze", riga: "Numeri utili", icona: Phone, to: "/personale" as const, voce: "emergenze" as const },
           ]
         ).map((voce) => (
-          voce.to === "/condizioni" ? (
-            <Link key={voce.nome} to="/condizioni" className="flex items-center gap-3 rounded-2xl border border-line bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84]">
+          voce.to !== "/personale" ? (
+            <Link key={voce.nome} to={voce.to} className="flex items-center gap-3 rounded-2xl border border-line bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84]">
               <voce.icona className="size-7 shrink-0 text-lagoon" strokeWidth={1.5} />
               <span className="min-w-0">
                 <span className="block text-sm font-medium leading-tight">{t(voce.nome)}</span>
@@ -214,7 +163,7 @@ function HomeBody() {
 
       <DocumentiHome />
 
-      <p className="mt-8 text-xs leading-relaxed text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
+      <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
       <InstallApp />
     </div>
   );
@@ -257,93 +206,9 @@ function BannerViaggi() {
   );
 }
 
-function giornoRoma(adesso = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(adesso);
-}
-
-function giornoInvio(createdAt: string): string {
-  const testo = createdAt.trim().replace(" ", "T");
-  const conZona = /(?:Z|[+-]\d{2}:\d{2})$/.test(testo);
-  const istante = new Date(conZona ? testo : `${testo}Z`);
-  if (Number.isNaN(istante.getTime())) return createdAt.slice(0, 10);
-  return giornoRoma(istante);
-}
-
-function ModuliOggi({ righe }: { righe: SubmissionListItem[] | null }) {
-  const t = useT();
-  const [aperta, setAperta] = useState(false);
-  const oggi = giornoRoma();
-  const inviati = (righe ?? []).filter((row) => row.mine && row.status === "inviato" && giornoInvio(row.createdAt) === oggi);
-
-  return (
-    <section className="mt-3">
-      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm" aria-expanded={aperta} onClick={() => setAperta((ora) => !ora)}>
-        <span>{t("Moduli inviati oggi")}</span>
-        <span className="text-mist">{inviati.length}</span>
-      </button>
-      {aperta ? (
-        inviati.length ? (
-          <ul className="mt-2 grid gap-2">
-            {inviati.map((row) => (
-              <li key={row.id}>
-                <Link to="/scheda/$id" params={{ id: String(row.id) }} hash="lettura" className="block rounded-2xl border border-line bg-deep px-4 py-3">
-                  <span className="block text-sm font-medium">{t(formByKey(row.formKey)?.title ?? "Modulo")}</span>
-                  {row.clubNome ? <span className="mt-1 block text-xs text-mist">{row.clubNome}</span> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-1 text-sm text-mist">{t("Nessun modulo inviato oggi.")}</p>
-        )
-      ) : null}
-    </section>
-  );
-}
-
-type Azione =
-  | { kind: "medico"; titolo: string; dettaglio: string }
-  | { kind: "log"; titolo: string; dettaglio: string }
-  | { kind: "form"; titolo: string; dettaglio: string; formKey: string }
-  | { kind: "scheda"; titolo: string; dettaglio: string; id: string };
-
-function prossimaAzione(input: {
-  medico: "?" | "manca" | "scaduto" | "ok";
-  immersioni: number | null;
-  nextKey: string | undefined;
-  scadenza: SubmissionListItem | undefined;
-}, t: Traduci): Azione | null {
-  if (input.medico === "?") return null;
-  if (input.medico === "manca") {
-    return { kind: "medico", titolo: t("Manca il certificato medico"), dettaglio: t("Aggiungilo. Senza, la scuola non può farti entrare in acqua.") };
-  }
-  if (input.medico === "scaduto") {
-    return { kind: "medico", titolo: t("Certificato medico scaduto"), dettaglio: t("Aggiornalo prima della prossima uscita.") };
-  }
-  if (input.scadenza) {
-    return { kind: "scheda", titolo: input.scadenza.subjectName, dettaglio: t("Una scadenza da controllare."), id: String(input.scadenza.id) };
-  }
-  if (input.nextKey) {
-    return {
-      kind: "form",
-      titolo: t("Manca {titolo}", { titolo: t(formByKey(input.nextKey)?.title ?? "un modulo") }),
-      dettaglio: t("Tocca per compilarlo."),
-      formKey: input.nextKey,
-    };
-  }
-  if (input.immersioni === 0) {
-    return { kind: "log", titolo: t("Nessuna immersione. Aggiungila"), dettaglio: t("Il logbook è ancora vuoto.") };
-  }
-  return null;
-}
-
 function oreNumero(minuti: number): string {
   const ore = Math.round(minuti / 6) / 10;
   return Number.isInteger(ore) ? String(ore) : ore.toFixed(1).replace(".", ",");
-}
-
-function oreInAcqua(minuti: number): string {
-  return `${oreNumero(minuti)} h`;
 }
 
 function FotoProfilo() {
@@ -394,27 +259,30 @@ function FotoProfilo() {
   );
 }
 
-function AzioneGrande({ azione }: { azione: Azione }) {
-  const className = "mt-3 block text-sm text-mist";
-  const testo = azione.titolo;
-  if (azione.kind === "medico") {
-    return (
-      <Link to="/personale" search={{ voce: "medico" }} className={className}>
-        {testo}
-      </Link>
-    );
-  }
-  if (azione.kind === "log") return null;
-  if (azione.kind === "form") {
-    return (
-      <Link to="/nuova/$formKey" params={{ formKey: azione.formKey }} className={className}>
-        {testo}
-      </Link>
-    );
-  }
+/** Compare solo se oggi hai cominciato i moduli per un diving e non li hai mandati tutti. */
+function DaFareOggi({ giorno }: { giorno: GiornoIniziato }) {
+  const t = useT();
   return (
-    <Link to="/scheda/$id" params={{ id: azione.id }} className={className}>
-      {testo}
+    <Link
+      to="/moduli"
+      onClick={() => {
+        try {
+          // Moduli si apre già su questo diving
+          sessionStorage.setItem("tritone-diving-scelto", String(giorno.clubId));
+        } catch {
+          /* si sceglie a mano */
+        }
+      }}
+      className="mt-4 flex items-center gap-3 rounded-2xl border border-brass/60 bg-brass/10 px-4 py-3 transition-transform duration-100 ease-out active:scale-[0.97]"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brass/20 text-brass">
+        <ClipboardList className="size-5" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs uppercase tracking-widest text-brass">{t("Da fare adesso")}</span>
+        <span className="mt-0.5 block text-sm font-medium leading-snug">{t("Moduli di oggi per {nome}: {n} di {totale}", { nome: giorno.clubNome, n: giorno.inviati, totale: giorno.totale })}</span>
+      </span>
+      <span className="shrink-0 rounded-full bg-brass px-4 py-2 text-sm font-semibold text-ink">{t("Completa")}</span>
     </Link>
   );
 }

@@ -679,18 +679,18 @@ export function IMieiDiving() {
                     {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                   </span>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => setSchermata({ tipo: "tessera", row })}>
+                <div className="mt-3 grid grid-cols-4 gap-1.5">
+                  <button type="button" className="min-h-11 rounded-full bg-lagoon px-1 text-[13px] font-medium text-ink" onClick={() => setSchermata({ tipo: "tessera", row })}>
                     {t("Tessera")}
                   </button>
-                  <Link to="/attivita-soci" search={{ id: undefined, club: row.clubId, socio: true, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+                  <Link to="/attivita-soci" search={{ id: undefined, club: row.clubId, socio: true, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-1 text-[13px]">
                     {t("Attività")}
                   </Link>
-                  <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setSchermata({ tipo: "documenti", row })}>
+                  <button type="button" className="min-h-11 rounded-full border border-line px-1 text-[13px]" onClick={() => setSchermata({ tipo: "documenti", row })}>
                     {t("Documenti")}
                   </button>
-                  <Link to="/scheda/$id" params={{ id: String(row.submissionId) }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
-                    {t("Apri scheda")}
+                  <Link to="/scheda/$id" params={{ id: String(row.submissionId) }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-1 text-[13px]">
+                    {t("Scheda")}
                   </Link>
                 </div>
                 <div className="mt-3 border-t border-line pt-3">

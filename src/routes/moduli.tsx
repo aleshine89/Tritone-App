@@ -7,6 +7,7 @@ import { formatDay } from "@/lib/format";
 import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
 import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
+import { SOCIO, STAFF, giornoLocale, valeOggi } from "@/lib/moduli-oggi";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -41,27 +42,12 @@ function prendiDaCerca(): number | null {
     return null;
   }
 }
-const SOCIO = "scheda-socio";
-const STAFF = "scheda-istruttore";
 
 /** AAAA-MM-GG un anno dopo (il 29 febbraio diventa il 28). */
 function unAnnoDopo(giorno: string): string {
   const [a, m, g] = giorno.split("-").map(Number);
   const ultimo = new Date(Date.UTC(a + 1, m, 0)).getUTCDate();
   return `${a + 1}-${String(m).padStart(2, "0")}-${String(Math.min(g, ultimo)).padStart(2, "0")}`;
-}
-
-/** Un modulo del giorno vale oggi se oggi è tra i giorni dell'uscita scelti; senza giorni scelti, se è stato mandato oggi. */
-function valeOggi(item: SubmissionListItem, oggi: string): boolean {
-  if (item.periodoDal && item.periodoAl) return item.periodoDal <= oggi && oggi <= item.periodoAl;
-  return item.createdAt.slice(0, 10) === oggi;
-}
-
-/** Giorno (AAAA-MM-GG) nell'ora del telefono, così «oggi» cambia a mezzanotte italiana e non a quella UTC. */
-function giornoLocale(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function leggiRicordato(): number | null {
