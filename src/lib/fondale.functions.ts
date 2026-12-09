@@ -1925,7 +1925,12 @@ export const saveSubmission = createServerFn({ method: "POST" })
       throw new Error("Questo diving non è tra i destinatari.");
     }
     if (form.key === "scheda-istruttore" && !eTitolare(club, context.userId)) {
-      throw new Error("Solo il titolare del diving registra le schede di istruttori e guide.");
+      // chi è staff manda la propria scheda, e solo al diving di cui fa parte
+      if (!interno) throw new Error("La scheda istruttore o guida la mandi solo al diving di cui sei staff.");
+      if (data.id) {
+        const autore = await sql<{ user_id: string }>`select user_id from submissions where id = ${data.id}`;
+        if (autore[0] && autore[0].user_id !== context.userId) throw new Error("Le schede degli altri istruttori e guide le modifica il titolare.");
+      }
     }
     if (form.key === "questionario-medico" && data.id) {
       const current = await sql<{ user_id: string }>`select user_id from submissions where id = ${data.id}`;

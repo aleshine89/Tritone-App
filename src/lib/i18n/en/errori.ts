@@ -204,6 +204,8 @@ export const EN_ERRORI: Record<string, string> = {
   "Solo il responsabile della scuola può modificare questi dati.": "Only the person in charge of the school can change these details.",
   "Solo il titolare accetta l'accordo.": "Only the owner accepts the agreement.",
   "Solo il titolare del diving registra le schede di istruttori e guide.": "Only the dive centre owner records instructor and guide forms.",
+  "La scheda istruttore o guida la mandi solo al diving di cui sei staff.": "You can send the instructor or guide form only to the dive centre where you are staff.",
+  "Le schede degli altri istruttori e guide le modifica il titolare.": "Only the owner edits other instructors' and guides' forms.",
   "Solo il titolare può cancellare un registro già chiuso.": "Only the owner can delete a log that is already closed.",
   "Solo il titolare può chiudere i moduli.": "Only the owner can close forms.",
   "Solo il titolare può leggere le schede chiuse.": "Only the owner can read locked forms.",

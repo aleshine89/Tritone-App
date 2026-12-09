@@ -12,6 +12,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Inviata il {data}": "Sent on {data}",
   "Iscrizione, vale un anno": "Membership, valid for a year",
   "Moduli del giorno": "Today's forms",
+  "Scheda staff, solo per il tuo diving": "Staff form, only for your dive centre",
   "Modelli allineati alla legge 70/2026 e alla prassi del settore.": "Templates aligned with Law 70/2026 and industry practice.",
   "Leggi di più": "Read more",
   "Scelto in Moduli": "Chosen in Forms",
