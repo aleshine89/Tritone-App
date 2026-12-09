@@ -5112,8 +5112,9 @@ export const reportControlli = createServerFn({ method: "POST" })
       orario_inizio: string;
       guida_nome: string;
       imbarcazione_id: number | null;
+      responsabile: string | null;
     }>`
-      select id, data::text as data, localita, punto, orario_inizio, guida_nome, imbarcazione_id
+      select id, data::text as data, localita, punto, orario_inizio, guida_nome, imbarcazione_id, responsabile
       from uscite
       where club_id = ${club.id} and data >= ${data.dal}::date and data <= ${data.al}::date
       order by data, id
@@ -5206,7 +5207,8 @@ export const reportControlli = createServerFn({ method: "POST" })
         const sue = righe.filter((riga) => Number(riga.gruppo_id) === Number(gruppo.id));
         for (const riga of sue) assegnate.add(Number(riga.id));
         return {
-          guida: gruppo.guida_nome || (gruppo.passaggio ? "" : uscita.guida_nome),
+          // senza guida in acqua: nel report va il responsabile dell'uscita (legge 70, art. 12 c.3)
+          guida: gruppo.passaggio && uscita.responsabile ? `Responsabile: ${uscita.responsabile}` : gruppo.guida_nome || (gruppo.passaggio ? "" : uscita.guida_nome),
           passaggio: Boolean(gruppo.passaggio),
           logistico: Boolean(gruppo.passaggio) && uscita.imbarcazione_id != null,
           persone: sue.map((riga) => persona(riga, giorno)),
@@ -7327,6 +7329,8 @@ export type UscitaGiorno = {
   guidaUserId: string | null;
   guidaNome: string;
   orarioInizio: string;
+  /** legge 70, art. 12 c.3: chi è responsabile quando non c'è una guida in acqua */
+  responsabile: string;
   motivoRapporto: string;
   chiusaPrima: string | null;
   chiusaDopo: string | null;
@@ -7383,8 +7387,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     chiusa_prima: string | null;
     chiusa_dopo: string | null;
     viaggio_id: number | null;
+    responsabile: string | null;
   }>`
-    select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id,
+    select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id, responsabile,
            to_char(chiusa_prima, 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
            to_char(chiusa_dopo, 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo
     from uscite where id = ${id} and club_id = ${clubId}
@@ -7475,6 +7480,7 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     guidaUserId: row.guida_user_id,
     guidaNome: gruppi.map((gruppo) => gruppo.guidaNome).filter(Boolean).join(", ") || row.guida_nome,
     orarioInizio: row.orario_inizio,
+    responsabile: row.responsabile ?? "",
     motivoRapporto: row.motivo_rapporto,
     chiusaPrima: row.chiusa_prima,
     chiusaDopo: row.chiusa_dopo,
@@ -8444,7 +8450,10 @@ export const creaUscita = createServerFn({ method: "POST" })
     if (!/^\d{2}:\d{2}$/.test(orarioInizio)) throw new Error("Scrivi l'orario di inizio.");
     if (!daRiva && (!Number.isInteger(imbarcazioneId) || imbarcazioneId <= 0)) throw new Error("Scegli l'imbarcazione.");
     if (!guideIds.length && !passaggio) throw new Error("Scegli almeno una guida, oppure il Supporto Logistico.");
-    return { data, localita, punto, orarioInizio, daRiva, imbarcazioneId: daRiva ? 0 : imbarcazioneId, guideIds, passaggio };
+    // legge 70/2026, art. 12 c.3: senza guida in acqua il registro riporta comunque chi è responsabile
+    const responsabile = guideIds.length ? "" : asText(raw.responsabile).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!guideIds.length && responsabile.length < 3) throw new Error("Scrivi il nome del responsabile dell'uscita.");
+    return { data, localita, punto, orarioInizio, daRiva, imbarcazioneId: daRiva ? 0 : imbarcazioneId, guideIds, passaggio, responsabile };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
@@ -8478,8 +8487,8 @@ export const creaUscita = createServerFn({ method: "POST" })
       ...(data.passaggio ? ["Solo passaggio"] : []),
     ];
     const rows = await sql<{ id: number }>`
-      insert into uscite (club_id, data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, created_by)
-      values (${clubId}, ${data.data}, ${data.localita}, ${data.punto}, ${imbarcazione}, ${imbarcazioneId}, ${null}, ${nomi.join(", ")}, ${data.orarioInizio}, ${context.userId})
+      insert into uscite (club_id, data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, created_by, responsabile)
+      values (${clubId}, ${data.data}, ${data.localita}, ${data.punto}, ${imbarcazione}, ${imbarcazioneId}, ${null}, ${nomi.join(", ")}, ${data.orarioInizio}, ${context.userId}, ${data.responsabile})
       returning id
     `;
     const id = Number(rows[0]?.id);

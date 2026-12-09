@@ -262,7 +262,7 @@ export const FORMS: FormDef[] = [
     kicker: "Immersione",
     summary: "Chi sei, per quale uscita, il brevetto e che gas usi. Il registro del giorno lo compila la scuola.",
     legal:
-      "Anagrafica del partecipante e adesione all'uscita. Il registro dell'ASD (art. 12 L. 70/2026) lo tiene la scuola, non questa scheda.",
+      "Anagrafica del partecipante e adesione all'uscita. Il registro del centro (art. 12 L. 70/2026) lo tiene il centro, non questa scheda.",
     audience: ["subacqueo", "istruttore"],
     group: "immersioni",
     dateKey: "data_immersione",
@@ -571,7 +571,7 @@ export const FORMS: FormDef[] = [
       { type: "date", key: "data_compilazione", label: "Data", required: true, half: true },
       {
         type: "note",
-        text: "L'immersione con autorespiratore comporta rischi propri: barotrauma, malattia da decompressione, affaticamento, separazione dal gruppo, mare e meteo che cambiano. Ci si immerge almeno in coppia, nei limiti del brevetto e delle indicazioni della guida. Sui fondali non si tocca e non si preleva nulla.",
+        text: "L'immersione con autorespiratore comporta rischi propri: barotrauma, malattia da decompressione, affaticamento, separazione dal gruppo, mare e meteo che cambiano. Ci si immerge almeno in coppia, nei limiti del brevetto e delle indicazioni della guida. Flora e fauna non si toccano, non si maneggiano, non si prelevano e agli animali non si dà cibo (art. 10 L. 70/2026).",
       },
       {
         type: "check",
@@ -589,7 +589,7 @@ export const FORMS: FormDef[] = [
       {
         type: "check",
         key: "rispetto_ambiente",
-        label: "Rispetterò l'ambiente sommerso: niente contatto, niente prelievi, assetto corretto.",
+        label: "Rispetterò l'ambiente sommerso: niente contatto, niente prelievi, niente cibo agli animali, assetto corretto.",
         required: true,
       },
       {
@@ -624,6 +624,13 @@ export const FORMS: FormDef[] = [
     group: "staff",
     dateKey: "scadenza_medico",
     subject: (data) => joinName(data) || "Staff",
+    whenRequire: [
+      {
+        when: "infortuni_centro",
+        equals: "no",
+        require: ["infortuni_compagnia", "infortuni_numero", "infortuni_scadenza"],
+      },
+    ],
     fields: [
       { type: "section", title: "Anagrafica" },
       { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
@@ -661,7 +668,7 @@ export const FORMS: FormDef[] = [
       { type: "text", key: "livello", label: "Livello", required: true, half: true },
       { type: "text", key: "numero_brevetto", label: "Numero", required: true, half: true },
       { type: "date", key: "data_brevetto", label: "Data rilascio", half: true },
-      { type: "textarea", key: "mansioni", label: "Mansioni assegnate nell'ASD", required: true },
+      { type: "textarea", key: "mansioni", label: "Mansioni assegnate nel centro", required: true },
       { type: "section", title: "Certificato medico" },
       {
         type: "select",
@@ -688,6 +695,15 @@ export const FORMS: FormDef[] = [
         label: "La polizza copre la responsabilità verso terzi e i rischi dell'attività di istruttore o guida.",
         required: true,
       },
+      {
+        type: "section",
+        title: "Copertura infortuni",
+        hint: "Art. 11 L. 70/2026: copertura assicurativa contro gli infortuni. Può essere la polizza del centro.",
+      },
+      { type: "yesno", key: "infortuni_centro", label: "È coperto dalla polizza infortuni del centro?", required: true },
+      { type: "text", key: "infortuni_compagnia", label: "Compagnia", half: true, showWhen: { key: "infortuni_centro", equals: "no" } },
+      { type: "text", key: "infortuni_numero", label: "Numero polizza", half: true, showWhen: { key: "infortuni_centro", equals: "no" } },
+      { type: "date", key: "infortuni_scadenza", label: "Scadenza", half: true, showWhen: { key: "infortuni_centro", equals: "no" } },
       { type: "section", title: "Primo soccorso" },
       {
         type: "checks",
@@ -743,7 +759,7 @@ export const FORMS: FormDef[] = [
         required: true,
         half: true,
         options: [
-          { value: "ASD", label: "ASD" },
+          { value: "ASD", label: "Del centro" },
           { value: "Noleggio", label: "Noleggio" },
           { value: "Personale staff", label: "Personale staff" },
         ],

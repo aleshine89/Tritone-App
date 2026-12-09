@@ -156,6 +156,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const [barca, setBarca] = useState(riva ? "riva" : "");
   const [scelte, setScelte] = useState<string[]>([]);
   const [passaggio, setPassaggio] = useState(false);
+  const [responsabile, setResponsabile] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aperta, setAperta] = useState(nuova);
@@ -310,7 +311,9 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
     new Intl.DateTimeFormat(lingua, { weekday: stile, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
   const meseSettimana = new Intl.DateTimeFormat(lingua, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${giorno}T12:00:00Z`));
   const guideOk = (guide ?? []).filter((item) => item.puoUscire);
-  const pronta = Boolean(data && localita.trim() && /^\d{2}:\d{2}$/.test(ora) && (riva || (barca && (scelte.length || passaggio))));
+  // senza guide scelte, serve il nome del responsabile (legge 70, art. 12 c.3)
+  const serveResponsabile = scelte.length === 0 && (riva || passaggio);
+  const pronta = Boolean(data && localita.trim() && /^\d{2}:\d{2}$/.test(ora) && (riva || (barca && (scelte.length || passaggio))) && (!serveResponsabile || responsabile.trim().length >= 3));
 
   function cardUscita(row: RigaElenco, conData: boolean) {
     const aperta = row.fase !== "chiusa";
@@ -481,6 +484,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                   guideIds: scelte,
                   // Da riva senza guide scelte: un gruppo «senza guida», come prima.
                   passaggio: riva ? passaggio || scelte.length === 0 : passaggio,
+                  responsabile: scelte.length === 0 ? responsabile.trim() : "",
                 },
               })
                 .then((created) => {
@@ -566,6 +570,20 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                   </button>
                 </div>
                 {riva ? <p className="mt-2 text-xs text-mist">{t("Se non scegli nessuna guida, l'uscita si apre senza guida.")}</p> : null}
+                {scelte.length === 0 && (riva || passaggio) ? (
+                  <label className="mt-3 block">
+                    <span className="mb-1 block text-xs text-mist">{t("Responsabile dell'uscita (nome e cognome)")}</span>
+                    <input
+                      required
+                      value={responsabile}
+                      onChange={(event) => setResponsabile(event.target.value)}
+                      maxLength={120}
+                      placeholder={t("es. Rossi Marco")}
+                      className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon"
+                    />
+                    <span className="mt-1 block text-xs text-mist">{t("Senza guida in acqua, la legge 70 (art. 12) chiede comunque nel registro il nome di chi è responsabile.")}</span>
+                  </label>
+                ) : null}
                 {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
               </div>
             )}
@@ -1808,6 +1826,7 @@ function SchedaUscita({ id }: { id: number }) {
           {giornata.punto ? ` · ${giornata.punto}` : ""} · {t("uscita {ora}", { ora: giornata.orarioInizio })}
         </p>
         <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
+        {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
         {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
         {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: giornata.chiusaDopo.replace("T", " ") })}</p> : null}
         {verbale ? <VerbaleLetto verbale={verbale} /> : null}

@@ -468,7 +468,11 @@ function pdfReport(report: ReportControlli, t: (testo: string, valori?: Record<s
       return {
         titolo: `${formatDay(uscita.data)}   ${inizio} – ${fine}   ${sito}`,
         guide: uscita.gruppi.map((gruppo) => ({
-          nome: gruppo.logistico ? t("Supporto Logistico") : gruppo.passaggio || !gruppo.guida ? t("Solo passaggio, senza guida in acqua") : gruppo.guida,
+          nome: [
+            gruppo.logistico ? t("Supporto Logistico") : gruppo.passaggio || !gruppo.guida ? t("Solo passaggio, senza guida in acqua") : gruppo.guida,
+            // il responsabile dell'uscita senza guida (legge 70, art. 12 c.3)
+            gruppo.passaggio && gruppo.guida.startsWith("Responsabile: ") ? gruppo.guida : "",
+          ].filter(Boolean).join(" · "),
           righe: gruppo.persone.map((persona) => [
             cella(`${persona.cognome} ${persona.nome}`.trim()),
             cella(persona.allievo ? (persona.livello ? t("Allievo · {livello}", { livello: persona.livello }) : t("Allievo")) : [persona.didattica, persona.livello].filter(Boolean).join(" ")),
