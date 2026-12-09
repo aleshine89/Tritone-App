@@ -24,7 +24,7 @@ import {
   mostraAvviso,
   notificheTelefonoAttive,
 } from "@/lib/push-client";
-import { ROLE_LABEL, isStaff, type Role } from "@/lib/forms";
+import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 
@@ -848,38 +848,29 @@ function ProfileChip({ gate }: { gate: boolean }) {
   );
 }
 
+/** Dopo la prima registrazione: solo il nome. Si entra sempre come subacqueo; staff e diving si aggiungono dopo dal Profilo. */
 function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   const t = useT();
-  const [role, setRole] = useState<Role>("subacqueo");
   const [nome, setNome] = useState("");
   const [cognome, setCognome] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [codice, setCodice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const versioni = [
-    { id: "subacqueo" as const, title: "Subacqueo", text: "Nessun codice. Invii i moduli al diving che scegli." },
-  ];
-
   return (
-    <div className="min-h-dvh bg-abyss px-4 py-8 text-foam">
-      <div className="mx-auto max-w-lg">
-        <h1 className="text-3xl">{t("Chi sei")}</h1>
-        <ol className="mt-3 space-y-1 text-sm text-mist">
-          <li>{t("1. Subacqueo: nessun codice. Scegli il diving quando invii un modulo.")}</li>
-          <li>{t("2. Il diving si chiede dopo, dal profilo. Il gestore riceve la notifica e l'anagrafica.")}</li>
-          <li>{t("3. Staff: un solo codice, quello del titolare. Vedi il registro, nient'altro.")}</li>
-          <li>{t("4. Gestore: solo chi vende l'app. Vede le scuole, non i loro moduli.")}</li>
-        </ol>
+    <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
+      <div className="mx-auto max-w-md">
+        <img src="/brand/mark.png" alt="" className="mx-auto size-[72px] rounded-[20px]" />
+        <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
+        <p className="mt-2 text-center text-base text-mist">{t("Come ti chiami?")}</p>
         <form
-          className="mt-6 space-y-4"
+          className="mt-6 space-y-4 rounded-card border border-line bg-deep p-5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]"
           onSubmit={(event) => {
             event.preventDefault();
             setBusy(true);
             setError(null);
             createProfile({
-              data: { nome, cognome, telefono, role, nomeScuola: "", sede: "", codice },
+              data: { nome, cognome, telefono, role: "subacqueo", nomeScuola: "", sede: "", codice: "" },
             })
               .then(onDone)
               .catch((reason: unknown) => {
@@ -888,52 +879,16 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
               });
           }}
         >
-          <div className="grid gap-2">
-            {versioni.map((item) => (
-              <label
-                key={item.id}
-                className={`block cursor-pointer rounded-2xl border px-4 py-3 ${role === item.id ? "border-brass bg-surface" : "border-line"}`}
-              >
-                <span className="flex items-start gap-3">
-                  <input type="radio" name="ruolo" className="mt-1" checked={role === item.id} onChange={() => setRole(item.id)} />
-                  <span>
-                    <span className="block text-sm font-medium">{t(item.title)}</span>
-                    <span className="block text-sm text-mist">{t(item.text)}</span>
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {role === "istruttore" ? (
-            <p className="text-sm text-mist">
-              {t("Entri come istruttore o guida di un diving già aperto. Vedi il registro di quella scuola, non l'area del gestore e non i dati riservati del titolare.")}
-            </p>
-          ) : null}
-          {role === "piattaforma" ? <p className="text-sm text-mist">{t("Accesso del gestore: vedi le scuole affiliate, non i loro moduli.")}</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <Field label="Nome" value={nome} onChange={setNome} />
             <Field label="Cognome" value={cognome} onChange={setCognome} />
           </div>
           <Field label="Telefono" value={telefono} onChange={setTelefono} />
-          {role === "istruttore" ? (
-            <Field label="Codice staff" value={codice} onChange={setCodice} hint="Te lo dà il titolare. Non è il codice del gestore." />
-          ) : null}
-          {role === "piattaforma" ? (
-            <Field label="Codice gestore" value={codice} onChange={setCodice} hint="Solo chi vende e gestisce l'app." />
-          ) : null}
           {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
-          <button type="submit" disabled={busy} className="min-h-11 w-full rounded-full bg-lagoon px-4 font-medium text-foam disabled:opacity-60">
-            {busy ? t("Salvo…") : t("Entra")}
+          <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon px-4 font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] disabled:opacity-60">
+            {busy ? t("Salvo…") : t("Inizia")}
           </button>
         </form>
-        <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <button type="button" className="text-mist underline-offset-4 hover:underline" onClick={() => setRole("istruttore")}>
-            {t("Sono già staff di una scuola")}
-          </button>
-          <button type="button" className="text-mist underline-offset-4 hover:underline" onClick={() => setRole("piattaforma")}>
-            {t("Accesso gestore")}
-          </button>
-        </div>
       </div>
     </div>
   );
