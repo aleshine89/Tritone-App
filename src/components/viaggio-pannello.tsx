@@ -10,6 +10,7 @@ import {
   elencoDivingViaggio,
   eliminaViaggio,
   inviaViaggio,
+  chiaviViaggio,
   leggiModuloViaggio,
   leggiViaggio,
   mettiNelGruppo,
@@ -27,6 +28,7 @@ import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { prepareFile } from "@/lib/prepare-file";
 import { SchedaEditor } from "@/components/scheda-editor";
+import { apriFotoViaggio, apriModuloViaggio, chiudiFotoViaggio, chiudiModuloViaggio, completoDalClub } from "@/lib/cifra-viaggio";
 
 const MODULI = [
   ["registro-immersione", "Scheda subacqueo"],
@@ -811,6 +813,8 @@ function ModuloViaggio({
 }) {
   const t = useT();
   const [campi, setCampi] = useState<Record<string, string>>({});
+  const [salvati, setSalvati] = useState<Record<string, string>>({});
+  const [chiuso, setChiuso] = useState(false);
   const [foto, setFoto] = useState("");
   const [origine, setOrigine] = useState(mio ? "utente" : "club");
   const [errore, setErrore] = useState<string | null>(null);
@@ -822,10 +826,15 @@ function ModuloViaggio({
     if (conApp) return;
     let live = true;
     leggiModuloViaggio({ data: { personaId: persona.id, chiave } })
-      .then((value) => {
+      .then(async (value) => {
         if (!live) return;
-        setCampi(value.campi);
-        setFoto(value.foto);
+        const aperto = await apriModuloViaggio(value.campi);
+        const fotoAperta = await apriFotoViaggio(value.foto);
+        if (!live) return;
+        setSalvati(value.campi);
+        setChiuso(aperto.chiuso);
+        setCampi(aperto.campi);
+        setFoto(fotoAperta);
         if (value.origine) setOrigine(value.origine);
       })
       .catch((reason: unknown) => {
@@ -858,8 +867,11 @@ function ModuloViaggio({
     setErrore(null);
     try {
       const pronto = await prepareFile(file);
-      const proposto = await proponiScansioneViaggio({ data: { personaId: persona.id, chiave, foto: pronto.data } });
-      setCampi(proposto.campi);
+      if (chiave !== "questionario-medico") {
+        // il questionario medico non va a Google: il club lo compila guardando la foto
+        const proposto = await proponiScansioneViaggio({ data: { personaId: persona.id, chiave, foto: pronto.data } });
+        setCampi(proposto.campi);
+      }
       setFoto(pronto.data);
       setOrigine("scansione");
     } catch (reason) {
@@ -874,13 +886,15 @@ function ModuloViaggio({
     setBusy(true);
     setErrore(null);
     try {
+      const chiavi = await chiaviViaggio({ data: { personaId: persona.id } });
+      const chiusi = await chiudiModuloViaggio(chiave, campi, chiavi, { completo: completoDalClub(chiave, campi), precedente: salvati });
       await salvaModuloViaggio({
         data: {
           personaId: persona.id,
           chiave,
           origine: origine === "scansione" ? "scansione" : mio ? "utente" : "club",
-          campi,
-          foto: origine === "scansione" ? foto : "",
+          campi: chiusi,
+          foto: origine === "scansione" && foto ? await chiudiFotoViaggio(foto, chiavi) : "",
         },
       });
       onSalvato();
@@ -900,6 +914,8 @@ function ModuloViaggio({
       <p className="mt-1 text-sm text-mist">{`${persona.cognome} ${persona.nome}`.trim()}</p>
       {origine === "scansione" ? <p className="mt-2 text-sm text-brass">{t("Da scansione, controllato dal club")}</p> : null}
       {origine === "club" ? <p className="mt-2 text-sm text-mist">{t("Compilato dal club")}</p> : null}
+      {chiuso ? <p className="mt-2 text-sm text-brass">{t("I dati sanitari e riservati sono chiusi: si aprono con la chiave del centro, da Profilo, Chiave della scuola.")}</p> : null}
+      {chiave === "questionario-medico" && !solaLettura && !persona.userId ? <p className="mt-2 text-xs text-mist">{t("Per il questionario medico la foto non si legge in automatico: compila le risposte guardando il foglio.")}</p> : null}
       {foto ? <img src={foto} alt={t("Da scansione, controllato dal club")} className="mt-3 max-h-64 rounded-xl" /> : null}
       {solaLettura ? <CampiLetti chiave={chiave} campi={campi} /> : <CampiModulo chiave={chiave} campi={campi} onChange={set} />}
       {!solaLettura && !persona.userId ? (

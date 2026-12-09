@@ -117,6 +117,7 @@ export type SubmissionListItem = {
   scadenza: string | null;
   esito: string | null;
   clubNome: string;
+  clubId: number | null;
   letto?: boolean;
 };
 
@@ -752,6 +753,9 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
   if (form.key === "questionario-medico") {
     const cifrato = typeof source.cifrato === "string" ? source.cifrato.trim() : "";
     if (cifrato.startsWith("{")) data.cifrato = cifrato.slice(0, 400000);
+    // risposte richiuse dal passaggio sul server: restano finché il titolare non risalva la scheda con tutto dentro
+    const extra = typeof source.cifratoExtra === "string" ? source.cifratoExtra.trim() : "";
+    if (extra.startsWith("{") && source.ricomposto !== "si") data.cifratoExtra = extra.slice(0, 400000);
     if (source.sintesi === "positiva" || source.sintesi === "nessuna" || source.sintesi === "approvato" || source.sintesi === "non-approvato") {
       data.sintesi = source.sintesi;
     }
@@ -2141,8 +2145,9 @@ export const getSubmission = createServerFn({ method: "GET" })
     const apreChiusi = ownerView || (sulBanco && !mine);
     const riservato = row.form_key === "questionario-medico" && !mine && !apreChiusi;
     const positiva = payload.sintesi === "positiva" || medicalAlert(payload);
-    if (payload.cifrato && !apreChiusi) {
+    if ((payload.cifrato || payload.cifratoExtra) && !apreChiusi) {
       delete payload.cifrato;
+      delete payload.cifratoExtra;
       for (const key of Object.keys(payload)) if (campoDaChiudere(key)) delete payload[key];
     }
     if (apreChiusi && payload.cifrato) {
@@ -2456,7 +2461,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
     const limite = data.archivio ? 5000 : 1000;
     const text = `
       select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.payload,
-             to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome,
+             to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
              (s.letto_il is not null) as letto
       from submissions s
       left join club c on c.id = s.club_id
@@ -2475,6 +2480,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
       payload: unknown;
       created_at: string;
       club_nome: string | null;
+      club_id: number | null;
       letto: boolean | string | null;
     }>(text, params);
     const items = rows.map((row) => {
@@ -2494,6 +2500,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
         scadenza: extra.scadenza,
         esito: extra.esito,
         clubNome: row.club_nome ?? "",
+        clubId: row.club_id == null ? null : Number(row.club_id),
         letto: row.letto === true || row.letto === "t" || row.letto === "true",
       } satisfies SubmissionListItem;
     });
@@ -5108,8 +5115,9 @@ export const reportControlli = createServerFn({ method: "POST" })
       orario_inizio: string;
       guida_nome: string;
       imbarcazione_id: number | null;
+      responsabile: string | null;
     }>`
-      select id, data::text as data, localita, punto, orario_inizio, guida_nome, imbarcazione_id
+      select id, data::text as data, localita, punto, orario_inizio, guida_nome, imbarcazione_id, responsabile
       from uscite
       where club_id = ${club.id} and data >= ${data.dal}::date and data <= ${data.al}::date
       order by data, id
@@ -5202,7 +5210,8 @@ export const reportControlli = createServerFn({ method: "POST" })
         const sue = righe.filter((riga) => Number(riga.gruppo_id) === Number(gruppo.id));
         for (const riga of sue) assegnate.add(Number(riga.id));
         return {
-          guida: gruppo.guida_nome || (gruppo.passaggio ? "" : uscita.guida_nome),
+          // senza guida in acqua: nel report va il responsabile dell'uscita (legge 70, art. 12 c.3)
+          guida: gruppo.passaggio && uscita.responsabile ? `Responsabile: ${uscita.responsabile}` : gruppo.guida_nome || (gruppo.passaggio ? "" : uscita.guida_nome),
           passaggio: Boolean(gruppo.passaggio),
           logistico: Boolean(gruppo.passaggio) && uscita.imbarcazione_id != null,
           persone: sue.map((riga) => persona(riga, giorno)),
@@ -6958,6 +6967,107 @@ export const listaBusteScuola = createServerFn({ method: "POST" })
     return rows.map((row) => ({ id: Number(row.id), cifrato: row.cifrato }));
   });
 
+/**
+ * Le altre buste chiuse con la chiave della scuola, oltre a payload.cifrato delle schede:
+ * risposte richiuse dopo (cifratoExtra) e moduli dei viaggi (organizzati o ospitati). Al passaggio si richiudono tutte.
+ */
+type BustaAltra = { chiave: string; cifrato: string };
+
+async function busteAltreScuola(sql: Sql, clubId: number): Promise<BustaAltra[]> {
+  const out: BustaAltra[] = [];
+  const schede = await sql<{ id: number; extra: string | null }>`
+    select id, payload->>'cifratoExtra' as extra from submissions
+    where club_id = ${clubId} and coalesce(payload->>'cifratoExtra', '') <> ''
+  `;
+  for (const row of schede) if (row.extra) out.push({ chiave: `s:${row.id}:cifratoExtra`, cifrato: row.extra });
+  const moduli = await sql<{ persona_id: number; form_key: string; payload: string; foto: string; organizzo: boolean | string; ospito: boolean | string }>`
+    select m.persona_id, m.form_key, m.payload, m.foto,
+      (v.club_id = ${clubId}) as organizzo, (v.ospite_club_id = ${clubId}) as ospito
+    from viaggio_moduli m
+    join viaggio_persone p on p.id = m.persona_id
+    join viaggi v on v.id = p.viaggio_id
+    where v.club_id = ${clubId} or v.ospite_club_id = ${clubId}
+  `;
+  const vero = (value: boolean | string) => value === true || value === "t" || value === "true";
+  for (const row of moduli) {
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = JSON.parse(row.payload) as Record<string, unknown>;
+    } catch {
+      payload = {};
+    }
+    let foto: { o?: string; h?: string } = {};
+    if (row.foto?.startsWith("{")) {
+      try {
+        foto = JSON.parse(row.foto) as { o?: string; h?: string };
+      } catch {
+        foto = {};
+      }
+    }
+    const base = `v:${row.persona_id}:${row.form_key}`;
+    if (vero(row.organizzo)) {
+      if (typeof payload.cifrato === "string" && payload.cifrato) out.push({ chiave: `${base}:cifrato`, cifrato: payload.cifrato });
+      if (foto.o) out.push({ chiave: `${base}:fotoO`, cifrato: foto.o });
+    }
+    if (vero(row.ospito)) {
+      if (typeof payload.cifratoOspite === "string" && payload.cifratoOspite) out.push({ chiave: `${base}:cifratoOspite`, cifrato: payload.cifratoOspite });
+      if (foto.h) out.push({ chiave: `${base}:fotoH`, cifrato: foto.h });
+    }
+  }
+  return out;
+}
+
+async function scriviBusteAltre(sql: Sql, buste: BustaAltra[]) {
+  for (const busta of buste) {
+    const parti = busta.chiave.split(":");
+    if (parti[0] === "s" && parti[2] === "cifratoExtra") {
+      const id = Number(parti[1]);
+      const righe = await sql<{ payload: unknown }>`select payload from submissions where id = ${id}`;
+      const payload = asPayload(righe[0]?.payload);
+      payload.cifratoExtra = busta.cifrato;
+      await sql`update submissions set payload = ${JSON.stringify(payload)}::jsonb where id = ${id}`;
+      continue;
+    }
+    if (parti[0] === "v") {
+      const personaId = Number(parti[1]);
+      const formKey = parti[2];
+      const campo = parti[3];
+      const righe = await sql<{ payload: string; foto: string }>`select payload, foto from viaggio_moduli where persona_id = ${personaId} and form_key = ${formKey}`;
+      const riga = righe[0];
+      if (!riga) continue;
+      if (campo === "cifrato" || campo === "cifratoOspite") {
+        let payload: Record<string, unknown> = {};
+        try {
+          payload = JSON.parse(riga.payload) as Record<string, unknown>;
+        } catch {
+          payload = {};
+        }
+        payload[campo] = busta.cifrato;
+        await sql`update viaggio_moduli set payload = ${JSON.stringify(payload)} where persona_id = ${personaId} and form_key = ${formKey}`;
+      } else if (campo === "fotoO" || campo === "fotoH") {
+        let foto: Record<string, string> = {};
+        try {
+          foto = JSON.parse(riga.foto) as Record<string, string>;
+        } catch {
+          foto = {};
+        }
+        foto[campo === "fotoO" ? "o" : "h"] = busta.cifrato;
+        await sql`update viaggio_moduli set foto = ${JSON.stringify(foto)} where persona_id = ${personaId} and form_key = ${formKey}`;
+      }
+    }
+  }
+}
+
+export const listaBusteAltreScuola = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<BustaAltra[]> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare può leggere le schede chiuse.");
+    return busteAltreScuola(sql, Number(club.id));
+  });
+
 export const passaScuola = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -6977,7 +7087,18 @@ export const passaScuola = createServerFn({ method: "POST" })
       }
       return { id, cifrato };
     });
-    return { userId, pubblica, buste };
+    const elenco = Array.isArray(raw.altre) ? raw.altre : [];
+    if (elenco.length > 5000) throw new Error("Troppe schede da richiudere.");
+    const altre = elenco.map((item) => {
+      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+      const chiave = asText(row.chiave).trim();
+      const cifrato = asText(row.cifrato).trim();
+      if (!/^(s|v):/.test(chiave) || chiave.length > 200 || !cifrato.startsWith("{") || cifrato.length > 1_500_000) {
+        throw new Error("Una scheda non è stata richiusa.");
+      }
+      return { chiave, cifrato };
+    });
+    return { userId, pubblica, buste, altre };
   })
   .handler(async ({ context, data }): Promise<SessionContext> => {
     const sql = await getSql();
@@ -6998,6 +7119,11 @@ export const passaScuola = createServerFn({ method: "POST" })
     if (ids.size !== data.buste.length || data.buste.some((busta) => !ids.has(busta.id))) {
       throw new Error("Manca una scheda da richiudere. Il passaggio non è stato fatto.");
     }
+    const altreAttese = new Set((await busteAltreScuola(sql, Number(club.id))).map((busta) => busta.chiave));
+    if (altreAttese.size !== data.altre.length || data.altre.some((busta) => !altreAttese.has(busta.chiave))) {
+      throw new Error("Manca un modulo da richiudere. Il passaggio non è stato fatto.");
+    }
+    await scriviBusteAltre(sql, data.altre);
     for (const busta of data.buste) {
       const row = attese.find((item) => Number(item.id) === busta.id);
       const payload = asPayload(row?.payload);
@@ -7206,6 +7332,8 @@ export type UscitaGiorno = {
   guidaUserId: string | null;
   guidaNome: string;
   orarioInizio: string;
+  /** legge 70, art. 12 c.3: chi è responsabile quando non c'è una guida in acqua */
+  responsabile: string;
   motivoRapporto: string;
   chiusaPrima: string | null;
   chiusaDopo: string | null;
@@ -7262,8 +7390,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     chiusa_prima: string | null;
     chiusa_dopo: string | null;
     viaggio_id: number | null;
+    responsabile: string | null;
   }>`
-    select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id,
+    select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id, responsabile,
            to_char(chiusa_prima, 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
            to_char(chiusa_dopo, 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo
     from uscite where id = ${id} and club_id = ${clubId}
@@ -7354,6 +7483,7 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     guidaUserId: row.guida_user_id,
     guidaNome: gruppi.map((gruppo) => gruppo.guidaNome).filter(Boolean).join(", ") || row.guida_nome,
     orarioInizio: row.orario_inizio,
+    responsabile: row.responsabile ?? "",
     motivoRapporto: row.motivo_rapporto,
     chiusaPrima: row.chiusa_prima,
     chiusaDopo: row.chiusa_dopo,
@@ -8323,7 +8453,10 @@ export const creaUscita = createServerFn({ method: "POST" })
     if (!/^\d{2}:\d{2}$/.test(orarioInizio)) throw new Error("Scrivi l'orario di inizio.");
     if (!daRiva && (!Number.isInteger(imbarcazioneId) || imbarcazioneId <= 0)) throw new Error("Scegli l'imbarcazione.");
     if (!guideIds.length && !passaggio) throw new Error("Scegli almeno una guida, oppure il Supporto Logistico.");
-    return { data, localita, punto, orarioInizio, daRiva, imbarcazioneId: daRiva ? 0 : imbarcazioneId, guideIds, passaggio };
+    // legge 70/2026, art. 12 c.3: senza guida in acqua il registro riporta comunque chi è responsabile
+    const responsabile = guideIds.length ? "" : asText(raw.responsabile).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!guideIds.length && responsabile.length < 3) throw new Error("Scrivi il nome del responsabile dell'uscita.");
+    return { data, localita, punto, orarioInizio, daRiva, imbarcazioneId: daRiva ? 0 : imbarcazioneId, guideIds, passaggio, responsabile };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
@@ -8357,8 +8490,8 @@ export const creaUscita = createServerFn({ method: "POST" })
       ...(data.passaggio ? ["Solo passaggio"] : []),
     ];
     const rows = await sql<{ id: number }>`
-      insert into uscite (club_id, data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, created_by)
-      values (${clubId}, ${data.data}, ${data.localita}, ${data.punto}, ${imbarcazione}, ${imbarcazioneId}, ${null}, ${nomi.join(", ")}, ${data.orarioInizio}, ${context.userId})
+      insert into uscite (club_id, data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, created_by, responsabile)
+      values (${clubId}, ${data.data}, ${data.localita}, ${data.punto}, ${imbarcazione}, ${imbarcazioneId}, ${null}, ${nomi.join(", ")}, ${data.orarioInizio}, ${context.userId}, ${data.responsabile})
       returning id
     `;
     const id = Number(rows[0]?.id);

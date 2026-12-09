@@ -9,8 +9,9 @@ import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, lis
 import { cifra, decifra, chiaveMia, chiaveSulTelefono, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
-import { emptyData, campiMancanti, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
-import { leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
+import { emptyData, campiMancanti, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
+import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
+import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
@@ -44,8 +45,11 @@ export function SchedaEditor({
   existing,
   soloLettura = false,
   viaggio,
+  divingFisso,
 }: {
   formKey: string;
+  /** diving scelto nella pagina Moduli: dentro il modulo non si cambia */
+  divingFisso?: number;
   existing?: {
     id: number;
     status: "bozza" | "inviato";
@@ -79,7 +83,7 @@ export function SchedaEditor({
     return base;
   });
   const [scuole, setScuole] = useState<DivingScelta[]>([]);
-  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? "");
+  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? divingFisso ?? "");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,6 +97,8 @@ export function SchedaEditor({
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
   const ultimaToccata = useRef(false);
+  // buste già salvate di un modulo di viaggio: se non tocchi i dati chiusi, restano quelle
+  const bustePrecedenti = useRef<Record<string, string>>({});
   const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data) : []), [form, data]);
   const t = useT();
   const segnaNumero = useCallback((numero: string) => {
@@ -174,9 +180,12 @@ export function SchedaEditor({
       try {
         const salvato = await leggiModuloViaggio({ data: { personaId, chiave } });
         if (!live) return;
+        bustePrecedenti.current = salvato.campi;
+        const aperto = await apriModuloViaggio(salvato.campi);
+        if (!live) return;
         setData((current) => {
           const next = lettura ? {} : { ...current };
-          for (const [key, value] of Object.entries(salvato.campi)) {
+          for (const [key, value] of Object.entries(aperto.campi)) {
             if (value.trim()) next[key] = value;
           }
           return next;
@@ -318,6 +327,7 @@ export function SchedaEditor({
       <SchedaSanitaria
         form={form}
         busta={existing.payload.cifrato}
+        extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
@@ -331,6 +341,7 @@ export function SchedaEditor({
       <SchedaSanitaria
         form={form}
         busta={existing.payload.cifrato}
+        extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
@@ -405,6 +416,10 @@ export function SchedaEditor({
   }
 
   const scelto = scuole.find((item) => item.id === scuolaId);
+  // chi riceve questo modulo: per i dati chiusi serve la chiave del centro
+  const riceve = (item: DivingScelta) => Boolean(item.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form));
+  // diving scelto in Moduli: nel modulo nuovo si vede e basta
+  const bloccato = !existing && !viaggio && divingFisso ? (scuole.find((item) => item.id === divingFisso && riceve(item)) ?? null) : null;
 
   const alert = form.key === "questionario-medico" && medicalAlert(data);
   const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data)];
@@ -454,12 +469,15 @@ export function SchedaEditor({
       setError(null);
       setMessage(null);
       try {
+        const chiavi = await chiaviViaggio({ data: { personaId: viaggio.personaId } });
+        const completo = !mancaFirmaViaggio(form!, corrente).length && !campiMancanti(form!, corrente).length;
+        const chiusi = await chiudiModuloViaggio(form!.key, corrente, chiavi, { completo, precedente: bustePrecedenti.current, mio: true });
         await salvaModuloViaggio({
           data: {
             personaId: viaggio.personaId,
             chiave: form!.key,
             origine: "utente",
-            campi: corrente,
+            campi: chiusi,
             foto: "",
             bozza: status !== "inviato",
           },
@@ -497,7 +515,7 @@ export function SchedaEditor({
       if (form!.key === "questionario-medico") {
         const hasAnswers = Object.entries(corrente).some(([key, value]) => chiaveSanitaria(key) && value);
         if (!hasAnswers && existing?.payload.cifrato) {
-          payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "" };
+          payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "", ...(existing.payload.cifratoExtra ? { cifratoExtra: existing.payload.cifratoExtra } : {}) };
           for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
         } else {
           const chiave = scelto?.chiavePubblica ?? "";
@@ -513,7 +531,9 @@ export function SchedaEditor({
               : medicalAlert(chiusi)
                 ? "positiva"
                 : "nessuna";
-          payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi };
+          // tutte le risposte stanno nella busta nuova: quella richiusa dopo (cifratoExtra) non serve più
+          payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi, ricomposto: "si" };
+          delete payload.cifratoExtra;
           for (const key of Object.keys(chiusi)) delete payload[key];
         }
       } else if (haCampiChiusi(form!)) {
@@ -659,11 +679,13 @@ export function SchedaEditor({
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
             <p className="mt-1 text-sm text-ink-soft">{viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : scelto?.nome || t("Scegli il diving destinatario")}</p>
           </div>
-          <div className="grid h-16 w-16 shrink-0 rotate-6 place-items-center rounded-full border-2 border-danger text-center text-xs font-medium leading-tight text-danger">
-            L. 70
-            <br />
-            2026
-          </div>
+          {fonteModulo(form.key).legge ? (
+            <div className="grid h-16 w-16 shrink-0 rotate-6 place-items-center rounded-full border-2 border-danger text-center text-xs font-medium leading-tight text-danger">
+              L. 70
+              <br />
+              2026
+            </div>
+          ) : null}
         </header>
         <p className={`no-print border-b border-rule px-5 py-3 text-sm text-ink-soft ${modifica ? "hidden" : ""}`}>
           {t("Passo {n} di {totale}", { n: viaggio ? passo : passo + 1, totale: viaggio ? sezioni.length : sezioni.length + 1 })}
@@ -675,6 +697,17 @@ export function SchedaEditor({
         <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
           <div className={`sm:col-span-2 ${passo === 0 && !modifica ? "" : "passo-nascosto hidden"}`}>
               <p className="text-sm text-ink">{t("Invia a")}</p>
+              {bloccato ? (
+                <div className="mt-2 flex min-h-14 items-center gap-3 rounded-xl border-2 border-lagoon bg-white px-3 py-2">
+                  <ClubLogo id={bloccato.id} hasLogo={bloccato.hasLogo} name={bloccato.nome} className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-ink">{bloccato.nome}</span>
+                    <span className="block text-xs text-ink-soft">{t("Scelto in Moduli")}</span>
+                  </span>
+                  <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>
+                </div>
+              ) : (
+              <>
               <input
                 value={cerca}
                 onChange={(event) => setCerca(event.target.value)}
@@ -688,6 +721,8 @@ export function SchedaEditor({
                     if (!q) return true;
                     return item.nome.toLowerCase().includes(q) || item.sede.toLowerCase().includes(q);
                   })
+                  // prima i diving che possono ricevere questo modulo, poi gli altri
+                  .sort((a, b) => Number(!riceve(a)) - Number(!riceve(b)))
                   .map((item) => {
                   const chosen = scuolaId === item.id;
                   return (
@@ -695,7 +730,7 @@ export function SchedaEditor({
                       <button
                         type="button"
                         onClick={() => setScuolaId(item.id)}
-                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${chosen ? "border-lagoon bg-white" : "border-rule"}`}
+                        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${chosen ? "border-lagoon bg-white" : "border-rule"} ${riceve(item) ? "" : "opacity-60"}`}
                       >
                         <ClubLogo
                           id={item.id}
@@ -725,6 +760,8 @@ export function SchedaEditor({
               }) ? (
                 <p className="mt-2 text-xs text-ink-soft">{t("Nessuna scuola con questo nome.")}</p>
               ) : null}
+              </>
+              )}
               <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff delle altre scuole non lo vede.")}</p>
               <p className={`mt-3 text-sm font-medium ${vuotiOra.length ? "text-brass" : "text-ink"}`}>
                 {vuotiOra.length === 0 ? t("Pronto da inviare.") : vuotiOra.length === 1 ? t("Manca 1 campo.") : t("Mancano {n} campi.", { n: vuotiOra.length })}
@@ -1026,6 +1063,7 @@ function FoglioScheda({ form, dati, stampa }: { form: FormDef; dati: Record<stri
 function SchedaSanitaria({
   form,
   busta,
+  extra,
   aperti,
   nome,
   aperture,
@@ -1034,6 +1072,7 @@ function SchedaSanitaria({
 }: {
   form: FormDef;
   busta: string;
+  extra?: string;
   aperti: Record<string, string>;
   nome: string;
   aperture: { nome: string; openedAt: string }[];
@@ -1048,6 +1087,8 @@ function SchedaSanitaria({
   async function apri(privata: string) {
     const pulita = normalizzaPrivata(privata);
     const parsed = JSON.parse(await decifra(pulita, busta)) as Record<string, string>;
+    // risposte richiuse dopo sul server (cifratoExtra): stessa chiave, si uniscono
+    if (extra) Object.assign(parsed, JSON.parse(await decifra(pulita, extra)) as Record<string, string>);
     salvaChiaveSulTelefono(pulita);
     setDati(parsed);
     setError(null);

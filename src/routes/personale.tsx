@@ -682,8 +682,55 @@ function specieAperta(abb: { proAperto: boolean; ruolo: string }) {
   return abb.proAperto || abb.ruolo === "staff" || abb.ruolo === "titolare";
 }
 
+/** Cartello A4 con i numeri di emergenza, da stampare e appendere (legge 70/2026, art. 12 c.10). */
+function stampaCartello(
+  numeri: { nome: string; numero: string }[],
+  centro: { nome: string; sede: string; telefono: string } | null,
+  t: (testo: string, valori?: Record<string, string | number>) => string,
+) {
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const righe = numeri
+    .map((voce) => `<tr><td>${esc(t(voce.nome))}</td><td class="n">${esc(voce.numero)}</td></tr>`)
+    .join("");
+  const testa = centro
+    ? `<p class="centro">${esc(centro.nome)}${centro.sede ? ` · ${esc(centro.sede)}` : ""}${centro.telefono ? ` · ${esc(centro.telefono)}` : ""}</p>`
+    : "";
+  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${esc(t("Numeri di emergenza"))}</title><style>
+@page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;color:#111;margin:0}
+h1{font-size:40pt;margin:0 0 4mm;color:#b00020}.centro{font-size:14pt;margin:0 0 8mm}
+.primo{font-size:22pt;border:3px solid #b00020;padding:6mm;margin:0 0 8mm}
+table{width:100%;border-collapse:collapse;font-size:22pt}td{border-bottom:2px solid #ccc;padding:5mm 2mm}td.n{text-align:right;font-weight:bold}
+.mano{font-size:14pt;margin-top:10mm}.mano p{border-bottom:1px solid #999;padding:6mm 0 1mm;margin:0}
+.piede{font-size:9pt;color:#555;margin-top:10mm}
+</style></head><body>
+<h1>${esc(t("Numeri di emergenza"))}</h1>${testa}
+<p class="primo">${esc(t("In pericolo di vita chiama prima il 112."))}<br>${esc(t("Incidente subacqueo: 112, poi DAN Europe."))}</p>
+<table>${righe}</table>
+<div class="mano"><p>${esc(t("Ossigeno e cassetta di primo soccorso si trovano:"))}</p><p>${esc(t("Ospedale o camera iperbarica più vicina:"))}</p><p>${esc(t("Responsabile del centro:"))}</p></div>
+<p class="piede">${esc(t("Recapiti per le emergenze esposti ai sensi della legge 7 maggio 2026, n. 70, art. 12. Cartello stampato da Tritone."))}</p>
+</body></html>`;
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  if (!doc || !frame.contentWindow) return;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60_000);
+  }, 300);
+}
+
 function Emergenze() {
   const t = useT();
+  const frame = useFondale();
+  const centro = frame.club?.nome && frame.profile?.role !== "subacqueo" ? frame.club : null;
   const numeri = [
     { nome: "Capitaneria di Porto", numero: "1530", tel: "tel:1530" },
     { nome: "Emergenza", numero: "112", tel: "tel:112" },
@@ -748,6 +795,14 @@ Lesioni da spine (razze, scorfani e simili):
     <section className="mt-6">
       <h2 className="text-2xl">{t("Emergenze")}</h2>
       <p className="mt-3 text-sm">{t("In pericolo di vita chiama prima il 112.")}</p>
+      <button
+        type="button"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-brass px-4 text-sm text-brass"
+        onClick={() => stampaCartello(numeri, centro ? { nome: centro.nome, sede: centro.sede, telefono: centro.telefono } : null, t)}
+      >
+        {t("Stampa il cartello da appendere")}
+      </button>
+      <p className="mt-1 text-xs text-mist">{t("La legge 70 (art. 12) chiede i recapiti per le emergenze esposti in un luogo visibile: al centro e in barca.")}</p>
       <ul className="mt-4 grid gap-3">
         {numeri.map((voce) => (
           <li key={voce.tel}>
