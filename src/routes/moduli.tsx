@@ -31,6 +31,13 @@ const RICORDA = "tritone-diving-moduli";
 const SOCIO = "scheda-socio";
 const STAFF = "scheda-istruttore";
 
+/** AAAA-MM-GG un anno dopo (il 29 febbraio diventa il 28). */
+function unAnnoDopo(giorno: string): string {
+  const [a, m, g] = giorno.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a + 1, m, 0)).getUTCDate();
+  return `${a + 1}-${String(m).padStart(2, "0")}-${String(Math.min(g, ultimo)).padStart(2, "0")}`;
+}
+
 /** Un modulo del giorno vale oggi se oggi è tra i giorni dell'uscita scelti; senza giorni scelti, se è stato mandato oggi. */
 function valeOggi(item: SubmissionListItem, oggi: string): boolean {
   if (item.periodoDal && item.periodoAl) return item.periodoDal <= oggi && oggi <= item.periodoAl;
@@ -124,6 +131,12 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   const statoDi = (form: FormDef) => {
     if (!club) return null;
     const riga = stato.get(form.key);
+    if (riga?.status === "inviato" && form.key === STAFF) {
+      // la scheda staff vale un anno dall'invio, poi va rinnovata
+      const fino = unAnnoDopo(giornoLocale(riga.createdAt));
+      if (fino < oggi) return { testo: t("Da rinnovare"), fatto: false };
+      return { testo: t("Valida fino al {data}", { data: formatDay(fino) }), fatto: true };
+    }
     if (riga?.status === "inviato") {
       return { testo: form.key === SOCIO || form.key === STAFF ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato per oggi"), fatto: true };
     }
@@ -163,7 +176,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
       ) : null}
       {staff ? (
         <div className="mt-5">
-          <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, solo per il tuo diving")}</p>
+          <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, vale un anno, solo per il tuo diving")}</p>
           <div className="mt-2">
             <SchedaModulo form={staff} diving={club?.id} stato={statoDi(staff)} />
           </div>
