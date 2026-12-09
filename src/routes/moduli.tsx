@@ -123,7 +123,8 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
     }
     return out;
   }, [mie, club, oggi]);
-  const socio = forms.find((form) => form.key === SOCIO) ?? null;
+  // la scheda socio solo per i diving che tesserano i soci (lo decide il titolare nei Dati del diving)
+  const socio = club && club.tesseraSoci ? (forms.find((form) => form.key === SOCIO) ?? null) : null;
   const delGiorno = forms.filter((form) => form.key !== SOCIO && form.key !== STAFF);
   const staff = schedaStaff && club && mioDiving != null && club.id === mioDiving ? schedaStaff : null;
   const inviati = delGiorno.filter((form) => stato.get(form.key)?.status === "inviato").length;
@@ -182,7 +183,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           </div>
         </div>
       ) : null}
-      {socio ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
+      {socio || staff ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
       {club ? (
         <div className="mt-4 flex items-center gap-4">
           <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>

@@ -49,6 +49,8 @@ export type ClubPublic = {
   hasChiave: boolean;
   mezzoNautico: boolean;
   mezzoRichiesto: boolean;
+  /** il diving tessera i soci: i sub vedono la scheda socio */
+  tesseraSoci: boolean;
   citta: string;
   provincia: string;
   sito: string;
@@ -157,6 +159,7 @@ const EMPTY_CLUB: ClubPublic = {
   hasChiave: false,
   mezzoNautico: true,
   mezzoRichiesto: false,
+  tesseraSoci: true,
   citta: "",
   provincia: "",
   sito: "",
@@ -232,6 +235,7 @@ type ClubRow = {
   prova_fino: string | null;
   mezzo_nautico: boolean | string | null;
   mezzo_richiesto: boolean | string | null;
+  tessera_soci?: boolean | string | null;
   citta: string;
   provincia: string;
   sito: string;
@@ -240,7 +244,7 @@ type ClubRow = {
   posti_limite: number | null;
 };
 
-const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, citta, provincia, sito, attivo_fino::text as attivo_fino, posti_extra, posti_limite`;
+const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, posti_extra, posti_limite`;
 
 async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise<void> {
   if (gia) {
@@ -316,6 +320,7 @@ function toClub(row: ClubRow | null, mode: "owner" | "staff" | "diver" | "none")
     hasChiave: Boolean(row.chiave_pubblica),
     mezzoNautico: row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico),
     mezzoRichiesto: asBool(row.mezzo_richiesto),
+    tesseraSoci: row.tessera_soci == null ? true : asBool(row.tessera_soci),
     citta: row.citta ?? "",
     provincia: row.provincia ?? "",
     sito: row.sito ?? "",
@@ -1923,6 +1928,9 @@ export const saveSubmission = createServerFn({ method: "POST" })
     const interno = Boolean(desk && profile.clubId === Number(club.id));
     if (!data.id && !interno && !(await destinatarioAperto(sql, club, todayRome()))) {
       throw new Error("Questo diving non è tra i destinatari.");
+    }
+    if (form.key === "scheda-socio" && !data.id && data.status === "inviato" && club.tessera_soci != null && !asBool(club.tessera_soci) && !interno) {
+      throw new Error("Questo diving non tessera i soci: la scheda socio non serve.");
     }
     if (form.key === "scheda-istruttore" && !eTitolare(club, context.userId)) {
       // chi è staff manda la propria scheda, e solo al diving di cui fa parte
@@ -4898,6 +4906,8 @@ export type DivingScelta = {
   sede: string;
   hasLogo: boolean;
   chiavePubblica: string;
+  /** se tessera i soci, il sub vede la scheda socio */
+  tesseraSoci: boolean;
 };
 
 export const listDivingScelte = createServerFn({ method: "POST" })
@@ -4905,8 +4915,8 @@ export const listDivingScelte = createServerFn({ method: "POST" })
   .handler(async (): Promise<DivingScelta[]> => {
     const sql = await getSql();
     const oggi = todayRome();
-    const rows = await sql.query<{ id: number; nome: string; sede: string; has_logo: boolean | string | null; chiave_pubblica: string }>(
-      `select c.id, c.nome, c.sede, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica
+    const rows = await sql.query<{ id: number; nome: string; sede: string; has_logo: boolean | string | null; chiave_pubblica: string; tessera_soci: boolean | string | null }>(
+      `select c.id, c.nome, c.sede, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci
        from club c
        where c.stato = 'attiva'
          and c.accetta_moduli
@@ -4928,6 +4938,7 @@ export const listDivingScelte = createServerFn({ method: "POST" })
       sede: row.sede,
       hasLogo: asBool(row.has_logo),
       chiavePubblica: row.chiave_pubblica ?? "",
+      tesseraSoci: row.tessera_soci == null ? true : asBool(row.tessera_soci),
     }));
   });
 
@@ -7228,6 +7239,18 @@ export const togliSecondoTitolare = createServerFn({ method: "POST" })
       on conflict do nothing
     `;
     return { ok: true };
+  });
+
+export const impostaTesseraSoci = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ tessera: (input as { tessera?: unknown } | null)?.tessera !== false }))
+  .handler(async ({ context, data }): Promise<SessionContext> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare decide se il diving tessera i soci.");
+    await sql`update club set tessera_soci = ${data.tessera} where id = ${club.id}`;
+    return pack(sql, context.userId);
   });
 
 export const sospendiModuli = createServerFn({ method: "POST" })

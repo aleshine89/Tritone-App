@@ -7,7 +7,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, seedExamples, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, seedExamples, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -166,6 +166,7 @@ function ProfilePage() {
         {frame.club.mezzoNautico ? <StaffScuola /> : null}
         {!frame.club.mezzoNautico ? <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} /> : null}
         <SecondoTitolare />
+        <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
         <ChiaveScuola hasChiave={frame.club.hasChiave} onDone={() => frame.refresh()} />
         <PassaggioScuola accetta={frame.club.accettaModuli} onDone={() => frame.refresh()} />
       </>
@@ -746,6 +747,41 @@ function SecondoTitolare() {
         </>
       )}
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+    </section>
+  );
+}
+
+/** Il diving tessera i soci? Se no, i subacquei non vedono la scheda socio quando scelgono questo diving. */
+function TesseraSoci({ attiva, onDone }: { attiva: boolean; onDone: () => Promise<void> }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <section className="mt-6 space-y-3 border-t border-line pt-4">
+      <h3 className="text-xl">{t("Soci")}</h3>
+      <label className="flex min-h-11 items-center justify-between gap-3">
+        <span>
+          <span className="block font-medium">{t("Tesseriamo i soci (scheda socio)")}</span>
+          <span className="block text-sm text-mist">
+            {attiva ? t("I subacquei che scelgono il tuo diving vedono la scheda socio.") : t("La scheda socio non compare a chi sceglie il tuo diving.")}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="size-6 shrink-0 accent-lagoon"
+          checked={attiva}
+          disabled={busy}
+          onChange={() => {
+            setBusy(true);
+            setNote(null);
+            void impostaTesseraSoci({ data: { tessera: !attiva } })
+              .then(() => onDone())
+              .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non salvato.")))
+              .finally(() => setBusy(false));
+          }}
+        />
+      </label>
+      {note ? <p className="text-sm text-brass">{note}</p> : null}
     </section>
   );
 }

@@ -86,7 +86,8 @@ function HomeBody() {
   if (!cliente && frame.desk) return <BancoScuola />;
   if (apriWizard) return <Navigate to="/inizia" />;
   const mine = (rows ?? []).filter((row) => row.mine && row.status === "inviato");
-  const needed = CHECKLIST[cliente ? "subacqueo" : profile.role];
+  // la scheda socio serve solo se il diving tessera i soci: la home non la propone a tutti (sta in Moduli)
+  const needed = CHECKLIST[cliente ? "subacqueo" : profile.role].filter((key) => key !== "scheda-socio");
   const gear = (rows ?? []).filter((row) => row.formKey === "registro-attrezzatura" && row.scadenza);
   const due = gear.filter((row) => {
     const state = scadenzaStato(row.scadenza, frame.oggi);
