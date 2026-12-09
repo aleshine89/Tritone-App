@@ -176,7 +176,8 @@ export default defineConfig(({ command, isPreview }) => ({
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
             vercel: {
-              functions: { maxDuration: 60 },
+              // funzioni a Francoforte (fra1), vicino al database Neon (AWS Europe Central 1): dati in UE e meno attese
+              functions: { maxDuration: 60, regions: ["fra1"] },
             },
           }),
         ]
