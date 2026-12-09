@@ -64,10 +64,12 @@
     box-shadow: none;
   }
   @keyframes pagina-entra {
-    from { opacity: 0; transform: translateX(28px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
   }
-  .pagina { animation: pagina-entra 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* solo dissolvenza e un filo dal basso: lo scorrimento di lato faceva allargare la pagina per un attimo sul telefono */
+  .pagina { animation: pagina-entra 0.2s ease-out; }
+  main:has(> .pagina) { overflow-x: clip; }
   /* numeri allineati: le cifre hanno tutte la stessa larghezza */
   body { font-variant-numeric: tabular-nums; }
   /* foglio dal basso (FoglioBasso) */
