@@ -29,49 +29,46 @@ type VoceLista = {
 
 export function SpecieSezione({ pro }: { pro: boolean }) {
   const t = useT();
-  const [aperta, setAperta] = useState<"riconosci" | "scubadex" | null>(null);
+  const [riconosci, setRiconosci] = useState(false);
+  const [versione, setVersione] = useState(0);
 
-  function scegli(voce: "riconosci" | "scubadex") {
-    setAperta((ora) => (ora === voce ? null : voce));
+  // Pro: una sola sezione. In cima il tasto per riconoscere da foto, sotto il proprio Scubadex.
+  if (pro) {
+    return (
+      <div>
+        <button
+          type="button"
+          aria-expanded={riconosci}
+          className={`mt-4 flex min-h-20 w-full items-center gap-4 rounded-2xl border px-4 py-4 text-left ${riconosci ? "border-lagoon bg-lagoon/15" : "border-lagoon/50 bg-surface"}`}
+          onClick={() => setRiconosci((ora) => !ora)}
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lagoon text-2xl text-ink" aria-hidden>📷</span>
+          <span className="min-w-0">
+            <span className="block text-xl">{t("Riconosci da foto")}<SegnoPro /></span>
+            <span className="mt-0.5 block text-sm text-mist">{riconosci ? t("Tocca per chiudere") : t("Fotografa e identifica: poi la segni nel tuo Scubadex con un tocco.")}</span>
+          </span>
+        </button>
+        {riconosci ? <Riconosci pro={pro} onTenuta={() => setVersione((n) => n + 1)} /> : null}
+        <CercaNome />
+        <Scubadex key={versione} />
+      </div>
+    );
   }
 
   return (
     <div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          aria-pressed={aperta === "riconosci"}
-          className={`flex min-h-28 flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center ${aperta === "riconosci" ? "border-lagoon bg-lagoon/15" : "border-line bg-surface"}`}
-          onClick={() => scegli("riconosci")}
-        >
-          <span className="text-2xl">{t("Riconosci")}</span>
-          <span className="mt-1 text-sm text-mist">{t("Fotografa e identifica")}</span>
+        <button type="button" disabled className="flex min-h-28 cursor-not-allowed flex-col items-center justify-center rounded-2xl border border-line bg-deep px-4 py-5 text-center">
+          <Lock className="size-5 text-brass" aria-hidden />
+          <span className="mt-2 text-2xl">{t("Riconosci")}<SegnoPro /></span>
+          <span className="mt-1 text-sm text-brass">{t("Disponibile con Pro")}</span>
         </button>
-        {pro ? (
-          <button
-            type="button"
-            aria-pressed={aperta === "scubadex"}
-            className={`flex min-h-28 flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center ${aperta === "scubadex" ? "border-lagoon bg-lagoon/15" : "border-line bg-surface"}`}
-            onClick={() => scegli("scubadex")}
-          >
-            <span className="text-2xl">{t("Scubadex")}<SegnoPro /></span>
-            <span className="mt-1 text-sm text-mist">{t("Il tuo catalogo")}</span>
-          </button>
-        ) : (
-          <button type="button" disabled className="flex min-h-28 cursor-not-allowed flex-col items-center justify-center rounded-2xl border border-line bg-deep px-4 py-5 text-center">
-            <Lock className="size-5 text-brass" aria-hidden />
-            <span className="mt-2 text-2xl">{t("Scubadex")}</span>
-            <span className="mt-1 text-sm text-brass">{t("Disponibile con Pro")}</span>
-          </button>
-        )}
+        <button type="button" disabled className="flex min-h-28 cursor-not-allowed flex-col items-center justify-center rounded-2xl border border-line bg-deep px-4 py-5 text-center">
+          <Lock className="size-5 text-brass" aria-hidden />
+          <span className="mt-2 text-2xl">{t("Scubadex")}<SegnoPro /></span>
+          <span className="mt-1 text-sm text-brass">{t("Disponibile con Pro")}</span>
+        </button>
       </div>
-      {aperta === "riconosci" ? <Riconosci pro={pro} /> : null}
-      {aperta === "scubadex" && pro ? (
-        <>
-          <CercaNome />
-          <Scubadex />
-        </>
-      ) : null}
     </div>
   );
 }

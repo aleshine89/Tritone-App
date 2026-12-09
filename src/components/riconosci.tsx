@@ -4,6 +4,8 @@ import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { fotoUrlSafe, prepareFotoSpecie } from "@/lib/prepare-file";
 import { schedaCatalogo, type SpecieCatalogo } from "@/lib/scubadex-catalogo";
 import { riconosciSpecie, type Riconoscimento, type SchedaSpecie } from "@/lib/specie.functions";
+import { aggiungiSpecieMia, tieniSpecieRiconosciuta } from "@/lib/scubadex.functions";
+import { formatDay } from "@/lib/format";
 
 const MEMORIA = "smile-specie-correzioni";
 
@@ -33,8 +35,10 @@ function ricorda(sbagliate: string[], giusto: string, nota: string) {
   localStorage.setItem(MEMORIA, JSON.stringify([...prima, ...nuove].slice(-8)));
 }
 
-export function Riconosci({ pro = false }: { pro?: boolean }) {
+export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?: () => void }) {
   const t = useT();
+  const [tenuta, setTenuta] = useState<{ scientifico: string; nome: string; catalogo: string | null } | null>(null);
+  const [fatto, setFatto] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +52,8 @@ export function Riconosci({ pro = false }: { pro?: boolean }) {
   const [migliorata, setMigliorata] = useState(false);
 
   async function cerca(foto: string, escludi: string[]) {
+    setTenuta(null);
+    setFatto(null);
     setBusy(true);
     setError(null);
     setAvviso(null);
@@ -68,6 +74,8 @@ export function Riconosci({ pro = false }: { pro?: boolean }) {
 
   async function onFile(file: File | undefined) {
     if (!file) return;
+    setTenuta(null);
+    setFatto(null);
     setBusy(true);
     setError(null);
     setAvviso(null);
@@ -122,10 +130,38 @@ export function Riconosci({ pro = false }: { pro?: boolean }) {
   }
 
   function eQuesta() {
-    const nome = trovato?.opzioni[scelta]?.scientifico;
-    if (!nome) return;
+    const opzione = trovato?.opzioni[scelta];
+    const nome = opzione?.scientifico;
+    if (!nome || !opzione) return;
     ricorda(scartate, nome, nota);
     setAvviso(scartate.length ? t("Ok. La prossima volta parto da questa correzione.") : t("Ok, tengo questa specie."));
+    setTenuta({ scientifico: nome, nome: opzione.nome, catalogo: schedaCatalogo(nome)?.id ?? null });
+    setFatto(null);
+  }
+
+  // Dopo «È questa»: la specie entra nello Scubadex, ed eventualmente nell'ultima immersione.
+  async function tieni(ultimaImmersione: boolean) {
+    if (!tenuta) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (tenuta.catalogo) {
+        const esitoTieni = await tieniSpecieRiconosciuta({ data: { id: tenuta.catalogo, ultimaImmersione } });
+        setFatto(
+          esitoTieni.immersione
+            ? t("Segnata come vista e aggiunta all'immersione del {data}.", { data: formatDay(esitoTieni.immersione.data) })
+            : t("Segnata come vista nel tuo Scubadex."),
+        );
+      } else {
+        await aggiungiSpecieMia({ data: { nome: t(tenuta.nome), note: tenuta.scientifico, luogo: "", giorno: new Date().toISOString().slice(0, 10), foto: scatto ?? "" } });
+        setFatto(t("Aggiunta alle tue specie nello Scubadex, con la tua foto."));
+      }
+      onTenuta?.();
+    } catch (reason) {
+      setError(messaggioErrore(reason, "Non salvata."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const trovato = esito?.marino ? esito : null;
@@ -239,6 +275,29 @@ export function Riconosci({ pro = false }: { pro?: boolean }) {
           </div>
           {scartate.length ? <p className="mt-2 text-xs text-mist">{t("Scartate: {lista}", { lista: scartate.join(", ") })}</p> : null}
           {avviso ? <p className="mt-2 text-sm text-foam">{avviso}</p> : null}
+          {tenuta && tenuta.scientifico === trovato.opzioni[scelta]?.scientifico ? (
+            <div className="mt-3 rounded-2xl border border-lagoon/40 bg-lagoon/10 p-3">
+              {fatto ? (
+                <p className="text-sm font-medium text-lagoon">✓ {fatto}</p>
+              ) : tenuta.catalogo ? (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void tieni(false)}>
+                    {t("Segna come vista")}
+                  </button>
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full border border-lagoon px-4 text-sm text-lagoon disabled:opacity-60" onClick={() => void tieni(true)}>
+                    {t("Aggiungi all'ultima immersione")}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-mist">{t("Questa specie non è nel catalogo: la puoi tenere tra le tue.")}</p>
+                  <button type="button" disabled={busy} className="mt-2 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void tieni(false)}>
+                    {t("Aggiungi alle mie specie")}
+                  </button>
+                </>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {scatto ? (

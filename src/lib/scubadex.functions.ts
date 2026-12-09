@@ -128,6 +128,42 @@ export const aggiungiSpecieMia = createServerFn({ method: "POST" })
     return { id };
   });
 
+/**
+ * Dal Riconosci: segna la specie come vista nello Scubadex e, se chiesto,
+ * la aggiunge all'ultima immersione del logbook.
+ */
+export const tieniSpecieRiconosciuta = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: idSpecie(raw.id), ultimaImmersione: raw.ultimaImmersione === true };
+  })
+  .handler(async ({ context, data }): Promise<{ immersione: { data: string; luogo: string } | null }> => {
+    const sql = await getSql();
+    await requireSpeciePro(sql, context.userId);
+    if (!(await specieConsentita(context.userId, data.id))) throw new Error("Specie non in catalogo.");
+    if (!data.ultimaImmersione) {
+      await segna(context.userId, data.id, "");
+      return { immersione: null };
+    }
+    const ultime = await sql<{ id: number; data: string; luogo: string }>`
+      select id, dive_date::text as data, coalesce(nullif(trim(site), ''), '') as luogo
+      from logbook_entries
+      where user_id = ${context.userId}
+      order by dive_date desc, id desc
+      limit 1
+    `;
+    const ultima = ultime[0];
+    if (!ultima) throw new Error("Nel logbook non c'è ancora nessuna immersione.");
+    await sql`
+      insert into logbook_specie (entry_id, user_id, specie_id)
+      values (${ultima.id}, ${context.userId}, ${data.id})
+      on conflict do nothing
+    `;
+    await segna(context.userId, data.id, ultima.data.slice(0, 10));
+    return { immersione: { data: ultima.data.slice(0, 10), luogo: ultima.luogo } };
+  });
+
 export const leggiSpecieImmersione = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
