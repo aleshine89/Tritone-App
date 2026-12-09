@@ -28,6 +28,14 @@ const ICONE: Record<string, LucideIcon> = {
 };
 
 const RICORDA = "tritone-diving-moduli";
+const SOCIO = "scheda-socio";
+
+/** Giorno (AAAA-MM-GG) nell'ora del telefono, così «oggi» cambia a mezzanotte italiana e non a quella UTC. */
+function giornoLocale(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function leggiRicordato(): number | null {
   try {
@@ -84,20 +92,33 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
   }, []);
 
   const club = diving?.find((item) => item.id === scelto) ?? null;
+  const oggi = giornoLocale(new Date().toISOString());
   const stato = useMemo(() => {
     const out = new Map<string, SubmissionListItem>();
     if (!club) return out;
     for (const item of mie) {
       if (item.clubId !== club.id) continue;
       const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
+      // la scheda socio vale l'anno: conta l'ultima; gli altri moduli valgono solo il giorno in cui si mandano
+      if (key !== SOCIO && giornoLocale(item.createdAt) !== oggi) continue;
       const prima = out.get(key);
       // l'inviato vale più della bozza; tra due uguali, il più recente
       if (!prima || (prima.status !== "inviato" && item.status === "inviato") || (prima.status === item.status && item.createdAt > prima.createdAt)) out.set(key, item);
     }
     return out;
-  }, [mie, club]);
-  const inviati = forms.filter((form) => stato.get(form.key)?.status === "inviato").length;
-  const giro = forms.length ? Math.round((inviati / forms.length) * 100) : 0;
+  }, [mie, club, oggi]);
+  const socio = forms.find((form) => form.key === SOCIO) ?? null;
+  const delGiorno = forms.filter((form) => form.key !== SOCIO);
+  const inviati = delGiorno.filter((form) => stato.get(form.key)?.status === "inviato").length;
+  const giro = delGiorno.length ? Math.round((inviati / delGiorno.length) * 100) : 0;
+  const statoDi = (form: FormDef) => {
+    if (!club) return null;
+    const riga = stato.get(form.key);
+    if (riga?.status === "inviato") {
+      return { testo: form.key === SOCIO ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato oggi"), fatto: true };
+    }
+    return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
+  };
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -122,6 +143,15 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
           ))}
         </select>
       </label>
+      {socio ? (
+        <div className="mt-5">
+          <p className="text-xs uppercase tracking-widest text-mist">{t("Iscrizione, vale un anno")}</p>
+          <div className="mt-2">
+            <SchedaModulo form={socio} diving={club?.id} stato={statoDi(socio)} />
+          </div>
+        </div>
+      ) : null}
+      {socio ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
       {club ? (
         <div className="mt-4 flex items-center gap-4">
           <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>
@@ -129,23 +159,19 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
             <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-lagoon" strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(4, giro)} 100`} />
           </svg>
           <div>
-            <p className="font-display text-2xl leading-none">{t("{n} di {totale}", { n: inviati, totale: forms.length })}</p>
-            <p className="mt-1 text-sm text-mist">{t("inviati a {nome}", { nome: club.nome })}</p>
+            <p className="font-display text-2xl leading-none">{t("{n} di {totale}", { n: inviati, totale: delGiorno.length })}</p>
+            <p className="mt-1 text-sm text-mist">{t("inviati oggi a {nome}", { nome: club.nome })}</p>
           </div>
         </div>
       ) : (
         <p className="mt-3 text-sm text-mist">{t("Scegli il diving: i moduli che compili vanno a lui, e qui vedi quali hai già mandato.")}</p>
       )}
       <ul className="mt-5 grid gap-2.5">
-        {forms.map((form) => {
-          const riga = stato.get(form.key);
-          const etichetta = riga?.status === "inviato" ? t("Inviato il {data}", { data: formatDay(riga.createdAt.slice(0, 10)) }) : riga?.status === "bozza" ? t("Bozza") : t("Da inviare");
-          return (
-            <li key={form.key}>
-              <SchedaModulo form={form} diving={club?.id} stato={club ? { testo: etichetta, fatto: riga?.status === "inviato" } : null} />
-            </li>
-          );
-        })}
+        {delGiorno.map((form) => (
+          <li key={form.key}>
+            <SchedaModulo form={form} diving={club?.id} stato={statoDi(form)} />
+          </li>
+        ))}
       </ul>
       <Avvertenza />
     </div>
