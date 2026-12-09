@@ -302,7 +302,8 @@ export function SchedaEditor({
   if (!form || !frame.profile) {
     return <p className="text-mist">{t("Questo modulo non esiste.")}</p>;
   }
-  if (form.key === "scheda-istruttore" && !frame.owner) {
+  // la scheda istruttore/guida: il titolare per tutti, chi è staff per sé (va solo al suo diving)
+  if (form.key === "scheda-istruttore" && !frame.owner && !frame.desk) {
     return <p className="text-mist">{t("Solo il titolare del diving registra le schede di istruttori e guide.")}</p>;
   }
   const arrivata = Boolean(existing && existing.status === "inviato" && MODULI_LETTURA.has(form.key));

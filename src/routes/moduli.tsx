@@ -29,6 +29,14 @@ const ICONE: Record<string, LucideIcon> = {
 
 const RICORDA = "tritone-diving-moduli";
 const SOCIO = "scheda-socio";
+const STAFF = "scheda-istruttore";
+
+/** AAAA-MM-GG un anno dopo (il 29 febbraio diventa il 28). */
+function unAnnoDopo(giorno: string): string {
+  const [a, m, g] = giorno.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a + 1, m, 0)).getUTCDate();
+  return `${a + 1}-${String(m).padStart(2, "0")}-${String(Math.min(g, ultimo)).padStart(2, "0")}`;
+}
 
 /** Un modulo del giorno vale oggi se oggi è tra i giorni dell'uscita scelti; senza giorni scelti, se è stato mandato oggi. */
 function valeOggi(item: SubmissionListItem, oggi: string): boolean {
@@ -70,11 +78,13 @@ function Catalog() {
     if (!latoScuola && form.group === "staff") return false;
     return true;
   });
-  return latoScuola ? <CatalogoScuola forms={forms} /> : <CatalogoSub forms={forms} />;
+  // chi è staff (o titolare) trova la sua scheda istruttore/guida anche nell'area subacqueo, solo per il suo diving
+  const schedaStaff = !latoScuola && frame.desk ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
+  return latoScuola ? <CatalogoScuola forms={forms} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
 }
 
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
-function CatalogoSub({ forms }: { forms: FormDef[] }) {
+function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; schedaStaff: FormDef | null; mioDiving: number | null }) {
   const t = useT();
   const [diving, setDiving] = useState<DivingScelta[] | null>(null);
   const [mie, setMie] = useState<SubmissionListItem[]>([]);
@@ -106,24 +116,32 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
       if (item.clubId !== club.id) continue;
       const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
       // la scheda socio vale l'anno: conta l'ultima; gli altri moduli valgono solo il giorno in cui si mandano
-      if (key !== SOCIO && !valeOggi(item, oggi)) continue;
+      if (key !== SOCIO && key !== STAFF && !valeOggi(item, oggi)) continue;
       const prima = out.get(key);
       // l'inviato vale più della bozza; tra due uguali, il più recente
       if (!prima || (prima.status !== "inviato" && item.status === "inviato") || (prima.status === item.status && item.createdAt > prima.createdAt)) out.set(key, item);
     }
     return out;
   }, [mie, club, oggi]);
-  const socio = forms.find((form) => form.key === SOCIO) ?? null;
-  const delGiorno = forms.filter((form) => form.key !== SOCIO);
+  // la scheda socio solo per i diving che tesserano i soci (lo decide il titolare nei Dati del diving)
+  const socio = club && club.tesseraSoci ? (forms.find((form) => form.key === SOCIO) ?? null) : null;
+  const delGiorno = forms.filter((form) => form.key !== SOCIO && form.key !== STAFF);
+  const staff = schedaStaff && club && mioDiving != null && club.id === mioDiving ? schedaStaff : null;
   const inviati = delGiorno.filter((form) => stato.get(form.key)?.status === "inviato").length;
   const giro = delGiorno.length ? Math.round((inviati / delGiorno.length) * 100) : 0;
   const statoDi = (form: FormDef) => {
     if (!club) return null;
     const riga = stato.get(form.key);
-    if (riga?.status === "inviato") {
-      return { testo: form.key === SOCIO ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato per oggi"), fatto: true };
+    if (riga?.status === "inviato" && form.key === STAFF) {
+      // la scheda staff vale un anno dall'invio, poi va rinnovata
+      const fino = unAnnoDopo(giornoLocale(riga.createdAt));
+      if (fino < oggi) return { testo: t("Da rinnovare"), fatto: false };
+      return { testo: t("Valida fino al {data}", { data: formatDay(fino) }), fatto: true };
     }
-    return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
+    if (riga?.status === "inviato") {
+      return { testo: form.key === SOCIO || form.key === STAFF ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato per oggi"), fatto: true };
+    }
+    return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO || form.key === STAFF ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
   };
 
   return (
@@ -157,7 +175,15 @@ function CatalogoSub({ forms }: { forms: FormDef[] }) {
           </div>
         </div>
       ) : null}
-      {socio ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
+      {staff ? (
+        <div className="mt-5">
+          <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, vale un anno, solo per il tuo diving")}</p>
+          <div className="mt-2">
+            <SchedaModulo form={staff} diving={club?.id} stato={statoDi(staff)} />
+          </div>
+        </div>
+      ) : null}
+      {socio || staff ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
       {club ? (
         <div className="mt-4 flex items-center gap-4">
           <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>
