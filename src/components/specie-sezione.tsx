@@ -5,7 +5,8 @@ import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 import { prepareFile } from "@/lib/prepare-file";
-import { CATALOGO_SCUBADEX, categorieCatalogo, schedaCatalogo, type SpecieCatalogo } from "@/lib/scubadex-catalogo";
+import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
+import { useCatalogo } from "@/lib/scubadex-pigro";
 import {
   aggiungiSpecieMia,
   leggiSpecieImmersione,
@@ -157,8 +158,9 @@ function CercaNome() {
   const t = useT();
   const [testo, setTesto] = useState("");
   const [scelta, setScelta] = useState<SpecieCatalogo | null>(null);
+  const cat = useCatalogo();
   const q = testo.trim().toLowerCase();
-  const trovate = q.length < 2 ? [] : CATALOGO_SCUBADEX.filter((item) => `${item.nomeComune} ${item.nomeScientifico}`.toLowerCase().includes(q)).slice(0, 12);
+  const trovate = q.length < 2 || !cat ? [] : cat.CATALOGO_SCUBADEX.filter((item) => `${item.nomeComune} ${item.nomeScientifico}`.toLowerCase().includes(q)).slice(0, 12);
   return (
     <section className="mt-8">
       <h2 className="text-2xl">{t("Cerca per nome")}</h2>
@@ -231,7 +233,13 @@ function Scubadex() {
   const [categoria, setCategoria] = useState("");
   const [aperta, setAperta] = useState<VoceLista | null>(null);
   const [nuova, setNuova] = useState(false);
+  const [quante, setQuante] = useState(60);
   const lista = useRef<HTMLUListElement>(null);
+  const cat = useCatalogo();
+
+  useEffect(() => {
+    setQuante(60);
+  }, [filtro, categoria]);
 
   function carica() {
     return paginaScubadex().then(setPagina);
@@ -253,7 +261,7 @@ function Scubadex() {
 
   const viste = new Map((pagina?.viste ?? []).map((row) => [row.id, row.giorno]));
   const voci: VoceLista[] = [
-    ...CATALOGO_SCUBADEX.map((item) => ({ id: item.id, nome: item.nomeComune, scientifico: item.nomeScientifico, categoria: item.raggruppamento, propria: false })),
+    ...(cat?.CATALOGO_SCUBADEX ?? []).map((item) => ({ id: item.id, nome: item.nomeComune, scientifico: item.nomeScientifico, categoria: item.raggruppamento, propria: false })),
     ...(pagina?.proprie ?? []).map((item) => ({ id: item.id, nome: item.nome, scientifico: item.luogo, categoria: t("Le mie"), propria: true, foto: item.foto })),
   ];
   const visibili = voci.filter((item) => {
@@ -302,7 +310,7 @@ function Scubadex() {
         ))}
         <select value={categoria} onChange={(event) => setCategoria(event.target.value)} className="min-h-11 rounded-full border border-line bg-deep px-3 text-sm">
           <option value="">{t("Tutte le categorie")}</option>
-          {categorieCatalogo().map((nome) => <option key={nome} value={nome}>{nome}</option>)}
+          {(cat?.categorieCatalogo() ?? []).map((nome) => <option key={nome} value={nome}>{nome}</option>)}
           <option value={t("Le mie")}>{t("Le mie")}</option>
         </select>
       </div>
@@ -310,7 +318,8 @@ function Scubadex() {
         {t("Aggiungi specie")}
       </button>
       <ul ref={lista} className="mt-3 grid max-h-[28rem] gap-2 overflow-auto">
-        {visibili.map((item) => {
+        {!cat ? <li className="px-2 py-3 text-sm text-mist">{t("Apro il catalogo…")}</li> : null}
+        {visibili.slice(0, quante).map((item) => {
           const vista = viste.has(item.id);
           return (
             <li key={item.id} className={`flex items-center gap-2 rounded-2xl border px-2 py-2 ${vista ? "border-lagoon bg-deep" : "border-line bg-deep opacity-75"}`}>
@@ -327,6 +336,13 @@ function Scubadex() {
             </li>
           );
         })}
+        {visibili.length > quante ? (
+          <li>
+            <button type="button" className="min-h-11 w-full rounded-full border border-line text-sm" onClick={() => setQuante((n) => n + 100)}>
+              {t("Mostra altre ({n})", { n: visibili.length - quante })}
+            </button>
+          </li>
+        ) : null}
       </ul>
       {aperta ? <DettaglioVoce voce={aperta} propria={(pagina?.proprie ?? []).find((item) => item.id === aperta.id) ?? null} onClose={() => setAperta(null)} /> : null}
       {nuova ? <NuovaSpecie onClose={() => setNuova(false)} onFatta={() => { setNuova(false); void carica(); }} /> : null}
@@ -370,6 +386,7 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
   const t = useT();
   const [foto, setFoto] = useState("");
   const [piena, setPiena] = useState(false);
+  const fonte = useCatalogo()?.FONTI_WIKIPEDIA[scheda.nomeScientifico] ?? "";
   const campi = [
     ["Dove vive", scheda.doveVive],
     ["Cosa mangia", scheda.cosaMangia],
@@ -409,6 +426,15 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
             </div>
           ) : null)}
         </dl>
+        {fonte ? (
+          <p className="mt-5 text-[11px] text-mist">
+            {t("Testi da")}{" "}
+            <a className="underline" href={`https://it.wikipedia.org/wiki/${encodeURIComponent(fonte.replace(/ /g, "_"))}`} target="_blank" rel="noreferrer">
+              Wikipedia
+            </a>{" "}
+            (CC BY-SA 4.0)
+          </p>
+        ) : null}
       </div>
       {piena && foto ? <FotoPiena src={foto} alt={scheda.nomeComune} onClose={() => setPiena(false)} /> : null}
     </FinestraSpecie>
@@ -416,7 +442,8 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
 }
 
 function DettaglioVoce({ voce, propria, onClose }: { voce: VoceLista; propria: SpecieMia | null; onClose: () => void }) {
-  const scheda = schedaCatalogo(voce.id);
+  const cat = useCatalogo();
+  const scheda = cat?.schedaCatalogo(voce.id) ?? null;
   if (scheda) return <SchedaCompleta scheda={scheda} onClose={onClose} />;
   return <SchedaMia specie={propria} nome={voce.nome} onClose={onClose} />;
 }
@@ -515,8 +542,9 @@ function SelettoreSpecie({ scelte, onChiudi, onSalva }: { scelte: string[]; onCh
     paginaScubadex().then((value) => { if (live) setProprie(value.proprie); }).catch(() => undefined);
     return () => { live = false; };
   }, []);
+  const cat = useCatalogo();
   const q = testo.trim().toLowerCase();
-  const catalogo = CATALOGO_SCUBADEX.filter((item) => !q || `${item.nomeComune} ${item.nomeScientifico}`.toLowerCase().includes(q)).slice(0, 20);
+  const catalogo = (cat?.CATALOGO_SCUBADEX ?? []).filter((item) => !q || `${item.nomeComune} ${item.nomeScientifico}`.toLowerCase().includes(q)).slice(0, 20);
   const mie = proprie.filter((item) => !q || item.nome.toLowerCase().includes(q));
   function toggle(id: string) {
     setIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);

@@ -1,5 +1,8 @@
 export const EN_SCUOLA: Record<string, string> = {
   "Riconosci da foto": "Identify from a photo",
+  "Apro il catalogo…": "Opening the catalogue…",
+  "Mostra altre ({n})": "Show more ({n})",
+  "Testi da": "Text from",
   "Tocca per chiudere": "Tap to close",
   "Fotografa e identifica: poi la segni nel tuo Scubadex con un tocco.": "Take a photo and identify it: then mark it in your Scubadex with one tap.",
   "Il tuo Scubadex": "Your Scubadex",

@@ -1,5 +1,6 @@
 import csv from "./scubadex-catalogo.csv?raw";
 import { APPROFONDIMENTI } from "./scubadex-approfondimenti";
+export { FONTI_WIKIPEDIA } from "./scubadex-fonti";
 
 export type SpecieCatalogo = {
   id: string;
@@ -15,6 +16,28 @@ export type SpecieCatalogo = {
 };
 
 function colonne(riga: string): string[] {
+  // Campi tra virgolette (possono contenere virgole, "" = virgoletta); le righe vecchie non le usano.
+  if (riga.includes('"')) {
+    const cols: string[] = [];
+    let campo = "";
+    let dentro = false;
+    for (let i = 0; i < riga.length; i++) {
+      const c = riga[i];
+      if (dentro) {
+        if (c === '"' && riga[i + 1] === '"') {
+          campo += '"';
+          i++;
+        } else if (c === '"') dentro = false;
+        else campo += c;
+      } else if (c === '"') dentro = true;
+      else if (c === ",") {
+        cols.push(campo);
+        campo = "";
+      } else campo += c;
+    }
+    cols.push(campo);
+    return cols;
+  }
   const cols = riga.split(",");
   if (cols.length === 10) cols.splice(7, 2, `${cols[7]},${cols[8]}`);
   return cols;

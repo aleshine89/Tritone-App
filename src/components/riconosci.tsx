@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { fotoUrlSafe, prepareFotoSpecie } from "@/lib/prepare-file";
-import { schedaCatalogo, type SpecieCatalogo } from "@/lib/scubadex-catalogo";
+import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
+import { useCatalogo } from "@/lib/scubadex-pigro";
 import { riconosciSpecie, type Riconoscimento, type SchedaSpecie } from "@/lib/specie.functions";
 import { aggiungiSpecieMia, tieniSpecieRiconosciuta } from "@/lib/scubadex.functions";
 import { formatDay } from "@/lib/format";
@@ -39,6 +40,8 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
   const t = useT();
   const [tenuta, setTenuta] = useState<{ scientifico: string; nome: string; catalogo: string | null } | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
+  const cat = useCatalogo();
+  const schedaCatalogo = (nome: string) => cat?.schedaCatalogo(nome) ?? null;
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
