@@ -1,5 +1,11 @@
 export const EN_SCUOLA: Record<string, string> = {
   "Riconosci da foto": "Identify from a photo",
+  "I dati sanitari e riservati sono chiusi: si aprono con la chiave del centro, da Profilo, Chiave della scuola.": "Health and confidential data are locked: they open with the centre key, from Profile, School key.",
+  "Per il questionario medico la foto non si legge in automatico: compila le risposte guardando il foglio.": "The medical questionnaire photo is not read automatically: fill in the answers looking at the sheet.",
+  "Il questionario medico non si legge in automatico: compilalo guardando il foglio.": "The medical questionnaire is not read automatically: fill it in looking at the sheet.",
+  "Il titolare del club non ha ancora creato la chiave del centro: i dati sanitari e riservati non si possono salvare.": "The club owner has not created the centre key yet: health and confidential data cannot be saved.",
+  "Il titolare del club non ha ancora creato la chiave del centro: la foto non si può salvare.": "The club owner has not created the centre key yet: the photo cannot be saved.",
+  "Manca un modulo da richiudere. Il passaggio non è stato fatto.": "A form still needs to be re-locked. The handover was not done.",
   "Scatta una foto": "Take a photo",
   "Dalla galleria": "From gallery",
   "Apro il catalogo…": "Opening the catalogue…",

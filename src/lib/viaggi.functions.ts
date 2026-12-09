@@ -163,6 +163,11 @@ function payloadDi(raw: string): Record<string, string> {
         if (item.length <= 700_000) out[key] = item;
         continue;
       }
+      if (key.startsWith("cifrato")) {
+        // buste dei dati chiusi sul telefono (possono contenere la firma)
+        if (item.startsWith("{") && item.length <= 1_200_000) out[key] = item;
+        continue;
+      }
       out[key] = item.slice(0, 8000);
     }
     return out;
@@ -680,6 +685,14 @@ function firmaDisegnata(value: string | undefined): boolean {
 }
 
 function moduloCompleto(chiave: ChiaveModulo, campi: Record<string, string>, origine: "utente" | "club" | "scansione"): boolean {
+  if (campi.cifrato) {
+    // I dati sanitari e riservati sono chiusi sul telefono: il controllo l'ha fatto chi compila. Qui restano i campi visibili.
+    if (campi.completo !== "si") return false;
+    if (chiave === "registro-immersione") return Boolean(campi.didattica && campi.livello && campi.numero_brevetto);
+    if (chiave === "brevetto-esperienza") return Boolean(campi.didattica && campi.livello && campi.numero_brevetto);
+    if (chiave === "informativa-consenso") return campi.consenso_invio === "si" || origine === "utente";
+    return true;
+  }
   if (origine === "utente") {
     const form = formByKey(chiave);
     if (!form || !firmaDisegnata(campi.firma)) return false;
@@ -727,7 +740,8 @@ export const salvaModuloViaggio = createServerFn({ method: "POST" })
     const origine = testo(raw.origine) === "club" || testo(raw.origine) === "scansione" ? testo(raw.origine) : "utente";
     const campi = payloadDi(JSON.stringify(raw.campi ?? {}));
     const foto = testo(raw.foto);
-    const fotoOk = /^data:image\/(jpeg|png);base64,/.test(foto) && foto.length < 500_000 ? foto : "";
+    // la foto del modulo firmato arriva chiusa sul telefono (busta JSON); quella in chiaro non si accetta più
+    const fotoOk = foto.startsWith("{") && foto.length < 2_000_000 ? foto : "";
     if (!Number.isInteger(personaId) || personaId <= 0) throw new Error("Persona non trovata.");
     if (!MODULI.includes(chiave as ChiaveModulo)) throw new Error("Modulo non valido.");
     return { personaId, chiave: chiave as ChiaveModulo, origine: origine as "utente" | "club" | "scansione", campi, foto: fotoOk, bozza: raw.bozza === true };
@@ -806,6 +820,32 @@ export const leggiModuloViaggio = createServerFn({ method: "POST" })
       fatto: row ? row.confermato === true || row.confermato === "t" || row.confermato === "true" : false,
       foto: row?.foto ?? "",
     };
+  });
+
+/** Le chiavi pubbliche per chiudere i moduli di una persona del viaggio: club che organizza e, se è su Tritone, diving che ospita. */
+export const chiaviViaggio = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const personaId = Number((input as { personaId?: unknown } | null)?.personaId);
+    if (!Number.isInteger(personaId) || personaId <= 0) throw new Error("Persona non trovata.");
+    return { personaId };
+  })
+  .handler(async ({ context, data }): Promise<{ organizzatore: string; ospite: string }> => {
+    const sql = await getSql();
+    const righe = await sql<{ viaggio_id: number; user_id: string | null; organizzatore: string | null; ospite: string | null }>`
+      select p.viaggio_id, p.user_id, c.chiave_pubblica as organizzatore, o.chiave_pubblica as ospite
+      from viaggio_persone p
+      join viaggi v on v.id = p.viaggio_id
+      join club c on c.id = v.club_id
+      left join club o on o.id = v.ospite_club_id
+      where p.id = ${data.personaId}
+      limit 1
+    `;
+    const riga = righe[0];
+    if (!riga) throw new Error("Persona non trovata.");
+    const accesso = await possoVedere(sql, context.userId, Number(riga.viaggio_id));
+    if (riga.user_id !== context.userId && !accesso.gestisco) throw new Error("Questo modulo non è tuo.");
+    return { organizzatore: riga.organizzatore ?? "", ospite: riga.ospite ?? "" };
   });
 
 export const creaGruppoViaggio = createServerFn({ method: "POST" })
@@ -1569,6 +1609,7 @@ export const proponiScansioneViaggio = createServerFn({ method: "POST" })
     if (!accesso.gestisco) throw new Error("Solo chi organizza può leggere la foto.");
     if (accesso.stato !== "bozza" && (await moduloGiaConfermato(sql, data.personaId, data.chiave))) throw new Error("Questo modulo è già nel fascicolo.");
     if (persona.user_id) throw new Error("Questa persona compila i moduli dall'app.");
+    if (data.chiave === "questionario-medico") throw new Error("Il questionario medico non si legge in automatico: compilalo guardando il foglio.");
     const apiKey = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? "").replace(/\s+/g, "").replace(/^["']|["']$/g, "");
     if (apiKey.length < 20) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
     const chiavi = chiaviModulo(data.chiave);

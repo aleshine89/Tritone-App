@@ -7,7 +7,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, seedExamples, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, seedExamples, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -757,7 +757,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [codiceNuovo, setCodiceNuovo] = useState("");
-  const [pronto, setPronto] = useState<{ pubblica: string; buste: { id: number; cifrato: string }[] } | null>(null);
+  const [pronto, setPronto] = useState<{ pubblica: string; buste: { id: number; cifrato: string }[]; altre: { chiave: string; cifrato: string }[] } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -781,7 +781,8 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
     try {
       const vecchia = chiaveSulTelefono();
       const buste = await listaBusteScuola();
-      if (buste.length > 0 && !vecchia) {
+      const altreBuste = await listaBusteAltreScuola();
+      if ((buste.length > 0 || altreBuste.length > 0) && !vecchia) {
         throw new Error("Su questo telefono non c'è il codice della scuola. Senza, le schede già chiuse non si possono passare.");
       }
       const pair = await creaCoppia();
@@ -790,7 +791,13 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
         const testo = await decifra(vecchia, busta.cifrato);
         nuove.push({ id: busta.id, cifrato: await cifra(pair.pubblica, testo) });
       }
-      setPronto({ pubblica: pair.pubblica, buste: nuove });
+      // anche le risposte richiuse dopo e i moduli dei viaggi passano alla chiave nuova
+      const altre: { chiave: string; cifrato: string }[] = [];
+      for (const busta of altreBuste) {
+        const testo = await decifra(vecchia, busta.cifrato);
+        altre.push({ chiave: busta.chiave, cifrato: await cifra(pair.pubblica, testo) });
+      }
+      setPronto({ pubblica: pair.pubblica, buste: nuove, altre });
       setCodiceNuovo(pair.privata);
     } catch (reason) {
       setNote(messaggioErrore(reason, "Passaggio non preparato."));
@@ -804,7 +811,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
     setBusy(true);
     setNote(null);
     try {
-      await passaScuola({ data: { userId, pubblica: pronto.pubblica, buste: pronto.buste } });
+      await passaScuola({ data: { userId, pubblica: pronto.pubblica, buste: pronto.buste, altre: pronto.altre } });
       togliChiaveDalTelefono();
       await onDone();
     } catch (reason) {

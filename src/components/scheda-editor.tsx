@@ -10,7 +10,8 @@ import { cifra, decifra, chiaveMia, chiaveSulTelefono, salvaChiaveSulTelefono, c
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
 import { emptyData, campiMancanti, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
-import { leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
+import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
+import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
@@ -93,6 +94,8 @@ export function SchedaEditor({
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
   const ultimaToccata = useRef(false);
+  // buste già salvate di un modulo di viaggio: se non tocchi i dati chiusi, restano quelle
+  const bustePrecedenti = useRef<Record<string, string>>({});
   const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data) : []), [form, data]);
   const t = useT();
   const segnaNumero = useCallback((numero: string) => {
@@ -174,9 +177,12 @@ export function SchedaEditor({
       try {
         const salvato = await leggiModuloViaggio({ data: { personaId, chiave } });
         if (!live) return;
+        bustePrecedenti.current = salvato.campi;
+        const aperto = await apriModuloViaggio(salvato.campi);
+        if (!live) return;
         setData((current) => {
           const next = lettura ? {} : { ...current };
-          for (const [key, value] of Object.entries(salvato.campi)) {
+          for (const [key, value] of Object.entries(aperto.campi)) {
             if (value.trim()) next[key] = value;
           }
           return next;
@@ -318,6 +324,7 @@ export function SchedaEditor({
       <SchedaSanitaria
         form={form}
         busta={existing.payload.cifrato}
+        extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
@@ -331,6 +338,7 @@ export function SchedaEditor({
       <SchedaSanitaria
         form={form}
         busta={existing.payload.cifrato}
+        extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
@@ -454,12 +462,15 @@ export function SchedaEditor({
       setError(null);
       setMessage(null);
       try {
+        const chiavi = await chiaviViaggio({ data: { personaId: viaggio.personaId } });
+        const completo = !mancaFirmaViaggio(form!, corrente).length && !campiMancanti(form!, corrente).length;
+        const chiusi = await chiudiModuloViaggio(form!.key, corrente, chiavi, { completo, precedente: bustePrecedenti.current, mio: true });
         await salvaModuloViaggio({
           data: {
             personaId: viaggio.personaId,
             chiave: form!.key,
             origine: "utente",
-            campi: corrente,
+            campi: chiusi,
             foto: "",
             bozza: status !== "inviato",
           },
@@ -497,7 +508,7 @@ export function SchedaEditor({
       if (form!.key === "questionario-medico") {
         const hasAnswers = Object.entries(corrente).some(([key, value]) => chiaveSanitaria(key) && value);
         if (!hasAnswers && existing?.payload.cifrato) {
-          payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "" };
+          payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "", ...(existing.payload.cifratoExtra ? { cifratoExtra: existing.payload.cifratoExtra } : {}) };
           for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
         } else {
           const chiave = scelto?.chiavePubblica ?? "";
@@ -513,7 +524,9 @@ export function SchedaEditor({
               : medicalAlert(chiusi)
                 ? "positiva"
                 : "nessuna";
-          payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi };
+          // tutte le risposte stanno nella busta nuova: quella richiusa dopo (cifratoExtra) non serve più
+          payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi, ricomposto: "si" };
+          delete payload.cifratoExtra;
           for (const key of Object.keys(chiusi)) delete payload[key];
         }
       } else if (haCampiChiusi(form!)) {
@@ -1026,6 +1039,7 @@ function FoglioScheda({ form, dati, stampa }: { form: FormDef; dati: Record<stri
 function SchedaSanitaria({
   form,
   busta,
+  extra,
   aperti,
   nome,
   aperture,
@@ -1034,6 +1048,7 @@ function SchedaSanitaria({
 }: {
   form: FormDef;
   busta: string;
+  extra?: string;
   aperti: Record<string, string>;
   nome: string;
   aperture: { nome: string; openedAt: string }[];
@@ -1048,6 +1063,8 @@ function SchedaSanitaria({
   async function apri(privata: string) {
     const pulita = normalizzaPrivata(privata);
     const parsed = JSON.parse(await decifra(pulita, busta)) as Record<string, string>;
+    // risposte richiuse dopo sul server (cifratoExtra): stessa chiave, si uniscono
+    if (extra) Object.assign(parsed, JSON.parse(await decifra(pulita, extra)) as Record<string, string>);
     salvaChiaveSulTelefono(pulita);
     setDati(parsed);
     setError(null);

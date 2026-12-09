@@ -912,7 +912,8 @@ export function keysForGroup(group: string | undefined): string[] | null {
 }
 
 export function chiaveSanitaria(key: string): boolean {
-  return key.startsWith("q_") || key.startsWith("med_") || key === "firma" || key === "dichiarazione_veritiera" || key === "data_nascita" || key === "foto_certificato" || key === "foto_certificato_nome";
+  // Le domande del questionario si chiamano q1…q10 e qa1…qg6: anche loro sono dati sanitari e vanno cifrate.
+  return key.startsWith("q_") || /^q[a-g]?\d+$/.test(key) || key.startsWith("med_") || key === "firma" || key === "dichiarazione_veritiera" || key === "data_nascita" || key === "foto_certificato" || key === "foto_certificato_nome";
 }
 
 export function medicalAlert(data: Record<string, string>): boolean {
