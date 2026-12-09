@@ -7,7 +7,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, seedExamples, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -128,10 +128,10 @@ function ProfilePage() {
           <p className="text-sm text-mist">{t("Logo, codice da dare allo staff e guide.")}</p>
           <LogoField />
           <Input label="Nome" value={clubNome} onChange={setClubNome} />
-          <Input label="Sede" value={sede} onChange={setSede} />
+          <Input label="Indirizzo" value={sede} onChange={setSede} hint="Via e numero civico." />
           <Pair>
             <Input label="Città" value={cittaClub} onChange={setCittaClub} />
-            <Input label="Provincia o regione" value={provinciaClub} onChange={setProvinciaClub} hint="Compare in Cerca Diving." />
+            <Input label="Provincia o regione" value={provinciaClub} onChange={setProvinciaClub} hint="Serve ai subacquei per trovarvi quando cercano il diving." />
           </Pair>
           <Input label="Sito web" value={sitoClub} onChange={setSitoClub} />
           <Pair>
@@ -146,7 +146,7 @@ function ProfilePage() {
           </Link>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
-              {t("Salva scuola")}
+              {t("Salva")}
             </button>
             <button
               type="button"
@@ -172,7 +172,7 @@ function ProfilePage() {
       </>
     ) : (
       <p className="mt-4 text-sm text-mist">
-        {t("L'area della scuola, le anagrafiche dei moduli ricevuti e la gestione si aprono solo se il diving è in prova valida oppure attivo. Il profilo resta consultabile.")}
+        {t("L'area del diving, le anagrafiche dei moduli ricevuti e la gestione si aprono solo se il diving è in prova valida oppure attivo. Il profilo resta consultabile.")}
       </p>
     )
   ) : null;
@@ -206,9 +206,13 @@ function ProfilePage() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mt-2 text-3xl leading-none">{t("Profilo")}</h1>
-      <details className="porta" open>
+      <details className="porta">
         <summary>{t("Invita un amico")}</summary>
         <InvitaAmico />
+      </details>
+      <details className="porta">
+        <summary>{t("Manuale di istruzioni")}</summary>
+        <ManualeIstruzioni />
       </details>
       {frame.abbonamento.ruolo === "sub" ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
@@ -417,7 +421,6 @@ function InvitaAmico() {
   const link = "https://tritoneapp.it";
   const [src, setSrc] = useState("");
   const [nota, setNota] = useState<string | null>(null);
-  const [download, setDownload] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -432,6 +435,47 @@ function InvitaAmico() {
       live = false;
     };
   }, []);
+
+  async function condividi() {
+    const testo = `${t("Ti invito su Tritone.")} ${link}`;
+    setNota(null);
+    try {
+      if (src && typeof navigator.share === "function") {
+        const blob = await (await fetch(src)).blob();
+        const file = new File([blob], "tritone.png", { type: "image/png" });
+        const conFile = typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] });
+        if (conFile) {
+          await navigator.share({ files: [file], title: "Tritone", text: testo });
+          return;
+        }
+        await navigator.share({ title: "Tritone", text: testo, url: link });
+        return;
+      }
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      setNota(t("Condivisione non riuscita."));
+      return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(testo)}`, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="text-sm text-mist">{t("L'amico inquadra il codice con la fotocamera e apre tritoneapp.it.")}</p>
+      {src ? <img src={src} alt={t("QR code di Tritone")} className="mx-auto mt-4 w-56 rounded-2xl bg-white p-3" /> : <p className="mt-4 text-sm text-mist">{t("Preparo il codice…")}</p>}
+      <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => void condividi()}>
+        {t("Condividi")}
+      </button>
+      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
+    </div>
+  );
+}
+
+/** Il manuale in PDF; il gestore vede anche quante volte è stato scaricato. */
+function ManualeIstruzioni() {
+  const t = useT();
+  const frame = useFondale();
+  const [download, setDownload] = useState<number | null>(null);
 
   useEffect(() => {
     if (!frame.platform) return;
@@ -462,46 +506,15 @@ function InvitaAmico() {
     a.remove();
   }
 
-  async function condividi() {
-    const testo = `${t("Ti invito su Tritone.")} ${link}`;
-    setNota(null);
-    try {
-      if (src && typeof navigator.share === "function") {
-        const blob = await (await fetch(src)).blob();
-        const file = new File([blob], "tritone.png", { type: "image/png" });
-        const conFile = typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] });
-        if (conFile) {
-          await navigator.share({ files: [file], title: "Tritone", text: testo });
-          return;
-        }
-        await navigator.share({ title: "Tritone", text: testo, url: link });
-        return;
-      }
-    } catch (reason) {
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setNota(t("Condivisione non riuscita."));
-      return;
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(testo)}`, "_blank", "noopener,noreferrer");
-  }
-
   return (
     <div className="mt-3">
-      <p className="text-sm text-mist">{t("L'amico inquadra il codice con la fotocamera e apre tritoneapp.it.")}</p>
-      {src ? <img src={src} alt={t("QR code di Tritone")} className="mx-auto mt-4 w-56 rounded-2xl bg-white p-3" /> : <p className="mt-4 text-sm text-mist">{t("Preparo il codice…")}</p>}
-      <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-        <a href="/manuale-istruzioni-tritone.pdf" download="Manuale-istruzioni-Tritone.pdf" className="text-lagoon" onClick={(event) => void scaricaManuale(event)}>
+      <p className="text-sm text-mist">{t("Come si usa Tritone, passo per passo, in PDF.")}</p>
+      <div className="mt-4 flex items-center gap-3">
+        <a href="/manuale-istruzioni-tritone.pdf" download="Manuale-istruzioni-Tritone.pdf" className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={(event) => void scaricaManuale(event)}>
           {t("Scarica il manuale")}
         </a>
-        {frame.platform && download != null ? <span className="text-mist">{t("{n} download", { n: download })}</span> : null}
+        {frame.platform && download != null ? <span className="text-sm text-mist">{t("{n} download", { n: download })}</span> : null}
       </div>
-      <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => void condividi()}>
-        {t("Condividi")}
-      </button>
-      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
-      <h3 className="mt-6 text-lg">{t("Come installarla")}</h3>
-      <p className="mt-2 text-sm">{t("iPhone: apri il link pubblicato in Safari, tocca Condividi, poi Aggiungi a Home. Si apre a tutto schermo.")}</p>
-      <p className="mt-2 text-sm">{t("Android: apri lo stesso link in Chrome, menu, Installa app. Non usare «Aggiungi a schermata Home».")}</p>
     </div>
   );
 }
@@ -603,7 +616,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
 
   return (
     <section className="mt-6 space-y-3 border-t border-line pt-4">
-      <h3 className="text-xl">{t("Chiave della scuola")}</h3>
+      <h3 className="text-xl">{t("Chiave del diving")}</h3>
       <p className="text-sm text-mist">{t("Serve ad aprire le risposte sanitarie. Resta su questo telefono. Copiala e tienila anche su carta.")}</p>
       {presente && !nuovo ? <p className="text-sm">{t("Su questo telefono la chiave c'è.")}</p> : null}
       {nuovo ? (
@@ -690,7 +703,7 @@ function SecondoTitolare() {
     <section className="mt-6 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Secondo titolare")}</h3>
       <p className="text-sm text-mist">
-        {t("Un diving può avere due titolari. Il secondo ha gli stessi poteri. Sul suo telefono deve inserire il codice di recupero della scuola.")}
+        {t("Un diving può avere due titolari. Il secondo ha gli stessi poteri. Sul suo telefono deve inserire il codice di recupero del diving.")}
       </p>
       {secondo ? (
         <>
@@ -858,7 +871,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
 
   return (
     <section className="mt-6 space-y-3 border-t border-line pt-4">
-      <h3 className="text-xl">{t("Scuola")}</h3>
+      <h3 className="text-xl">{t("Diving")}</h3>
       <button
         type="button"
         disabled={busy}
@@ -907,7 +920,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
             {t("Copia il codice nuovo")}
           </button>
           <button type="button" disabled={busy} onClick={() => void conferma()} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
-            {busy ? t("Passo…") : t("Ho copiato, passa la scuola")}
+            {busy ? t("Passo…") : t("Ho copiato, passa il diving")}
           </button>
         </>
       ) : (
@@ -949,7 +962,7 @@ function DatiPersonali() {
 
   async function chiudi() {
     const domanda = titolare
-      ? t("Chiedere al gestore di chiudere questo diving? Si può solo se non hai staff. Si cancella solo la scuola. Tu resti subacqueo e, se lo sei, staff degli altri diving.")
+      ? t("Chiedere al gestore di chiudere questo diving? Si può solo se non hai staff. Si cancella solo il diving. Tu resti subacqueo e, se lo sei, staff degli altri diving.")
       : t("Eliminare l'account? Logbook e documenti personali si cancellano. Le schede già inviate restano al diving, senza più il tuo accesso.");
     if (!window.confirm(domanda)) return;
     setBusy("chiudi");
@@ -1736,17 +1749,6 @@ function StaffScuola() {
         ))}
       </ul>
       {people && people.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessuna guida ancora. Dai il codice staff e registra la scheda.")}</p> : null}
-      <button
-        type="button"
-        className="mt-4 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm"
-        onClick={() => {
-          void seedExamples()
-            .then((result) => setNote(result.inserted ? "Ho inserito tre schede di esempio." : "Gli esempi ci sono già."))
-            .catch((reason: unknown) => setNote(messaggioErrore(reason, "Esempi non creati.")));
-        }}
-      >
-        {t("Inserisci esempi")}
-      </button>
       {note ? <p className="mt-2 text-sm text-mist">{t(note)}</p> : null}
     </section>
   );

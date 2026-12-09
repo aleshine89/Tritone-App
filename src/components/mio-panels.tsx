@@ -81,8 +81,8 @@ export function ToolsPanel({ onCount }: { onCount: (count: number) => void }) {
   }
 
   return (
-    <section className="mt-8">
-      <h2 className="text-2xl">{t("Tools")}</h2>
+    <section>
+      <h1 className="mt-2 text-3xl leading-none">{t("Tools")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Foto e documenti tuoi. Li vedi solo tu. Tocca l'anteprima per aprirla a schermo intero, senza scaricarla.")}</p>
       <label className="mt-3 block text-sm">
         <span className="mb-1 block text-mist">{t("Nome, se vuoi")}</span>
@@ -170,8 +170,8 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
   const done = items?.filter((item) => item.done).length ?? 0;
 
   return (
-    <section className="mt-8">
-      <h2 className="text-2xl">{t("Checklist")}</h2>
+    <section>
+      <h1 className="mt-2 text-3xl leading-none">{t("Checklist")}</h1>
       <p className="mt-2 text-sm text-mist">
         {t("Tutta l'attrezzatura, da spuntare prima di entrare in acqua. Puoi rinominare, togliere e aggiungere voci.")}
       </p>

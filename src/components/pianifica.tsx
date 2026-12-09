@@ -1392,8 +1392,8 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
   return (
     <>
       {modo === "scelta" ? (
-        <section className="mt-8">
-          <h2 className="text-2xl">{t("Pianifica")}</h2>
+        <section>
+          <h1 className="mt-2 text-3xl leading-none">{t("Pianifica")}</h1>
           <div className="mt-4 grid gap-3">
             <button type="button" className="rounded-2xl bg-tide px-4 py-4 text-left text-white" onClick={() => scegli("ricreativo")}>
               <span className="block text-base font-medium">{t("Pianificatore ricreativo")}</span>

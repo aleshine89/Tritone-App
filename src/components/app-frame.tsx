@@ -482,8 +482,6 @@ function Shell({ children }: { children: ReactNode }) {
   const staff = (isStaff(frame.profile?.role) || asClub) && !comeCliente;
   const path = useRouterState({ select: (state) => state.location.pathname });
   const gate = typeof window !== "undefined" && hasGateSessionMarker();
-  const suiModuli = path.startsWith("/moduli") || path.startsWith("/nuova") || path.startsWith("/scheda");
-  const rigaProva = suiModuli ? "" : (frame.abbonamento.riga ? t(frame.abbonamento.riga) : "");
 
   const gestoreAttivo = frame.platform && !comeCliente && frame.vista !== "club";
   const conto = gestoreAttivo ? frame.unreadGestore : staff ? frame.unread : frame.unreadSub;
@@ -500,8 +498,8 @@ function Shell({ children }: { children: ReactNode }) {
         : staff
           ? [
               { to: "/", label: "Home", icon: Waves, exact: true },
-              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile", "/archivio", "/attrezzatura"] },
-              { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda"] },
+              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile", "/attrezzatura"] },
+              { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda", "/archivio"] },
             ]
           : [
               { to: "/", label: "Home", icon: Waves, exact: true },
@@ -525,7 +523,6 @@ function Shell({ children }: { children: ReactNode }) {
               </p>
             )}
           </div>
-          {rigaProva ? <p className="px-5 pb-3 text-sm text-brass">{rigaProva}</p> : null}
           <nav className="flex flex-col gap-1 px-3">
             {links.map((link) => (
               <NavLink key={link.to} {...link} />
@@ -545,7 +542,6 @@ function Shell({ children }: { children: ReactNode }) {
         <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main>
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-        {rigaProva ? <p className="mx-auto mb-0.5 max-w-lg px-2 text-center text-[11px] text-brass/80">{rigaProva}</p> : null}
         <div className="mx-auto flex max-w-lg gap-1">
           {links.map((link) => {
             const active = link.exact

@@ -4589,14 +4589,22 @@ const CHECKLIST_BASE = [
 async function ensureChecklist(sql: Sql, userId: string): Promise<void> {
   const existing = await sql<{ id: number }>`select id from checklist_voci where user_id = ${userId} limit 1`;
   if (existing[0]) return;
+  // due richieste insieme non duplicano più la lista: il nome è unico per subacqueo (migrazione 0068)
   let position = 1;
   for (const label of CHECKLIST_BASE) {
     await sql`
       insert into checklist_voci (user_id, label, position)
       values (${userId}, ${label}, ${position})
+      on conflict (user_id, lower(label)) do nothing
     `;
     position += 1;
   }
+}
+
+function vocePresente(reason: unknown): never {
+  const text = reason instanceof Error ? reason.message : String(reason);
+  if (/duplicate|unique|23505/i.test(text)) throw new Error("Questa voce c'è già.");
+  throw reason;
 }
 
 function mapChecks(
@@ -4721,7 +4729,7 @@ export const saveChecklist = createServerFn({ method: "POST" })
         update checklist_voci set label = ${data.label}
         where id = ${data.id} and user_id = ${context.userId}
         returning id
-      `;
+      `.catch(vocePresente);
       if (!rows[0]) throw new Error("Voce non trovata.");
       return { id: data.id };
     }
@@ -4732,7 +4740,7 @@ export const saveChecklist = createServerFn({ method: "POST" })
       insert into checklist_voci (user_id, label, position)
       values (${context.userId}, ${data.label}, ${Number(max[0]?.n ?? 0) + 1})
       returning id
-    `;
+    `.catch(vocePresente);
     return { id: Number(inserted[0]?.id) };
   });
 

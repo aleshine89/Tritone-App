@@ -222,10 +222,6 @@ function CatalogoScuola({ forms }: { forms: FormDef[] }) {
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
       <p className="mt-2 text-sm text-mist">{forms.length === 1 ? t("1 modulo") : t("{n} moduli", { n: forms.length })}</p>
-      <Link to="/archivio" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-lagoon/60 bg-surface px-4">
-        <span className="font-medium">{t("Archivio moduli")}</span>
-        <span className="text-sm text-lagoon">{t("Apri")}</span>
-      </Link>
       <ul className="mt-5 grid gap-2.5">
         {forms.map((form) => (
           <li key={form.key}>

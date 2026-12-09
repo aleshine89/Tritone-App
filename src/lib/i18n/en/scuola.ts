@@ -1,4 +1,10 @@
 export const EN_SCUOLA: Record<string, string> = {
+  "Chiave del diving": "Dive centre key",
+  "Un diving può avere due titolari. Il secondo ha gli stessi poteri. Sul suo telefono deve inserire il codice di recupero del diving.": "A dive centre can have two owners. The second has the same powers. On their phone they must enter the dive centre's recovery code.",
+  "Ho copiato, passa il diving": "I have copied it, hand over the dive centre",
+  "Il modulo arriva solo al diving che scegli. Lo staff degli altri diving non lo vede.": "The form goes only to the dive centre you choose. Staff at other dive centres do not see it.",
+  "Chiedere al gestore di chiudere questo diving? Si può solo se non hai staff. Si cancella solo il diving. Tu resti subacqueo e, se lo sei, staff degli altri diving.": "Ask the manager to close this dive centre? It is possible only if you have no staff. Only the dive centre is deleted. You stay a diver and, if you are, staff of the other dive centres.",
+  "L'area del diving, le anagrafiche dei moduli ricevuti e la gestione si aprono solo se il diving è in prova valida oppure attivo. Il profilo resta consultabile.": "The dive centre area, the records from received forms and the management tools open only if the dive centre is on a valid trial or active. The profile stays available.",
   "Scheda": "Form",
   "{n} di {totale} immersioni": "{n} of {totale} dives",
   "Moduli di oggi per {nome}: {n} di {totale}": "Today’s forms for {nome}: {n} of {totale}",

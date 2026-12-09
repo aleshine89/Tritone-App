@@ -692,7 +692,8 @@ export function SchedaEditor({
           {t("Passo {n} di {totale}", { n: viaggio ? passo : passo + 1, totale: viaggio ? sezioni.length : sezioni.length + 1 })}
           {" · "}
           {t(titoloPasso)}
-          {vuotiOra.length ? ` · ${vuotiOra.length === 1 ? t("manca 1 campo") : t("mancano {n} campi", { n: vuotiOra.length })}` : ""}
+          {/* al primo passo (scelta del diving) il conto dei campi spaventa e basta */}
+          {vuotiOra.length && passo > 0 ? ` · ${vuotiOra.length === 1 ? t("manca 1 campo") : t("mancano {n} campi", { n: vuotiOra.length })}` : ""}
           {existing ? "" : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
         </p>
         <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
@@ -727,10 +728,7 @@ export function SchedaEditor({
                 }
               />
               )}
-              <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff delle altre scuole non lo vede.")}</p>
-              <p className={`mt-3 text-sm font-medium ${vuotiOra.length ? "text-brass" : "text-ink"}`}>
-                {vuotiOra.length === 0 ? t("Pronto da inviare.") : vuotiOra.length === 1 ? t("Manca 1 campo.") : t("Mancano {n} campi.", { n: vuotiOra.length })}
-              </p>
+              <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff degli altri diving non lo vede.")}</p>
             </div>
           {sezioni.map((sezione, index) => (
             <div
@@ -820,7 +818,7 @@ export function SchedaEditor({
               type="button"
               disabled={busy}
               onClick={() => void persist("inviato", { modifica: true })}
-              className="min-h-11 rounded-full bg-lagoon px-4 font-medium text-foam disabled:opacity-60"
+              className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink disabled:opacity-60"
             >
               {busy ? t("Salvo…") : t("Salva modifiche")}
             </button>
@@ -843,12 +841,12 @@ export function SchedaEditor({
             type="button"
             disabled={busy}
             onClick={chiediInvio}
-            className="min-h-11 rounded-full bg-lagoon px-4 font-medium text-foam disabled:opacity-60"
+            className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink disabled:opacity-60"
           >
             {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna scheda") : t("Invia allo staff")}
           </button>
         ) : (
-          <button type="button" onClick={avanti} className="min-h-11 rounded-full bg-lagoon px-4 font-medium text-foam">
+          <button type="button" onClick={avanti} className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink">
             {t("Avanti")}
           </button>
         )}
@@ -1100,7 +1098,7 @@ function SchedaSanitaria({
           }}
         >
           <label className="block text-sm">
-            <span className="mb-1 block text-mist">{t("Chiave della scuola")}</span>
+            <span className="mb-1 block text-mist">{t("Chiave del diving")}</span>
             <textarea value={codice} onChange={(event) => setCodice(event.target.value)} className="min-h-28 w-full rounded-xl border border-line bg-surface px-3 py-2" />
           </label>
           <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium">

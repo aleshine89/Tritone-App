@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Calendar, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves } from "lucide-react";
+import { BarChart3, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type SubmissionListItem } from "@/lib/fondale.functions";
@@ -96,7 +96,6 @@ export function BancoScuola() {
   if (!frame.abbonamento.scuolaAperta) return <ScuolaChiusa />;
 
   const moduli = daLeggereN ?? 0;
-  const registroNome = frame.club.mezzoNautico ? "Registro" : "Registro attività";
   const barca = frame.club.mezzoNautico;
   const diOggi = aperte.concat(chiuseOggi).filter((item) => item.data.slice(0, 10) === frame.oggi).sort((a, b) => (a.orarioInizio || "99").localeCompare(b.orarioInizio || "99") || a.id - b.id);
   const indietro = aperte.filter((item) => item.data.slice(0, 10) < frame.oggi);
@@ -284,10 +283,6 @@ export function BancoScuola() {
       </section>
 
       <div className="mt-6 grid grid-cols-2 gap-2.5">
-        <Link to="/uscite" search={{ id: undefined }} className={riquadro}>
-          <Calendar className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
-          <span className="text-sm font-medium">{t(registroNome)}</span>
-        </Link>
         <Link to="/soci" className={riquadro}>
           <Users className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Persone")}</span>
@@ -300,10 +295,6 @@ export function BancoScuola() {
         <Link to="/grafici" className={riquadro}>
           <BarChart3 className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Statistiche")}</span>
-        </Link>
-        <Link to="/moduli" className={riquadro}>
-          <ClipboardList className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
-          <span className="text-sm font-medium">{t("Moduli")}</span>
         </Link>
         <Link to="/condizioni" className={riquadro}>
           <Waves className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
