@@ -4,7 +4,8 @@ import { getSql, type Sql } from "@/lib/db";
 import { isStaff, campiMancanti, formByKey, type Role } from "@/lib/forms";
 import { pushUsers } from "@/lib/push.server";
 import { mesiCompiuti, oggiRoma } from "@/lib/format";
-import { scriviPdfBlocchi, scriviPdfModulo, type PezzoModulo } from "@/lib/foglio-pdf";
+import { scriviPdfBlocchi, scriviPdfModulo, type LogoPdf, type PezzoModulo } from "@/lib/foglio-pdf";
+import { logoPdfDaDataUrl } from "@/lib/logo-pdf.server";
 
 const MODULI = ["registro-immersione", "brevetto-esperienza", "questionario-medico", "informativa-consenso"] as const;
 type ChiaveModulo = (typeof MODULI)[number];
@@ -1177,7 +1178,19 @@ export const inviaViaggio = createServerFn({ method: "POST" })
     return { stato: vista.ospiteClubId ? "inviato" : "fascicolo", pdf };
   });
 
+async function logoDelClub(sql: Sql, clubId: number | null | undefined): Promise<LogoPdf | null> {
+  if (!clubId) return null;
+  const righe = await sql<{ logo_data: string | null }>`select logo_data from club where id = ${clubId} limit 1`;
+  return logoPdfDaDataUrl(righe[0]?.logo_data);
+}
+
+async function logoDelViaggio(sql: Sql, viaggioId: number): Promise<LogoPdf | null> {
+  const righe = await sql<{ club_id: number | null }>`select club_id from viaggi where id = ${viaggioId} limit 1`;
+  return logoDelClub(sql, righe[0]?.club_id == null ? null : Number(righe[0].club_id));
+}
+
 async function pdfFascicolo(sql: Sql, vista: ViaggioPagina): Promise<string> {
+  const logo = await logoDelViaggio(sql, vista.id);
   const moduli = await sql<{ persona_id: number; form_key: string; payload: string; origine: string; foto: string }>`
     select m.persona_id, m.form_key, m.payload, m.origine, case when m.foto <> '' then 'si' else '' end as foto
     from viaggio_moduli m
@@ -1206,6 +1219,7 @@ async function pdfFascicolo(sql: Sql, vista: ViaggioPagina): Promise<string> {
     nota: `${vista.dal} - ${vista.al}. Destinazione: ${vista.ospiteNome}. Fascicolo di ${vista.clubNome}. Non e ancora un'uscita del diving che ospita.`,
     blocchi,
     vuoto: "Nessuna persona.",
+    logo,
   });
   return Buffer.from(bytes).toString("base64");
 }
@@ -1442,11 +1456,11 @@ const BOX_MEDICI: [string, string, string[]][] = [
   ]],
 ];
 
-function pdfDi(nome: string, kicker: string, titolo: string, piede: string, pezzi: PezzoModulo[]): { nome: string; pdf: string } {
-  return { nome, pdf: Buffer.from(scriviPdfModulo({ kicker, titolo, piede, pezzi })).toString("base64") };
+function pdfDi(nome: string, kicker: string, titolo: string, piede: string, pezzi: PezzoModulo[], logo: LogoPdf | null = null): { nome: string; pdf: string } {
+  return { nome, pdf: Buffer.from(scriviPdfModulo({ kicker, titolo, piede, pezzi, logo })).toString("base64") };
 }
 
-function documentiVuoti(viaggio?: { titolo: string; dal: string; al: string; club: string }): { nome: string; pdf: string }[] {
+function documentiVuoti(viaggio?: { titolo: string; dal: string; al: string; club: string }, logo: LogoPdf | null = null): { nome: string; pdf: string }[] {
   const piede = "Modulo vuoto per chi non ha l'app. Vale solo per questo viaggio. Si compila a mano, si firma e si rimanda la foto al club. Il club controlla prima di confermare.";
   const testa: PezzoModulo[] = viaggio
     ? [{ k: "nota", t: `Viaggio: ${viaggio.titolo}. Dal ${viaggio.dal} al ${viaggio.al}. Club che organizza: ${viaggio.club}.` }]
@@ -1554,10 +1568,10 @@ function documentiVuoti(viaggio?: { titolo: string; dal: string; al: string; clu
     { k: "firma", t: "Firma di chi esercita la responsabilità genitoriale" },
   ];
   return [
-    pdfDi("scheda-subacqueo.pdf", "Viaggio", "Scheda subacqueo", piede, [...testa, ...scheda]),
-    pdfDi("brevetto-ed-esperienza.pdf", "ISO 24803", "Brevetto ed esperienza", piede, [...testa, ...brevetto]),
-    pdfDi("questionario-medico.pdf", "Diver Medical 2022-02-01", "Questionario medico", piede, [...testa, ...medico]),
-    pdfDi("informativa-e-consenso.pdf", "Condotta", "Informativa e consenso", piede, [...testa, ...consenso]),
+    pdfDi("scheda-subacqueo.pdf", "Viaggio", "Scheda subacqueo", piede, [...testa, ...scheda], logo),
+    pdfDi("brevetto-ed-esperienza.pdf", "ISO 24803", "Brevetto ed esperienza", piede, [...testa, ...brevetto], logo),
+    pdfDi("questionario-medico.pdf", "Diver Medical 2022-02-01", "Questionario medico", piede, [...testa, ...medico], logo),
+    pdfDi("informativa-e-consenso.pdf", "Condotta", "Informativa e consenso", piede, [...testa, ...consenso], logo),
   ];
 }
 
@@ -1571,7 +1585,7 @@ export const pdfModuliVuoti = createServerFn({ method: "POST" })
     const sql = await getSql();
     const io = await profiloClub(sql, context.userId);
     if (!io?.gestisce) throw new Error("Solo il diving, la scuola o il loro staff possono preparare i moduli.");
-    if (!data.viaggioId) return { documenti: documentiVuoti() };
+    if (!data.viaggioId) return { documenti: documentiVuoti(undefined, await logoDelClub(sql, io.clubId)) };
     const accesso = await possoVedere(sql, context.userId, data.viaggioId);
     if (!accesso.gestisco) throw new Error("Solo chi organizza può preparare i moduli.");
     const righe = await sql<{ titolo: string; dal: string; al: string; club: string }>`
@@ -1584,7 +1598,7 @@ export const pdfModuliVuoti = createServerFn({ method: "POST" })
     if (!viaggio) throw new Error("Viaggio non trovato.");
     const dal = viaggio.dal.slice(0, 10).split("-").reverse().join("/");
     const al = viaggio.al.slice(0, 10).split("-").reverse().join("/");
-    return { documenti: documentiVuoti({ titolo: viaggio.titolo, dal, al, club: viaggio.club }) };
+    return { documenti: documentiVuoti({ titolo: viaggio.titolo, dal, al, club: viaggio.club }, await logoDelViaggio(sql, data.viaggioId)) };
   });
 
 export const proponiScansioneViaggio = createServerFn({ method: "POST" })

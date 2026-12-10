@@ -498,7 +498,7 @@ function Shell({ children }: { children: ReactNode }) {
         : staff
           ? [
               { to: "/", label: "Home", icon: Waves, exact: true },
-              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile", "/attrezzatura"] },
+              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile"] },
               { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda", "/archivio"] },
             ]
           : [

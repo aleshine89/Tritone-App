@@ -36,6 +36,7 @@ import {
 } from "@/lib/fondale.functions";
 import { formatDay, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
+import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 
@@ -141,6 +142,7 @@ function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => v
 
 function Elenco({ nuova = false }: { nuova?: boolean }) {
   const frame = useFondale();
+  const logoPdf = useLogoPdf(frame.club?.hasLogo ? frame.club.id : null);
   const t = useT();
   const riva = !frame.club.mezzoNautico;
   const [rows, setRows] = useState<RigaElenco[] | null>(null);
@@ -251,6 +253,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       periodo: da === a ? formatDay(da) : `${formatDay(da)} – ${formatDay(a)}`,
       colonne: [t("Data"), t("Barca"), t("Località"), t("Persone")],
       vuoto: t("Nessuna uscita in questa data."),
+      logo: logoPdf,
       righe: voci.map((row) => ({
         data: formatDay(row.data),
         barca: row.imbarcazione || t("Da riva"),
@@ -985,6 +988,7 @@ function CampiRientro({ value, onChange, prefisso }: { value: Comune; onChange: 
 
 function SchedaUscita({ id }: { id: number }) {
   const frame = useFondale();
+  const logoPdf = useLogoPdf(frame.club?.hasLogo ? frame.club.id : null);
   const t = useT();
   const riva = !frame.club.mezzoNautico;
   const [uscita, setUscita] = useState<UscitaGiorno | null>(null);
@@ -1325,6 +1329,7 @@ function SchedaUscita({ id }: { id: number }) {
       })),
       titoloGruppo: (gruppo, quanti) => (gruppo === "Supporto Logistico" || gruppo === "Solo passaggio" ?`${t(gruppo)} · ${quanti}` : t("Gruppo di {guida} · {n}", { guida: t(gruppo), n: quanti })),
       totale: t("Totale a bordo: {n}", { n: listaPdf.righe.length }),
+      logo: logoPdf,
     });
     const binario = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(binario).set(bytes);

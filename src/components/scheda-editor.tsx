@@ -76,6 +76,10 @@ export function SchedaEditor({
   const form = formByKey(formKey);
   const frame = useFondale();
   const navigate = useNavigate();
+  // registro manutenzione: è sempre del proprio diving o scuola, niente scelta né conferma
+  const mioClub = frame.club?.id ?? null;
+  const soloMio = !viaggio && form?.group === "attrezzatura" && mioClub != null;
+  const salta = Boolean(viaggio) || soloMio;
   const [data, setData] = useState<Record<string, string>>(() => {
     const base = existing?.payload ?? {};
     if (!existing && formKey === "scheda-socio" && !base.anno_iscrizione) {
@@ -84,19 +88,35 @@ export function SchedaEditor({
     return base;
   });
   const [scuole, setScuole] = useState<DivingScelta[]>([]);
-  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? divingFisso ?? "");
+  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? (soloMio ? mioClub : divingFisso) ?? "");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mancanti, setMancanti] = useState<string[] | null>(null);
   const [confermaInvio, setConfermaInvio] = useState(false);
   const [inviatoA, setInviatoA] = useState<{ nome: string; id: number | null; hasLogo: boolean } | null>(null);
-  const [passo, setPasso] = useState(viaggio ? 1 : 0);
+  const [passo, setPasso] = useState(salta ? 1 : 0);
   const [pronto, setPronto] = useState(!viaggio);
   const [modifica, setModifica] = useState(false);
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
   const ultimaToccata = useRef(false);
+  const pezzo = useRef<Record<string, string> | null>(null);
+  function pezzoScelto(): Record<string, string> {
+    if (pezzo.current === null) {
+      pezzo.current = {};
+      try {
+        const letto = JSON.parse(sessionStorage.getItem("tritone-pezzo-attrezzatura") ?? "null") as Record<string, unknown> | null;
+        sessionStorage.removeItem("tritone-pezzo-attrezzatura");
+        if (letto && typeof letto === "object") {
+          for (const [key, value] of Object.entries(letto)) if (typeof value === "string" && value) pezzo.current[key] = value;
+        }
+      } catch {
+        /* si compila a mano */
+      }
+    }
+    return pezzo.current;
+  }
   // buste già salvate di un modulo di viaggio: se non tocchi i dati chiusi, restano quelle
   const bustePrecedenti = useRef<Record<string, string>>({});
   const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data) : []), [form, data]);
@@ -120,6 +140,8 @@ export function SchedaEditor({
     if (!areaSub) {
       const vuoto = emptyData(form, {});
       if ("tipo_documento" in vuoto) vuoto.tipo_documento = "";
+      // dal Registro attrezzatura: «Nuovo intervento su questo pezzo» porta già i dati del pezzo
+      if (formKey === "registro-attrezzatura") Object.assign(vuoto, pezzoScelto());
       setData(vuoto);
       return;
     }
@@ -453,6 +475,10 @@ export function SchedaEditor({
       setMessage(null);
       return;
     }
+    if (soloMio) {
+      void persist("inviato");
+      return;
+    }
     setConfermaInvio(true);
   }
 
@@ -572,7 +598,7 @@ export function SchedaEditor({
       }
       await frame.refresh();
       const destinazione = {
-        nome: scelto?.nome || t("il diving"),
+        nome: scelto?.nome || (soloMio ? frame.club?.nome : "") || t("il diving"),
         id: typeof scuolaId === "number" ? scuolaId : null,
         hasLogo: Boolean(scelto?.hasLogo),
       };
@@ -689,7 +715,7 @@ export function SchedaEditor({
           ) : null}
         </header>
         <p className={`no-print border-b border-rule px-5 py-3 text-sm text-ink-soft ${modifica ? "hidden" : ""}`}>
-          {t("Passo {n} di {totale}", { n: viaggio ? passo : passo + 1, totale: viaggio ? sezioni.length : sezioni.length + 1 })}
+          {t("Passo {n} di {totale}", { n: salta ? passo : passo + 1, totale: salta ? sezioni.length : sezioni.length + 1 })}
           {" · "}
           {t(titoloPasso)}
           {/* al primo passo (scelta del diving) il conto dei campi spaventa e basta */}
@@ -850,7 +876,7 @@ export function SchedaEditor({
             {t("Avanti")}
           </button>
         )}
-        {!modifica && passo > (viaggio ? 1 : 0) ? (
+        {!modifica && passo > (salta ? 1 : 0) ? (
           <button type="button" onClick={() => setPasso((current) => current - 1)} className="min-h-11 rounded-full border border-line px-4 text-sm">
             {t("Indietro")}
           </button>

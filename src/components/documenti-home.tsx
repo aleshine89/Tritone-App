@@ -62,10 +62,10 @@ export function DocumentiHome() {
   const attrezzo = dataUtile((kit ?? []).map((item) => item.scadenza), oggi);
 
   const righe = [
-    { voce: "medico" as const, label: "Certificato medico", giorno: medico },
-    { voce: "assicurazione" as const, label: "Assicurazione", giorno: assicurazione },
-    { voce: "brevetti" as const, label: "Brevetti", giorno: brevetto },
-    { voce: "attrezzatura" as const, label: "Attrezzatura personale", giorno: attrezzo },
+    { voce: "medico" as const, label: "Certificato medico", giorno: medico, ce: false },
+    { voce: "assicurazione" as const, label: "Assicurazione", giorno: assicurazione, ce: false },
+    { voce: "brevetti" as const, label: "Brevetti", giorno: brevetto, ce: (cards ?? []).length > 0 },
+    { voce: "attrezzatura" as const, label: "Attrezzatura personale", giorno: attrezzo, ce: (kit ?? []).length > 0 },
   ];
 
   return (
@@ -74,7 +74,9 @@ export function DocumentiHome() {
     <section className="mt-2 rounded-card border border-line bg-deep px-4">
       <ul>
         {righe.map((riga) => {
-          const stato = scadenzaStato(riga.giorno, oggi);
+          // un brevetto (o un pezzo) senza scadenza c'è comunque: non è «Manca»
+          const senzaData = riga.ce && !riga.giorno;
+          const stato = senzaData ? "ok" : scadenzaStato(riga.giorno, oggi);
           const scaduta = stato === "scaduta";
           const vicina = stato === "in-scadenza";
           // semaforo: verde a posto, oro entro 30 giorni, rosso scaduto o mancante
@@ -87,7 +89,7 @@ export function DocumentiHome() {
                   <span className="truncate text-sm">{t(riga.label)}</span>
                 </span>
                 <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-brass" : ""}`}>
-                  {stato === "mancante" ? t("Manca") : formatDay(riga.giorno)}
+                  {senzaData ? t("Presente") : stato === "mancante" ? t("Manca") : formatDay(riga.giorno)}
                 </span>
               </Link>
             </li>
