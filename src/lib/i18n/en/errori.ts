@@ -172,6 +172,7 @@ export const EN_ERRORI: Record<string, string> = {
   "Scegli almeno una guida, oppure il solo passaggio.": "Choose at least one guide, or passage only.",
   "Scegli almeno una guida, oppure il Supporto Logistico.": "Choose at least one guide, or Logistic Support.",
   "Scegli il diving a cui inviare il modulo.": "Choose the dive centre to send the form to.",
+  "Il registro manutenzione è solo del tuo diving o della tua scuola.": "The maintenance log belongs only to your own dive centre or school.",
   "Scegli l'imbarcazione.": "Choose the boat.",
   "Scegli la guida.": "Choose the guide.",
   "Scegli la scuola dello staff.": "Choose the staff member's school.",

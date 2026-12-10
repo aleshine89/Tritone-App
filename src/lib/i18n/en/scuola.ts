@@ -699,6 +699,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Specie": "Species",
   "Pianifica": "Plan",
   "Manca": "Missing",
+  "Presente": "On file",
   "Giorno": "Day",
   "Mese": "Month",
   "Anno": "Year",

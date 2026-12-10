@@ -1940,6 +1940,9 @@ export const saveSubmission = createServerFn({ method: "POST" })
         if (autore[0] && autore[0].user_id !== context.userId) throw new Error("Le schede degli altri istruttori e guide le modifica il titolare.");
       }
     }
+    if (form.group === "attrezzatura" && !interno) {
+      throw new Error("Il registro manutenzione è solo del tuo diving o della tua scuola.");
+    }
     if (form.key === "questionario-medico" && data.id) {
       const current = await sql<{ user_id: string }>`select user_id from submissions where id = ${data.id}`;
       const authorId = current[0]?.user_id;
