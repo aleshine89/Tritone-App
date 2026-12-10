@@ -17,6 +17,7 @@ import { impostaTemaChiaro, temaChiaro } from "@/lib/tema";
 import { attivaNotificheTelefono, ascoltaNotificheTelefono, disattivaNotificheTelefono, notificheTelefonoAttive } from "@/lib/push-client";
 import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
+import { VideoTutorial } from "@/components/video-tutorial";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA } from "@/lib/abbonamento";
@@ -213,6 +214,10 @@ function ProfilePage() {
       <details className="porta">
         <summary>{t("Manuale di istruzioni")}</summary>
         <ManualeIstruzioni />
+      </details>
+      <details className="porta">
+        <summary>{t("Video tutorial")}</summary>
+        <VideoTutorial />
       </details>
       {frame.abbonamento.ruolo === "sub" ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
