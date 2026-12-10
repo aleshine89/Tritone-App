@@ -6,6 +6,7 @@ import { FondaleVuoto, Sagome } from "@/components/bello";
 import { registroAttrezzatura, type InterventoAttrezzatura } from "@/lib/fondale.functions";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { scriviPdfBlocchi } from "@/lib/foglio-pdf";
+import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/attrezzatura")({ component: Page });
@@ -72,6 +73,7 @@ function Registro() {
   const t = useT();
   const frame = useFondale();
   const navigate = useNavigate();
+  const logoPdf = useLogoPdf(frame.club?.hasLogo ? frame.club.id : null);
   const staff = frame.desk;
   const [dati, setDati] = useState<{ club: string; interventi: InterventoAttrezzatura[] } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -166,6 +168,7 @@ function Registro() {
       titolo: t("Registro di collaudo e manutenzione dell'attrezzatura"),
       nota: [dati?.club ?? "", t("art. 11 L. 70/2026"), t("stampato il {data}", { data: formatDay(frame.oggi) }), pezzi.length === 1 ? t("1 pezzo") : t("{n} pezzi", { n: pezzi.length })].filter(Boolean).join(" · "),
       vuoto: t("Il registro è vuoto"),
+      logo: logoPdf,
       blocchi: pezzi.map((pezzo) => {
         const u = pezzo.ultimo;
         return [

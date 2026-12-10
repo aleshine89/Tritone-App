@@ -7,6 +7,7 @@ import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, lis
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { entroUnMese } from "@/lib/prezzi";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
+import { useLogoPdf } from "@/lib/logo-pdf";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
@@ -375,6 +376,7 @@ function rigaPiano(
 
 function ReportControlli({ compatto = false }: { compatto?: boolean }) {
   const frame = useFondale();
+  const logoPdf = useLogoPdf(frame.club?.hasLogo ? frame.club.id : null);
   const t = useT();
   const [aperto, setAperto] = useState(false);
   const [dal, setDal] = useState("");
@@ -404,7 +406,7 @@ function ReportControlli({ compatto = false }: { compatto?: boolean }) {
     setErrore(null);
     void reportControlli({ data: { dal, al } })
       .then((report) => {
-        const bytes = scriviPdfReport(pdfReport(report, t));
+        const bytes = scriviPdfReport({ ...pdfReport(report, t), logo: logoPdf });
         const binario = new ArrayBuffer(bytes.byteLength);
         new Uint8Array(binario).set(bytes);
         const file = new File([binario], `report-controlli-${dal}-${al}.pdf`, { type: "application/pdf" });

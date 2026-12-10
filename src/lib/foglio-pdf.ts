@@ -97,45 +97,79 @@ function spezzaLargo(value: string, size: number, font: Font, max: number): stri
   return out.length ? out : [""];
 }
 
-function assembla(streams: string[], landscape = false): Uint8Array {
+/** Logo del diving per la testata: JPEG così com'è, oppure RGB (e alfa) già compressi con deflate. */
+export type LogoPdf =
+  | { tipo: "jpeg"; dati: Uint8Array; w: number; h: number }
+  | { tipo: "flate"; rgb: Uint8Array; alfa: Uint8Array | null; w: number; h: number };
+
+function assembla(streams: string[], landscape = false, logo: LogoPdf | null = null): Uint8Array {
+  const enc = new TextEncoder();
   const font1 = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   const font2 = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
-  const body: { id: number; src: string }[] = [
-    { id: 3, src: font1 },
-    { id: 4, src: font2 },
+  const body: { id: number; testa: string; dati?: Uint8Array; coda?: string }[] = [
+    { id: 3, testa: font1 },
+    { id: 4, testa: font2 },
   ];
-  const pageIds: number[] = [];
   let next = 5;
+  let xobj = "";
+  if (logo) {
+    const imgId = next++;
+    if (logo.tipo === "jpeg") {
+      body.push({ id: imgId, testa: `<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.dati.length} >>\nstream\n`, dati: logo.dati, coda: "\nendstream" });
+    } else {
+      let smask = "";
+      if (logo.alfa) {
+        const maskId = next++;
+        body.push({ id: maskId, testa: `<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.alfa.length} >>\nstream\n`, dati: logo.alfa, coda: "\nendstream" });
+        smask = ` /SMask ${maskId} 0 R`;
+      }
+      body.push({ id: imgId, testa: `<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode${smask} /Length ${logo.rgb.length} >>\nstream\n`, dati: logo.rgb, coda: "\nendstream" });
+    }
+    xobj = ` /XObject << /Logo ${imgId} 0 R >>`;
+  }
+  const pageIds: number[] = [];
   for (const stream of streams) {
     const contentId = next++;
     const pageId = next++;
     pageIds.push(pageId);
-    body.push({
-      id: contentId,
-      src: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    });
+    body.push({ id: contentId, testa: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream` });
     body.push({
       id: pageId,
-      src: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${landscape ? "842 595" : "595 842"}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`,
+      testa: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${landscape ? "842 595" : "595 842"}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xobj} >> >>`,
     });
   }
   const kids = pageIds.map((id) => `${id} 0 R`).join(" ");
-  body.unshift({ id: 2, src: `<< /Type /Pages /Kids [${kids}] /Count ${pageIds.length} >>` });
-  body.unshift({ id: 1, src: "<< /Type /Catalog /Pages 2 0 R >>" });
+  body.unshift({ id: 2, testa: `<< /Type /Pages /Kids [${kids}] /Count ${pageIds.length} >>` });
+  body.unshift({ id: 1, testa: "<< /Type /Catalog /Pages 2 0 R >>" });
   body.sort((a, b) => a.id - b.id);
 
-  let out = "%PDF-1.4\n";
+  const pezzi: Uint8Array[] = [];
+  let pos = 0;
+  const metti = (bytes: Uint8Array) => {
+    pezzi.push(bytes);
+    pos += bytes.length;
+  };
+  metti(enc.encode("%PDF-1.4\n%\u00e2\u00e3\n"));
   const offsets: number[] = [0];
   for (const obj of body) {
-    offsets[obj.id] = out.length;
-    out += `${obj.id} 0 obj\n${obj.src}\nendobj\n`;
+    offsets[obj.id] = pos;
+    metti(enc.encode(`${obj.id} 0 obj\n${obj.testa}`));
+    if (obj.dati) metti(obj.dati);
+    metti(enc.encode(`${obj.coda ?? ""}\nendobj\n`));
   }
-  const xrefPos = out.length;
+  const xrefPos = pos;
   const count = body.length + 1;
   let xref = `xref\n0 ${count}\n0000000000 65535 f \n`;
   for (let i = 1; i < count; i++) xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   xref += `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
-  return new TextEncoder().encode(out + xref);
+  metti(enc.encode(xref));
+  const out = new Uint8Array(pos);
+  let at = 0;
+  for (const p of pezzi) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 // colori (RGB 0-1)
@@ -167,9 +201,9 @@ class Carta {
   y = 0;
   private readonly fondo = 54;
 
-  private readonly opts: { kicker: string; titolo: string; sotto: string[]; landscape?: boolean; ripeti?: string };
+  private readonly opts: { kicker: string; titolo: string; sotto: string[]; landscape?: boolean; ripeti?: string; logo?: LogoPdf | null };
 
-  constructor(opts: { kicker: string; titolo: string; sotto: string[]; landscape?: boolean; ripeti?: string }) {
+  constructor(opts: { kicker: string; titolo: string; sotto: string[]; landscape?: boolean; ripeti?: string; logo?: LogoPdf | null }) {
     this.opts = opts;
     this.W = opts.landscape ? 842 : 595;
     this.H = opts.landscape ? 595 : 842;
@@ -216,11 +250,27 @@ class Carta {
     for (let x = this.sx; x + 40 <= this.dx + 0.5; x += 40) passi.push(`${x + 10} ${yOnda + 4} ${x + 30} ${yOnda - 4} ${x + 40} ${yOnda} c`);
     passi.push("S");
     this.ops.push(...passi);
+    const logo = this.opts.logo;
+    let destraTesto = this.dx;
+    if (logo) {
+      // riquadro bianco col logo del diving, in alto a destra
+      const box = 62;
+      const bx = this.dx - box;
+      const by = top - 16 - box;
+      this.grezzo(`${C.bianco} rg`, `${bx} ${by} ${box} ${box} re f`);
+      const dentro = box - 8;
+      const scala = Math.min(dentro / logo.w, dentro / logo.h);
+      const lw = logo.w * scala;
+      const lh = logo.h * scala;
+      this.grezzo("q", `${lw.toFixed(2)} 0 0 ${lh.toFixed(2)} ${(bx + (box - lw) / 2).toFixed(2)} ${(by + (box - lh) / 2).toFixed(2)} cm`, "/Logo Do", "Q");
+      destraTesto = bx - 14;
+    }
     this.testo(this.sx, 9, "F2", "T R I T O N E", C.ottone, top - 28);
-    if (this.opts.kicker) this.testoDestra(this.dx, 8, "F1", this.opts.kicker.toUpperCase(), C.laguna, top - 28);
+    if (this.opts.kicker) this.testoDestra(destraTesto, 8, "F1", this.opts.kicker.toUpperCase(), C.laguna, top - 28);
+    const largoTitolo = destraTesto - this.sx;
     let size = 20;
-    while (size > 13 && larghezza(this.opts.titolo, size, "F2") > this.largo) size -= 1;
-    const righe = spezzaLargo(this.opts.titolo, size, "F2", this.largo).slice(0, 2);
+    while (size > 13 && larghezza(this.opts.titolo, size, "F2") > largoTitolo) size -= 1;
+    const righe = spezzaLargo(this.opts.titolo, size, "F2", largoTitolo).slice(0, 2);
     let yy = top - 54;
     if (righe.length > 1) {
       size = Math.min(size, 15);
@@ -361,7 +411,7 @@ class Carta {
       scrivi(this.dx - larghezza(pag, 7.5, "F1"), pag, "F1", C.grigio);
       return [...ops, ...piede].join("\n");
     });
-    return assembla(flussi, this.opts.landscape);
+    return assembla(flussi, this.opts.landscape, this.opts.logo ?? null);
   }
 }
 
@@ -375,8 +425,9 @@ export function scriviPdfFoglio(input: {
   titoloGruppo?: (gruppo: string, quanti: number) => string;
   /** Riga finale, es. «Totale a bordo: 9». */
   totale?: string;
+  logo?: LogoPdf | null;
 }): Uint8Array {
-  const carta = new Carta({ kicker: input.data, titolo: input.titolo, sotto: [input.uscita], ripeti: `${input.titolo} · ${input.data}` });
+  const carta = new Carta({ kicker: input.data, titolo: input.titolo, sotto: [input.uscita], ripeti: `${input.titolo} · ${input.data}`, logo: input.logo });
   const colonne: Colonna[] = [
     { titolo: input.colonne[0], peso: 0.36 },
     { titolo: input.colonne[1], peso: 0.42 },
@@ -407,8 +458,9 @@ export function scriviPdfElenco(input: {
   colonne: [string, string, string, string];
   righe: { data: string; barca: string; localita: string; persone: string }[];
   vuoto: string;
+  logo?: LogoPdf | null;
 }): Uint8Array {
-  const carta = new Carta({ kicker: "Elenco", titolo: input.titolo, sotto: [input.periodo] });
+  const carta = new Carta({ kicker: "Elenco", titolo: input.titolo, sotto: [input.periodo], logo: input.logo });
   if (!input.righe.length) carta.riquadro([input.vuoto]);
   else
     carta.tabella(
@@ -424,8 +476,8 @@ export function scriviPdfElenco(input: {
 }
 
 /** Un blocco = una scheda: la prima riga è il titolo, le righe che iniziano con «- » sono voci di elenco. */
-export function scriviPdfBlocchi(input: { titolo: string; nota: string; blocchi: string[][]; vuoto: string }): Uint8Array {
-  const carta = new Carta({ kicker: "", titolo: input.titolo, sotto: [input.nota] });
+export function scriviPdfBlocchi(input: { titolo: string; nota: string; blocchi: string[][]; vuoto: string; logo?: LogoPdf | null }): Uint8Array {
+  const carta = new Carta({ kicker: "", titolo: input.titolo, sotto: [input.nota], logo: input.logo });
   if (!input.blocchi.length) {
     carta.riquadro([input.vuoto]);
     return carta.fine();
@@ -558,6 +610,7 @@ export function scriviPdfReport(input: {
   staffTitolo: string;
   staffVuoto: string;
   staff: string[][];
+  logo?: LogoPdf | null;
 }): Uint8Array {
   const carta = new Carta({
     kicker: input.centro,
@@ -565,6 +618,7 @@ export function scriviPdfReport(input: {
     sotto: [[input.centro, input.periodo, input.generato].filter(Boolean).join("   ·   ")],
     landscape: true,
     ripeti: `${input.titolo} · ${input.centro}`,
+    logo: input.logo,
   });
   const pesiSub = [124, 150, 96, 64, 118, 122, 104];
   const pesiStaff = [210, 90, 146, 166, 166];
@@ -600,8 +654,8 @@ export type PezzoModulo =
   | { k: "firma"; t: string };
 
 /** Modulo da stampare e compilare a penna. */
-export function scriviPdfModulo(input: { kicker: string; titolo: string; piede: string; pezzi: PezzoModulo[] }): Uint8Array {
-  const carta = new Carta({ kicker: input.kicker, titolo: input.titolo, sotto: [], ripeti: `${input.titolo} (continua)` });
+export function scriviPdfModulo(input: { kicker: string; titolo: string; piede: string; pezzi: PezzoModulo[]; logo?: LogoPdf | null }): Uint8Array {
+  const carta = new Carta({ kicker: input.kicker, titolo: input.titolo, sotto: [], ripeti: `${input.titolo} (continua)`, logo: input.logo });
   const sx = carta.sx;
   const casella = (x: number, y: number) => {
     carta.rett(x, y, 9, 9, C.bianco);
