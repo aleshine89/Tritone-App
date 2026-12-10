@@ -7,6 +7,7 @@ type Video = { file: string; titolo: string; durata: string };
 
 const PER_SUBACQUEI: Video[] = [
   { file: "06-primi-passi", titolo: "Primi passi", durata: "0:50" },
+  { file: "11-i-tuoi-documenti", titolo: "I tuoi documenti", durata: "1:03" },
   { file: "07-manda-il-modulo", titolo: "Manda il modulo al diving", durata: "0:52" },
   { file: "08-logbook", titolo: "Il tuo logbook", durata: "0:47" },
   { file: "09-prima-di-immergerti", titolo: "Prima di immergerti", durata: "0:44" },
