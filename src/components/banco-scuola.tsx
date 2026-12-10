@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves } from "lucide-react";
+import { BarChart3, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves, Wrench } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type SubmissionListItem } from "@/lib/fondale.functions";
@@ -67,7 +67,15 @@ export function BancoScuola() {
       listaViaggi(),
       listaSoci(),
     ]).then(([daLeggere, schede, uscite, viaggi, soci]) => {
-      const inScadenza = schede.filter((row) => {
+      // attrezzatura: conta solo l'ultimo intervento di ogni pezzo (quelli vecchi sono superati)
+      const pezziVisti = new Set<string>();
+      const ultimi = [...schede].sort((a, b) => (b.diveDate ?? b.createdAt).localeCompare(a.diveDate ?? a.createdAt)).filter((row) => {
+        if (row.formKey !== "registro-attrezzatura" || row.status !== "inviato") return true;
+        if (pezziVisti.has(row.subjectName)) return false;
+        pezziVisti.add(row.subjectName);
+        return true;
+      });
+      const inScadenza = ultimi.filter((row) => {
         if (row.status !== "inviato" || !row.scadenza) return false;
         const stato = scadenzaStato(row.scadenza, frame.oggi);
         return stato === "scaduta" || stato === "in-scadenza";
@@ -144,7 +152,12 @@ export function BancoScuola() {
       tono: "oro",
       titolo: scadenze.length === 1 ? t("1 documento in scadenza") : t("{n} documenti in scadenza", { n: scadenze.length }),
       dettaglio: nomi.join(" · ") + (scadenze.length > 2 ? " …" : ""),
-      vai: () => (scadenze.length === 1 ? void navigate({ to: "/scheda/$id", params: { id: String(scadenze[0].id) } }) : void navigate({ to: "/archivio" })),
+      vai: () =>
+        scadenze.every((row) => row.formKey === "registro-attrezzatura")
+          ? void navigate({ to: "/attrezzatura" })
+          : scadenze.length === 1
+            ? void navigate({ to: "/scheda/$id", params: { id: String(scadenze[0].id) } })
+            : void navigate({ to: "/archivio" }),
     });
   }
   if (inAttesa.length) {
@@ -299,6 +312,14 @@ export function BancoScuola() {
         <Link to="/condizioni" className={riquadro}>
           <Waves className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Condizioni marine")}</span>
+        </Link>
+        <Link to="/attrezzatura" className={`${riquadro} col-span-2 min-h-0 flex-row items-center`}>
+          <Wrench className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="flex-1">
+            <span className="block text-sm font-medium">{t("Registro attrezzatura")}</span>
+            <span className="block text-xs text-mist">{t("Collaudi, manutenzioni e scadenze, pezzo per pezzo")}</span>
+          </span>
+          <ChevronRight className="size-4 text-mist" aria-hidden />
         </Link>
       </div>
       {frame.owner ? (

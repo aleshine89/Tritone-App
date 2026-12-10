@@ -101,6 +101,22 @@ export function SchedaEditor({
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
   const ultimaToccata = useRef(false);
+  const pezzo = useRef<Record<string, string> | null>(null);
+  function pezzoScelto(): Record<string, string> {
+    if (pezzo.current === null) {
+      pezzo.current = {};
+      try {
+        const letto = JSON.parse(sessionStorage.getItem("tritone-pezzo-attrezzatura") ?? "null") as Record<string, unknown> | null;
+        sessionStorage.removeItem("tritone-pezzo-attrezzatura");
+        if (letto && typeof letto === "object") {
+          for (const [key, value] of Object.entries(letto)) if (typeof value === "string" && value) pezzo.current[key] = value;
+        }
+      } catch {
+        /* si compila a mano */
+      }
+    }
+    return pezzo.current;
+  }
   // buste già salvate di un modulo di viaggio: se non tocchi i dati chiusi, restano quelle
   const bustePrecedenti = useRef<Record<string, string>>({});
   const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data) : []), [form, data]);
@@ -124,6 +140,8 @@ export function SchedaEditor({
     if (!areaSub) {
       const vuoto = emptyData(form, {});
       if ("tipo_documento" in vuoto) vuoto.tipo_documento = "";
+      // dal Registro attrezzatura: «Nuovo intervento su questo pezzo» porta già i dati del pezzo
+      if (formKey === "registro-attrezzatura") Object.assign(vuoto, pezzoScelto());
       setData(vuoto);
       return;
     }

@@ -2580,6 +2580,67 @@ async function vedeAvviso(sql: Sql, userId: string, id: number): Promise<boolean
   return true;
 }
 
+export type InterventoAttrezzatura = {
+  id: number;
+  categoria: string;
+  marca: string;
+  modello: string;
+  matricola: string;
+  proprieta: string;
+  dataAcquisto: string;
+  dataIntervento: string;
+  tipo: string;
+  officina: string;
+  esito: string;
+  scadenza: string;
+  note: string;
+  registratoDa: string;
+  createdAt: string;
+};
+
+/** Registro attrezzatura: tutti gli interventi inviati del proprio diving o scuola (sola lettura, solo staff). */
+export const registroAttrezzatura = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ club: string; interventi: InterventoAttrezzatura[] }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    if (!profile) throw new Error("Completa prima il profilo.");
+    const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!club || !deskOf(profile, club)) throw new Error("Il registro attrezzatura è riservato al titolare e allo staff.");
+    const rows = await sql.query<{ id: number; payload: unknown; created_at: string }>(
+      `select s.id, s.payload, to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at
+       from submissions s
+       where s.club_id = $1 and s.form_key = 'registro-attrezzatura' and s.status = 'inviato'
+       order by s.created_at desc, s.id desc
+       limit 5000`,
+      [profile.clubId],
+    );
+    const giorno = (value: string | undefined) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? (value as string) : "");
+    return {
+      club: String(club.nome ?? ""),
+      interventi: rows.map((row) => {
+        const p = asPayload(row.payload);
+        return {
+          id: Number(row.id),
+          categoria: p.categoria ?? "",
+          marca: p.marca ?? "",
+          modello: p.modello ?? "",
+          matricola: p.matricola ?? "",
+          proprieta: p.proprieta ?? "",
+          dataAcquisto: giorno(p.data_acquisto),
+          dataIntervento: giorno(p.data_intervento),
+          tipo: p.tipo_intervento ?? "",
+          officina: p.officina ?? "",
+          esito: p.esito ?? "",
+          scadenza: giorno(p.prossima_scadenza),
+          note: p.note ?? "",
+          registratoDa: p.firma ?? "",
+          createdAt: row.created_at,
+        };
+      }),
+    };
+  });
+
 export const listNotices = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => ({ vista: vistaAvviso(input) }))
