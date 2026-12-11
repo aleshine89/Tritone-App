@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { elencoAbbonamenti, impostaAccountAbbonamento, impostaMezzoNautico, impostaPianoDiving, scaricaDatiAccount, type AccountGestore, type DivingPiano } from "@/lib/fondale.functions";
 import { ROLE_LABEL } from "@/lib/forms";
+import { ClausoleGestore } from "@/components/clausole-firmate";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 
 function ruoloVisibile(ruolo: string, t: Traduci): string {
@@ -166,6 +167,7 @@ export function PianoScuola({ row, onSalvato }: { row: DivingPiano; onSalvato: (
           {busy ? t("Salvo…") : t("Salva piano")}
         </button>
       </div>
+      <ClausoleGestore clubId={row.id} quando={row.clausoleFirmate} />
       {errore ? <p className="text-sm text-danger">{errore}</p> : null}
     </div>
   );

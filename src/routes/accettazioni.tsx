@@ -22,12 +22,16 @@ const TIPI = [
   { id: "diving", label: "Diving" },
   { id: "gestore", label: "Gestore" },
   { id: "pianificatore", label: "Pianificatore" },
+  { id: "acquisto", label: "Acquisti" },
+  { id: "clausole", label: "Clausole firmate" },
 ] as const;
 
 function etichetta(tipo: AccettazioneLegale["tipo"]): string {
   if (tipo === "diving") return "Diving";
   if (tipo === "gestore") return "Gestore";
   if (tipo === "pianificatore") return "Pianificatore";
+  if (tipo === "acquisto") return "Acquisto";
+  if (tipo === "clausole") return "Clausole firmate";
   return "Subacqueo";
 }
 
@@ -181,7 +185,7 @@ function Elenco() {
                 <td className="px-3 py-3 whitespace-nowrap">{row.quando}</td>
                 <td className="px-3 py-3">{row.ip}</td>
                 <td className="px-3 py-3">{row.versione}</td>
-                <td className="px-3 py-3 text-xs leading-relaxed">{row.testo}</td>
+                <td className="px-3 py-3 text-xs leading-relaxed whitespace-pre-line">{row.testo}</td>
               </tr>
             ))}
           </tbody>

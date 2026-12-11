@@ -9,7 +9,10 @@ import {
   PREZZO_SCUOLA_CENT,
   PREZZO_SUB_CENT,
   estendiAnno,
+  euro,
+  piuUnAnno,
 } from "@/lib/prezzi";
+import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI, VERSIONE_CONDIZIONI, VERSIONE_TERMINI } from "@/lib/legali";
 
 export type FatturaDati = {
   nome: string;
@@ -35,6 +38,8 @@ export type PagamentoRiga = {
   mese: string;
   stato: string;
   applicato: boolean;
+  /** Il diving ha caricato il PDF firmato delle clausole (Termini 18.3). */
+  clausole: boolean;
 };
 
 const TIPI = ["sub", "scuola", "diving", "posto"] as const;
@@ -87,7 +92,7 @@ async function clubDelTitolare(sql: Sql, userId: string): Promise<{ id: number; 
   return { id: Number(row.id), mezzo: si(row.mezzo_nautico) };
 }
 
-async function attiva(sql: Sql, row: { user_id: string; club_id: number | null; tipo: string }): Promise<void> {
+async function attiva(sql: Sql, row: { id?: number; user_id: string; club_id: number | null; tipo: string }): Promise<void> {
   const oggi = oggiRoma();
   if (row.tipo === "sub") {
     const attuali = await sql<{ fino: string | null }>`select pro_fino::text as fino from profiles where user_id = ${row.user_id}`;
@@ -97,7 +102,8 @@ async function attiva(sql: Sql, row: { user_id: string; club_id: number | null; 
   }
   if (!row.club_id) throw new Error("Manca la struttura.");
   if (row.tipo === "posto") {
-    await sql`update club set posti_extra = posti_extra + 1 where id = ${row.club_id}`;
+    // Condizioni Economiche 1.5: ogni posto extra vale un anno dalla data di acquisto.
+    await sql`insert into club_posti_extra (club_id, pagamento_id, fino) values (${row.club_id}, ${row.id ?? null}, ${piuUnAnno(oggi)})`;
     return;
   }
   const attuali = await sql<{ fino: string | null }>`select attivo_fino::text as fino from club where id = ${row.club_id}`;
@@ -125,6 +131,9 @@ export const avviaPagamento = createServerFn({ method: "POST" })
     const origine = testo(raw.origine, 200);
     if (!/^https?:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origine)) throw new Error("Indirizzo non valido.");
     const fattura = metodo === "bonifico" || raw.fattura === true;
+    // Termini 4.3 e 17.4: le Condizioni Economiche si accettano all'ordine; il Pro parte subito solo su richiesta espressa.
+    if (raw.condizioni !== true) throw new Error("Spunta l'accettazione delle Condizioni Economiche.");
+    if (tipo === "sub" && raw.avvio !== true) throw new Error("Spunta la richiesta di avvio immediato.");
     return { tipo: tipo as Tipo, metodo: metodo as "stripe" | "bonifico", fattura, dati: datiFattura(raw.dati), origine };
   })
   .handler(async ({ context, data }): Promise<{ url?: string; iban?: string; intestatario?: string; ok?: boolean }> => {
@@ -155,6 +164,7 @@ export const avviaPagamento = createServerFn({ method: "POST" })
       `;
       const row = inserted[0];
       if (!row) throw new Error("Pagamento non registrato.");
+      await registraAcquisto(sql, context.userId, Number(row.id), data.tipo);
       return { ok: true, iban: IBAN, intestatario: INTESTATARIO };
     }
     const key = process.env.STRIPE_SECRET_KEY ?? "";
@@ -164,12 +174,7 @@ export const avviaPagamento = createServerFn({ method: "POST" })
       returning id
     `;
     const id = Number(pending[0]?.id);
-    const nomi: Record<Tipo, string> = {
-      sub: "Tritone Pro annuale",
-      scuola: "Tritone Scuola annuale",
-      diving: "Tritone Diving annuale",
-      posto: "Tritone posto Pro staff",
-    };
+    await registraAcquisto(sql, context.userId, id, data.tipo);
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("success_url", `${data.origine}/piano?esito=ok&session_id={CHECKOUT_SESSION_ID}`);
@@ -178,7 +183,7 @@ export const avviaPagamento = createServerFn({ method: "POST" })
     params.set("line_items[0][quantity]", "1");
     params.set("line_items[0][price_data][currency]", "eur");
     params.set("line_items[0][price_data][unit_amount]", String(importo));
-    params.set("line_items[0][price_data][product_data][name]", nomi[data.tipo]);
+    params.set("line_items[0][price_data][product_data][name]", NOMI[data.tipo]);
     params.set("metadata[pagamento]", String(id));
     params.set("metadata[user]", context.userId);
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -215,14 +220,103 @@ export const confermaStripe = createServerFn({ method: "POST" })
     `;
     const row = rows[0];
     if (!row) throw new Error("Pagamento non trovato.");
-    if (row.stato === "pagato" && (row.tipo === "sub" || row.tipo === "posto")) return { ok: true };
-    await sql`update pagamenti set stato = 'pagato', stripe_id = ${data.session}, mese = ${oggiRoma().slice(0, 7)} where id = ${row.id}`;
+    if (row.stato === "pagato") return { ok: true };
+    // Una sola chiamata «vince»: se la pagina conferma due volte insieme, il piano si estende e la mail parte una volta sola.
+    const vinta = await sql<{ id: number }>`
+      update pagamenti set stato = 'pagato', stripe_id = ${data.session}, mese = ${oggiRoma().slice(0, 7)}
+      where id = ${row.id} and stato <> 'pagato'
+      returning id
+    `;
+    if (!vinta[0]) return { ok: true };
     if (row.tipo === "sub" || row.tipo === "posto") {
       await attiva(sql, row);
       await sql`update pagamenti set applicato = true where id = ${row.id}`;
     }
+    // Termini 4.7: conferma del contratto su supporto durevole.
+    try {
+      await mandaConferma(sql, Number(row.id));
+    } catch (reason) {
+      console.error("[pagamenti] conferma non inviata", reason instanceof Error ? reason.message : reason);
+    }
     return { ok: true };
   });
+
+/** Registro dell'ordine: cosa ha spuntato, con quale versione dei documenti (Termini 18.2). */
+async function registraAcquisto(sql: Sql, userId: string, pagamentoId: number, tipo: Tipo): Promise<void> {
+  const emailRows = await sql<{ email: string }>`select email from "user" where id = ${userId}`;
+  const email = (emailRows[0]?.email ?? "").trim().slice(0, 160);
+  const { ipRichiesta } = await import("@/lib/legali.server");
+  const righe = [
+    `Ordine n. ${pagamentoId}: ${NOMI[tipo]}, ${euro(importoDi(tipo))}, IVA non applicata (regime forfettario).`,
+    `☑ Condizioni Economiche: ${ACQUISTO_CONDIZIONI}`,
+  ];
+  if (tipo === "sub") righe.push(`☑ Avvio immediato: ${ACQUISTO_AVVIO}`);
+  await sql`
+    insert into accettazioni_legali (user_id, email, tipo, ip, pacchetto, versione, testo)
+    values (${userId}, ${email}, ${"acquisto"}, ${ipRichiesta()}, ${`acquisto-${pagamentoId}`}, ${`Termini ${VERSIONE_TERMINI}, Condizioni economiche ${VERSIONE_CONDIZIONI}`}, ${righe.join("\n")})
+  `;
+}
+
+const NOMI: Record<Tipo, string> = {
+  sub: "Tritone Pro annuale",
+  scuola: "Tritone Scuola annuale",
+  diving: "Tritone Diving annuale",
+  posto: "Tritone posto Pro staff",
+};
+
+function giornoItaliano(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
+}
+
+async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
+  const rows = await sql<{ email: string; nome: string | null; tipo: string; importo_cent: number; pro_fino: string | null; club_id: number | null }>`
+    select u.email, p.nome, g.tipo, g.importo_cent, p.pro_fino::text as pro_fino, g.club_id
+    from pagamenti g
+    join "user" u on u.id = g.user_id
+    left join profiles p on p.user_id = g.user_id
+    where g.id = ${pagamentoId}
+  `;
+  const row = rows[0];
+  if (!row?.email) return;
+  const tipo = (TIPI as readonly string[]).includes(row.tipo) ? (row.tipo as Tipo) : "sub";
+  const oggi = oggiRoma();
+  const durata =
+    tipo === "sub"
+      ? `Il Pro è attivo da oggi fino al ${giornoItaliano(row.pro_fino ?? piuUnAnno(oggi))}.`
+      : tipo === "posto"
+        ? `Il posto staff extra vale fino al ${giornoItaliano(piuUnAnno(oggi))}.`
+        : "Il piano lo attiva il gestore dopo il pagamento e la firma delle clausole; vale un anno dall'attivazione.";
+  const righe = [
+    `Ciao${row.nome ? ` ${row.nome}` : ""},`,
+    "",
+    "ti confermiamo il tuo ordine su Tritone.",
+    "",
+    `Ordine n. ${pagamentoId} del ${giornoItaliano(oggi)}`,
+    `${NOMI[tipo]}: ${euro(Number(row.importo_cent))}`,
+    "IVA non applicata, operazione in regime forfettario (art. 1, commi da 54 a 89, legge 190/2014).",
+    "Piano annuale: non si rinnova da solo.",
+    durata,
+    "",
+  ];
+  if (tipo === "sub") {
+    righe.push(
+      "Hai chiesto che il Servizio inizi subito, durante il periodo di recesso.",
+      "Puoi comunque recedere entro 14 giorni da oggi, senza dare motivazioni, scrivendo a tritone.app@gmail.com o alla PEC momentidamare@pec.it (puoi usare il modulo in fondo ai Termini). Ti rimborsiamo entro 14 giorni, con lo stesso mezzo di pagamento, trattenendo solo la parte di Servizio già usata.",
+      "",
+    );
+  }
+  righe.push(
+    "Documenti che hai accettato:",
+    `- Termini e condizioni d'uso v${VERSIONE_TERMINI}: https://tritoneapp.it/legali/termini-condizioni.pdf`,
+    `- Condizioni Economiche v${VERSIONE_CONDIZIONI}: https://tritoneapp.it/legali/condizioni-economiche.pdf`,
+    "- Informativa Privacy v1.6: https://tritoneapp.it/legali/informativa-privacy.pdf",
+    "",
+    "Tritone · Alessandro Mogliani, Via Fermi 9, 60027 Osimo (AN) · P.IVA 02972060426",
+  );
+  const { inviaMail } = await import("@/lib/mail.server");
+  await inviaMail({ to: row.email, subject: `Tritone · conferma ordine n. ${pagamentoId}`, text: righe.join("\n") });
+}
 
 export const registroPagamenti = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -251,10 +345,12 @@ export const registroPagamenti = createServerFn({ method: "POST" })
       mese: string;
       stato: string;
       applicato: boolean;
+      clausole: boolean | string | null;
     }>`
       select g.id, to_char(g.creato_il at time zone 'Europe/Rome', 'YYYY-MM-DD') as quando,
              g.user_id, trim(coalesce(p.nome, '') || ' ' || coalesce(p.cognome, '')) as nome,
-             g.tipo, g.metodo, g.importo_cent, g.fattura, g.fattura_dati, g.mese, g.stato, g.applicato
+             g.tipo, g.metodo, g.importo_cent, g.fattura, g.fattura_dati, g.mese, g.stato, g.applicato,
+             exists (select 1 from approvazioni_clausole a where a.club_id = g.club_id) as clausole
       from pagamenti g
       left join profiles p on p.user_id = g.user_id
       where g.mese = ${data.mese}
@@ -278,6 +374,7 @@ export const registroPagamenti = createServerFn({ method: "POST" })
       mese: row.mese,
       stato: row.stato,
       applicato: Boolean(row.applicato),
+      clausole: si(row.clausole ?? false),
     }));
   });
 
@@ -298,6 +395,9 @@ export const incassaPagamento = createServerFn({ method: "POST" })
     const row = rows[0];
     if (!row) throw new Error("Pagamento non trovato.");
     if (row.tipo === "sub") throw new Error("Il Pro del subacqueo si attiva da solo col pagamento.");
+    if (!row.applicato && row.club_id && (row.tipo === "scuola" || row.tipo === "diving") && !(await clausoleFirmate(sql, Number(row.club_id)))) {
+      throw new Error("Prima il diving deve caricare il PDF firmato delle clausole (Profilo, Dati del diving).");
+    }
     await sql`update pagamenti set stato = 'pagato' where id = ${row.id}`;
     if (!row.applicato && row.club_id && (row.tipo === "scuola" || row.tipo === "diving" || row.tipo === "posto")) {
       await attiva(sql, row);
@@ -320,7 +420,10 @@ export const impostaPostiStaff = createServerFn({ method: "POST" })
     const sql = await getSql();
     const ruolo = await sql<{ role: string }>`select role from profiles where user_id = ${context.userId}`;
     if (ruolo[0]?.role !== "piattaforma") throw new Error("Solo il gestore modifica i posti.");
-    const righe = await sql<{ posti_extra: number | null }>`select posti_extra from club where id = ${data.clubId}`;
+    const righe = await sql<{ posti_extra: number | null }>`
+      select (select count(*)::int from club_posti_extra x where x.club_id = c.id and x.fino >= current_date) as posti_extra
+      from club c where c.id = ${data.clubId}
+    `;
     if (!righe[0]) throw new Error("Struttura non trovata.");
     const extra = Number(righe[0].posti_extra ?? 0);
     if (data.totale === 0) {
@@ -331,3 +434,9 @@ export const impostaPostiStaff = createServerFn({ method: "POST" })
     await sql`update club set posti_limite = ${data.totale - extra} where id = ${data.clubId}`;
     return { ok: true };
   });
+
+/** Termini 18.3: il diving ha caricato l'approvazione specifica delle clausole, firmata. */
+export async function clausoleFirmate(sql: Sql, clubId: number): Promise<boolean> {
+  const rows = await sql<{ id: number }>`select id from approvazioni_clausole where club_id = ${clubId} limit 1`;
+  return rows.length > 0;
+}

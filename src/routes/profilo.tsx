@@ -19,6 +19,7 @@ import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
 import { contaUso, nomeUso } from "@/lib/uso-pagine";
+import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA } from "@/lib/abbonamento";
@@ -361,6 +362,7 @@ function ProfilePage() {
             sotto="Logo, codice per lo staff, soci, chiave, imbarcazioni"
           />
           {sezioneScuola}
+          <ClausoleFirmate />
         </details>
       ) : null}
 
@@ -1131,9 +1133,9 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const [pdf, setPdf] = useState<{ titolo: string; href: string } | null>(null);
   const [testo, setTesto] = useState(false);
   const voci = [
-    { titolo: "Termini e Condizioni d'Uso", versione: "3.10", data: "11 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
+    { titolo: "Termini e Condizioni d'Uso", versione: "3.12", data: "11 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
     { titolo: "Informativa Privacy", versione: "1.6", data: "11 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
-    { titolo: "Condizioni Economiche", versione: "1.4", data: "9 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
+    { titolo: "Condizioni Economiche", versione: "1.5", data: "11 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
       ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.5", data: "9 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]
       : []),
