@@ -44,7 +44,14 @@ function Piano() {
   const struttura = search.tipo === "struttura" || (frame.owner && search.tipo !== "posto" && !sub);
   const posto = search.tipo === "posto";
   const tipo = posto ? "posto" : struttura ? (frame.club.mezzoNautico ? "diving" : "scuola") : "sub";
-  const prezzo = tipo === "posto" ? PREZZO_POSTO_CENT : tipo === "diving" ? PREZZO_DIVING_CENT : tipo === "scuola" ? PREZZO_SCUOLA_CENT : PREZZO_SUB_CENT;
+  const prezzoPiano = tipo === "posto" ? PREZZO_POSTO_CENT : tipo === "diving" ? PREZZO_DIVING_CENT : tipo === "scuola" ? PREZZO_SCUOLA_CENT : PREZZO_SUB_CENT;
+  // Rinnovo del piano con i posti staff extra: quelli che aveva, o lo staff oltre i posti inclusi.
+  const struttura2 = tipo === "scuola" || tipo === "diving";
+  const postiProposti = struttura2 ? Math.max(frame.club.postiRinnovo, frame.club.postiStaff - frame.club.postiBase, 0) : 0;
+  const [posti, setPosti] = useState<number | null>(null);
+  const postiScelti = struttura2 ? (posti ?? postiProposti) : 0;
+  const prezzo = prezzoPiano + postiScelti * PREZZO_POSTO_CENT;
+  const scadenzaPiano = frame.club.attivoFino ? frame.club.attivoFino.split("-").reverse().join("/") : "";
 
   useEffect(() => {
     void leggiFattura().then(setDati).catch(() => undefined);
@@ -80,12 +87,22 @@ function Piano() {
           ? t("Subacqueo Pro, solo annuale: {prezzo}", { prezzo: euro(prezzo) })
           : tipo === "posto"
             ? t("Un posto Pro in più per lo staff: {prezzo}", { prezzo: euro(prezzo) })
-            : t("Piano annuale della struttura: {prezzo}", { prezzo: euro(prezzo) })}
+            : t("Piano annuale della struttura: {prezzo}", { prezzo: euro(prezzoPiano) })}
       </p>
       <div className="mt-4 rounded-2xl border border-line bg-deep p-4 text-sm">
         <p className="font-medium">{t("Riepilogo")}</p>
-        <p className="mt-1">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
-        <p className="mt-1">{tipo === "posto" ? t("Durata: un anno dall'acquisto. Non si rinnova da solo.") : t("Durata: un anno. Non si rinnova da solo.")}</p>
+        {struttura2 ? (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span>{t("Posti staff extra: {n} × {prezzo}", { n: postiScelti, prezzo: euro(PREZZO_POSTO_CENT) })}</span>
+            <span className="flex gap-2">
+              <button type="button" aria-label={t("Un posto in meno")} disabled={postiScelti === 0} className="size-11 rounded-full border border-line text-lg disabled:opacity-40" onClick={() => setPosti(Math.max(0, postiScelti - 1))}>−</button>
+              <button type="button" aria-label={t("Un posto in più")} className="size-11 rounded-full border border-line text-lg" onClick={() => setPosti(Math.min(200, postiScelti + 1))}>+</button>
+            </span>
+          </div>
+        ) : null}
+        {struttura2 ? <p className="mt-1 text-xs text-mist">{t("Il piano include {n} account staff. I posti extra valgono fino alla scadenza del piano, insieme a lui.", { n: frame.club.postiBase })}</p> : null}
+        <p className="mt-2">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
+        <p className="mt-1">{tipo === "posto" ? t("Durata: fino alla scadenza del piano della struttura ({data}). Non si rinnova da solo.", { data: scadenzaPiano }) : t("Durata: un anno. Non si rinnova da solo.")}</p>
         {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare, scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
         {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il piano lo attiva il gestore dopo il pagamento e dopo che hai caricato le clausole firmate (qui sotto).")}</p> : null}
       </div>
@@ -149,7 +166,7 @@ function Piano() {
             return;
           }
           void avviaPagamento({
-            data: { tipo, metodo: tipo === "sub" ? "stripe" : metodo, fattura: conFattura, dati, origine: window.location.origin, condizioni, avvio: tipo === "sub" ? avvio : false },
+            data: { tipo, metodo: tipo === "sub" ? "stripe" : metodo, fattura: conFattura, dati, origine: window.location.origin, condizioni, avvio: tipo === "sub" ? avvio : false, posti: postiScelti },
           })
             .then(async (esito) => {
               if (esito.url) {

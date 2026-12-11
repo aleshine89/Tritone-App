@@ -640,6 +640,7 @@ function PostiStaff({ row, onSalvato }: { row: ScuolaAffiliata; onSalvato: () =>
     <div className="mt-3">
       <p className="text-sm">{t("Staff {n} di {totale}", { n: row.staff, totale: tetto })}</p>
       {row.postiExtra > 0 ? <p className="mt-1 text-xs text-brass">{t("di cui {n} posti extra", { n: row.postiExtra })}</p> : null}
+      {row.inProva ? <p className="mt-1 text-xs text-mist">{t("In prova: i posti staff extra sono gratis fino alla fine della prova.")}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="text-sm text-mist">
           {t("Posti totali")}

@@ -1237,4 +1237,13 @@ export const EN_SUB: Record<string, string> = {
   "Apri il PDF firmato": "Open the signed PDF",
   "Senza il PDF firmato il piano non si può mettere su «active».": "Without the signed PDF the plan cannot be set to «active».",
   "Mancano le clausole firmate dal diving: il piano si attiva dopo.": "The diving centre has not uploaded the signed clauses yet: activate the plan afterwards.",
+  "Posti staff extra: {n} × {prezzo}": "Extra staff seats: {n} × {prezzo}",
+  "Un posto in meno": "One seat less",
+  "Un posto in più": "One seat more",
+  "Il piano include {n} account staff. I posti extra valgono fino alla scadenza del piano, insieme a lui.": "The plan includes {n} staff accounts. Extra seats last until the plan expires, together with it.",
+  "Durata: fino alla scadenza del piano della struttura ({data}). Non si rinnova da solo.": "Duration: until the centre's plan expires ({data}). It does not renew automatically.",
+  "In prova: i posti staff extra sono gratis fino alla fine della prova.": "Trial: extra staff seats are free until the trial ends.",
+  "Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.": "Pro staff accounts: {usati}. During the trial extra seats are free until the trial ends.",
+  "Aggiungi posto Pro — 8 €, fino al {data}": "Add a Pro seat — €8, until {data}",
+  "I posti extra si comprano con il piano attivo. In prova sono gratis; al rinnovo si aggiungono al piano.": "Extra seats can be bought with an active plan. During the trial they are free; at renewal they are added to the plan.",
 };

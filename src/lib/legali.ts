@@ -9,9 +9,9 @@ export const VERSIONE_ACCORDO = "1.5";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
-  "/legali/termini-condizioni.pdf": "4293fce5c47a102eee2aa09c75cf4aacf1d9912123ed9c19ab8d0abe9e251151",
+  "/legali/termini-condizioni.pdf": "2d98f96d25a4f40260df89e9741b4aec84f6d4e9f202d9b07bb955f41eecec93",
   "/legali/informativa-privacy.pdf": "22d80fd202aa22aa13c0878252ca4ac0656e8f78eba7eb5f27a99306cf5de3fe",
-  "/legali/condizioni-economiche.pdf": "35195a19c86b883c35c694dd97b656f817d4ff98c82ef612d02b1e8c72625fd4",
+  "/legali/condizioni-economiche.pdf": "7d07f82b723c720c9442610eb0a6d3f377525475d6111cab2049c695a459d1c6",
   "/legali/accordo-trattamento.pdf": "8d008e4b38afa80e5d3be7ed0a8f784181af2be42ba2ef135068cea158543006",
 };
 

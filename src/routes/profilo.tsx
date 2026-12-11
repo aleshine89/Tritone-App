@@ -143,10 +143,18 @@ function ProfilePage() {
           </Pair>
           <Input label="Email" value={email} onChange={setEmail} />
           <Input label="Codice staff" value={codice} onChange={setCodice} hint="L'unico codice da dare a istruttori e guide." />
-          <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
-          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
-            {t("Aggiungi posto Pro — 8 €")}
-          </Link>
+          {frame.club.inProva ? (
+            <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
+          ) : (
+            <>
+              <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
+              {frame.club.attivoFino && frame.club.attivoFino >= frame.oggi ? (
+                <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
+                  {t("Aggiungi posto Pro — 8 €, fino al {data}", { data: frame.club.attivoFino.split("-").reverse().join("/") })}
+                </Link>
+              ) : null}
+            </>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
               {t("Salva")}

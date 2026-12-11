@@ -92,7 +92,7 @@ async function clubDelTitolare(sql: Sql, userId: string): Promise<{ id: number; 
   return { id: Number(row.id), mezzo: si(row.mezzo_nautico) };
 }
 
-async function attiva(sql: Sql, row: { id?: number; user_id: string; club_id: number | null; tipo: string }): Promise<void> {
+async function attiva(sql: Sql, row: { id?: number; user_id: string; club_id: number | null; tipo: string; posti_extra?: number | null }): Promise<void> {
   const oggi = oggiRoma();
   if (row.tipo === "sub") {
     const attuali = await sql<{ fino: string | null }>`select pro_fino::text as fino from profiles where user_id = ${row.user_id}`;
@@ -102,13 +102,27 @@ async function attiva(sql: Sql, row: { id?: number; user_id: string; club_id: nu
   }
   if (!row.club_id) throw new Error("Manca la struttura.");
   if (row.tipo === "posto") {
-    // Condizioni Economiche 1.5: ogni posto extra vale un anno dalla data di acquisto.
-    await sql`insert into club_posti_extra (club_id, pagamento_id, fino) values (${row.club_id}, ${row.id ?? null}, ${piuUnAnno(oggi)})`;
+    // Condizioni Economiche 1.5: il posto extra vale fino alla scadenza annuale del piano della struttura.
+    const piano = await sql<{ fino: string | null }>`select attivo_fino::text as fino from club where id = ${row.club_id}`;
+    const scade = piano[0]?.fino && piano[0].fino.slice(0, 10) >= oggi ? piano[0].fino.slice(0, 10) : piuUnAnno(oggi);
+    await sql`insert into club_posti_extra (club_id, pagamento_id, fino) values (${row.club_id}, ${row.id ?? null}, ${scade})`;
     return;
   }
   const attuali = await sql<{ fino: string | null }>`select attivo_fino::text as fino from club where id = ${row.club_id}`;
   const fino = estendiAnno(oggi, attuali[0]?.fino ?? "");
   await sql`update club set piano = 'active', stato = 'attiva', attivo_fino = ${fino} where id = ${row.club_id}`;
+  // Rinnovo con i posti extra: valgono fino alla nuova scadenza del piano.
+  const posti = Math.max(0, Math.min(200, Number(row.posti_extra ?? 0)));
+  for (let i = 0; i < posti; i++) {
+    await sql`insert into club_posti_extra (club_id, pagamento_id, fino) values (${row.club_id}, ${row.id ?? null}, ${fino})`;
+  }
+}
+
+/** Il piano pagato della struttura è ancora valido? (i posti extra si comprano solo allora) */
+async function pianoPagatoFino(sql: Sql, clubId: number): Promise<string | null> {
+  const rows = await sql<{ piano: string | null; fino: string | null }>`select piano, attivo_fino::text as fino from club where id = ${clubId}`;
+  const fino = rows[0]?.fino?.slice(0, 10) ?? "";
+  return rows[0]?.piano === "active" && fino >= oggiRoma() ? fino : null;
 }
 
 export const leggiFattura = createServerFn({ method: "POST" })
@@ -134,7 +148,9 @@ export const avviaPagamento = createServerFn({ method: "POST" })
     // Termini 4.3 e 17.4: le Condizioni Economiche si accettano all'ordine; il Pro parte subito solo su richiesta espressa.
     if (raw.condizioni !== true) throw new Error("Spunta l'accettazione delle Condizioni Economiche.");
     if (tipo === "sub" && raw.avvio !== true) throw new Error("Spunta la richiesta di avvio immediato.");
-    return { tipo: tipo as Tipo, metodo: metodo as "stripe" | "bonifico", fattura, dati: datiFattura(raw.dati), origine };
+    const posti = tipo === "scuola" || tipo === "diving" ? Number(raw.posti ?? 0) : 0;
+    if (!Number.isInteger(posti) || posti < 0 || posti > 200) throw new Error("Numero di posti extra non valido.");
+    return { tipo: tipo as Tipo, metodo: metodo as "stripe" | "bonifico", fattura, dati: datiFattura(raw.dati), origine, posti };
   })
   .handler(async ({ context, data }): Promise<{ url?: string; iban?: string; intestatario?: string; ok?: boolean }> => {
     const sql = await getSql();
@@ -152,29 +168,33 @@ export const avviaPagamento = createServerFn({ method: "POST" })
       if (data.tipo === "diving" && !club.mezzo) throw new Error("Questa attività non ha il mezzo nautico.");
       if (data.tipo === "scuola" && club.mezzo) throw new Error("Questo centro ha il mezzo nautico.");
       clubId = club.id;
+      // In prova i posti extra sono gratis; con il piano scaduto si rinnovano insieme al piano.
+      if (data.tipo === "posto" && !(await pianoPagatoFino(sql, club.id))) {
+        throw new Error("I posti extra si comprano con il piano attivo. In prova sono gratis; al rinnovo si aggiungono al piano.");
+      }
     }
-    const importo = importoDi(data.tipo);
+    const importo = importoDi(data.tipo) + data.posti * PREZZO_POSTO_CENT;
     const mese = oggiRoma().slice(0, 7);
     const datiJson = data.fattura ? JSON.stringify(data.dati) : "{}";
     if (data.metodo === "bonifico") {
       const inserted = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string }>`
-        insert into pagamenti (user_id, club_id, tipo, metodo, importo_cent, stato, fattura, fattura_dati, mese)
-        values (${context.userId}, ${clubId}, ${data.tipo}, 'bonifico', ${importo}, 'attesa', ${data.fattura}, ${datiJson}::jsonb, ${mese})
+        insert into pagamenti (user_id, club_id, tipo, metodo, importo_cent, stato, fattura, fattura_dati, mese, posti_extra)
+        values (${context.userId}, ${clubId}, ${data.tipo}, 'bonifico', ${importo}, 'attesa', ${data.fattura}, ${datiJson}::jsonb, ${mese}, ${data.posti})
         returning id, user_id, club_id, tipo
       `;
       const row = inserted[0];
       if (!row) throw new Error("Pagamento non registrato.");
-      await registraAcquisto(sql, context.userId, Number(row.id), data.tipo);
+      await registraAcquisto(sql, context.userId, Number(row.id), data.tipo, data.posti, importo);
       return { ok: true, iban: IBAN, intestatario: INTESTATARIO };
     }
     const key = process.env.STRIPE_SECRET_KEY ?? "";
     const pending = await sql<{ id: number }>`
-      insert into pagamenti (user_id, club_id, tipo, metodo, importo_cent, stato, fattura, fattura_dati, mese)
-      values (${context.userId}, ${clubId}, ${data.tipo}, 'stripe', ${importo}, 'attesa', ${data.fattura}, ${datiJson}::jsonb, ${mese})
+      insert into pagamenti (user_id, club_id, tipo, metodo, importo_cent, stato, fattura, fattura_dati, mese, posti_extra)
+      values (${context.userId}, ${clubId}, ${data.tipo}, 'stripe', ${importo}, 'attesa', ${data.fattura}, ${datiJson}::jsonb, ${mese}, ${data.posti})
       returning id
     `;
     const id = Number(pending[0]?.id);
-    await registraAcquisto(sql, context.userId, id, data.tipo);
+    await registraAcquisto(sql, context.userId, id, data.tipo, data.posti, importo);
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("success_url", `${data.origine}/piano?esito=ok&session_id={CHECKOUT_SESSION_ID}`);
@@ -183,7 +203,7 @@ export const avviaPagamento = createServerFn({ method: "POST" })
     params.set("line_items[0][quantity]", "1");
     params.set("line_items[0][price_data][currency]", "eur");
     params.set("line_items[0][price_data][unit_amount]", String(importo));
-    params.set("line_items[0][price_data][product_data][name]", NOMI[data.tipo]);
+    params.set("line_items[0][price_data][product_data][name]", nomeOrdine(data.tipo, data.posti));
     params.set("metadata[pagamento]", String(id));
     params.set("metadata[user]", context.userId);
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -215,8 +235,8 @@ export const confermaStripe = createServerFn({ method: "POST" })
     if (!response.ok || payload.payment_status !== "paid") throw new Error("Il pagamento non risulta ancora riuscito.");
     if (payload.metadata?.user !== context.userId) throw new Error("Questo pagamento non è il tuo.");
     const id = Number(payload.metadata?.pagamento);
-    const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; stato: string }>`
-      select id, user_id, club_id, tipo, stato from pagamenti where id = ${id} and user_id = ${context.userId}
+    const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; stato: string; posti_extra: number | null }>`
+      select id, user_id, club_id, tipo, stato, posti_extra from pagamenti where id = ${id} and user_id = ${context.userId}
     `;
     const row = rows[0];
     if (!row) throw new Error("Pagamento non trovato.");
@@ -242,12 +262,12 @@ export const confermaStripe = createServerFn({ method: "POST" })
   });
 
 /** Registro dell'ordine: cosa ha spuntato, con quale versione dei documenti (Termini 18.2). */
-async function registraAcquisto(sql: Sql, userId: string, pagamentoId: number, tipo: Tipo): Promise<void> {
+async function registraAcquisto(sql: Sql, userId: string, pagamentoId: number, tipo: Tipo, posti: number, importo: number): Promise<void> {
   const emailRows = await sql<{ email: string }>`select email from "user" where id = ${userId}`;
   const email = (emailRows[0]?.email ?? "").trim().slice(0, 160);
   const { ipRichiesta } = await import("@/lib/legali.server");
   const righe = [
-    `Ordine n. ${pagamentoId}: ${NOMI[tipo]}, ${euro(importoDi(tipo))}, IVA non applicata (regime forfettario).`,
+    `Ordine n. ${pagamentoId}: ${nomeOrdine(tipo, posti)}, ${euro(importo)}, IVA non applicata (regime forfettario).`,
     `☑ Condizioni Economiche: ${ACQUISTO_CONDIZIONI}`,
   ];
   if (tipo === "sub") righe.push(`☑ Avvio immediato: ${ACQUISTO_AVVIO}`);
@@ -264,14 +284,20 @@ const NOMI: Record<Tipo, string> = {
   posto: "Tritone posto Pro staff",
 };
 
+function nomeOrdine(tipo: Tipo, posti: number): string {
+  if (!posti) return NOMI[tipo];
+  return `${NOMI[tipo]} + ${posti} ${posti === 1 ? "posto" : "posti"} Pro staff extra`;
+}
+
 function giornoItaliano(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
 }
 
 async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
-  const rows = await sql<{ email: string; nome: string | null; tipo: string; importo_cent: number; pro_fino: string | null; club_id: number | null }>`
-    select u.email, p.nome, g.tipo, g.importo_cent, p.pro_fino::text as pro_fino, g.club_id
+  const rows = await sql<{ email: string; nome: string | null; tipo: string; importo_cent: number; pro_fino: string | null; club_id: number | null; posti_extra: number | null; club_fino: string | null }>`
+    select u.email, p.nome, g.tipo, g.importo_cent, p.pro_fino::text as pro_fino, g.club_id, g.posti_extra,
+           (select c.attivo_fino::text from club c where c.id = g.club_id) as club_fino
     from pagamenti g
     join "user" u on u.id = g.user_id
     left join profiles p on p.user_id = g.user_id
@@ -285,15 +311,15 @@ async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
     tipo === "sub"
       ? `Il Pro è attivo da oggi fino al ${giornoItaliano(row.pro_fino ?? piuUnAnno(oggi))}.`
       : tipo === "posto"
-        ? `Il posto staff extra vale fino al ${giornoItaliano(piuUnAnno(oggi))}.`
-        : "Il piano lo attiva il gestore dopo il pagamento e la firma delle clausole; vale un anno dall'attivazione.";
+        ? `Il posto staff extra vale fino al ${giornoItaliano(row.club_fino ?? piuUnAnno(oggi))}, scadenza del piano della struttura.`
+        : `Il piano lo attiva il gestore dopo il pagamento e la firma delle clausole; vale un anno${Number(row.posti_extra ?? 0) ? ", insieme ai posti staff extra" : ""}.`;
   const righe = [
     `Ciao${row.nome ? ` ${row.nome}` : ""},`,
     "",
     "ti confermiamo il tuo ordine su Tritone.",
     "",
     `Ordine n. ${pagamentoId} del ${giornoItaliano(oggi)}`,
-    `${NOMI[tipo]}: ${euro(Number(row.importo_cent))}`,
+    `${nomeOrdine(tipo, Number(row.posti_extra ?? 0))}: ${euro(Number(row.importo_cent))}`,
     "IVA non applicata, operazione in regime forfettario (art. 1, commi da 54 a 89, legge 190/2014).",
     "Piano annuale: non si rinnova da solo.",
     durata,
@@ -389,8 +415,8 @@ export const incassaPagamento = createServerFn({ method: "POST" })
     const sql = await getSql();
     const ruolo = await sql<{ role: string }>`select role from profiles where user_id = ${context.userId}`;
     if (ruolo[0]?.role !== "piattaforma") throw new Error("Solo il gestore attiva il piano.");
-    const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; applicato: boolean }>`
-      select id, user_id, club_id, tipo, applicato from pagamenti where id = ${data.id}
+    const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; applicato: boolean; posti_extra: number | null }>`
+      select id, user_id, club_id, tipo, applicato, posti_extra from pagamenti where id = ${data.id}
     `;
     const row = rows[0];
     if (!row) throw new Error("Pagamento non trovato.");

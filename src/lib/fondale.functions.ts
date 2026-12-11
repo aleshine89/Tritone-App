@@ -59,6 +59,14 @@ export type ClubPublic = {
   attivoFino: string;
   postiStaff: number;
   postiTetto: number;
+  /** Posti staff extra pagati e ancora validi. */
+  postiExtra: number;
+  /** Posti extra dell'ultimo periodo del piano, anche se scaduti: si propongono al rinnovo. */
+  postiRinnovo: number;
+  /** Posti staff inclusi nel piano (5 scuola/club, 10 diving, o il limite del gestore). */
+  postiBase: number;
+  /** In prova gratuita i posti staff extra sono gratis e senza limite. */
+  inProva: boolean;
 };
 
 export type SessionContext = {
@@ -168,6 +176,10 @@ const EMPTY_CLUB: ClubPublic = {
   attivoFino: "",
   postiStaff: 0,
   postiTetto: 0,
+  postiExtra: 0,
+  postiRinnovo: 0,
+  postiBase: 0,
+  inProva: false,
 };
 
 function asBool(value: unknown): boolean {
@@ -241,10 +253,11 @@ type ClubRow = {
   sito: string;
   attivo_fino: string | null;
   posti_extra: number | null;
+  posti_rinnovo?: number | null;
   posti_limite: number | null;
 };
 
-const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, posti_limite`;
+const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= coalesce(club.attivo_fino, current_date)) as posti_rinnovo, posti_limite`;
 
 async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise<void> {
   if (gia) {
@@ -254,7 +267,7 @@ async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise
   const club = await loadClubById(sql, clubId);
   if (!club) throw new Error("Scuola non trovata.");
   const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubId} and ruolo = 'staff'`;
-  const tetto = tettoStaff(club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico), club.posti_limite == null ? null : Number(club.posti_limite), Number(club.posti_extra ?? 0));
+  const tetto = tettoClub(club, todayRome());
   if (Number(conta[0]?.n ?? 0) >= tetto) throw new Error("Posti Pro staff esauriti. Il titolare può aggiungerne uno a 8 €.");
 }
 
@@ -328,8 +341,23 @@ function toClub(row: ClubRow | null, mode: "owner" | "staff" | "diver" | "none")
     provaFino: (row.prova_fino ?? "").slice(0, 10),
     attivoFino: (row.attivo_fino ?? "").slice(0, 10),
     postiStaff: 0,
-    postiTetto: tettoStaff(row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico), row.posti_limite == null ? null : Number(row.posti_limite), Number(row.posti_extra ?? 0)),
+    postiTetto: tettoClub(row, todayRome()),
+    postiExtra: Number(row.posti_extra ?? 0),
+    postiRinnovo: Number(row.posti_rinnovo ?? 0),
+    postiBase: tettoStaff(row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico), row.posti_limite == null ? null : Number(row.posti_limite), 0),
+    inProva: provaClubAperta(row, todayRome()),
   };
+}
+
+/** Prova gratuita del diving ancora valida (stessa regola dei moduli). */
+function provaClubAperta(club: { piano: string | null; prova_fino: string | null }, oggi: string): boolean {
+  return club.piano === "trial" && oggi <= FINE_PROVA && entroProva(oggi, club.prova_fino ?? "");
+}
+
+/** Quanti account staff può avere il diving. In prova i posti extra sono gratis: nessun limite. */
+function tettoClub(club: ClubRow, oggi: string): number {
+  if (provaClubAperta(club, oggi)) return 9999;
+  return tettoStaff(club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico), club.posti_limite == null ? null : Number(club.posti_limite), Number(club.posti_extra ?? 0));
 }
 
 async function loadProfile(sql: Sql, userId: string): Promise<Profile | null> {
@@ -5018,6 +5046,7 @@ export type ScuolaAffiliata = {
   mezzoNautico: boolean;
   postiExtra: number;
   postiLimite: number | null;
+  inProva: boolean;
 };
 
 export type DivingScelta = {
@@ -6424,8 +6453,10 @@ export const listScuole = createServerFn({ method: "POST" })
       mezzo_nautico: boolean | string | null;
       posti_extra: number | null;
       posti_limite: number | null;
+      piano: string | null;
+      prova_fino: string | null;
     }>`
-      select c.id, c.nome, c.sede, c.email, c.telefono, c.stato,
+      select c.id, c.nome, c.sede, c.piano, c.prova_fino::text as prova_fino, c.email, c.telefono, c.stato,
              to_char(c.creato_il, 'YYYY-MM-DD') as creato,
              (c.logo_data is not null and c.logo_data <> '') as has_logo,
              (c.owner_user_id is null and c.co_owner_user_id is null) as senza_titolare,
@@ -6452,6 +6483,7 @@ export const listScuole = createServerFn({ method: "POST" })
       mezzoNautico: row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico),
       postiExtra: Number(row.posti_extra ?? 0),
       postiLimite: row.posti_limite == null ? null : Number(row.posti_limite),
+      inProva: provaClubAperta({ piano: row.piano, prova_fino: row.prova_fino }, todayRome()),
     }));
   });
 
