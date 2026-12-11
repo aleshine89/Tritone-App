@@ -12,7 +12,7 @@ import {
   euro,
   piuUnAnno,
 } from "@/lib/prezzi";
-import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI, VERSIONE_CONDIZIONI, VERSIONE_TERMINI } from "@/lib/legali";
+import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI, VERSIONE_CONDIZIONI, VERSIONE_PRIVACY, VERSIONE_TERMINI } from "@/lib/legali";
 
 export type FatturaDati = {
   nome: string;
@@ -336,7 +336,7 @@ async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
     "Documenti che hai accettato:",
     `- Termini e condizioni d'uso v${VERSIONE_TERMINI}: https://tritoneapp.it/legali/termini-condizioni.pdf`,
     `- Condizioni Economiche v${VERSIONE_CONDIZIONI}: https://tritoneapp.it/legali/condizioni-economiche.pdf`,
-    "- Informativa Privacy v1.6: https://tritoneapp.it/legali/informativa-privacy.pdf",
+    `- Informativa Privacy v${VERSIONE_PRIVACY}: https://tritoneapp.it/legali/informativa-privacy.pdf`,
     "",
     "Tritone · Alessandro Mogliani, Via Fermi 9, 60027 Osimo (AN) · P.IVA 02972060426",
   );

@@ -3,15 +3,15 @@
 export const LEGALI_PACCHETTO = "2026-12-11b";
 
 export const VERSIONE_TERMINI = "3.12";
-export const VERSIONE_PRIVACY = "1.6";
+export const VERSIONE_PRIVACY = "1.7";
 export const VERSIONE_CONDIZIONI = "1.5";
 export const VERSIONE_ACCORDO = "1.5";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
-  "/legali/termini-condizioni.pdf": "2d98f96d25a4f40260df89e9741b4aec84f6d4e9f202d9b07bb955f41eecec93",
-  "/legali/informativa-privacy.pdf": "22d80fd202aa22aa13c0878252ca4ac0656e8f78eba7eb5f27a99306cf5de3fe",
-  "/legali/condizioni-economiche.pdf": "7d07f82b723c720c9442610eb0a6d3f377525475d6111cab2049c695a459d1c6",
+  "/legali/termini-condizioni.pdf": "713c743af104fc333d95496328269ca0d8f73ba6f904c95089db71fe4579f187",
+  "/legali/informativa-privacy.pdf": "a179400c5e1c485142a6af90486621ecc755f080ee1c502e37fc7ed26ca05bed",
+  "/legali/condizioni-economiche.pdf": "ec4a0838866676de131efeedd8497cff442fe8db345c7ddf1f7bcc173afa8e1c",
   "/legali/accordo-trattamento.pdf": "8d008e4b38afa80e5d3be7ed0a8f784181af2be42ba2ef135068cea158543006",
 };
 
