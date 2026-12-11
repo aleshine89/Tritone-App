@@ -7,7 +7,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, leggiUsoPagine, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio, type UsoPagina } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -18,6 +18,7 @@ import { attivaNotificheTelefono, ascoltaNotificheTelefono, disattivaNotificheTe
 import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
+import { contaUso, nomeUso } from "@/lib/uso-pagine";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA } from "@/lib/abbonamento";
@@ -214,7 +215,7 @@ function ProfilePage() {
       ) : null}
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
       <details className="porta">
-        <Titolo testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
+        <Titolo uso="dati" testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -303,7 +304,7 @@ function ProfilePage() {
 
       {frame.platform ? null : (
         <details className="porta">
-          <Titolo
+          <Titolo uso="staff"
             testo="Diving e staff"
             sotto={owner ? "Il tuo diving, abbandona il diving" : "Entra nello staff, apri un'attività, abbandona il diving"}
           />
@@ -355,7 +356,7 @@ function ProfilePage() {
       )}
       {owner ? (
         <details className="porta">
-          <Titolo
+          <Titolo uso="diving"
             testo={frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola"}
             sotto="Logo, codice per lo staff, soci, chiave, imbarcazioni"
           />
@@ -364,7 +365,7 @@ function ProfilePage() {
       ) : null}
 
       <details className="porta">
-        <Titolo testo="Notifiche e aspetto" sotto="Notifiche, lingua, modalità chiara, popup curiosità" />
+        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Notifiche, lingua, modalità chiara, popup curiosità" />
         <div className="porta-dentro">
           <NotificheProfilo />
           <LinguaAccount semplice />
@@ -374,7 +375,7 @@ function ProfilePage() {
       </details>
 
       <details className="porta">
-        <Titolo testo="Aiuto" sotto="Video tutorial, manuale, segnala un problema" />
+        <Titolo uso="aiuto" testo="Aiuto" sotto="Video tutorial, manuale, segnala un problema" />
         <div className="porta-dentro">
           <section>
             <h2 className="text-2xl">{t("Video tutorial")}</h2>
@@ -395,7 +396,7 @@ function ProfilePage() {
       </details>
 
       <details className="porta">
-        <Titolo testo="Sicurezza e privacy" sotto="Codice crittografia, documenti legali, scarica o elimina l'account" />
+        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice crittografia, documenti legali, scarica o elimina l'account" />
         <div className="porta-dentro">
           <CodiceCrittografia />
           <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
@@ -423,11 +424,17 @@ function ProfilePage() {
       </details>
 
       <details className="porta">
-        <Titolo testo="Invita un amico" sotto="Il QR code per fargli aprire Tritone" />
+        <Titolo uso="invita" testo="Invita un amico" sotto="Il QR code per fargli aprire Tritone" />
         <InvitaAmico />
       </details>
 
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? <ContiIscritti /> : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
+          <StatisticheUso />
+        </details>
+      ) : null}
 
       {authEnabled && !gate ? (
         <button
@@ -523,6 +530,7 @@ function ManualeIstruzioni() {
   async function scaricaManuale(event: { preventDefault: () => void }) {
     event.preventDefault();
     try {
+      contaUso("manuale");
       const n = await registraDownloadManuale();
       if (frame.platform && n != null) setDownload(n);
     } catch {
@@ -1898,14 +1906,104 @@ function Input({
 }
 
 /** Titolo di una sezione chiusa del profilo, con la riga che dice cosa c'è dentro. */
-function Titolo({ testo, sotto }: { testo: string; sotto: string }) {
+function Titolo({ testo, sotto, uso }: { testo: string; sotto: string; uso: string }) {
   const t = useT();
   return (
-    <summary>
+    <summary
+      onClick={(event) => {
+        if (!(event.currentTarget.parentElement as HTMLDetailsElement | null)?.open) contaUso(`profilo:${uso}`);
+      }}
+    >
       <span className="flex flex-col py-2">
         <span>{t(testo)}</span>
         <span className="text-xs font-normal text-mist">{t(sotto)}</span>
       </span>
     </summary>
+  );
+}
+
+/** Solo per il gestore: quali pagine si aprono di più, in percentuale. Numeri anonimi, nessun nome. */
+function StatisticheUso() {
+  const t = useT();
+  const [giorni, setGiorni] = useState(30);
+  const [dati, setDati] = useState<{ righe: UsoPagina[]; dal: string | null } | null>(null);
+  const [errore, setErrore] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setDati(null);
+    setErrore(false);
+    leggiUsoPagine({ data: { giorni } })
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [giorni]);
+
+  const blocco = (tipo: "subacqueo" | "diving", titolo: string) => {
+    const righe = (dati?.righe ?? []).filter((riga) => riga.tipo === tipo);
+    const totale = righe.reduce((somma, riga) => somma + riga.aperture, 0);
+    return (
+      <section className="mt-6">
+        <h3 className="text-xl">{t(titolo)}</h3>
+        <p className="text-xs text-mist">{t("{n} aperture in tutto", { n: totale })}</p>
+        {righe.length === 0 ? (
+          <p className="mt-2 text-sm text-mist">{t("Ancora nessun dato.")}</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {righe.map((riga) => {
+              const quota = totale ? (riga.aperture / totale) * 100 : 0;
+              return (
+                <li key={riga.pagina}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate">{t(nomeUso(riga.pagina))}</span>
+                    <span className="shrink-0 tabular-nums text-mist">
+                      {quota < 1 ? "<1" : Math.round(quota)}% · {riga.aperture}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-abyss">
+                    <div className="h-full rounded-full bg-lagoon" style={{ width: `${Math.max(quota, 1)}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Quante volte si apre ogni pagina, in percentuale. Sono numeri anonimi: non si salva chi l'ha aperta. Le tue aperture da gestore non contano.")}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {[7, 30, 90, 365].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setGiorni(n)}
+            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+          >
+            {n === 365 ? t("1 anno") : t("{n} giorni", { n })}
+          </button>
+        ))}
+      </div>
+      {errore ? <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p> : null}
+      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
+      {dati ? (
+        <>
+          {blocco("subacqueo", "Subacquei")}
+          {blocco("diving", "Diving e staff")}
+        </>
+      ) : null}
+    </div>
   );
 }

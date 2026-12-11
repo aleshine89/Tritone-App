@@ -968,6 +968,50 @@ export const leggiDownloadManuale = createServerFn({ method: "POST" })
     const rows = await sql<{ n: number }>`select n::int as n from manuale_download where id = 1`;
     return Number(rows[0]?.n ?? 0);
   });
+/** Conta un'apertura di pagina, in forma anonima: solo giorno, pagina e tipo (subacquei o diving). Nessun utente viene salvato. */
+export const contaPagina = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const dati = (input ?? {}) as { pagina?: unknown; tipo?: unknown };
+    const pagina = asText(dati.pagina);
+    const tipo = asText(dati.tipo);
+    if (!/^[a-z0-9:/_.-]{1,60}$/.test(pagina)) throw new Error("Pagina non valida.");
+    if (tipo !== "subacqueo" && tipo !== "diving") throw new Error("Tipo non valido.");
+    return { pagina, tipo };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await sql`
+      insert into uso_pagine (giorno, pagina, tipo, aperture)
+      values ((now() at time zone 'Europe/Rome')::date, ${data.pagina}, ${data.tipo}, 1)
+      on conflict (giorno, pagina, tipo) do update set aperture = uso_pagine.aperture + 1
+    `;
+    return { ok: true };
+  });
+
+export type UsoPagina = { pagina: string; tipo: "subacqueo" | "diving"; aperture: number };
+
+/** Statistiche d'uso per il gestore: totali per pagina negli ultimi N giorni. */
+export const leggiUsoPagine = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const giorni = Number((input as { giorni?: unknown } | null)?.giorni);
+    return { giorni: [7, 30, 90, 365].includes(giorni) ? giorni : 30 };
+  })
+  .handler(async ({ context, data }): Promise<{ righe: UsoPagina[]; dal: string | null }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const righe = await sql<UsoPagina>`
+      select pagina, tipo, sum(aperture)::int as aperture
+      from uso_pagine
+      where giorno > (now() at time zone 'Europe/Rome')::date - ${data.giorni}::int
+      group by pagina, tipo
+      order by aperture desc
+    `;
+    const primo = await sql<{ dal: string | null }>`select min(giorno)::text as dal from uso_pagine`;
+    return { righe: righe.map((r) => ({ ...r, aperture: Number(r.aperture) })), dal: primo[0]?.dal ?? null };
+  });
+
 
 export const registraDownloadManuale = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

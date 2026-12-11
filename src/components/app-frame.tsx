@@ -8,6 +8,7 @@ import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { avvisaScadenze } from "@/lib/avvisi-scadenza";
 import { segnaAppAperta } from "@/lib/error-component";
+import { contaUso, impostaTipoUso, nomePagina } from "@/lib/uso-pagine";
 import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
@@ -482,6 +483,15 @@ function Shell({ children }: { children: ReactNode }) {
   const staff = (isStaff(frame.profile?.role) || asClub) && !comeCliente;
   const path = useRouterState({ select: (state) => state.location.pathname });
   const gate = typeof window !== "undefined" && hasGateSessionMarker();
+  const voce = useRouterState({ select: (state) => (state.location.search as { voce?: unknown }).voce });
+  const tipoUso = frame.platform || !frame.profile ? null : staff ? "diving" : "subacqueo";
+
+  useEffect(() => {
+    impostaTipoUso(tipoUso);
+    if (!tipoUso) return;
+    const pagina = nomePagina(path, typeof voce === "string" ? voce : undefined);
+    if (pagina) contaUso(pagina);
+  }, [path, voce, tipoUso]);
 
   const gestoreAttivo = frame.platform && !comeCliente && frame.vista !== "club";
   const conto = gestoreAttivo ? frame.unreadGestore : staff ? frame.unread : frame.unreadSub;
