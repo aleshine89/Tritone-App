@@ -1131,8 +1131,8 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const [pdf, setPdf] = useState<{ titolo: string; href: string } | null>(null);
   const [testo, setTesto] = useState(false);
   const voci = [
-    { titolo: "Termini e Condizioni d'Uso", versione: "3.9", data: "9 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
-    { titolo: "Informativa Privacy", versione: "1.5", data: "9 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
+    { titolo: "Termini e Condizioni d'Uso", versione: "3.10", data: "11 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
+    { titolo: "Informativa Privacy", versione: "1.6", data: "11 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
     { titolo: "Condizioni Economiche", versione: "1.4", data: "9 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
       ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.5", data: "9 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]

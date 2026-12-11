@@ -1,4 +1,4 @@
-export const LEGALI_PACCHETTO = "2026-12-09";
+export const LEGALI_PACCHETTO = "2026-12-11";
 
 export const TESTO_SUB =
   "Dichiaro di aver letto e di accettare integralmente i Termini e Condizioni d'Uso, l'Informativa Privacy e le Condizioni Economiche.";
@@ -6,14 +6,14 @@ export const TESTO_SUB =
 export const TESTO_DIVING =
   "Dichiaro di aver letto e di accettare integralmente i Termini e Condizioni d'Uso, l'Informativa Privacy, le Condizioni Economiche e l'Accordo sul Trattamento dei Dati.";
 
-export const VERSIONE_SUB = "Termini 3.9, Privacy 1.5, Condizioni economiche 1.4";
-export const VERSIONE_DIVING = "Termini 3.9, Privacy 1.5, Condizioni economiche 1.4, Accordo 1.5";
+export const VERSIONE_SUB = "Termini 3.10, Privacy 1.6, Condizioni economiche 1.4";
+export const VERSIONE_DIVING = "Termini 3.10, Privacy 1.6, Condizioni economiche 1.4, Accordo 1.5";
 
 export type TipoLegale = "subacqueo" | "diving" | "gestore";
 
 export const DOCUMENTI_SUB = [
-  { titolo: "Termini e Condizioni d'Uso", versione: "3.9", href: "/legali/termini-condizioni.pdf" },
-  { titolo: "Informativa Privacy", versione: "1.5", href: "/legali/informativa-privacy.pdf" },
+  { titolo: "Termini e Condizioni d'Uso", versione: "3.10", href: "/legali/termini-condizioni.pdf" },
+  { titolo: "Informativa Privacy", versione: "1.6", href: "/legali/informativa-privacy.pdf" },
   { titolo: "Condizioni Economiche", versione: "1.4", href: "/legali/condizioni-economiche.pdf" },
 ] as const;
 
