@@ -1433,9 +1433,13 @@ export const accettaLegali = createServerFn({ method: "POST" })
     const emailRows = await sql<{ email: string }>`select email from "user" where id = ${context.userId}`;
     const email = (emailRows[0]?.email ?? "").trim().slice(0, 160);
     const { ipRichiesta } = await import("@/lib/legali.server");
+    // Per l'Accordo sul trattamento (art. 28 GDPR) la prova identifica anche il centro titolare e chi lo rappresenta.
+    const centro = tipo === "diving" && club
+      ? `\nCentro titolare: ${club.nome || "?"}, C.F./P.IVA ${club.codice_fiscale || "?"}, sede ${club.sede || "?"}. Rappresentante: ${[profile.nome, profile.cognome].filter(Boolean).join(" ") || "?"} (${email}).`
+      : "";
     await sql`
       insert into accettazioni_legali (user_id, email, tipo, ip, pacchetto, versione, testo)
-      values (${context.userId}, ${email}, ${tipo}, ${ipRichiesta()}, ${LEGALI_PACCHETTO}, ${versioneDi(tipo)}, ${testoDi(tipo)})
+      values (${context.userId}, ${email}, ${tipo}, ${ipRichiesta()}, ${LEGALI_PACCHETTO}, ${versioneDi(tipo)}, ${testoDi(tipo) + centro})
     `;
     return pack(sql, context.userId);
   });

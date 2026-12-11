@@ -5,14 +5,14 @@ export const LEGALI_PACCHETTO = "2026-12-11b";
 export const VERSIONE_TERMINI = "3.12";
 export const VERSIONE_PRIVACY = "1.7";
 export const VERSIONE_CONDIZIONI = "1.5";
-export const VERSIONE_ACCORDO = "1.5";
+export const VERSIONE_ACCORDO = "1.6";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
-  "/legali/termini-condizioni.pdf": "713c743af104fc333d95496328269ca0d8f73ba6f904c95089db71fe4579f187",
+  "/legali/termini-condizioni.pdf": "9112031506fa7308a07e0b7925ea0970e0818c09d33ce69d958e2ac578d08c0e",
   "/legali/informativa-privacy.pdf": "a179400c5e1c485142a6af90486621ecc755f080ee1c502e37fc7ed26ca05bed",
   "/legali/condizioni-economiche.pdf": "ea77f36895182b8e7f591b1f796e40006175a8878b44cab28ee4b933961b3f06",
-  "/legali/accordo-trattamento.pdf": "8d008e4b38afa80e5d3be7ed0a8f784181af2be42ba2ef135068cea158543006",
+  "/legali/accordo-trattamento.pdf": "32fca714377b4233de6d19e8192a66ba869ea3a7b8d8ad5d9406a4bcf57425b5",
 };
 
 export type TipoLegale = "subacqueo" | "diving" | "gestore";
@@ -42,7 +42,7 @@ const CONDIZIONI: Dichiarazione = {
 const ACCORDO: Dichiarazione = {
   chiave: "accordo",
   titolo: "Accordo sul trattamento dei dati",
-  testo: `Come soggetto legittimato per il Diving Center, dichiaro di accettare l'Accordo sul trattamento dei dati v${VERSIONE_ACCORDO} con Allegato tecnico v1.2, prima dell'inizio dei trattamenti effettuati dal Provider per conto del centro.`,
+  testo: `Come soggetto legittimato per il Diving Center, dichiaro di accettare l'Accordo sul trattamento dei dati v${VERSIONE_ACCORDO} con Allegato tecnico v1.3, prima dell'inizio dei trattamenti effettuati dal Provider per conto del centro.`,
   href: "/legali/accordo-trattamento.pdf",
 };
 
