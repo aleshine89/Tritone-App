@@ -22,7 +22,7 @@ import { contaUso, nomeUso } from "@/lib/uso-pagine";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
-import { FINE_PROVA } from "@/lib/abbonamento";
+import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
@@ -217,7 +217,8 @@ function ProfilePage() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mt-2 text-3xl leading-none">{t("Profilo")}</h1>
-      {frame.abbonamento.ruolo === "sub" ? (
+      {/* In prova gratuita il Pro c'è già: il tasto compare solo quando la prova è finita (dal 1° aprile 2027). */}
+      {frame.abbonamento.ruolo === "sub" && !(frame.profile?.pianoAbb === "trial" && frame.oggi <= FINE_PROVA && entroProva(frame.oggi, frame.profile.provaFino)) ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
           {frame.profile?.pianoAbb === "pro" ? t("Rinnova Pro") : t("Attiva Pro")}
         </Link>
