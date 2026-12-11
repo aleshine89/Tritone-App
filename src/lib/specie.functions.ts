@@ -694,7 +694,7 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
       return null;
     }
     const contents = [{ parts: parts.map((part) => (part.text ? { text: part.text } : { inline_data: part.inline_data })) }];
-    const models = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
     let ultimo = "";
     for (const model of models) {
       const esito = await unaLettura(apiKey, model, contents, attesa);

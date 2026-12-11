@@ -1629,7 +1629,7 @@ export const proponiScansioneViaggio = createServerFn({ method: "POST" })
     const chiavi = chiaviModulo(data.chiave);
     const testoRichiesta = `Leggi questa foto di un modulo subacqueo firmato. Rispondi solo con un oggetto JSON. Chiavi ammesse: ${chiavi.join(", ")}. Per le domande q1-q10 usa solo si o no. Se non leggi un campo, metti stringa vuota. Non inventare.`;
     const corpo = data.foto.slice(data.foto.indexOf(",") + 1);
-    const models = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
     let ultimo = "Non ho letto la foto. Tocca Riprova.";
     for (const model of models) {
       const esito = await leggiModuloFoto(apiKey, model, testoRichiesta, corpo);
