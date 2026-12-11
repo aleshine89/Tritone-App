@@ -232,7 +232,7 @@ export const EN_SHELL: Record<string, string> = {
   "Accesso gestore": "Manager access",
   "Solo questa volta": "Only this once",
   "Salva il codice di crittografia": "Save the encryption code",
-  "Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Impostazioni.": "It locks certifications, the medical certificate and insurance on this phone. If you change phone, without this code those files will not open again. Expiry dates stay visible anyway. After this screen it does not appear again: you can copy it any time from Profile, Settings.",
+  "Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Sicurezza e privacy.": "It locks certifications, the medical certificate and insurance on this phone. If you change phone, without this code those files will not open again. Expiry dates stay visible anyway. After this screen it does not appear again: you can copy it any time from Profile, Security and privacy.",
   "Codice non valido.": "Code is not valid.",
   "Incolla il codice salvato sull'altro telefono. Non crearne uno nuovo, altrimenti i file vecchi restano chiusi.": "Paste the code saved on the other phone. Do not create a new one, or the old files stay locked.",
   "Usa questo codice": "Use this code",

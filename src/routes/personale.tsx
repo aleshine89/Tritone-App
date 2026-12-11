@@ -1383,7 +1383,7 @@ function ChiaveFile() {
         }
       }}
     >
-      <p className="text-sm text-mist">{t("Su questo telefono manca il codice dei file. Incolla quello che hai salvato, oppure copialo da Profilo, Impostazioni, sul telefono vecchio.")}</p>
+      <p className="text-sm text-mist">{t("Su questo telefono manca il codice dei file. Incolla quello che hai salvato, oppure copialo da Profilo, Sicurezza e privacy, sul telefono vecchio.")}</p>
       <textarea value={presa} onChange={(event) => setPresa(event.target.value)} placeholder={t("Codice di un altro telefono")} className="min-h-20 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
       <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
         {t("Salva il codice su questo telefono")}

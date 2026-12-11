@@ -12,7 +12,7 @@ const PER_SUBACQUEI: Video[] = [
   { file: "08-logbook", titolo: "Il tuo logbook", durata: "0:47" },
   { file: "09-prima-di-immergerti", titolo: "Prima di immergerti", durata: "0:44" },
   { file: "10-calcolatori-e-specie", titolo: "Calcolatori e specie", durata: "0:41" },
-  { file: "01-apri-il-diving", titolo: "Apri il tuo diving", durata: "1:04" },
+  { file: "01-apri-il-diving", titolo: "Apri il tuo diving", durata: "1:05" },
 ];
 
 const PER_DIVING: Video[] = [

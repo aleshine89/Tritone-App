@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Anchor, Bell, BookOpen, ClipboardList, LogOut, Settings, Ship, Waves } from "lucide-react";
+import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
 import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { signOut } from "@/lib/auth/client";
@@ -770,7 +770,7 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
           aria-label={t("Profilo")}
           className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-brass" : "text-foam"}`}
         >
-          <Settings className="size-5" strokeWidth={1.6} />
+          <CircleUserRound className="size-6" strokeWidth={1.6} />
         </Link>
       </div>
     </div>
@@ -941,7 +941,7 @@ function CodicePrimaVolta({ onFatto }: { onFatto: () => void }) {
       <p className="text-xs uppercase tracking-widest text-lagoon">{t("Solo questa volta")}</p>
       <h1 className="mt-2 text-3xl leading-none">{t("Salva il codice di crittografia")}</h1>
       <p className="mt-4 text-sm leading-relaxed text-mist">
-        {t("Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Impostazioni.")}
+        {t("Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Sicurezza e privacy.")}
       </p>
       {altro ? (
         <form

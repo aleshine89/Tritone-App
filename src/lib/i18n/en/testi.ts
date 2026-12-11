@@ -6,7 +6,7 @@ export const EN_TESTI: Record<string, string> = {
   "Una scuola": "A school",
   "Apri una scuola per vedere titolare, staff e per sospenderla se serve.": "Open a school to see the owner, the staff, and to suspend it if you need to.",
   "Il codice dei file": "The file code",
-  "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Impostazioni.": "Right after this guide, once only, the code that encrypts certification, certificate and insurance appears. Save it. On a new phone, without that code, the files do not reopen. After that you find it only in Profile, Settings.",
+  "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Sicurezza e privacy.": "Right after this guide, once only, the code that encrypts certification, certificate and insurance appears. Save it. On a new phone, without that code, the files do not reopen. After that you find it only in Profile, Security and privacy.",
   "Cambia vista": "Change view",
   "In alto passi a Titolare o a Subacqueo. Profilo tiene i tuoi dati.": "At the top you switch to Owner or Diver. Profile holds your details.",
   "La barra in basso": "The bar at the bottom",
