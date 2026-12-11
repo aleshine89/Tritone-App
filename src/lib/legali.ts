@@ -11,7 +11,7 @@ export const VERSIONE_ACCORDO = "1.5";
 export const IMPRONTE: Record<string, string> = {
   "/legali/termini-condizioni.pdf": "713c743af104fc333d95496328269ca0d8f73ba6f904c95089db71fe4579f187",
   "/legali/informativa-privacy.pdf": "a179400c5e1c485142a6af90486621ecc755f080ee1c502e37fc7ed26ca05bed",
-  "/legali/condizioni-economiche.pdf": "ec4a0838866676de131efeedd8497cff442fe8db345c7ddf1f7bcc173afa8e1c",
+  "/legali/condizioni-economiche.pdf": "ea77f36895182b8e7f591b1f796e40006175a8878b44cab28ee4b933961b3f06",
   "/legali/accordo-trattamento.pdf": "8d008e4b38afa80e5d3be7ed0a8f784181af2be42ba2ef135068cea158543006",
 };
 

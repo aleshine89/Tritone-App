@@ -312,7 +312,7 @@ async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
       ? `Il Pro è attivo da oggi fino al ${giornoItaliano(row.pro_fino ?? piuUnAnno(oggi))}.`
       : tipo === "posto"
         ? `Il posto staff extra vale fino al ${giornoItaliano(row.club_fino ?? piuUnAnno(oggi))}, scadenza del piano della struttura.`
-        : `Il piano lo attiva il gestore dopo il pagamento e la firma delle clausole; vale un anno${Number(row.posti_extra ?? 0) ? ", insieme ai posti staff extra" : ""}.`;
+        : `Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dal caricamento delle clausole firmate; vale un anno dall'attivazione${Number(row.posti_extra ?? 0) ? ", insieme ai posti staff extra" : ""}.`;
   const righe = [
     `Ciao${row.nome ? ` ${row.nome}` : ""},`,
     "",

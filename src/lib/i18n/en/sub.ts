@@ -1246,4 +1246,7 @@ export const EN_SUB: Record<string, string> = {
   "Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.": "Pro staff accounts: {usati}. During the trial extra seats are free until the trial ends.",
   "Aggiungi posto Pro — 8 €, fino al {data}": "Add a Pro seat — €8, until {data}",
   "I posti extra si comprano con il piano attivo. In prova sono gratis; al rinnovo si aggiungono al piano.": "Extra seats can be bought with an active plan. During the trial they are free; at renewal they are added to the plan.",
+  "Pagamento ricevuto. Il gestore attiva il piano entro 2 giorni lavorativi, dopo che hai caricato le clausole firmate.": "Payment received. The manager activates the plan within 2 working days, after you have uploaded the signed clauses.",
+  "Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dalle clausole firmate (qui sotto). L'anno parte dall'attivazione.": "The manager activates the plan within 2 working days of the payment and the signed clauses (below). The year starts from activation.",
+  "Il piano non si accende da solo. Il gestore lo attiva entro 2 giorni lavorativi da quando il bonifico arriva.": "The plan does not switch on by itself. The manager activates it within 2 working days of receiving the transfer.",
 };

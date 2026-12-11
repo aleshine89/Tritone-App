@@ -63,7 +63,7 @@ function Piano() {
     void confermaStripe({ data: { session: search.session_id } })
       .then(async () => {
         await frame.refresh();
-        setOk(tipo === "sub" || tipo === "posto" ? t("Pagamento riuscito. Il piano è attivo.") : t("Pagamento ricevuto. Il piano lo attiva il gestore, con il codice."));
+        setOk(tipo === "sub" || tipo === "posto" ? t("Pagamento riuscito. Il piano è attivo.") : t("Pagamento ricevuto. Il gestore attiva il piano entro 2 giorni lavorativi, dopo che hai caricato le clausole firmate."));
       })
       .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Pagamento non confermato.")))
       .finally(() => setBusy(false));
@@ -104,7 +104,7 @@ function Piano() {
         <p className="mt-2">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
         <p className="mt-1">{tipo === "posto" ? t("Durata: fino alla scadenza del piano della struttura ({data}). Non si rinnova da solo.", { data: scadenzaPiano }) : t("Durata: un anno. Non si rinnova da solo.")}</p>
         {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare, scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
-        {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il piano lo attiva il gestore dopo il pagamento e dopo che hai caricato le clausole firmate (qui sotto).")}</p> : null}
+        {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dalle clausole firmate (qui sotto). L'anno parte dall'attivazione.")}</p> : null}
       </div>
       {search.esito === "annullato" ? <p className="mt-3 text-sm text-brass">{t("Pagamento annullato.")}</p> : null}
       {ok ? <p className="mt-3 text-sm text-foam">{ok}</p> : null}
@@ -135,7 +135,7 @@ function Piano() {
           <p>{t("IBAN: {iban}", { iban: IBAN })}</p>
           <p>{t("Intestatario: {nome}", { nome: INTESTATARIO })}</p>
           <p className="mt-2 text-mist">{t("Causale: Tritone – {tipo}", { tipo })}</p>
-          <p className="mt-2">{t("Il piano non si accende da solo. Il gestore lo attiva quando il bonifico arriva, e ti manda il codice.")}</p>
+          <p className="mt-2">{t("Il piano non si accende da solo. Il gestore lo attiva entro 2 giorni lavorativi da quando il bonifico arriva.")}</p>
         </div>
       ) : null}
       <label className="mt-4 flex items-start gap-3 text-sm">
