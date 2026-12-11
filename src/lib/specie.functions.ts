@@ -773,6 +773,8 @@ async function leggiInterazione(
       signal: AbortSignal.timeout(attesa),
       body: JSON.stringify({
         model: "gemini-3.8-flash",
+        // Niente copia della richiesta (foto compresa) nei server di Google: di default la terrebbe 55 giorni.
+        store: false,
         input: parts.map((part) => (part.text ? { type: "text", text: part.text } : { type: "image", mime_type: "image/jpeg", data: part.inline_data?.data })),
       }),
     });

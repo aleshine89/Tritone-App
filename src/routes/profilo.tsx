@@ -7,7 +7,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, leggiUsoPagine, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio, type UsoPagina } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -18,6 +18,8 @@ import { attivaNotificheTelefono, ascoltaNotificheTelefono, disattivaNotificheTe
 import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
+import { contaUso, nomeUso } from "@/lib/uso-pagine";
+import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA } from "@/lib/abbonamento";
@@ -141,10 +143,18 @@ function ProfilePage() {
           </Pair>
           <Input label="Email" value={email} onChange={setEmail} />
           <Input label="Codice staff" value={codice} onChange={setCodice} hint="L'unico codice da dare a istruttori e guide." />
-          <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
-          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
-            {t("Aggiungi posto Pro — 8 €")}
-          </Link>
+          {frame.club.inProva ? (
+            <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
+          ) : (
+            <>
+              <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
+              {frame.club.attivoFino && frame.club.attivoFino >= frame.oggi ? (
+                <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
+                  {t("Aggiungi posto Pro — 8 €, fino al {data}", { data: frame.club.attivoFino.split("-").reverse().join("/") })}
+                </Link>
+              ) : null}
+            </>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
               {t("Salva")}
@@ -207,27 +217,14 @@ function ProfilePage() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mt-2 text-3xl leading-none">{t("Profilo")}</h1>
-      <details className="porta">
-        <summary>{t("Invita un amico")}</summary>
-        <InvitaAmico />
-      </details>
-      <details className="porta">
-        <summary>{t("Manuale di istruzioni")}</summary>
-        <ManualeIstruzioni />
-      </details>
-      <details className="porta">
-        <summary>{t("Video tutorial")}</summary>
-        <VideoTutorial />
-      </details>
       {frame.abbonamento.ruolo === "sub" ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
           {frame.profile?.pianoAbb === "pro" ? t("Rinnova Pro") : t("Attiva Pro")}
         </Link>
       ) : null}
-      <LinguaAccount />
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
       <details className="porta">
-        <summary>{t("I tuoi dati")}</summary>
+        <Titolo uso="dati" testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -314,89 +311,145 @@ function ProfilePage() {
       </details>
       {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
 
-      <details className="porta">
-        <summary>{t("Impostazioni")}</summary>
-        <TemaChiaro />
-        <NotificheProfilo />
-        <PopupCuriosita />
-        <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
-        <CodiceCrittografia />
-
-        {frame.platform || owner ? null : (
-          <>
-            <CodiceStaff onDone={() => frame.refresh()} />
-          </>
-        )}
-        {profile?.role === "subacqueo" || owner ? (
-            <AffiliaDiving
-              nome={nome}
-              cognome={cognome}
-              telefono={telefono}
-              email={frame.email ?? ""}
-              anagrafica={ana}
-              giaTitolare={Boolean(owner)}
-              nomeAttivita={frame.club.nome}
-              mezzoNautico={frame.club.mezzoNautico}
-              onDone={async () => {
-                frame.setComeCliente(false);
-                await frame.refresh();
-              }}
-            />
-        ) : null}
-
-      {frame.platform ? (
-        <details className="mt-10 border-t border-line pt-6">
-          <summary className="min-h-11 cursor-pointer text-2xl">{t("Gestione")}</summary>
-          <form
-            className="mt-4 space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(() => updateCodiceGestore({ data: { codice: codiceGestore } }), "Codice gestore aggiornato.");
-            }}
-          >
-            <p className="text-sm text-mist">{t("Serve solo a te, per entrare come gestore da un account nuovo. Le scuole non lo vedono.")}</p>
-            <Input label="Nuovo codice" value={codiceGestore} onChange={setCodiceGestore} hint="Almeno 8 caratteri." />
-            <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
-              {t("Salva codice")}
-            </button>
-          </form>
-          <TitolareTrattamento />
+      {frame.platform ? null : (
+        <details className="porta">
+          <Titolo uso="staff"
+            testo="Diving e staff"
+            sotto={owner ? "Il tuo diving, abbandona il diving" : "Entra nello staff, apri un'attività, abbandona il diving"}
+          />
+          <div className="porta-dentro">
+            {owner ? null : <CodiceStaff onDone={() => frame.refresh()} />}
+            {profile?.role === "subacqueo" || owner ? (
+              <AffiliaDiving
+                nome={nome}
+                cognome={cognome}
+                telefono={telefono}
+                email={frame.email ?? ""}
+                anagrafica={ana}
+                giaTitolare={Boolean(owner)}
+                nomeAttivita={frame.club.nome}
+                mezzoNautico={frame.club.mezzoNautico}
+                onDone={async () => {
+                  frame.setComeCliente(false);
+                  await frame.refresh();
+                }}
+              />
+            ) : null}
+            {frame.hasInstructor && !frame.owner ? (
+              <button
+                type="button"
+                className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
+                onClick={() => {
+                  if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
+                  void run(() => esciDalloStaff(), "Sei uscito dal diving.");
+                }}
+              >
+                {t("Abbandona Diving")}
+              </button>
+            ) : null}
+            {frame.owner ? (
+              <button
+                type="button"
+                className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
+                onClick={() => {
+                  if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
+                  void run(() => esciDalTitolare(), "Sei uscito dal diving.");
+                }}
+              >
+                {t("Abbandona Diving")}
+              </button>
+            ) : null}
+            {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
+          </div>
+        </details>
+      )}
+      {owner ? (
+        <details className="porta">
+          <Titolo uso="diving"
+            testo={frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola"}
+            sotto="Logo, codice per lo staff, soci, chiave, imbarcazioni"
+          />
+          {sezioneScuola}
+          <ClausoleFirmate />
         </details>
       ) : null}
 
-      <DatiPersonali />
+      <details className="porta">
+        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Notifiche, lingua, modalità chiara, popup curiosità" />
+        <div className="porta-dentro">
+          <NotificheProfilo />
+          <LinguaAccount semplice />
+          <TemaChiaro />
+          <PopupCuriosita />
+        </div>
+      </details>
 
-      {frame.hasInstructor && !frame.owner && !frame.platform ? (
-        <button
-          type="button"
-          className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
-          onClick={() => {
-            if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
-            void run(() => esciDalloStaff(), "Sei uscito dal diving.");
-          }}
-        >
-          {t("Abbandona Diving")}
-        </button>
-      ) : null}
+      <details className="porta">
+        <Titolo uso="aiuto" testo="Aiuto" sotto="Video tutorial, manuale, segnala un problema" />
+        <div className="porta-dentro">
+          <section>
+            <h2 className="text-2xl">{t("Video tutorial")}</h2>
+            <VideoTutorial />
+          </section>
+          <section className="mt-10 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Manuale di istruzioni")}</h2>
+            <ManualeIstruzioni />
+          </section>
+          <section className="mt-10 space-y-3 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Segnala un problema")}</h2>
+            <p className="text-sm text-mist">{t("Qualcosa non va o manca? Scrivici: leggiamo tutto.")}</p>
+            <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+              {t("Segnala un miglioramento o un bug")}
+            </a>
+          </section>
+        </div>
+      </details>
 
-      {frame.owner && !frame.platform ? (
-        <button
-          type="button"
-          className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
-          onClick={() => {
-            if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
-            void run(() => esciDalTitolare(), "Sei uscito dal diving.");
-          }}
-        >
-          {t("Abbandona Diving")}
-        </button>
+      <details className="porta">
+        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice crittografia, documenti legali, scarica o elimina l'account" />
+        <div className="porta-dentro">
+          <CodiceCrittografia />
+          <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
+          {frame.platform ? (
+            <details className="mt-10 border-t border-line pt-6">
+              <summary className="min-h-11 cursor-pointer text-2xl">{t("Gestione")}</summary>
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(() => updateCodiceGestore({ data: { codice: codiceGestore } }), "Codice gestore aggiornato.");
+                }}
+              >
+                <p className="text-sm text-mist">{t("Serve solo a te, per entrare come gestore da un account nuovo. Le scuole non lo vedono.")}</p>
+                <Input label="Nuovo codice" value={codiceGestore} onChange={setCodiceGestore} hint="Almeno 8 caratteri." />
+                <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
+                  {t("Salva codice")}
+                </button>
+              </form>
+              <TitolareTrattamento />
+            </details>
+          ) : null}
+          <DatiPersonali />
+        </div>
+      </details>
+
+      <details className="porta">
+        <Titolo uso="invita" testo="Invita un amico" sotto="Il QR code per fargli aprire Tritone" />
+        <InvitaAmico />
+      </details>
+
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? <ContiIscritti /> : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
+          <StatisticheUso />
+        </details>
       ) : null}
-      {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
 
       {authEnabled && !gate ? (
         <button
           type="button"
-          className="mt-10 text-sm text-mist underline-offset-4 hover:underline"
+          className="mt-8 min-h-11 w-full rounded-full border border-line px-4 text-sm text-mist"
           onClick={() => {
             clearFondaleCache();
             void signOut();
@@ -405,17 +458,6 @@ function ProfilePage() {
           {t("Esci dall'account")}
         </button>
       ) : null}
-      </details>
-      {owner ? (
-        <details className="porta">
-          <summary>{t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}</summary>
-          {sezioneScuola}
-        </details>
-      ) : null}
-      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? <ContiIscritti /> : null}
-      <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="mt-10 block border-t border-line pt-4 text-sm text-lagoon">
-        {t("Segnala un miglioramento o un bug")}
-      </a>
     </div>
   );
 }
@@ -498,6 +540,7 @@ function ManualeIstruzioni() {
   async function scaricaManuale(event: { preventDefault: () => void }) {
     event.preventDefault();
     try {
+      contaUso("manuale");
       const n = await registraDownloadManuale();
       if (frame.platform && n != null) setDownload(n);
     } catch {
@@ -1004,7 +1047,7 @@ function DatiPersonali() {
 
   return (
     <section className="mt-10 border-t border-line pt-6">
-      <h2 className="text-2xl">{t("I tuoi dati")}</h2>
+      <h2 className="text-2xl">{t("Il tuo account")}</h2>
       <details className="mt-3">
         <summary className="min-h-11 cursor-pointer text-sm text-lagoon">{t("Informativa")}</summary>
         <div className="mt-3">
@@ -1098,11 +1141,11 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const [pdf, setPdf] = useState<{ titolo: string; href: string } | null>(null);
   const [testo, setTesto] = useState(false);
   const voci = [
-    { titolo: "Termini e Condizioni d'Uso", versione: "3.9", data: "9 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
-    { titolo: "Informativa Privacy", versione: "1.5", data: "9 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
-    { titolo: "Condizioni Economiche", versione: "1.4", data: "9 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
+    { titolo: "Termini e Condizioni d'Uso", versione: "3.12", data: "11 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
+    { titolo: "Informativa Privacy", versione: "1.7", data: "11 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
+    { titolo: "Condizioni Economiche", versione: "1.5", data: "11 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
-      ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.5", data: "9 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]
+      ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.6", data: "11 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]
       : []),
   ];
 
@@ -1869,5 +1912,108 @@ function Input({
       />
       {hint ? <span className="mt-1 block text-xs text-mist">{t(hint)}</span> : null}
     </label>
+  );
+}
+
+/** Titolo di una sezione chiusa del profilo, con la riga che dice cosa c'è dentro. */
+function Titolo({ testo, sotto, uso }: { testo: string; sotto: string; uso: string }) {
+  const t = useT();
+  return (
+    <summary
+      onClick={(event) => {
+        if (!(event.currentTarget.parentElement as HTMLDetailsElement | null)?.open) contaUso(`profilo:${uso}`);
+      }}
+    >
+      <span className="flex flex-col py-2">
+        <span>{t(testo)}</span>
+        <span className="text-xs font-normal text-mist">{t(sotto)}</span>
+      </span>
+    </summary>
+  );
+}
+
+/** Solo per il gestore: quali pagine si aprono di più, in percentuale. Numeri anonimi, nessun nome. */
+function StatisticheUso() {
+  const t = useT();
+  const [giorni, setGiorni] = useState(30);
+  const [dati, setDati] = useState<{ righe: UsoPagina[]; dal: string | null } | null>(null);
+  const [errore, setErrore] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setDati(null);
+    setErrore(false);
+    leggiUsoPagine({ data: { giorni } })
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [giorni]);
+
+  const blocco = (tipo: "subacqueo" | "diving", titolo: string) => {
+    const righe = (dati?.righe ?? []).filter((riga) => riga.tipo === tipo);
+    const totale = righe.reduce((somma, riga) => somma + riga.aperture, 0);
+    return (
+      <section className="mt-6">
+        <h3 className="text-xl">{t(titolo)}</h3>
+        <p className="text-xs text-mist">{t("{n} aperture in tutto", { n: totale })}</p>
+        {righe.length === 0 ? (
+          <p className="mt-2 text-sm text-mist">{t("Ancora nessun dato.")}</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {righe.map((riga) => {
+              const quota = totale ? (riga.aperture / totale) * 100 : 0;
+              return (
+                <li key={riga.pagina}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate">{t(nomeUso(riga.pagina))}</span>
+                    <span className="shrink-0 tabular-nums text-mist">
+                      {quota < 1 ? "<1" : Math.round(quota)}% · {riga.aperture}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-abyss">
+                    <div className="h-full rounded-full bg-lagoon" style={{ width: `${Math.max(quota, 1)}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Quante volte si apre ogni pagina, in percentuale. Sono numeri anonimi: non si salva chi l'ha aperta. Le tue aperture da gestore non contano.")}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {[7, 30, 90, 365].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setGiorni(n)}
+            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+          >
+            {n === 365 ? t("1 anno") : t("{n} giorni", { n })}
+          </button>
+        ))}
+      </div>
+      {errore ? <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p> : null}
+      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
+      {dati ? (
+        <>
+          {blocco("subacqueo", "Subacquei")}
+          {blocco("diving", "Diving e staff")}
+        </>
+      ) : null}
+    </div>
   );
 }

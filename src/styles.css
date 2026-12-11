@@ -105,6 +105,7 @@
   }
   .porta[open] > summary::after { transform: rotate(45deg); }
   .porta > :not(summary) { padding: 0 1rem 1rem; }
+  .porta-dentro > :first-child { margin-top: 0.5rem; border-top: 0; padding-top: 0; }
   @media (prefers-reduced-motion: reduce) {
     .pagina, .foglio-basso .foglio-pannello, .foglio-basso .foglio-velo { animation: none; }
     button:active, a:active, summary:active { transform: none; filter: none; }

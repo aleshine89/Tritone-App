@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Anchor, Bell, BookOpen, ClipboardList, LogOut, Settings, Ship, Waves } from "lucide-react";
+import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
 import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { signOut } from "@/lib/auth/client";
@@ -8,6 +8,7 @@ import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { avvisaScadenze } from "@/lib/avvisi-scadenza";
 import { segnaAppAperta } from "@/lib/error-component";
+import { contaUso, impostaTipoUso, nomePagina } from "@/lib/uso-pagine";
 import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
@@ -482,6 +483,15 @@ function Shell({ children }: { children: ReactNode }) {
   const staff = (isStaff(frame.profile?.role) || asClub) && !comeCliente;
   const path = useRouterState({ select: (state) => state.location.pathname });
   const gate = typeof window !== "undefined" && hasGateSessionMarker();
+  const voce = useRouterState({ select: (state) => (state.location.search as { voce?: unknown }).voce });
+  const tipoUso = frame.platform || !frame.profile ? null : staff ? "diving" : "subacqueo";
+
+  useEffect(() => {
+    impostaTipoUso(tipoUso);
+    if (!tipoUso) return;
+    const pagina = nomePagina(path, typeof voce === "string" ? voce : undefined);
+    if (pagina) contaUso(pagina);
+  }, [path, voce, tipoUso]);
 
   const gestoreAttivo = frame.platform && !comeCliente && frame.vista !== "club";
   const conto = gestoreAttivo ? frame.unreadGestore : staff ? frame.unread : frame.unreadSub;
@@ -770,7 +780,7 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
           aria-label={t("Profilo")}
           className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-brass" : "text-foam"}`}
         >
-          <Settings className="size-5" strokeWidth={1.6} />
+          <CircleUserRound className="size-6" strokeWidth={1.6} />
         </Link>
       </div>
     </div>
@@ -941,7 +951,7 @@ function CodicePrimaVolta({ onFatto }: { onFatto: () => void }) {
       <p className="text-xs uppercase tracking-widest text-lagoon">{t("Solo questa volta")}</p>
       <h1 className="mt-2 text-3xl leading-none">{t("Salva il codice di crittografia")}</h1>
       <p className="mt-4 text-sm leading-relaxed text-mist">
-        {t("Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Impostazioni.")}
+        {t("Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Sicurezza e privacy.")}
       </p>
       {altro ? (
         <form

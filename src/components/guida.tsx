@@ -20,7 +20,7 @@ function passiGuida(ruolo: Ruolo): Passo[] {
       { titolo: "Le scuole", testo: "Questa è la gestione. Vedi le scuole che usano Tritone.", scena: "scuole", tocchi: ["lista"] },
       { titolo: "Le richieste", testo: "In cima trovi le richieste di affiliazione. Da lì accetti un nuovo diving.", scena: "scuole", tocchi: ["richiesta"] },
       { titolo: "Una scuola", testo: "Apri una scuola per vedere titolare, staff e per sospenderla se serve.", scena: "scuole", tocchi: ["scuola"] },
-      { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Impostazioni.", scena: "codice", tocchi: ["copia"] },
+      { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Sicurezza e privacy.", scena: "codice", tocchi: ["copia"] },
       { titolo: "Cambia vista", testo: "In alto passi a Titolare o a Subacqueo. Profilo tiene i tuoi dati.", scena: "scuole", tocchi: ["titolare", "sub", "profilo"] },
     ];
   }
@@ -30,7 +30,7 @@ function passiGuida(ruolo: Ruolo): Passo[] {
       { titolo: "Home", testo: "Qui vedi cosa c'è da leggere e l'uscita del giorno ancora aperta.", scena: "home", tocchi: ["uscita", "leggere"] },
       { titolo: "Registro", testo: "Verifichi i brevetti, chiudi l'uscita e ritrovi il PDF della giornata.", scena: "registro", tocchi: ["chiudi"] },
       { titolo: "Moduli", testo: "Qui arrivano le schede inviate dai subacquei.", scena: "moduli", tocchi: ["scheda"] },
-      { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Impostazioni.", scena: "codice", tocchi: ["copia"] },
+      { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Sicurezza e privacy.", scena: "codice", tocchi: ["copia"] },
       { titolo: "Subacqueo", testo: "In alto passi a Subacqueo: lì ci sono logbook e documenti tuoi.", scena: "home", tocchi: ["sub", "profilo"] },
     ];
   }
@@ -39,7 +39,7 @@ function passiGuida(ruolo: Ruolo): Passo[] {
     { titolo: "Home", testo: "Le scadenze e gli strumenti. Ogni riquadro apre la sua pagina.", scena: "home", tocchi: ["scadenza", "strumento"] },
     { titolo: "Logbook", testo: "Il diario delle immersioni. Tocca per aprirla.", scena: "logbook", tocchi: ["immersione"] },
     { titolo: "Moduli", testo: "Li compili e scegli a quale scuola inviarli.", scena: "moduli", tocchi: ["scuola", "invia"] },
-    { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Impostazioni.", scena: "codice", tocchi: ["copia"] },
+    { titolo: "Il codice dei file", testo: "Subito dopo questa guida, una volta sola, compare il codice che cifra brevetto, certificato e assicurazione. Salvalo. Su un telefono nuovo, senza quel codice, i file non si riaprono. Poi lo ritrovi solo in Profilo, Sicurezza e privacy.", scena: "codice", tocchi: ["copia"] },
     { titolo: "Profilo", testo: "In alto a destra: i tuoi dati, la foto e la modalità chiara.", scena: "home", tocchi: ["profilo"] },
   ];
 }

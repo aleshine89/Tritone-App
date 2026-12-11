@@ -53,9 +53,12 @@ export function RegistroPagamenti() {
               {formatDay(row.quando)} · {row.nome} · {euro(row.importoCent)} · {row.stato === "attesa" ? t("In attesa") : row.applicato ? t("Attivo") : t("Pagato")}
             </button>
             {row.tipo !== "sub" && !row.applicato ? (
+              <>
+              {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-brass">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
               <button
                 type="button"
-                className="mt-1 min-h-11 rounded-full border border-brass px-4 text-sm text-brass"
+                disabled={row.tipo !== "posto" && !row.clausole}
+                className="mt-1 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-40"
                 onClick={() => {
                   void incassaPagamento({ data: { id: row.id } })
                     .then(() => carica())
@@ -64,6 +67,7 @@ export function RegistroPagamenti() {
               >
                 {t("Attiva dopo il pagamento")}
               </button>
+              </>
             ) : null}
           </li>
         ))}

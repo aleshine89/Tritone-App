@@ -3,7 +3,7 @@ import { useFondale } from "@/components/app-frame";
 import { impostaLingua } from "@/lib/fondale.functions";
 import { messaggioErrore, useLingua, useT, type Lingua } from "@/lib/i18n";
 
-export function LinguaAccount() {
+export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
   const t = useT();
   const { lingua, setLingua } = useLingua();
   const frame = useFondale();
@@ -28,7 +28,7 @@ export function LinguaAccount() {
   }
 
   return (
-    <div className="mt-4 rounded-card border border-line bg-surface p-4">
+    <div className={semplice ? "mt-6" : "mt-4 rounded-card border border-line bg-surface p-4"}>
       <label className="block text-sm">
         <span className="mb-1 block text-mist">{t("Lingua")}</span>
         <select

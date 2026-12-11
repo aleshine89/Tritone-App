@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useFondale } from "@/components/app-frame";
 import { useLingua, useT } from "@/lib/i18n";
+import { contaUso } from "@/lib/uso-pagine";
 
 // I video stanno in public/tutorial: <file>.mp4 e la copertina <file>.jpg. Si scaricano solo quando si aprono.
 type Video = { file: string; titolo: string; durata: string };
@@ -12,7 +13,7 @@ const PER_SUBACQUEI: Video[] = [
   { file: "08-logbook", titolo: "Il tuo logbook", durata: "0:47" },
   { file: "09-prima-di-immergerti", titolo: "Prima di immergerti", durata: "0:44" },
   { file: "10-calcolatori-e-specie", titolo: "Calcolatori e specie", durata: "0:41" },
-  { file: "01-apri-il-diving", titolo: "Apri il tuo diving", durata: "1:04" },
+  { file: "01-apri-il-diving", titolo: "Apri il tuo diving", durata: "1:05" },
 ];
 
 const PER_DIVING: Video[] = [
@@ -46,7 +47,7 @@ export function VideoTutorial() {
                 className="mx-auto block max-h-[70dvh] w-full bg-ink"
               />
             ) : (
-              <button type="button" className="flex w-full items-center gap-3 p-2 text-left" onClick={() => setAperto(v.file)}>
+              <button type="button" className="flex w-full items-center gap-3 p-2 text-left" onClick={() => { setAperto(v.file); contaUso(`video:${v.file}`); }}>
                 <img src={`/tutorial/${v.file}.jpg`} alt="" loading="lazy" className="h-20 w-[45px] shrink-0 rounded-lg object-cover" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{t(v.titolo)}</span>

@@ -1,4 +1,4 @@
-export const INFORMATIVA_VERSION = "2026-10-06";
+export const INFORMATIVA_VERSION = "2026-12-11";
 
 export type TitolareTesto = { nome: string; sede: string; email: string };
 
@@ -17,6 +17,7 @@ export function paragrafiInformativa(titolare: TitolareTesto): string[] {
     "Il registro dell'uscita si conserva almeno sei mesi. Account, logbook e Tools restano finché non chiudi l'account. Le bozze le cancelli quando vuoi.",
     "Dal Profilo puoi scaricare una copia dei tuoi dati o eliminare l'account. Puoi anche chiedere di correggerli. Le schede già inviate restano alla scuola: le serve per il registro.",
     "L'unico cookie è quello di accesso. Non c'è pubblicità e i dati non si vendono.",
-    "Questa informativa è il testo dell'app, versione del 6 ottobre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
+    "Per capire quali funzioni si usano di più, l'app conta in forma anonima le pagine aperte: si registrano solo il giorno, la pagina e se chi la apre usa l'app come subacqueo o come diving. Non si salvano nome, account, indirizzo IP o orario, e non è possibile risalire a chi ha aperto cosa.",
+    "Questa informativa è il testo dell'app, versione dell'11 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
   ];
 }
