@@ -799,6 +799,9 @@ Lesioni da spine (razze, scorfani e simili):
     <section>
       <h1 className="mt-2 text-3xl leading-none">{t("Emergenze")}</h1>
       <p className="mt-3 text-sm">{t("In pericolo di vita chiama prima il 112.")}</p>
+      {/* Il cartello serve al centro e in barca: solo staff e titolari. */}
+      {frame.abbonamento.ruolo === "staff" || frame.abbonamento.ruolo === "titolare" ? (
+      <>
       <button
         type="button"
         className="mt-3 inline-flex min-h-11 items-center rounded-full border border-brass px-4 text-sm text-brass"
@@ -807,6 +810,8 @@ Lesioni da spine (razze, scorfani e simili):
         {t("Stampa il cartello da appendere")}
       </button>
       <p className="mt-1 text-xs text-mist">{t("La legge 70 (art. 12) chiede i recapiti per le emergenze esposti in un luogo visibile: al centro e in barca.")}</p>
+      </>
+      ) : null}
       <ul className="mt-4 grid gap-3">
         {numeri.map((voce) => (
           <li key={voce.tel}>
