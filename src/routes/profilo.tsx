@@ -449,7 +449,7 @@ function ProfilePage() {
       ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
         <details className="porta">
-          <Titolo uso="memoria-specie" testo="Memoria delle specie" sotto="Le correzioni dei sub da tenere o scartare" />
+          <Titolo uso="memoria-specie" testo="Memoria delle specie" sotto="Le correzioni dei sub, attive dalla terza segnalazione" />
           <MemoriaSpecie />
         </details>
       ) : null}
@@ -2077,21 +2077,15 @@ function MemoriaSpecie() {
                   </p>
                   <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString("it-IT") })}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {stato !== "approvata" ? (
-                      <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "approvata")} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60">
-                        {t("Tienila")}
-                      </button>
-                    ) : null}
                     {stato !== "scartata" ? (
                       <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "scartata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
                         {t("Scartala")}
                       </button>
-                    ) : null}
-                    {stato !== "attesa" ? (
-                      <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "attesa")} className="min-h-11 rounded-full px-4 text-sm text-mist disabled:opacity-60">
-                        {t("Rimetti da decidere")}
+                    ) : (
+                      <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "approvata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
+                        {t("Rimettila attiva")}
                       </button>
-                    ) : null}
+                    )}
                   </div>
                 </li>
               );
@@ -2105,15 +2099,15 @@ function MemoriaSpecie() {
   return (
     <div>
       <p className="text-sm text-mist">
-        {t("Quando un sub scarta uno o più nomi e poi tocca «È questa», la correzione arriva qui in forma anonima: solo i due nomi. Compare quando la segnalano almeno 3 volte. Quelle che tieni entrano nel riconoscimento di tutti.")}
+        {t("Quando un sub scarta uno o più nomi e poi tocca «È questa», la correzione arriva qui in forma anonima: solo i due nomi. Alla terza segnalazione entra da sola nel riconoscimento di tutti. Se una è sbagliata, scartala.")}
       </p>
       {errore ? <p className="mt-3 text-sm text-brass">{t("Correzioni non disponibili.")}</p> : null}
       {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
       {dati ? (
         <>
-          {gruppo("attesa", "Da decidere", "Niente da decidere.")}
+          {dati.righe.some((riga) => riga.stato === "attesa") ? gruppo("attesa", "Da decidere", "Niente da decidere.") : null}
+          {gruppo("approvata", "Attive", "Ancora nessuna.")}
           {dati.sottoSoglia ? <p className="mt-2 text-xs text-mist">{dati.sottoSoglia === 1 ? t("Un'altra correzione segnalata meno di 3 volte.") : t("Altre {n} correzioni segnalate meno di 3 volte.", { n: dati.sottoSoglia })}</p> : null}
-          {gruppo("approvata", "Tenute", "Ancora nessuna.")}
           {gruppo("scartata", "Scartate", "Ancora nessuna.")}
         </>
       ) : null}

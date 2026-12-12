@@ -6,8 +6,8 @@ import { requirePlatform, requireSpeciePro } from "@/lib/fondale.functions";
 /**
  * Memoria comune del riconoscimento specie.
  * I sub mandano, in forma anonima, le coppie «nome sbagliato → nome giusto» dopo «È questa».
- * Il gestore le vede quando arrivano da almeno SOGLIA_CORREZIONI segnalazioni e decide se tenerle:
- * solo quelle approvate entrano nelle istruzioni di Gemini, per tutti.
+ * Quando una coppia arriva SOGLIA_CORREZIONI volte diventa «approvata» da sola ed entra nelle istruzioni
+ * di Gemini, per tutti. Il gestore può scartarla dopo (e rimetterla attiva).
  */
 export const SOGLIA_CORREZIONI = 3;
 
@@ -46,7 +46,12 @@ export const segnalaCorrezione = createServerFn({ method: "POST" })
         values (${sbagliato}, ${data.giusto}, 1)
         on conflict (sbagliato, giusto) do update
           set segnalazioni = correzioni_specie.segnalazioni + 1,
-              ultimo = (now() at time zone 'Europe/Rome')::date
+              ultimo = (now() at time zone 'Europe/Rome')::date,
+              -- Alla soglia entra da sola (sua scelta del 12/12/2026). Una correzione scartata dal gestore resta scartata.
+              stato = case
+                when correzioni_specie.stato = 'attesa' and correzioni_specie.segnalazioni + 1 >= ${SOGLIA_CORREZIONI} then 'approvata'
+                else correzioni_specie.stato
+              end
       `;
     }
     return { ok: true };
