@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { requireSpeciePro } from "@/lib/fondale.functions";
+import { correzioniApprovate } from "@/lib/correzioni.functions";
 
 export type SpecieFoto = { url: string; autore: string };
 
@@ -399,11 +400,13 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<Riconoscimento> => {
     // Il riconoscimento usa l'intelligenza artificiale a pagamento: è nel Pro (staff e titolari compresi).
-    await requireSpeciePro(await getSql(), context.userId);
+    const sql = await getSql();
+    await requireSpeciePro(sql, context.userId);
     const apiKey = chiaveGemini();
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
 
-    let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria)).filter((item) => !escluso(item.nome, data.scartate));
+    const comuni = await correzioniApprovate(sql);
+    let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria, comuni)).filter((item) => !escluso(item.nome, data.scartate));
     if (!primo.length) {
       primo = (await chiediAlternative(apiKey, data.data)).filter((item) => !escluso(item.nome, data.scartate));
     }
@@ -477,6 +480,7 @@ async function chiedi(
   nota: string,
   scartate: string[],
   memoria: { sbagliato: string; giusto: string; nota: string }[],
+  comuni: { sbagliato: string; giusto: string }[] = [],
 ): Promise<Candidato[]> {
   ultimoErrore = "";
   const contesto = nota
@@ -486,6 +490,12 @@ async function chiedi(
   const gia = memoria.length
     ? ` Correzioni già confermate da chi usa l'app, da rispettare se i segni coincidono: ${memoria
         .map((item) => `${item.sbagliato} era sbagliata, il giusto è ${item.giusto}${item.nota ? ` (nota: ${item.nota})` : ""}`)
+        .join("; ")}.`
+    : "";
+  // Memoria comune: correzioni arrivate da più sub e approvate dal gestore.
+  const tutti = comuni.length
+    ? ` Correzioni confermate da più sub e approvate, da rispettare se i segni coincidono: ${comuni
+        .map((item) => `${item.sbagliato} era sbagliata, il giusto è ${item.giusto}`)
         .join("; ")}.`
     : "";
   const text =
@@ -499,6 +509,7 @@ async function chiedi(
     contesto +
     esclusi +
     gia +
+    tutti +
     ' Solo JSON: {"candidati":[{"scientificName":"Genus species","confidence":"alta","segno":"breve"}]}';
   const raw = (await leggiVisione(apiKey, [image], text, 16000)) ?? "";
   if (!raw.trim()) return [];
@@ -694,7 +705,7 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
       return null;
     }
     const contents = [{ parts: parts.map((part) => (part.text ? { text: part.text } : { inline_data: part.inline_data })) }];
-    const models = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
     let ultimo = "";
     for (const model of models) {
       const esito = await unaLettura(apiKey, model, contents, attesa);

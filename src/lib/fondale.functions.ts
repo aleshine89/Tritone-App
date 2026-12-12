@@ -961,7 +961,7 @@ async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
   return club;
 }
 
-async function requirePlatform(sql: Sql, userId: string): Promise<void> {
+export async function requirePlatform(sql: Sql, userId: string): Promise<void> {
   const profile = await loadProfile(sql, userId);
   if (!profile || profile.role !== "piattaforma") throw new Error("Solo il gestore della piattaforma può farlo.");
 }

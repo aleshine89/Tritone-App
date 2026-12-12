@@ -20,6 +20,7 @@ import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
 import { contaUso, nomeUso } from "@/lib/uso-pagine";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
+import { decidiCorrezione, leggiCorrezioniComuni, type CorrezioneComune } from "@/lib/correzioni.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
@@ -444,6 +445,12 @@ function ProfilePage() {
         <details className="porta">
           <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
           <StatisticheUso />
+        </details>
+      ) : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="memoria-specie" testo="Memoria delle specie" sotto="Le correzioni dei sub, attive dalla terza segnalazione" />
+          <MemoriaSpecie />
         </details>
       ) : null}
 
@@ -2013,6 +2020,95 @@ function StatisticheUso() {
         <>
           {blocco("subacqueo", "Subacquei")}
           {blocco("diving", "Diving e staff")}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Solo per il gestore: le correzioni del riconoscimento specie arrivate da più sub. Quelle tenute valgono per tutti. */
+function MemoriaSpecie() {
+  const t = useT();
+  const [dati, setDati] = useState<{ righe: CorrezioneComune[]; sottoSoglia: number } | null>(null);
+  const [errore, setErrore] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const carica = () => {
+    setErrore(false);
+    leggiCorrezioniComuni()
+      .then(setDati)
+      .catch(() => setErrore(true));
+  };
+  useEffect(carica, []);
+
+  async function decidi(riga: CorrezioneComune, stato: CorrezioneComune["stato"]) {
+    const chiave = `${riga.sbagliato}>${riga.giusto}`;
+    setBusy(chiave);
+    try {
+      await decidiCorrezione({ data: { sbagliato: riga.sbagliato, giusto: riga.giusto, stato } });
+      setDati((prima) =>
+        prima ? { ...prima, righe: prima.righe.map((r) => (r.sbagliato === riga.sbagliato && r.giusto === riga.giusto ? { ...r, stato } : r)) } : prima,
+      );
+    } catch {
+      setErrore(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const nome = (binomio: string) => binomio.charAt(0).toUpperCase() + binomio.slice(1);
+  const gruppo = (stato: CorrezioneComune["stato"], titolo: string, vuoto: string) => {
+    const righe = (dati?.righe ?? []).filter((riga) => riga.stato === stato);
+    return (
+      <section className="mt-6">
+        <h3 className="text-xl">{t(titolo)}</h3>
+        {righe.length === 0 ? (
+          <p className="mt-2 text-sm text-mist">{t(vuoto)}</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {righe.map((riga) => {
+              const chiave = `${riga.sbagliato}>${riga.giusto}`;
+              return (
+                <li key={chiave} className="rounded-xl border border-line p-3">
+                  <p className="text-sm">
+                    <span className="italic text-mist line-through">{nome(riga.sbagliato)}</span>
+                    {" → "}
+                    <span className="italic">{nome(riga.giusto)}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString("it-IT") })}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {stato !== "scartata" ? (
+                      <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "scartata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
+                        {t("Scartala")}
+                      </button>
+                    ) : (
+                      <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "approvata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
+                        {t("Rimettila attiva")}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Quando un sub scarta uno o più nomi e poi tocca «È questa», la correzione arriva qui in forma anonima: solo i due nomi. Alla terza segnalazione entra da sola nel riconoscimento di tutti. Se una è sbagliata, scartala.")}
+      </p>
+      {errore ? <p className="mt-3 text-sm text-brass">{t("Correzioni non disponibili.")}</p> : null}
+      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {dati ? (
+        <>
+          {dati.righe.some((riga) => riga.stato === "attesa") ? gruppo("attesa", "Da decidere", "Niente da decidere.") : null}
+          {gruppo("approvata", "Attive", "Ancora nessuna.")}
+          {dati.sottoSoglia ? <p className="mt-2 text-xs text-mist">{dati.sottoSoglia === 1 ? t("Un'altra correzione segnalata meno di 3 volte.") : t("Altre {n} correzioni segnalate meno di 3 volte.", { n: dati.sottoSoglia })}</p> : null}
+          {gruppo("scartata", "Scartate", "Ancora nessuna.")}
         </>
       ) : null}
     </div>
