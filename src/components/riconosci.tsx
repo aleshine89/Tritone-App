@@ -6,6 +6,7 @@ import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
 import { useCatalogo } from "@/lib/scubadex-pigro";
 import { riconosciSpecie, type Riconoscimento, type SchedaSpecie } from "@/lib/specie.functions";
 import { aggiungiSpecieMia, tieniSpecieRiconosciuta } from "@/lib/scubadex.functions";
+import { segnalaCorrezione } from "@/lib/correzioni.functions";
 import { formatDay } from "@/lib/format";
 
 const MEMORIA = "smile-specie-correzioni";
@@ -138,6 +139,8 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
     const nome = opzione?.scientifico;
     if (!nome || !opzione) return;
     ricorda(scartate, nome, nota);
+    // Memoria comune: la correzione parte anonima (solo i due nomi). Se non arriva, pazienza.
+    if (scartate.length && tenuta?.scientifico !== nome) void segnalaCorrezione({ data: { sbagliate: scartate, giusto: nome } }).catch(() => undefined);
     setAvviso(scartate.length ? t("Ok. La prossima volta parto da questa correzione.") : t("Ok, tengo questa specie."));
     setTenuta({ scientifico: nome, nome: opzione.nome, catalogo: schedaCatalogo(nome)?.id ?? null });
     setFatto(null);
