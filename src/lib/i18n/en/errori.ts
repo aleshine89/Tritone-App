@@ -249,4 +249,5 @@ export const EN_ERRORI: Record<string, string> = {
   "Solo il titolare vede il riepilogo.": "Only the owner sees the summary.",
   "Periodo non valido.": "Period is not valid.",
   "Solo titolare e staff vedono le statistiche.": "Only the owner and staff can see the statistics.",
+  "Hai usato i 10 riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.": "You have used today's 10 identifications: they reset tomorrow. Meanwhile you can search the species by name.",
 };

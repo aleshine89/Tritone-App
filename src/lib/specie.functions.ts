@@ -402,6 +402,7 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     // Il riconoscimento usa l'intelligenza artificiale a pagamento: è nel Pro (staff e titolari compresi).
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
+    await contaRiconoscimento(sql, context.userId, data.scartate.length === 0);
     const apiKey = chiaveGemini();
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
 
@@ -437,6 +438,26 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
       domanda,
     };
   });
+
+/** Tetto giornaliero (sua scelta del 14/12/2026): 10 foto nuove al giorno per utente; i «non è questa» sulla stessa foto non contano, ma hanno un tetto largo. */
+export const RICONOSCIMENTI_AL_GIORNO = 10;
+const CHIAMATE_AL_GIORNO = 40;
+
+async function contaRiconoscimento(sql: Awaited<ReturnType<typeof getSql>>, userId: string, fotoNuova: boolean) {
+  const righe = await sql<{ foto: number; chiamate: number }>`
+    insert into riconoscimenti_giorno (user_id, giorno, foto, chiamate)
+    values (${userId}, (now() at time zone 'Europe/Rome')::date, ${fotoNuova ? 1 : 0}, 1)
+    on conflict (user_id, giorno) do update
+      set foto = riconoscimenti_giorno.foto + excluded.foto,
+          chiamate = riconoscimenti_giorno.chiamate + 1
+    returning foto, chiamate
+  `;
+  const foto = Number(righe[0]?.foto ?? 0);
+  const chiamate = Number(righe[0]?.chiamate ?? 0);
+  if (foto > RICONOSCIMENTI_AL_GIORNO || chiamate > CHIAMATE_AL_GIORNO) {
+    throw new Error(`Hai usato i ${RICONOSCIMENTI_AL_GIORNO} riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.`);
+  }
+}
 
 type Candidato = { nome: string; alta: boolean; segno: string };
 
