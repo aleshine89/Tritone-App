@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Eye, Navigation, Thermometer, Waves } from "lucide-react";
+import { Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
 import { DiveMap } from "@/components/dive-map";
@@ -8,7 +8,21 @@ import { cercaCosta, contestoMare, leggiMare, type ContestoMare, type GiornoMare
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { faseLuna, fraseMuta, luna, sole } from "@/lib/sole";
 
-export const Route = createFileRoute("/condizioni")({ component: Page });
+const testo = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const coordinata = (v: unknown, limite: number) => {
+  const n = Number(v);
+  return v !== undefined && v !== "" && Number.isFinite(n) && Math.abs(n) <= limite ? String(n) : undefined;
+};
+
+export const Route = createFileRoute("/condizioni")({
+  // Dalla scheda di un punto d'immersione: «Condizioni del punto» apre il mare di quel punto.
+  validateSearch: (search: Record<string, unknown>): { lat?: string; lon?: string; nome?: string } => ({
+    lat: coordinata(search.lat, 90),
+    lon: coordinata(search.lon, 180),
+    nome: testo(search.nome, 80),
+  }),
+  component: Page,
+});
 
 function Page() {
   return (
@@ -42,6 +56,7 @@ function versoParole(gradi: number): string {
 function Condizioni() {
   const t = useT();
   const frame = useFondale();
+  const search = Route.useSearch();
   // Base: il mare di oggi. Pro: i sette giorni con voto e visibilità stimata.
   const pro = frame.abbonamento.proAperto;
   const [testo, setTesto] = useState("");
@@ -78,11 +93,13 @@ function Condizioni() {
 
   useEffect(() => {
     let live = true;
+    const dalPunto = search.lat !== undefined && search.lon !== undefined;
+    if (dalPunto) void leggi(Number(search.lat), Number(search.lon), search.nome ?? t("Punto sulla mappa"));
     void contestoMare()
       .then(async (ctx) => {
         if (!live) return;
         setContesto(ctx);
-        if (!ctx.luogo) return;
+        if (!ctx.luogo || dalPunto) return;
         const lista = await cercaCosta({ data: { q: ctx.luogo } });
         if (!live || !lista[0]) return;
         await leggi(lista[0].lat, lista[0].lon, lista[0].nome, ctx.giorno);
@@ -124,6 +141,14 @@ function Condizioni() {
       <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Condizioni marine")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Onde, acqua e trasparenza del punto che scegli.")}</p>
+      <Link to="/punti" className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl border border-lagoon/50 bg-deep px-3 text-sm">
+        <MapPinned className="size-6 shrink-0 text-lagoon" strokeWidth={1.5} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{t("Mappa dei punti")}</span>
+          <span className="block text-xs text-mist">{t("Tutti i punti d'immersione")}</span>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
 
       <form
         className="mt-4 flex items-center gap-1 rounded-full border border-line bg-deep p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_30px_-24px_rgba(0,0,0,0.9)]"

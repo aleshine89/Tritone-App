@@ -26,6 +26,7 @@ import { Route as NotificheRouteImport } from './routes/notifiche'
 import { Route as PersonaleRouteImport } from './routes/personale'
 import { Route as PianoRouteImport } from './routes/piano'
 import { Route as ProfiloRouteImport } from './routes/profilo'
+import { Route as PuntiRouteImport } from './routes/punti'
 import { Route as SmileRouteImport } from './routes/smile'
 import { Route as SociRouteImport } from './routes/soci'
 import { Route as UsciteRouteImport } from './routes/uscite'
@@ -119,6 +120,11 @@ const ProfiloRoute = ProfiloRouteImport.update({
   path: '/profilo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PuntiRoute = PuntiRouteImport.update({
+  id: '/punti',
+  path: '/punti',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SmileRoute = SmileRouteImport.update({
   id: '/smile',
   path: '/smile',
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
   '/profilo': typeof ProfiloRoute
+  '/punti': typeof PuntiRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
   '/profilo': typeof ProfiloRoute
+  '/punti': typeof PuntiRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
   '/profilo': typeof ProfiloRoute
+  '/punti': typeof PuntiRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/personale'
     | '/piano'
     | '/profilo'
+    | '/punti'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/personale'
     | '/piano'
     | '/profilo'
+    | '/punti'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/personale'
     | '/piano'
     | '/profilo'
+    | '/punti'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -333,6 +345,7 @@ export interface RootRouteChildren {
   PersonaleRoute: typeof PersonaleRoute
   PianoRoute: typeof PianoRoute
   ProfiloRoute: typeof ProfiloRoute
+  PuntiRoute: typeof PuntiRoute
   SmileRoute: typeof SmileRoute
   SociRoute: typeof SociRoute
   UsciteRoute: typeof UsciteRoute
@@ -463,6 +476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfiloRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/punti': {
+      id: '/punti'
+      path: '/punti'
+      fullPath: '/punti'
+      preLoaderRoute: typeof PuntiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/smile': {
       id: '/smile'
       path: '/smile'
@@ -533,6 +553,7 @@ const rootRouteChildren: RootRouteChildren = {
   PersonaleRoute: PersonaleRoute,
   PianoRoute: PianoRoute,
   ProfiloRoute: ProfiloRoute,
+  PuntiRoute: PuntiRoute,
   SmileRoute: SmileRoute,
   SociRoute: SociRoute,
   UsciteRoute: UsciteRoute,
