@@ -589,7 +589,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
         where n2.audience = 'piattaforma'
           and (
             (a2.id is not null and a2.stato <> 'accettata')
-            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico'))
+            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -603,7 +603,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
     where n.audience = 'piattaforma'
       and (
         (a.id is not null and a.stato <> 'accettata')
-        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico'))
+        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
       )
       and not exists (
         select 1 from notification_reads r
@@ -2755,7 +2755,7 @@ export const listNotices = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
           )
         order by n.created_at desc
         limit 80
@@ -2763,7 +2763,7 @@ export const listNotices = createServerFn({ method: "POST" })
       return {
         allowed: true,
         items: rows.map((row) => {
-          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico";
+          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare";
           const abbandono = row.title === "Titolare ha abbandonato";
           return {
             id: Number(row.id),
@@ -2959,7 +2959,7 @@ export const markAllNoticesRead = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
           )
           and not exists (
             select 1 from notification_reads r

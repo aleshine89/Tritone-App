@@ -5,7 +5,7 @@ create table if not exists punti_modifiche (
   punto_id integer not null,
   user_id text not null,
   club_id integer,
-  azione text not null check (azione in ('crea', 'modifica', 'sposta', 'elimina', 'conferma')),
+  azione text not null check (azione in ('crea', 'modifica', 'sposta', 'elimina', 'conferma', 'nascondi', 'mostra', 'unisci', 'annulla')),
   prima jsonb,
   dopo jsonb,
   annullata boolean not null default false,
@@ -41,3 +41,10 @@ create table if not exists punti_ricerche (
   created_at timestamptz not null default now()
 );
 create index if not exists punti_ricerche_giorno on punti_ricerche (club_id, giorno);
+
+-- Coppie di punti vicini (meno di 150 m) che il gestore ha detto essere due punti diversi: non le propone più come doppioni.
+create table if not exists punti_diversi (
+  a integer not null,
+  b integer not null,
+  primary key (a, b)
+);

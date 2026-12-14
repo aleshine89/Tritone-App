@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
-import { requireOwner, requireStaff } from "@/lib/fondale.functions";
+import { requireOwner, requirePlatform, requireStaff } from "@/lib/fondale.functions";
+import { pushUsers } from "@/lib/push.server";
 
 /**
  * Mappa dei punti d'immersione (passo 1: la parte dei sub).
@@ -91,13 +92,15 @@ export const listaPunti = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
-    return { vista: raw.vista === "diving" ? ("diving" as const) : ("sub" as const) };
+    return { vista: raw.vista === "diving" ? ("diving" as const) : raw.vista === "gestore" ? ("gestore" as const) : ("sub" as const) };
   })
   .handler(async ({ context, data }): Promise<MappaPunti> => {
     const sql = await getSql();
     // I diving vedono anche i punti da confermare (fonte debole): confermandoli li rendono visibili ai sub.
     const mioClubId = data.vista === "diving" ? (await requireStaff(sql, context.userId)).clubId : null;
-    const tutti = mioClubId != null;
+    if (data.vista === "gestore") await requirePlatform(sql, context.userId);
+    // Diving e gestore vedono anche i punti nascosti.
+    const tutti = mioClubId != null || data.vista === "gestore";
     const righe = await sql<RigaPunto>`
       select p.id, p.nome, p.zona, p.regione, p.lat, p.lon, p.forma, p.min_m, p.max_m, p.assetto,
              p.grotta, p.gorgonie, p.posidonia, p.entrata, p.note, p.quote, p.posizione, p.visibile, p.creato_da_club,
@@ -143,7 +146,7 @@ export const listaPunti = createServerFn({ method: "POST" })
         quote: quoteDi(r.quote),
         posizione: r.posizione,
         diving: (r.diving ?? []).map(Number).filter((id) => attivi.has(id) || id === mioClubId),
-        ...(tutti ? { nascosto: !r.visibile, mio: r.creato_da_club != null && Number(r.creato_da_club) === mioClubId } : {}),
+        ...(tutti ? { nascosto: !r.visibile, mio: data.vista === "gestore" || (r.creato_da_club != null && Number(r.creato_da_club) === mioClubId) } : {}),
       })),
       preferiti: preferiti.map((r) => Number(r.punto_id)),
       diving: diving.map((d) => ({ id: Number(d.id), nome: d.nome, citta: d.citta })),
@@ -206,8 +209,32 @@ export const segnalaPunto = createServerFn({ method: "POST" })
       on conflict (punto_id, user_id, tipo) where stato = 'aperta'
       do update set nota = excluded.nota, lat = excluded.lat, lon = excluded.lon, created_at = now()
     `;
+    // Sua regola del 13/12: a 5 sub diversi che dicono «non esiste» arriva un avviso al gestore, che decide (il punto resta visibile).
+    if (data.tipo === "non_esiste") {
+      const conta = await sql<{ n: number; nome: string; zona: string }>`
+        select count(distinct s.user_id)::int as n, p.nome, p.zona from punti_segnalazioni s join punti_immersione p on p.id = s.punto_id
+        where s.punto_id = ${data.id} and s.tipo = 'non_esiste' and s.stato = 'aperta' group by p.nome, p.zona
+      `;
+      const riga = conta[0];
+      if (riga && Number(riga.n) >= SOGLIA_NON_ESISTE) {
+        const body = `«${riga.nome}» (${riga.zona}): ${SOGLIA_NON_ESISTE} sub dicono che non esiste. Decidi tu se eliminarlo o lasciarlo.`;
+        const nuovo = await sql<{ id: number }>`
+          insert into notifications (submission_id, title, body, audience, club_id, user_id)
+          select null, ${TITOLO_AVVISO_PUNTO}, ${body}, 'piattaforma', null, null
+          where not exists (select 1 from notifications where audience = 'piattaforma' and title = ${TITOLO_AVVISO_PUNTO} and body = ${body})
+          returning id
+        `;
+        if (nuovo[0]) {
+          const gestori = await sql<{ user_id: string }>`select user_id from profiles where role = 'piattaforma'`;
+          await pushUsers(sql, gestori.map((g) => g.user_id), TITOLO_AVVISO_PUNTO, body, "/punti-gestore").catch(() => undefined);
+        }
+      }
+    }
     return { ok: true };
   });
+
+export const SOGLIA_NON_ESISTE = 5;
+export const TITOLO_AVVISO_PUNTO = "Punto da controllare";
 
 // ---------------------------------------------------------------------------------------------
 // Passo 2: i diving (titolare e staff). Ogni cambiamento va in punti_modifiche con chi l'ha fatto.
@@ -284,6 +311,17 @@ async function registra(sql: Sql, puntoId: number, userId: string, clubId: numbe
   `;
 }
 
+type Attore = { clubId: number | null; gestore: boolean };
+
+/** Chi fa il cambiamento: il diving (titolare o staff) oppure il gestore della piattaforma. */
+async function attore(sql: Sql, userId: string, come: unknown): Promise<Attore> {
+  if (come === "gestore") {
+    await requirePlatform(sql, userId);
+    return { clubId: null, gestore: true };
+  }
+  return { clubId: await clubDelloStaff(sql, userId), gestore: false };
+}
+
 async function clubDelloStaff(sql: Sql, userId: string): Promise<number> {
   const profilo = await requireStaff(sql, userId);
   if (profilo.clubId == null) throw new Error("Questa utenza non è collegata a una scuola.");
@@ -344,16 +382,17 @@ export const spostaPunto = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
-    return { id: idPunto(raw.id), ...coordinate(raw), gps: raw.gps === true };
+    return { id: idPunto(raw.id), ...coordinate(raw), gps: raw.gps === true, come: raw.come };
   })
   .handler(async ({ context, data }): Promise<{ proposta: boolean }> => {
     const sql = await getSql();
-    const clubId = await clubDelloStaff(sql, context.userId);
+    const chi = await attore(sql, context.userId, data.come);
+    const clubId = chi.clubId;
     const punto = await puntoDi(sql, data.id);
-    const altri = await sql<{ n: number }>`
+    const altri = chi.gestore ? [{ n: 0 }] : await sql<{ n: number }>`
       select count(*)::int as n from punti_diving where punto_id = ${data.id} and club_id <> ${clubId}
     `;
-    if (Number(altri[0]?.n ?? 0) > 0 && Number(punto.creato_da_club) !== clubId) {
+    if (clubId != null && Number(altri[0]?.n ?? 0) > 0 && Number(punto.creato_da_club) !== clubId) {
       await sql`
         insert into punti_proposte (punto_id, club_id, user_id, lat, lon, gps)
         values (${data.id}, ${clubId}, ${context.userId}, ${data.lat}, ${data.lon}, ${data.gps})
@@ -362,7 +401,7 @@ export const spostaPunto = createServerFn({ method: "POST" })
       `;
       return { proposta: true };
     }
-    const posizione = data.gps ? "gps" : "diving";
+    const posizione = data.gps ? "gps" : chi.gestore ? punto.posizione : "diving";
     await sql`
       update punti_immersione set lat = ${data.lat}, lon = ${data.lon}, posizione = ${posizione}, updated_at = now() where id = ${data.id}
     `;
@@ -376,13 +415,14 @@ export const modificaPunto = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
     const nome = typeof raw.nome === "string" ? raw.nome.replace(/\s+/g, " ").trim().slice(0, 80) : "";
-    return { id: idPunto(raw.id), nome, ...campiDa(raw) };
+    return { id: idPunto(raw.id), nome, come: raw.come, ...campiDa(raw) };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    const clubId = await clubDelloStaff(sql, context.userId);
+    const chi = await attore(sql, context.userId, data.come);
+    const clubId = chi.clubId;
     const punto = await puntoDi(sql, data.id);
-    const nome = data.nome && Number(punto.creato_da_club) === clubId ? data.nome : punto.nome;
+    const nome = data.nome.length >= 3 && (chi.gestore || Number(punto.creato_da_club) === clubId) ? data.nome : punto.nome;
     await sql`
       update punti_immersione set
         nome = ${nome}, forma = ${data.forma}, min_m = ${data.min}, max_m = ${data.max}, entrata = ${data.entrata},
@@ -415,11 +455,11 @@ export const creaPunto = createServerFn({ method: "POST" })
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
     const nome = typeof raw.nome === "string" ? raw.nome.replace(/\s+/g, " ").trim().slice(0, 80) : "";
     if (nome.length < 3) throw new Error("Scrivi il nome del punto.");
-    return { nome, ...campiDa(raw), ...coordinate(raw), gps: raw.gps === true, anche: raw.anche === true };
+    return { nome, ...campiDa(raw), ...coordinate(raw), gps: raw.gps === true, anche: raw.anche === true, come: raw.come };
   })
   .handler(async ({ context, data }): Promise<{ id: number | null; doppioni: DoppioneVicino[] }> => {
     const sql = await getSql();
-    const clubId = await clubDelloStaff(sql, context.userId);
+    const clubId = (await attore(sql, context.userId, data.come)).clubId;
     const vicini = await sql<{ id: number; nome: string; lat: number; lon: number; zona: string; regione: string }>`
       select id, nome, lat, lon, zona, regione from punti_immersione
       where lat between ${data.lat - 0.05} and ${data.lat + 0.05} and lon between ${data.lon - 0.07} and ${data.lon + 0.07}
@@ -432,7 +472,7 @@ export const creaPunto = createServerFn({ method: "POST" })
     const stesso = conDistanza.find((v) => v.nome.toLowerCase() === data.nome.toLowerCase() && v.metri <= 2000);
     if (stesso) throw new Error("C'è già un punto con questo nome qui vicino: apritelo e spostatelo invece di crearne un altro.");
     // Zona e regione: quelle del punto più vicino entro 30 km, altrimenti la città del diving.
-    const club = (await sql<{ citta: string }>`select coalesce(citta, '') as citta from club where id = ${clubId}`)[0];
+    const club = clubId != null ? (await sql<{ citta: string }>`select coalesce(citta, '') as citta from club where id = ${clubId}`)[0] : undefined;
     const piuVicino = conDistanza.find((v) => v.metri <= 30000);
     const zona = piuVicino?.zona || club?.citta || "";
     const regione = piuVicino?.regione || "";
@@ -441,11 +481,11 @@ export const creaPunto = createServerFn({ method: "POST" })
                                     posizione, fonte_voto, visibile, creato_da_club, creato_da_user)
       values (${data.nome}, ${zona}, ${regione}, ${data.lat}, ${data.lon}, ${data.forma}, ${data.min}, ${data.max}, ${data.entrata},
               ${data.grotta}, ${data.gorgonie}, ${data.posidonia}, ${data.assetto}, ${data.note},
-              ${data.gps ? "gps" : "diving"}, 'diving', true, ${clubId}, ${context.userId})
+              ${data.gps ? "gps" : clubId != null ? "diving" : "indicativa"}, ${clubId != null ? "diving" : "gestore"}, true, ${clubId}, ${context.userId})
       returning id
     `;
     const id = Number(inseriti[0].id);
-    await sql`insert into punti_diving (club_id, punto_id) values (${clubId}, ${id}) on conflict do nothing`;
+    if (clubId != null) await sql`insert into punti_diving (club_id, punto_id) values (${clubId}, ${id}) on conflict do nothing`;
     await registra(sql, id, context.userId, clubId, "crea", null, { nome: data.nome, lat: data.lat, lon: data.lon, forma: data.forma, min: data.min, max: data.max });
     return { id, doppioni: [] };
   });
@@ -455,17 +495,26 @@ export const eliminaPunto = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
-    return { id: idPunto(raw.id) };
+    return { id: idPunto(raw.id), come: raw.come };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    const clubId = await clubDelloStaff(sql, context.userId);
+    const chi = await attore(sql, context.userId, data.come);
     const punto = await puntoDi(sql, data.id);
-    if (Number(punto.creato_da_club) !== clubId) throw new Error("Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.");
-    await registra(sql, data.id, context.userId, clubId, "elimina", fotografia(punto), null);
-    await sql`delete from punti_immersione where id = ${data.id}`;
+    if (!chi.gestore && Number(punto.creato_da_club) !== chi.clubId) throw new Error("Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.");
+    await eliminaConStorico(sql, data.id, context.userId, chi.clubId, "elimina");
     return { ok: true };
   });
+
+/** Cancella un punto tenendo nello storico la riga intera e i diving che ci andavano, così il gestore può rimetterlo. */
+async function eliminaConStorico(sql: Sql, id: number, userId: string, clubId: number | null, azione: "elimina" | "unisci", dopo: unknown = null) {
+  const righe = await sql<{ riga: Record<string, unknown> }>`select to_jsonb(p) as riga from punti_immersione p where id = ${id}`;
+  if (!righe[0]) throw new Error("Punto non valido.");
+  const diving = await sql<{ club_id: number }>`select club_id from punti_diving where punto_id = ${id}`;
+  const riga = typeof righe[0].riga === "string" ? (JSON.parse(righe[0].riga) as Record<string, unknown>) : righe[0].riga;
+  await registra(sql, id, userId, clubId, azione, { ...riga, diving: diving.map((d) => Number(d.club_id)) }, dopo);
+  await sql`delete from punti_immersione where id = ${id}`;
+}
 
 // «Cerca info in rete»: solo il titolare. Gemini cerca su Google e propone i campi; il diving controlla e salva.
 // Le fonti restano in punti_ricerche: le vede il gestore, non il diving né i sub.
@@ -588,4 +637,399 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
       }
     }
     throw new Error(ultimo);
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Passo 3: la pagina del gestore. Solo lui vede chi ha cambiato cosa e le fonti.
+
+export type VoceStorico = {
+  id: number;
+  puntoId: number;
+  nomePunto: string;
+  azione: string;
+  chi: string;
+  diving: string;
+  quando: string;
+  annullata: boolean;
+  cosa: string[];
+  esiste: boolean;
+};
+
+export type PuntoDaDecidere = {
+  id: number;
+  nome: string;
+  zona: string;
+  lat: number;
+  lon: number;
+  visibile: boolean;
+  nonEsiste: number;
+  posizioni: { id: number; lat: number; lon: number; metri: number }[];
+  profondita: { id: number; nota: string; attuale: string }[];
+};
+
+export type PropostaSposta = { id: number; puntoId: number; nome: string; diving: string; lat: number; lon: number; gps: boolean; metri: number; quando: string };
+export type RicercaFatta = { id: number; nome: string; diving: string; quando: string; trovato: boolean; fonti: { uri: string; titolo: string }[] };
+export type NumeriPunti = {
+  totale: number;
+  visibili: number;
+  nascosti: number;
+  conDiving: number;
+  diving: number;
+  preferiti: number;
+  piuScelti: { id: number; nome: string; zona: string; diving: number; preferiti: number }[];
+  nessuno: number;
+  nessunoEsempi: { id: number; nome: string; zona: string }[];
+  regioni: { regione: string; n: number }[];
+};
+export type Doppione = { a: { id: number; nome: string; diving: number }; b: { id: number; nome: string; diving: number }; metri: number };
+export type PaginaGestore = {
+  daDecidere: PuntoDaDecidere[];
+  proposte: PropostaSposta[];
+  storico: VoceStorico[];
+  ricerche: RicercaFatta[];
+  numeri: NumeriPunti;
+  doppioni: Doppione[];
+};
+
+const NOMI_CAMPO: Record<string, string> = {
+  nome: "nome",
+  forma: "tipo",
+  min: "profondità minima",
+  max: "profondità massima",
+  entrata: "entrata",
+  grotta: "grotta",
+  gorgonie: "gorgonie",
+  posidonia: "posidonia",
+  assetto: "com'è il relitto",
+  note: "note",
+  visibile: "visibile ai sub",
+};
+
+function oggetto(v: unknown): Record<string, unknown> | null {
+  if (!v) return null;
+  if (typeof v === "string") {
+    try {
+      return JSON.parse(v) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+  return typeof v === "object" ? (v as Record<string, unknown>) : null;
+}
+
+function cosaCambia(azione: string, prima: Record<string, unknown> | null, dopo: Record<string, unknown> | null): string[] {
+  const valore = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : v === true ? "sì" : v === false ? "no" : String(v));
+  if (azione === "sposta" && prima && dopo) {
+    const m = distanzaMetri({ lat: Number(prima.lat), lon: Number(prima.lon) }, { lat: Number(dopo.lat), lon: Number(dopo.lon) });
+    return [`spostato di ${m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`}${dopo.posizione === "gps" ? " col GPS" : ""}`];
+  }
+  if (azione === "modifica" && prima && dopo) {
+    return Object.keys(NOMI_CAMPO)
+      .filter((k) => JSON.stringify(prima[k] ?? null) !== JSON.stringify(dopo[k] ?? null))
+      .map((k) => (k === "note" ? "note cambiate" : `${NOMI_CAMPO[k]}: ${valore(prima[k])} → ${valore(dopo[k])}`));
+  }
+  if (azione === "crea" && dopo) return [[valore(dopo.forma), dopo.min != null || dopo.max != null ? `${valore(dopo.min)}–${valore(dopo.max)} m` : ""].filter(Boolean).join(", ")];
+  if (azione === "unisci" && dopo) return [`unito a «${valore(dopo.nome)}»`];
+  if (azione === "annulla" && dopo) return [`annullata la modifica del ${valore(dopo.quando)}`];
+  return [];
+}
+
+export const paginaGestore = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<PaginaGestore> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+
+    const segnalazioni = await sql<{ id: number; punto_id: number; user_id: string; tipo: string; nota: string; lat: number | null; lon: number | null; nome: string; zona: string; plat: number; plon: number; min_m: number | null; max_m: number | null; visibile: boolean }>`
+      select s.id, s.punto_id, s.user_id, s.tipo, s.nota, s.lat, s.lon, p.nome, p.zona, p.lat as plat, p.lon as plon, p.min_m, p.max_m, p.visibile
+      from punti_segnalazioni s join punti_immersione p on p.id = s.punto_id
+      where s.stato = 'aperta'
+      order by s.created_at desc
+    `;
+    const perPunto = new Map<number, PuntoDaDecidere & { utentiNo: Set<string> }>();
+    for (const s of segnalazioni) {
+      const pid = Number(s.punto_id);
+      let voce = perPunto.get(pid);
+      if (!voce) {
+        voce = { id: pid, nome: s.nome, zona: s.zona, lat: Number(s.plat), lon: Number(s.plon), visibile: Boolean(s.visibile), nonEsiste: 0, posizioni: [], profondita: [], utentiNo: new Set() };
+        perPunto.set(pid, voce);
+      }
+      if (s.tipo === "non_esiste") voce.utentiNo.add(s.user_id);
+      if (s.tipo === "posizione" && s.lat != null && s.lon != null) {
+        voce.posizioni.push({ id: Number(s.id), lat: Number(s.lat), lon: Number(s.lon), metri: Math.round(distanzaMetri({ lat: Number(s.plat), lon: Number(s.plon) }, { lat: Number(s.lat), lon: Number(s.lon) })) });
+      }
+      if (s.tipo === "profondita") {
+        const min = numero(s.min_m);
+        const max = numero(s.max_m);
+        voce.profondita.push({ id: Number(s.id), nota: s.nota, attuale: min != null && max != null ? `${min}–${max} m` : max != null ? `fino a ${max} m` : "non detta" });
+      }
+    }
+    const daDecidere = [...perPunto.values()]
+      .map(({ utentiNo, ...v }) => ({ ...v, nonEsiste: utentiNo.size }))
+      .sort((a, b) => b.nonEsiste - a.nonEsiste || b.posizioni.length + b.profondita.length - (a.posizioni.length + a.profondita.length));
+
+    const proposteRighe = await sql<{ id: number; punto_id: number; nome: string; diving: string; lat: number; lon: number; gps: boolean; plat: number; plon: number; quando: string }>`
+      select r.id, r.punto_id, p.nome, coalesce(c.nome, '') as diving, r.lat, r.lon, r.gps, p.lat as plat, p.lon as plon, to_char(r.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as quando
+      from punti_proposte r join punti_immersione p on p.id = r.punto_id left join club c on c.id = r.club_id
+      where r.stato = 'aperta' order by r.created_at desc
+    `;
+    const proposte = proposteRighe.map((r) => ({
+      id: Number(r.id),
+      puntoId: Number(r.punto_id),
+      nome: r.nome,
+      diving: r.diving,
+      lat: Number(r.lat),
+      lon: Number(r.lon),
+      gps: Boolean(r.gps),
+      metri: Math.round(distanzaMetri({ lat: Number(r.plat), lon: Number(r.plon) }, { lat: Number(r.lat), lon: Number(r.lon) })),
+      quando: r.quando,
+    }));
+
+    const storicoRighe = await sql<{ id: number; punto_id: number; azione: string; prima: unknown; dopo: unknown; annullata: boolean; quando: string; nome_ora: string | null; chi: string | null; diving: string | null }>`
+      select m.id, m.punto_id, m.azione, m.prima, m.dopo, m.annullata, to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as quando,
+             p.nome as nome_ora, nullif(trim(coalesce(pr.nome, '') || ' ' || coalesce(pr.cognome, '')), '') as chi, c.nome as diving
+      from punti_modifiche m
+      left join punti_immersione p on p.id = m.punto_id
+      left join profiles pr on pr.user_id = m.user_id
+      left join club c on c.id = m.club_id
+      order by m.created_at desc, m.id desc
+      limit 150
+    `;
+    const storico = storicoRighe.map((r) => {
+      const prima = oggetto(r.prima);
+      const dopo = oggetto(r.dopo);
+      return {
+        id: Number(r.id),
+        puntoId: Number(r.punto_id),
+        nomePunto: r.nome_ora ?? String(prima?.nome ?? dopo?.nome ?? "punto eliminato"),
+        azione: r.azione,
+        chi: r.chi ?? "",
+        diving: r.diving ?? "",
+        quando: r.quando,
+        annullata: Boolean(r.annullata),
+        cosa: cosaCambia(r.azione, prima, dopo),
+        esiste: r.nome_ora != null,
+      };
+    });
+
+    const ricercheRighe = await sql<{ id: number; nome: string; diving: string; quando: string; proposta: unknown; fonti: unknown }>`
+      select r.id, r.nome, coalesce(c.nome, '') as diving, to_char(r.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as quando, r.proposta, r.fonti
+      from punti_ricerche r left join club c on c.id = r.club_id order by r.created_at desc limit 40
+    `;
+    const ricerche = ricercheRighe.map((r) => {
+      const fonti = typeof r.fonti === "string" ? (JSON.parse(r.fonti) as unknown) : r.fonti;
+      return {
+        id: Number(r.id),
+        nome: r.nome,
+        diving: r.diving,
+        quando: r.quando,
+        trovato: oggetto(r.proposta)?.trovato === true,
+        fonti: Array.isArray(fonti) ? (fonti as { uri: string; titolo: string }[]).slice(0, 8) : [],
+      };
+    });
+
+    const punti = await sql<{ id: number; nome: string; zona: string; regione: string; lat: number; lon: number; visibile: boolean; diving: number; preferiti: number }>`
+      select p.id, p.nome, p.zona, p.regione, p.lat, p.lon, p.visibile,
+             (select count(*)::int from punti_diving d where d.punto_id = p.id) as diving,
+             (select count(*)::int from punti_preferiti f where f.punto_id = p.id) as preferiti
+      from punti_immersione p
+    `;
+    const lista = punti.map((p) => ({ ...p, id: Number(p.id), lat: Number(p.lat), lon: Number(p.lon), diving: Number(p.diving), preferiti: Number(p.preferiti) }));
+    const visibili = lista.filter((p) => p.visibile);
+    const perRegione = new Map<string, number>();
+    for (const p of visibili) perRegione.set(p.regione || "—", (perRegione.get(p.regione || "—") ?? 0) + 1);
+    const nessuno = visibili.filter((p) => p.diving === 0 && p.preferiti === 0);
+    const numeri: NumeriPunti = {
+      totale: lista.length,
+      visibili: visibili.length,
+      nascosti: lista.length - visibili.length,
+      conDiving: lista.filter((p) => p.diving > 0).length,
+      diving: Number((await sql<{ n: number }>`select count(distinct club_id)::int as n from punti_diving`)[0]?.n ?? 0),
+      preferiti: Number((await sql<{ n: number }>`select count(*)::int as n from punti_preferiti`)[0]?.n ?? 0),
+      piuScelti: [...lista]
+        .filter((p) => p.diving + p.preferiti > 0)
+        .sort((a, b) => b.diving * 3 + b.preferiti - (a.diving * 3 + a.preferiti))
+        .slice(0, 10)
+        .map((p) => ({ id: p.id, nome: p.nome, zona: p.zona, diving: p.diving, preferiti: p.preferiti })),
+      nessuno: nessuno.length,
+      nessunoEsempi: nessuno.slice(0, 12).map((p) => ({ id: p.id, nome: p.nome, zona: p.zona })),
+      regioni: [...perRegione.entries()].map(([regione, n]) => ({ regione, n })).sort((a, b) => b.n - a.n),
+    };
+
+    // Possibili doppioni: due punti a meno di 150 m (sua regola: si uniscono).
+    const doppioni: Doppione[] = [];
+    const diversi = new Set((await sql<{ a: number; b: number }>`select a, b from punti_diversi`).map((r) => `${Number(r.a)}-${Number(r.b)}`));
+    for (let i = 0; i < lista.length; i++) {
+      for (let j = i + 1; j < lista.length; j++) {
+        const a = lista[i];
+        const b = lista[j];
+        if (Math.abs(a.lat - b.lat) > 0.002 || Math.abs(a.lon - b.lon) > 0.003) continue;
+        if (diversi.has(`${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}`)) continue;
+        const metri = distanzaMetri(a, b);
+        if (metri < DOPPIONE_METRI) doppioni.push({ a: { id: a.id, nome: a.nome, diving: a.diving }, b: { id: b.id, nome: b.nome, diving: b.diving }, metri: Math.round(metri) });
+      }
+    }
+    doppioni.sort((x, y) => x.metri - y.metri);
+
+    return { daDecidere, proposte, storico, ricerche, numeri, doppioni: doppioni.slice(0, 40) };
+  });
+
+export const DOPPIONE_METRI = 150;
+
+/** Il gestore decide su un punto segnalato dai sub. */
+export const decidiSegnalazione = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const azione = ["usa_posizione", "elimina", "lascia", "chiudi_posizione", "chiudi_profondita"].find((a) => a === raw.azione);
+    if (!azione) throw new Error("Scelta non valida.");
+    return { puntoId: idPunto(raw.puntoId), azione, segnalazioneId: raw.segnalazioneId == null ? null : idPunto(raw.segnalazioneId) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const punto = await puntoDi(sql, data.puntoId);
+    if (data.azione === "usa_posizione") {
+      const s = (await sql<{ lat: number; lon: number }>`select lat, lon from punti_segnalazioni where id = ${data.segnalazioneId} and punto_id = ${data.puntoId}`)[0];
+      if (!s) throw new Error("Segnalazione non valida.");
+      await sql`update punti_immersione set lat = ${Number(s.lat)}, lon = ${Number(s.lon)}, updated_at = now() where id = ${data.puntoId}`;
+      await registra(sql, data.puntoId, context.userId, null, "sposta", { lat: Number(punto.lat), lon: Number(punto.lon), posizione: punto.posizione }, { lat: Number(s.lat), lon: Number(s.lon), posizione: punto.posizione });
+      await sql`update punti_segnalazioni set stato = 'chiusa' where punto_id = ${data.puntoId} and tipo = 'posizione' and stato = 'aperta'`;
+    } else if (data.azione === "elimina") {
+      await eliminaConStorico(sql, data.puntoId, context.userId, null, "elimina");
+    } else if (data.azione === "lascia") {
+      await sql`update punti_segnalazioni set stato = 'chiusa' where punto_id = ${data.puntoId} and tipo = 'non_esiste' and stato = 'aperta'`;
+    } else if (data.azione === "chiudi_posizione") {
+      await sql`update punti_segnalazioni set stato = 'chiusa' where punto_id = ${data.puntoId} and tipo = 'posizione' and stato = 'aperta'`;
+    } else {
+      await sql`update punti_segnalazioni set stato = 'chiusa' where punto_id = ${data.puntoId} and tipo = 'profondita' and stato = 'aperta'`;
+    }
+    return { ok: true };
+  });
+
+/** Spostamento proposto da un diving su un punto condiviso: il gestore accetta o rifiuta. */
+export const decidiProposta = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: idPunto(raw.id), accetta: raw.accetta === true };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const r = (await sql<{ punto_id: number; club_id: number; lat: number; lon: number; gps: boolean }>`
+      select punto_id, club_id, lat, lon, gps from punti_proposte where id = ${data.id} and stato = 'aperta'
+    `)[0];
+    if (!r) throw new Error("Proposta già decisa.");
+    if (data.accetta) {
+      const punto = await puntoDi(sql, Number(r.punto_id));
+      const posizione = r.gps ? "gps" : "diving";
+      await sql`update punti_immersione set lat = ${Number(r.lat)}, lon = ${Number(r.lon)}, posizione = ${posizione}, updated_at = now() where id = ${punto.id}`;
+      await registra(sql, Number(punto.id), context.userId, Number(r.club_id), "sposta", { lat: Number(punto.lat), lon: Number(punto.lon), posizione: punto.posizione }, { lat: Number(r.lat), lon: Number(r.lon), posizione });
+    }
+    await sql`update punti_proposte set stato = ${data.accetta ? "accettata" : "rifiutata"} where id = ${data.id}`;
+    return { ok: true };
+  });
+
+/** Mostra o nasconde un punto ai sub (solo il gestore). */
+export const visibilitaPunto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: idPunto(raw.id), visibile: raw.visibile === true };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const punto = await puntoDi(sql, data.id);
+    if (Boolean(punto.visibile) === data.visibile) return { ok: true };
+    await sql`update punti_immersione set visibile = ${data.visibile}, updated_at = now() where id = ${data.id}`;
+    await registra(sql, data.id, context.userId, null, data.visibile ? "mostra" : "nascondi", { visibile: !data.visibile }, { visibile: data.visibile });
+    return { ok: true };
+  });
+
+/** Unisce due punti doppi: resta «tieni», i diving e le stelle di «togli» passano a lui. */
+export const unisciPunti = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const tieni = idPunto(raw.tieni);
+    const togli = idPunto(raw.togli);
+    if (tieni === togli) throw new Error("Scegli due punti diversi.");
+    return { tieni, togli };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const tieni = await puntoDi(sql, data.tieni);
+    await puntoDi(sql, data.togli);
+    await sql`insert into punti_diving (club_id, punto_id) select club_id, ${data.tieni} from punti_diving where punto_id = ${data.togli} on conflict do nothing`;
+    await sql`insert into punti_preferiti (user_id, punto_id) select user_id, ${data.tieni} from punti_preferiti where punto_id = ${data.togli} on conflict do nothing`;
+    await eliminaConStorico(sql, data.togli, context.userId, null, "unisci", { nome: tieni.nome, id: data.tieni });
+    return { ok: true };
+  });
+
+/** «Annulla»: rimette il punto com'era prima di quella modifica. Resta nello storico anche l'annullamento. */
+export const annullaModifica = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: idPunto(raw.id) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    const m = (await sql<{ punto_id: number; azione: string; prima: unknown; dopo: unknown; annullata: boolean; quando: string }>`
+      select punto_id, azione, prima, dopo, annullata, to_char(created_at, 'DD/MM HH24:MI') as quando from punti_modifiche where id = ${data.id}
+    `)[0];
+    if (!m) throw new Error("Modifica non trovata.");
+    if (m.annullata) throw new Error("Questa modifica è già stata annullata.");
+    const pid = Number(m.punto_id);
+    const prima = oggetto(m.prima);
+    const esiste = (await sql<{ id: number }>`select id from punti_immersione where id = ${pid}`)[0];
+    if (m.azione === "elimina" || m.azione === "unisci") {
+      if (esiste) throw new Error("Il punto c'è già.");
+      if (!prima) throw new Error("Non ho com'era prima.");
+      const { diving, ...riga } = prima as Record<string, unknown> & { diving?: number[] };
+      await sql`insert into punti_immersione select * from jsonb_populate_record(null::punti_immersione, ${JSON.stringify(riga)}::jsonb)`;
+      for (const club of diving ?? []) await sql`insert into punti_diving (club_id, punto_id) values (${club}, ${pid}) on conflict do nothing`;
+    } else {
+      if (!esiste) throw new Error("Il punto non c'è più: prima rimetti il punto.");
+      if (m.azione === "crea") {
+        await eliminaConStorico(sql, pid, context.userId, null, "elimina");
+      } else if (m.azione === "sposta" && prima) {
+        await sql`update punti_immersione set lat = ${Number(prima.lat)}, lon = ${Number(prima.lon)}, posizione = ${String(prima.posizione ?? "indicativa")}, updated_at = now() where id = ${pid}`;
+      } else if ((m.azione === "conferma" || m.azione === "mostra" || m.azione === "nascondi") && prima) {
+        await sql`update punti_immersione set visibile = ${prima.visibile === true}, updated_at = now() where id = ${pid}`;
+      } else if (m.azione === "modifica" && prima) {
+        const c = campiDa(prima);
+        await sql`
+          update punti_immersione set nome = ${String(prima.nome ?? "")}, forma = ${c.forma}, min_m = ${c.min}, max_m = ${c.max}, entrata = ${c.entrata},
+            grotta = ${c.grotta}, gorgonie = ${c.gorgonie}, posidonia = ${c.posidonia}, assetto = ${c.assetto}, note = ${c.note}, updated_at = now()
+          where id = ${pid}
+        `;
+      } else {
+        throw new Error("Questa modifica non si può annullare.");
+      }
+    }
+    await sql`update punti_modifiche set annullata = true where id = ${data.id}`;
+    if (m.azione !== "crea") await registra(sql, pid, context.userId, null, "annulla", null, { quando: m.quando, azione: m.azione });
+    return { ok: true };
+  });
+
+/** «Sono due punti diversi»: la coppia non viene più proposta come doppione. */
+export const segnaDiversi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const a = idPunto(raw.a);
+    const b = idPunto(raw.b);
+    if (a === b) throw new Error("Scegli due punti diversi.");
+    return { a: Math.min(a, b), b: Math.max(a, b) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await requirePlatform(sql, context.userId);
+    await sql`insert into punti_diversi (a, b) values (${data.a}, ${data.b}) on conflict do nothing`;
+    return { ok: true };
   });

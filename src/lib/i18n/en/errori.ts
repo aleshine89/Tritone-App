@@ -261,4 +261,14 @@ export const EN_ERRORI: Record<string, string> = {
   // Punti d'immersione: Cerca info in rete
   "Avete fatto le 20 ricerche di oggi: domani ripartono.": "You've used today's 20 searches: they reset tomorrow.",
   "Non ho trovato niente adesso. Riprova tra poco.": "I couldn't find anything right now. Try again shortly.",
+  // Punti d'immersione, passo 3
+  "Scelta non valida.": "Choice is not valid.",
+  "Proposta già decisa.": "Proposal already decided.",
+  "Scegli due punti diversi.": "Choose two different sites.",
+  "Modifica non trovata.": "Change not found.",
+  "Questa modifica è già stata annullata.": "This change has already been undone.",
+  "Il punto c'è già.": "The site is already there.",
+  "Non ho com'era prima.": "I don't have how it was before.",
+  "Il punto non c'è più: prima rimetti il punto.": "The site is gone: put the site back first.",
+  "Questa modifica non si può annullare.": "This change can't be undone.",
 };

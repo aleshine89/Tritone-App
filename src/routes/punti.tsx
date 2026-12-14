@@ -19,6 +19,7 @@ import {
   preferitoPunto,
   segnalaPunto,
   spostaPunto,
+  visibilitaPunto,
   type DoppioneVicino,
   type FormaPunto,
   type MappaPunti,
@@ -27,7 +28,14 @@ import {
 } from "@/lib/punti.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
-export const Route = createFileRoute("/punti")({ component: Page });
+export const Route = createFileRoute("/punti")({
+  // ?apri=id apre la scheda di quel punto (dalla pagina del gestore).
+  validateSearch: (search: Record<string, unknown>): { apri?: number } => {
+    const n = Number(search.apri);
+    return { apri: Number.isInteger(n) && n > 0 ? n : undefined };
+  },
+  component: Page,
+});
 
 function Page() {
   return (
@@ -117,7 +125,11 @@ function Punti() {
   const [soloNascosti, setSoloNascosti] = useState(false);
   // Titolare e staff (e il gestore quando guarda come diving) vedono la parte dei diving.
   const frame = useFondale();
-  const vistaDiving = frame.desk;
+  const vistaDiving = frame.desk && !frame.comeCliente;
+  // Il gestore (quando non guarda come diving o come cliente) vede tutto e può cambiare qualsiasi punto.
+  const vistaGestore = frame.platform && !frame.comeCliente && frame.vista !== "club";
+  const vista = vistaGestore ? ("gestore" as const) : vistaDiving ? ("diving" as const) : ("sub" as const);
+  const come = vistaGestore ? "gestore" : undefined;
 
   const nodo = useRef<HTMLDivElement>(null);
   const mappa = useRef<MappaLibre | null>(null);
@@ -132,7 +144,7 @@ function Punti() {
 
   useEffect(() => {
     let vivo = true;
-    listaPunti({ data: { vista: vistaDiving ? "diving" : "sub" } })
+    listaPunti({ data: { vista } })
       .then((risposta) => {
         if (vivo) setDati(risposta);
       })
@@ -142,12 +154,12 @@ function Punti() {
     return () => {
       vivo = false;
     };
-  }, [vistaDiving]);
+  }, [vista]);
 
   // Dopo un cambiamento di un diving: rilegge i punti e, se serve, riapre la scheda aggiornata.
   async function ricarica(apriId?: number) {
     try {
-      const risposta = await listaPunti({ data: { vista: vistaDiving ? "diving" : "sub" } });
+      const risposta = await listaPunti({ data: { vista } });
       setDati(risposta);
       if (apriId != null) setAperto(risposta.punti.find((x) => x.id === apriId) ?? null);
     } catch (reason) {
@@ -257,6 +269,20 @@ function Punti() {
   );
   const apriRef = useRef(apri);
   apriRef.current = apri;
+
+  // Arrivo con ?apri=id: centra la mappa su quel punto e apre la scheda, una volta sola.
+  const { apri: apriSubito } = Route.useSearch();
+  const giaAperto = useRef(false);
+  useEffect(() => {
+    if (!apriSubito || !dati || giaAperto.current) return;
+    const p = dati.punti.find((x) => x.id === apriSubito);
+    if (!p) return;
+    giaAperto.current = true;
+    setAperto(p);
+    const centra = () => mappa.current?.jumpTo({ center: [p.lon, p.lat], zoom: 12.5 });
+    if (pronta.current) centra();
+    else window.setTimeout(centra, 2500);
+  }, [apriSubito, dati]);
 
   function vai(p: PuntoMappa) {
     const map = mappa.current;
@@ -396,7 +422,7 @@ function Punti() {
     }
     if (!sposta.punto) return;
     try {
-      const esito = await spostaPunto({ data: { id: sposta.punto.id, lat: sposta.lat, lon: sposta.lon, gps: sposta.gps } });
+      const esito = await spostaPunto({ data: { id: sposta.punto.id, lat: sposta.lat, lon: sposta.lon, gps: sposta.gps, come } });
       dire(esito.proposta ? t("Lo usa anche un altro diving: la posizione nuova va al gestore, che decide.") : t("Posizione salvata."));
       chiudiSposta();
       await ricarica();
@@ -415,9 +441,19 @@ function Punti() {
     }
   }
 
+  async function cambiaVisibile(p: PuntoMappa, visibile: boolean) {
+    try {
+      await visibilitaPunto({ data: { id: p.id, visibile } });
+      dire(visibile ? t("Ora i sub lo vedono.") : t("Nascosto ai sub."));
+      await ricarica(p.id);
+    } catch (reason) {
+      dire(messaggioErrore(reason, "Non salvato. Riprova."));
+    }
+  }
+
   async function elimina(p: PuntoMappa) {
     try {
-      await eliminaPunto({ data: { id: p.id } });
+      await eliminaPunto({ data: { id: p.id, come } });
       setAperto(null);
       dire(t("Punto eliminato."));
       await ricarica();
@@ -533,9 +569,9 @@ function Punti() {
           <Star className={`size-3.5 ${soloPreferiti ? "fill-brass text-brass" : ""}`} aria-hidden />
           {t("Preferiti")}
         </button>
-        {vistaDiving && dati ? (
+        {(vistaDiving || vistaGestore) && dati ? (
           <button type="button" aria-pressed={soloNascosti} className={`min-h-9 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
-            {t("Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
+            {t(vistaGestore ? "Nascosti ({n})" : "Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
           </button>
         ) : null}
       </div>
@@ -545,6 +581,18 @@ function Punti() {
           <button type="button" className="flex min-h-10 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm" onClick={() => dati.mioClub && scegliArea({ tipo: "diving", chiave: String(dati.mioClub.id), nome: dati.mioClub.nome })}>
             {t("I nostri punti ({n})", { n: dati.punti.filter((p) => dati.mioClub && p.diving.includes(dati.mioClub.id)).length })}
           </button>
+          <button type="button" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
+            <Plus className="size-4" aria-hidden />
+            {t("Nuovo punto")}
+          </button>
+        </div>
+      ) : null}
+
+      {vistaGestore && dati ? (
+        <div className="mt-2 flex gap-2">
+          <Link to="/punti-gestore" className="flex min-h-10 flex-1 items-center justify-center rounded-full border border-brass/60 bg-deep px-3 text-sm text-brass">
+            {t("Pagina del gestore")}
+          </Link>
           <button type="button" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
             <Plus className="size-4" aria-hidden />
             {t("Nuovo punto")}
@@ -652,6 +700,17 @@ function Punti() {
                   }}
                   onElimina={() => void elimina(aperto)}
                 />
+              ) : vistaGestore ? (
+                <ParteGestore
+                  p={aperto}
+                  onSposta={() => iniziaSposta(aperto, "diving")}
+                  onModifica={() => {
+                    setModulo({ punto: aperto, lat: aperto.lat, lon: aperto.lon, gps: false });
+                    setAperto(null);
+                  }}
+                  onVisibile={(visibile) => void cambiaVisibile(aperto, visibile)}
+                  onElimina={() => void elimina(aperto)}
+                />
               ) : null
             }
           />
@@ -663,7 +722,8 @@ function Punti() {
           <ModuloPunto
             key={modulo.punto?.id ?? `${modulo.lat},${modulo.lon}`}
             modulo={modulo}
-            titolare={frame.owner}
+            titolare={frame.owner && vistaDiving}
+            come={come}
             onApri={(id) => {
               setModulo(null);
               apri(id);
@@ -937,7 +997,19 @@ const ASSETTI_SCELTA: { valore: string; nome: string }[] = [
 
 type ModuloAperto = { punto: PuntoMappa | null; lat: number; lon: number; gps: boolean };
 
-function ModuloPunto({ modulo, titolare, onFatto, onApri }: { modulo: ModuloAperto; titolare: boolean; onFatto: (id: number, messaggio: string) => void; onApri: (id: number) => void }) {
+function ModuloPunto({
+  modulo,
+  titolare,
+  come,
+  onFatto,
+  onApri,
+}: {
+  modulo: ModuloAperto;
+  titolare: boolean;
+  come?: "gestore";
+  onFatto: (id: number, messaggio: string) => void;
+  onApri: (id: number) => void;
+}) {
   const t = useT();
   const p = modulo.punto;
   const nomeLibero = !p || Boolean(p.mio);
@@ -1005,10 +1077,10 @@ function ModuloPunto({ modulo, titolare, onFatto, onApri }: { modulo: ModuloAper
     const campi = { forma, min: numero(min), max: numero(max), entrata, assetto, grotta, gorgonie, posidonia, note };
     try {
       if (p) {
-        await modificaPunto({ data: { id: p.id, nome, ...campi } });
+        await modificaPunto({ data: { id: p.id, nome, ...campi, come } });
         onFatto(p.id, t("Informazioni salvate."));
       } else {
-        const risposta = await creaPunto({ data: { nome, ...campi, lat: modulo.lat, lon: modulo.lon, gps: modulo.gps, anche } });
+        const risposta = await creaPunto({ data: { nome, ...campi, lat: modulo.lat, lon: modulo.lon, gps: modulo.gps, anche, come } });
         if (risposta.id == null) setDoppioni(risposta.doppioni);
         else onFatto(risposta.id, t("Punto creato: i sub lo vedono già."));
       }
@@ -1131,6 +1203,61 @@ function ModuloPunto({ modulo, titolare, onFatto, onApri }: { modulo: ModuloAper
       <button type="button" disabled={invio || (nomeLibero && nome.trim().length < 3) || !forma} className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva()}>
         {p ? t("Salva le correzioni") : t("Crea il punto")}
       </button>
+    </div>
+  );
+}
+
+// Passo 3: nella scheda, i comandi del gestore (qualsiasi punto, anche il nome).
+function ParteGestore({
+  p,
+  onSposta,
+  onModifica,
+  onVisibile,
+  onElimina,
+}: {
+  p: PuntoMappa;
+  onSposta: () => void;
+  onModifica: () => void;
+  onVisibile: (visibile: boolean) => void;
+  onElimina: () => void;
+}) {
+  const t = useT();
+  const [elimina, setElimina] = useState(false);
+  return (
+    <div className="mt-4 grid gap-1.5">
+      <p className="px-1 text-xs text-brass">{t("Gestore")}</p>
+      {p.nascosto ? (
+        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-brass/60 bg-brass/10 px-3 text-sm">
+          <span className="flex-1 text-brass">{t("Nascosto ai sub")}</span>
+          <button type="button" className="min-h-10 rounded-full bg-lagoon px-3 text-xs font-semibold text-ink" onClick={() => onVisibile(true)}>{t("Mostralo")}</button>
+        </div>
+      ) : (
+        <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={() => onVisibile(false)}>
+          {t("Nascondi ai sub")}<span aria-hidden>›</span>
+        </button>
+      )}
+      <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={onSposta}>
+        {t("Sposta il punto")}<span aria-hidden>›</span>
+      </button>
+      <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={onModifica}>
+        {t("Correggi le informazioni")}<span aria-hidden>›</span>
+      </button>
+      <Link to="/punti-gestore" search={{ punto: p.id }} className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-sm">
+        {t("Storico di questo punto")}<span aria-hidden>›</span>
+      </Link>
+      {elimina ? (
+        <div className="rounded-2xl border border-danger/60 p-3 text-sm">
+          <p>{t("Eliminare «{nome}»? Sparisce per tutti. Potrai rimetterlo dallo storico.", { nome: p.nome })}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="min-h-10 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
+            <button type="button" className="min-h-10 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="mx-auto mt-1 block min-h-11 px-3 text-sm text-danger underline underline-offset-4" onClick={() => setElimina(true)}>
+          {t("Elimina il punto")}
+        </button>
+      )}
     </div>
   );
 }
