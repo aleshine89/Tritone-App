@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronRight, ClipboardList, FolderOpen, Plane, Users, Waves, Wrench } from "lucide-react";
+import { BarChart3, ChevronRight, ClipboardList, FolderOpen, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type SubmissionListItem } from "@/lib/fondale.functions";
@@ -313,6 +313,14 @@ export function BancoScuola() {
         <Link to="/condizioni" className={riquadro}>
           <Waves className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Condizioni marine")}</span>
+        </Link>
+        <Link to="/punti" className={`${riquadro} col-span-2 min-h-0 flex-row items-center`}>
+          <MapPinned className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="flex-1">
+            <span className="block text-sm font-medium">{t("Punti d'immersione")}</span>
+            <span className="block text-xs text-mist">{t("Scegliete i vostri, spostateli, createne di nuovi")}</span>
+          </span>
+          <ChevronRight className="size-4 text-mist" aria-hidden />
         </Link>
         <Link to="/attrezzatura" className={`${riquadro} col-span-2 min-h-0 flex-row items-center`}>
           <Wrench className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />

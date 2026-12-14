@@ -88,6 +88,10 @@ function Notices() {
       await navigate({ to: "/scheda/$id", params: { id: String(item.submissionId) } });
       return;
     }
+    if (item.title === "Punto da controllare") {
+      await navigate({ to: "/punti-gestore", search: { punto: undefined } });
+      return;
+    }
     if (item.kind === "abbandono" || item.kind === "affiliazione" || item.title === "Richiesta mezzo nautico") {
       await navigate({ to: "/" });
       return;

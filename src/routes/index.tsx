@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ListChecks, Phone, Plus, Search, Waves } from "lucide-react";
+import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ListChecks, MapPinned, Phone, Plus, Search, Waves } from "lucide-react";
 import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { BancoScuola } from "@/components/banco-scuola";
@@ -132,6 +132,7 @@ function HomeBody() {
         {(
           [
             { nome: "Condizioni", riga: "Mare di oggi", icona: Waves, to: "/condizioni" as const },
+            { nome: "Punti", riga: "Dove immergersi", icona: MapPinned, to: "/punti" as const },
             { nome: "Pianifica", riga: "Piano d'immersione", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
             { nome: "Specie", riga: "Riconosci e cerca", icona: Fish, to: "/personale" as const, voce: "specie" as const },
             { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
@@ -150,7 +151,7 @@ function HomeBody() {
               </span>
             </Link>
           ) : (
-          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "border-2 border-brass" : "border border-line"}`}>
+          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "col-span-2 border-2 border-brass" : "border border-line"}`}>
             <voce.icona className="size-7 shrink-0 text-lagoon" strokeWidth={1.5} />
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">

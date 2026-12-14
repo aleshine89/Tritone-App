@@ -249,4 +249,26 @@ export const EN_ERRORI: Record<string, string> = {
   "Solo il titolare vede il riepilogo.": "Only the owner sees the summary.",
   "Periodo non valido.": "Period is not valid.",
   "Solo titolare e staff vedono le statistiche.": "Only the owner and staff can see the statistics.",
+  "Hai usato i 10 riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.": "You have used today's 10 identifications: they reset tomorrow. Meanwhile you can search the species by name.",
+  // Punti d'immersione, passo 2
+  "Profondità non valida.": "Depth is not valid.",
+  "Scegli il tipo di punto.": "Choose the type of site.",
+  "La profondità minima è più grande della massima.": "The minimum depth is greater than the maximum.",
+  "Posizione non valida.": "Position is not valid.",
+  "Scrivi il nome del punto.": "Write the site's name.",
+  "C'è già un punto con questo nome qui vicino: apritelo e spostatelo invece di crearne un altro.": "There's already a site with this name nearby: open it and move it instead of creating another one.",
+  "Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.": "You can move it, not delete it: only the platform manager removes sites created by others.",
+  // Punti d'immersione: Cerca info in rete
+  "Avete fatto le 20 ricerche di oggi: domani ripartono.": "You've used today's 20 searches: they reset tomorrow.",
+  "Non ho trovato niente adesso. Riprova tra poco.": "I couldn't find anything right now. Try again shortly.",
+  // Punti d'immersione, passo 3
+  "Scelta non valida.": "Choice is not valid.",
+  "Proposta già decisa.": "Proposal already decided.",
+  "Scegli due punti diversi.": "Choose two different sites.",
+  "Modifica non trovata.": "Change not found.",
+  "Questa modifica è già stata annullata.": "This change has already been undone.",
+  "Il punto c'è già.": "The site is already there.",
+  "Non ho com'era prima.": "I don't have how it was before.",
+  "Il punto non c'è più: prima rimetti il punto.": "The site is gone: put the site back first.",
+  "Questa modifica non si può annullare.": "This change can't be undone.",
 };
