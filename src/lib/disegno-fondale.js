@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Disegno del fondale di un punto d'immersione (stesso disegno delle pagine di controllo e dell'anteprima approvata il 13/12/2026).
-// Indicativo, non in scala. p = { forma, min, max, assetto, grotta, gorgonie, posidonia, entrata, note, quote }
+// Indicativo, non in scala. p = { forma, min, max, assetto, grotta, gorgonie, posidonia, entrata, note, quote, cose }
 // Restituisce il contenuto di un <svg viewBox="0 0 340 150">.
 // disegno del fondale v2: ogni elemento alla sua quota vera (dalle fonti, campo «quote»)
 // p = { forma, min, max, grotta, gorgonie, posidonia, entrata, assetto, quote: { grotte:[m], gorgonie:[da,a], posidonia:[da,a], statua:m, ancore:[m], anfore:[da,a], gradini:[m], pianoro:m, archi:[m], prua:m, poppa:m } }
@@ -11,6 +11,12 @@ function profilo3(p) {
   const L = (v) => Array.isArray(v) ? (v[0] === v[1] ? v[0] : v[0] + "–" + v[1]) : v;
   const q0 = p.quote || {}, q = { ...q0 };
   const qMax = Math.max(0, ...Object.entries(p.quote || {}).flatMap(([k, v]) => [].concat(v).flat().filter((n) => typeof n === "number"))), max = p.max ?? Math.max(p.min != null ? p.min + 10 : 15, qMax + 6), min = p.min ?? Math.round(max * 0.4), mt = p.min ?? "?", Mt = p.max ?? "?";
+  // «Cosa c'è» scelto dal diving (campo cose): se manca la quota vera, si disegna a una quota media e l'etichetta non dice i metri.
+  const cose = new Set(p.cose || []), senzaQ = {};
+  if (cose.has("arco") && !q.archi) { q.archi = [Math.round(min + (max - min) * .45)]; senzaQ.archi = 1; }
+  if (cose.has("statua") && q.statua == null) { q.statua = Math.round(min + (max - min) * .55); senzaQ.statua = 1; }
+  if (cose.has("ancore") && !q.ancore) { q.ancore = [Math.round(max * .9)]; senzaQ.ancore = 1; }
+  if (cose.has("anfore") && !q.anfore) { q.anfore = [Math.round(max * .75), Math.round(max * .95)]; senzaQ.anfore = 1; }
   const W = 340, S = 22, B = 140;
   const fondo = Math.max(10, Math.ceil(max * 1.12 / 5) * 5);
   if (q.gorgonie) q.gorgonie = [Math.min(q.gorgonie[0], max), Math.min(q.gorgonie[1] ?? max, max)];
@@ -122,6 +128,12 @@ function profilo3(p) {
     for (let k = 0; k < n; k++) { const m = da + (a - da) * (n === 1 ? .5 : k / (n - 1)); const x = xA(m, lato); el += gorg(x + (lato === "sx" ? 2 : -2), y(m), .75 + (k % 2) * .15, lato === "sx" ? 1 : -1); }
     if (q.gorgonie) et += etichetta(xA((da + a) / 2, lato) + (lato === "sx" ? 16 : -16), y((da + a) / 2), etG, "#f08a86", lato === "sx" ? "start" : "end");
   } else if (p.gorgonie && tipo === "relitto") el += gorg(118, y(min) + 10, .7);
+  // coralligeno: macchie rosse e arancio sulla roccia nella parte profonda
+  if (cose.has("coralligeno") && tipo !== "relitto") {
+    const da = Math.max(min, max * .55), a = max * .97;
+    for (let k = 0; k < 7; k++) { const m = da + (a - da) * k / 6, x = xA(m, lato) + (lato === "sx" ? 3 : -3) + (k % 2 ? 2 : -1); el += `<circle cx="${x}" cy="${y(m)}" r="${1.4 + (k % 3) * .5}" fill="${k % 2 ? "#e07a5f" : "#f2a65a"}" fill-opacity=".85"/>`; }
+    et += etichetta(xA((da + a) / 2, lato) + (lato === "sx" ? 16 : -16), y((da + a) / 2) + 10, "coralligeno", "#f2a65a", lato === "sx" ? "start" : "end");
+  }
   // grotte alle quote dette
   const grotte = q.grotte || (p.grotta && tipo !== "relitto" ? [null] : []);
   grotte.forEach((m, i) => {
@@ -131,11 +143,11 @@ function profilo3(p) {
     et += etichetta(x + 14, yy + 3, "grotta" + (m != null ? " " + L(m) + " m" : ""), "#e8b86d");
   });
   // archi
-  (q.archi || []).forEach((m) => { const x = xA(m, "dx") - 10, yy = y(m); el += `<path d="M${x - 12} ${yy + 2} V${yy - 4} C${x - 12} ${yy - 14} ${x + 12} ${yy - 14} ${x + 12} ${yy - 4} V${yy + 2} H${x + 7} V${yy - 3} C${x + 7} ${yy - 9} ${x - 7} ${yy - 9} ${x - 7} ${yy - 3} V${yy + 2}Z" fill="url(#pfRoccia)" stroke="#9fb7a8" stroke-opacity=".5"/>`; et += etichetta(x - 16, yy - 6, "arco " + m + " m", "#cfe9ee", "end"); });
+  (q.archi || []).forEach((m) => { const x = xA(m, "dx") - 10, yy = y(m); el += `<path d="M${x - 12} ${yy + 2} V${yy - 4} C${x - 12} ${yy - 14} ${x + 12} ${yy - 14} ${x + 12} ${yy - 4} V${yy + 2} H${x + 7} V${yy - 3} C${x + 7} ${yy - 9} ${x - 7} ${yy - 9} ${x - 7} ${yy - 3} V${yy + 2}Z" fill="url(#pfRoccia)" stroke="#9fb7a8" stroke-opacity=".5"/>`; et += etichetta(x - 16, yy - 6, (senzaQ.archi ? "arco" : "arco " + m + " m"), "#cfe9ee", "end"); });
   // statua, ancore, anfore
-  if (q.statua != null) { const m = q.statua, x = tipo === "relitto" ? 300 : xA(m, "dx") - 14, yy = y(m); el += `<g transform="translate(${x} ${yy})" fill="#c9d6c4" stroke="#04131a" stroke-width=".6"><rect x="-4" y="-2" width="8" height="3"/><path d="M-2.5 -2 L-3 -14 Q0 -19 3 -14 L2.5 -2Z"/><circle cx="0" cy="-17" r="2.4"/><path d="M-3 -12 L-8 -16 M3 -12 L8 -16" stroke="#c9d6c4" stroke-width="1.4"/></g>`; et += etichetta(x - 12, yy - 8, "statua " + m + " m", "#dfe9da", "end"); }
-  (q.ancore || []).forEach((v, i) => { const m = M(v), x = tipo === "relitto" ? 290 - i * 14 : xA(m, "dx") - 6 - i * 10, yy = y(m); el += `<g transform="translate(${x} ${yy - 1})" stroke="#e8b86d" stroke-width="1.4" fill="none" stroke-linecap="round"><circle cx="0" cy="-10" r="1.5"/><path d="M0 -8.5 V0 M-4 -6.5 H4 M-5 -3 Q0 3 5 -3"/></g>`; if (i === 0) et += etichetta(x + 9, yy - 2, (q.ancore.length > 1 ? "ancore " : "ancora ") + [...new Set(q.ancore.map(L))].join(", ") + " m", "#e8b86d"); });
-  if (q.anfore) { const [da, a] = q.anfore, etA = da === a ? "anfora " + da + " m" : "anfore " + da + "–" + a + " m"; for (let k = 0; k < 3; k++) { const m = da + (a - da) * k / 2, x = xA(m, "dx") - 5, yy = y(m); el += `<path d="M${x} ${yy} l-2 -5 q2 -3 4 0 l-2 5z" fill="#a8693f" stroke="#04131a" stroke-width=".5"/>`; } et += etichetta(xA(a, "dx") - 12, y(a) + 9, etA, "#d79a6a", "end"); }
+  if (q.statua != null) { const m = q.statua, x = tipo === "relitto" ? 300 : xA(m, "dx") - 14, yy = y(m); el += `<g transform="translate(${x} ${yy})" fill="#c9d6c4" stroke="#04131a" stroke-width=".6"><rect x="-4" y="-2" width="8" height="3"/><path d="M-2.5 -2 L-3 -14 Q0 -19 3 -14 L2.5 -2Z"/><circle cx="0" cy="-17" r="2.4"/><path d="M-3 -12 L-8 -16 M3 -12 L8 -16" stroke="#c9d6c4" stroke-width="1.4"/></g>`; et += etichetta(x - 12, yy - 8, (senzaQ.statua ? "statua" : "statua " + m + " m"), "#dfe9da", "end"); }
+  (q.ancore || []).forEach((v, i) => { const m = M(v), x = tipo === "relitto" ? 290 - i * 14 : xA(m, "dx") - 6 - i * 10, yy = y(m); el += `<g transform="translate(${x} ${yy - 1})" stroke="#e8b86d" stroke-width="1.4" fill="none" stroke-linecap="round"><circle cx="0" cy="-10" r="1.5"/><path d="M0 -8.5 V0 M-4 -6.5 H4 M-5 -3 Q0 3 5 -3"/></g>`; if (i === 0) et += etichetta(x + 9, yy - 2, (senzaQ.ancore ? "ancore" : (q.ancore.length > 1 ? "ancore " : "ancora ") + [...new Set(q.ancore.map(L))].join(", ") + " m"), "#e8b86d"); });
+  if (q.anfore) { const [da, a] = q.anfore, etA = senzaQ.anfore ? "anfore" : da === a ? "anfora " + da + " m" : "anfore " + da + "–" + a + " m"; for (let k = 0; k < 3; k++) { const m = da + (a - da) * k / 2, x = xA(m, "dx") - 5, yy = y(m); el += `<path d="M${x} ${yy} l-2 -5 q2 -3 4 0 l-2 5z" fill="#a8693f" stroke="#04131a" stroke-width=".5"/>`; } et += etichetta(xA(a, "dx") - 12, y(a) + 9, etA, "#d79a6a", "end"); }
 
   // relitto disegnato come una nave vera (castello, oblò, boccaporti), prua e poppa alle loro quote
   let nave = "";
