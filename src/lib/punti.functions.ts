@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
-import { requireStaff } from "@/lib/fondale.functions";
+import { requireOwner, requireStaff } from "@/lib/fondale.functions";
 
 /**
  * Mappa dei punti d'immersione (passo 1: la parte dei sub).
@@ -465,4 +465,127 @@ export const eliminaPunto = createServerFn({ method: "POST" })
     await registra(sql, data.id, context.userId, clubId, "elimina", fotografia(punto), null);
     await sql`delete from punti_immersione where id = ${data.id}`;
     return { ok: true };
+  });
+
+// «Cerca info in rete»: solo il titolare. Gemini cerca su Google e propone i campi; il diving controlla e salva.
+// Le fonti restano in punti_ricerche: le vede il gestore, non il diving né i sub.
+
+export const RICERCHE_AL_GIORNO = 20;
+
+export type InfoTrovate = {
+  trovato: boolean;
+  forma: FormaPunto | null;
+  min: number | null;
+  max: number | null;
+  entrata: string;
+  assetto: string;
+  grotta: boolean | null;
+  gorgonie: boolean | null;
+  posidonia: boolean | null;
+  note: string;
+};
+
+function chiaveGemini(): string | null {
+  const key = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? "").replace(/\s+/g, "").replace(/^["']|["']$/g, "");
+  return key.length >= 20 ? key : null;
+}
+
+function infoDa(raw: Record<string, unknown>): InfoTrovate {
+  const num = (v: unknown) => {
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN;
+    return Number.isFinite(n) && n >= 0 && n <= 200 ? Math.round(n * 10) / 10 : null;
+  };
+  const bool = (v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null);
+  const forma = FORME.find((f) => f === raw.forma) ?? null;
+  let min = num(raw.min);
+  let max = num(raw.max);
+  if (min != null && max != null && min > max) [min, max] = [max, min];
+  return {
+    trovato: raw.trovato === true || raw.trovato === "true",
+    forma,
+    min,
+    max,
+    entrata: ENTRATE.find((e) => e === raw.entrata) ?? "",
+    assetto: forma === "relitto" ? (ASSETTI.find((a) => a === raw.assetto) ?? "") : "",
+    grotta: bool(raw.grotta),
+    gorgonie: bool(raw.gorgonie),
+    posidonia: bool(raw.posidonia),
+    note: typeof raw.note === "string" ? raw.note.replace(/\s+/g, " ").trim().slice(0, 400) : "",
+  };
+}
+
+export const cercaInfoPunto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = raw.id == null ? null : idPunto(raw.id);
+    const nome = typeof raw.nome === "string" ? raw.nome.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    if (!id && nome.length < 3) throw new Error("Scrivi il nome del punto.");
+    return { id, nome, ...(id ? { lat: 0, lon: 0 } : coordinate(raw)) };
+  })
+  .handler(async ({ context, data }): Promise<InfoTrovate> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    const clubId = Number(club.id);
+    const apiKey = chiaveGemini();
+    if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
+    const oggi = (await sql<{ g: string }>`select ((now() at time zone 'Europe/Rome')::date)::text as g`)[0].g;
+    const fatte = await sql<{ n: number }>`select count(*)::int as n from punti_ricerche where club_id = ${clubId} and giorno = ${oggi}`;
+    if (Number(fatte[0]?.n ?? 0) >= RICERCHE_AL_GIORNO) throw new Error("Avete fatto le 20 ricerche di oggi: domani ripartono.");
+    const punto = data.id ? await puntoDi(sql, data.id) : null;
+    const nome = punto?.nome ?? data.nome;
+    const dove = punto ? `${punto.zona}, ${punto.regione}, Italia (lat ${Number(punto.lat).toFixed(4)}, lon ${Number(punto.lon).toFixed(4)})` : `Italia (lat ${data.lat.toFixed(4)}, lon ${data.lon.toFixed(4)})`;
+    const richiesta = [
+      `Cerca in rete informazioni sul punto d'immersione subacquea «${nome}», ${dove}.`,
+      "Usa siti di diving, aree marine protette, parchi, forum di subacquei. Non inventare: se un dato non lo trovi scritto, mettilo a null.",
+      "Rispondi solo con un oggetto JSON con queste chiavi:",
+      'trovato (true se hai trovato pagine che parlano proprio di questo punto), forma ("secca" | "relitto" | "parete" | "scogli" | "faraglioni" | null),',
+      'min e max (profondità in metri, numeri o null), entrata ("barca" | "riva" | "entrambe" | ""),',
+      'assetto (solo per i relitti: "dritto" | "inclinato" | "capovolto" | "spezzato" | "pezzi" | ""),',
+      "grotta, gorgonie, posidonia (true, false o null se non si sa),",
+      "note (in italiano, al massimo 300 caratteri, solo fatti trovati: cosa si vede, storia del relitto, ormeggio; niente nomi di diving).",
+    ].join("\n");
+    let ultimo = "Non ho trovato niente adesso. Riprova tra poco.";
+    for (const model of ["gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+      try {
+        const risposta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          signal: AbortSignal.timeout(40000),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: richiesta }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0 },
+          }),
+        });
+        if (!risposta.ok) {
+          if (risposta.status === 429) {
+            ultimo = "Gemini ha finito le richieste per oggi.";
+            break;
+          }
+          continue;
+        }
+        const payload = (await risposta.json()) as {
+          candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[];
+        };
+        const candidato = payload.candidates?.[0];
+        const testo = candidato?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
+        const inizio = testo.indexOf("{");
+        const fine = testo.lastIndexOf("}");
+        if (inizio < 0 || fine <= inizio) continue;
+        const info = infoDa(JSON.parse(testo.slice(inizio, fine + 1)) as Record<string, unknown>);
+        const fonti = (candidato?.groundingMetadata?.groundingChunks ?? [])
+          .map((c) => ({ uri: c.web?.uri ?? "", titolo: c.web?.title ?? "" }))
+          .filter((f) => f.uri)
+          .slice(0, 8);
+        await sql`
+          insert into punti_ricerche (club_id, user_id, punto_id, nome, giorno, proposta, fonti)
+          values (${clubId}, ${context.userId}, ${data.id}, ${nome}, ${oggi}, ${JSON.stringify(info)}::jsonb, ${JSON.stringify(fonti)}::jsonb)
+        `;
+        return info;
+      } catch {
+        // si prova col modello dopo
+      }
+    }
+    throw new Error(ultimo);
   });

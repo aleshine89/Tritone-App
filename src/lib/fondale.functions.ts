@@ -949,7 +949,7 @@ async function notifySchool(
   await pushSchoolPhone(sql, clubId, title, body);
 }
 
-async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
+export async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
   const profile = await loadProfile(sql, userId);
   const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
   if (!profile || !club || !eTitolare(club, userId)) {

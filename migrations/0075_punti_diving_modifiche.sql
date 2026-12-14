@@ -27,3 +27,17 @@ create table if not exists punti_proposte (
   created_at timestamptz not null default now()
 );
 create unique index if not exists punti_proposte_una on punti_proposte (punto_id, club_id) where stato = 'aperta';
+
+-- «Cerca info in rete» (solo il titolare): quante ricerche al giorno e cosa ha trovato, con le fonti (le vede il gestore).
+create table if not exists punti_ricerche (
+  id serial primary key,
+  club_id integer not null,
+  user_id text not null,
+  punto_id integer,
+  nome text not null,
+  giorno date not null,
+  proposta jsonb,
+  fonti jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists punti_ricerche_giorno on punti_ricerche (club_id, giorno);

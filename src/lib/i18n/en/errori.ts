@@ -258,4 +258,7 @@ export const EN_ERRORI: Record<string, string> = {
   "Scrivi il nome del punto.": "Write the site's name.",
   "C'è già un punto con questo nome qui vicino: apritelo e spostatelo invece di crearne un altro.": "There's already a site with this name nearby: open it and move it instead of creating another one.",
   "Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.": "You can move it, not delete it: only the platform manager removes sites created by others.",
+  // Punti d'immersione: Cerca info in rete
+  "Avete fatto le 20 ricerche di oggi: domani ripartono.": "You've used today's 20 searches: they reset tomorrow.",
+  "Non ho trovato niente adesso. Riprova tra poco.": "I couldn't find anything right now. Try again shortly.",
 };

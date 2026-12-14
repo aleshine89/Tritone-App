@@ -10,6 +10,7 @@ import { disegnoFondale } from "@/lib/disegno-fondale.js";
 import { STILE_MAPPA, caricaMappa, coloraMappa, temaScuro } from "@/lib/mappa-base";
 import { leggiMare, type GiornoMare } from "@/lib/mare.functions";
 import {
+  cercaInfoPunto,
   ciAndiamo,
   creaPunto,
   eliminaPunto,
@@ -662,6 +663,7 @@ function Punti() {
           <ModuloPunto
             key={modulo.punto?.id ?? `${modulo.lat},${modulo.lon}`}
             modulo={modulo}
+            titolare={frame.owner}
             onApri={(id) => {
               setModulo(null);
               apri(id);
@@ -935,7 +937,7 @@ const ASSETTI_SCELTA: { valore: string; nome: string }[] = [
 
 type ModuloAperto = { punto: PuntoMappa | null; lat: number; lon: number; gps: boolean };
 
-function ModuloPunto({ modulo, onFatto, onApri }: { modulo: ModuloAperto; onFatto: (id: number, messaggio: string) => void; onApri: (id: number) => void }) {
+function ModuloPunto({ modulo, titolare, onFatto, onApri }: { modulo: ModuloAperto; titolare: boolean; onFatto: (id: number, messaggio: string) => void; onApri: (id: number) => void }) {
   const t = useT();
   const p = modulo.punto;
   const nomeLibero = !p || Boolean(p.mio);
@@ -952,6 +954,37 @@ function ModuloPunto({ modulo, onFatto, onApri }: { modulo: ModuloAperto; onFatt
   const [doppioni, setDoppioni] = useState<DoppioneVicino[] | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
+  const [cerco, setCerco] = useState(false);
+  const [trovate, setTrovate] = useState<string | null>(null);
+
+  // «Cerca info in rete»: riempie solo i campi trovati; il diving controlla prima di salvare.
+  async function cercaInfo() {
+    setCerco(true);
+    setErrore(null);
+    setTrovate(null);
+    try {
+      const info = await cercaInfoPunto({ data: p ? { id: p.id } : { nome, lat: modulo.lat, lon: modulo.lon } });
+      if (!info.trovato) {
+        setTrovate(t("Non ho trovato pagine su questo punto: compilatelo voi."));
+        return;
+      }
+      let n = 0;
+      if (info.forma) { setForma(info.forma); n++; }
+      if (info.min != null) { setMin(String(info.min)); n++; }
+      if (info.max != null) { setMax(String(info.max)); n++; }
+      if (info.entrata) { setEntrata(info.entrata); n++; }
+      if (info.assetto) { setAssetto(info.assetto); n++; }
+      if (info.grotta != null) { setGrotta(info.grotta); n++; }
+      if (info.gorgonie != null) { setGorgonie(info.gorgonie); n++; }
+      if (info.posidonia != null) { setPosidonia(info.posidonia); n++; }
+      if (info.note && !note.trim()) { setNote(info.note); n++; }
+      setTrovate(n ? t("Ho compilato {n} campi con quello che ho trovato in rete: controllateli prima di salvare.", { n }) : t("Non ho trovato pagine su questo punto: compilatelo voi."));
+    } catch (reason) {
+      setTrovate(messaggioErrore(reason, "Non ho trovato niente adesso. Riprova tra poco."));
+    } finally {
+      setCerco(false);
+    }
+  }
 
   const numero = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
   const svg = useMemo(
@@ -1022,6 +1055,15 @@ function ModuloPunto({ modulo, onFatto, onApri }: { modulo: ModuloAperto; onFatt
           <span className="px-1 text-sm text-current">{p?.nome} <span className="block text-[11px] text-mist">{t("Il nome lo cambia solo il diving che ha creato il punto.")}</span></span>
         )}
       </label>
+      {titolare ? (
+        <div>
+          <button type="button" disabled={cerco || (!p && nome.trim().length < 3)} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-lagoon/60 px-3 text-sm text-lagoon disabled:opacity-50" onClick={() => void cercaInfo()}>
+            <Search className="size-4" aria-hidden />
+            {cerco ? t("Cerco in rete…") : t("Cerca info in rete")}
+          </button>
+          {trovate ? <p className="mt-1 px-1 text-xs text-brass">{trovate}</p> : <p className="mt-1 px-1 text-[11px] text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
+        </div>
+      ) : null}
       <div>
         <p className="px-1 text-xs text-mist">{t("Tipo")}</p>
         <div className="mt-1 flex flex-wrap gap-1.5">

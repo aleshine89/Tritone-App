@@ -1384,4 +1384,10 @@ export const EN_SUB: Record<string, string> = {
   "Capovolto": "Upside down",
   "Spezzato in due": "Broken in two",
   "A pezzi": "In pieces",
+  // Punti d'immersione: Cerca info in rete
+  "Non ho trovato pagine su questo punto: compilatelo voi.": "I found no pages about this site: fill it in yourselves.",
+  "Ho compilato {n} campi con quello che ho trovato in rete: controllateli prima di salvare.": "I filled in {n} fields with what I found online: check them before saving.",
+  "Cerco in rete…": "Searching online…",
+  "Cerca info in rete": "Search info online",
+  "Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.": "Owner only: the AI reads what's online and suggests the fields.",
 };
