@@ -1,15 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { GeoJSONSource, Map as MappaLibre, Marker } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
-import { List, LocateFixed, Map as IconaMappa, Search, Star, X } from "lucide-react";
-import { AppFrame } from "@/components/app-frame";
+import { List, LocateFixed, Map as IconaMappa, Plus, Search, Star, X } from "lucide-react";
+import { AppFrame, useFondale } from "@/components/app-frame";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { Sagome } from "@/components/bello";
 import { disegnoFondale } from "@/lib/disegno-fondale.js";
 import { STILE_MAPPA, caricaMappa, coloraMappa, temaScuro } from "@/lib/mappa-base";
 import { leggiMare, type GiornoMare } from "@/lib/mare.functions";
-import { listaPunti, preferitoPunto, segnalaPunto, type FormaPunto, type MappaPunti, type PuntoMappa, type TipoSegnalazione } from "@/lib/punti.functions";
+import {
+  ciAndiamo,
+  creaPunto,
+  eliminaPunto,
+  listaPunti,
+  modificaPunto,
+  preferitoPunto,
+  segnalaPunto,
+  spostaPunto,
+  type DoppioneVicino,
+  type FormaPunto,
+  type MappaPunti,
+  type PuntoMappa,
+  type TipoSegnalazione,
+} from "@/lib/punti.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/punti")({ component: Page });
@@ -97,7 +111,12 @@ function Punti() {
   const [aperto, setAperto] = useState<PuntoMappa | null>(null);
   const [io, setIo] = useState<Posizione | null>(null);
   const [avviso, setAvviso] = useState<string | null>(null);
-  const [sposta, setSposta] = useState<{ punto: PuntoMappa; lat: number; lon: number } | null>(null);
+  const [sposta, setSposta] = useState<{ punto: PuntoMappa | null; lat: number; lon: number; gps: boolean; modo: "segnala" | "diving" | "nuovo" } | null>(null);
+  const [modulo, setModulo] = useState<ModuloAperto | null>(null);
+  const [soloNascosti, setSoloNascosti] = useState(false);
+  // Titolare e staff (e il gestore quando guarda come diving) vedono la parte dei diving.
+  const frame = useFondale();
+  const vistaDiving = frame.desk;
 
   const nodo = useRef<HTMLDivElement>(null);
   const mappa = useRef<MappaLibre | null>(null);
@@ -112,7 +131,7 @@ function Punti() {
 
   useEffect(() => {
     let vivo = true;
-    listaPunti()
+    listaPunti({ data: { vista: vistaDiving ? "diving" : "sub" } })
       .then((risposta) => {
         if (vivo) setDati(risposta);
       })
@@ -122,7 +141,18 @@ function Punti() {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [vistaDiving]);
+
+  // Dopo un cambiamento di un diving: rilegge i punti e, se serve, riapre la scheda aggiornata.
+  async function ricarica(apriId?: number) {
+    try {
+      const risposta = await listaPunti({ data: { vista: vistaDiving ? "diving" : "sub" } });
+      setDati(risposta);
+      if (apriId != null) setAperto(risposta.punti.find((x) => x.id === apriId) ?? null);
+    } catch (reason) {
+      dire(messaggioErrore(reason, "Non riesco a caricare i punti adesso."));
+    }
+  }
 
   const preferiti = useMemo(() => new Set(dati?.preferiti ?? []), [dati]);
   const nomiDiving = useMemo(() => new Map((dati?.diving ?? []).map((d) => [d.id, d])), [dati]);
@@ -134,9 +164,10 @@ function Punti() {
         (!forma || p.forma === forma) &&
         (!maxProf || (p.max != null && p.max <= maxProf)) &&
         (!soloPreferiti || preferiti.has(p.id)) &&
+        (!soloNascosti || p.nascosto) &&
         (!area || (area.tipo === "regione" ? p.regione === area.chiave : p.diving.includes(Number(area.chiave)))),
     );
-  }, [dati, forma, maxProf, soloPreferiti, area, preferiti]);
+  }, [dati, forma, maxProf, soloPreferiti, soloNascosti, area, preferiti]);
 
   // La mappa: si accende una volta, i punti cambiano coi filtri.
   useEffect(() => {
@@ -168,7 +199,7 @@ function Punti() {
           map.addLayer({ id: "gruppi", type: "circle", source: "punti", filter: ["has", "point_count"], paint: { "circle-color": "#1f8f84", "circle-opacity": 0.92, "circle-radius": ["step", ["get", "point_count"], 15, 10, 19, 40, 24], "circle-stroke-color": "#5eead4", "circle-stroke-width": 1.5 } });
           map.addLayer({ id: "numeri", type: "symbol", source: "punti", filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13, "text-font": ["Noto Sans Bold"] }, paint: { "text-color": "#f4f1ea" } });
           map.addLayer({ id: "stella", type: "circle", source: "punti", filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "pref"], 1]], paint: { "circle-radius": 12, "circle-color": "#e8b86d", "circle-opacity": 0.35 } });
-          map.addLayer({ id: "punto", type: "circle", source: "punti", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 7.5, "circle-color": ["match", ["get", "forma"], "secca", COLORI.secca, "relitto", COLORI.relitto, "parete", COLORI.parete, "scogli", COLORI.scogli, COLORI.faraglioni], "circle-stroke-color": "#04131a", "circle-stroke-width": 2 } });
+          map.addLayer({ id: "punto", type: "circle", source: "punti", filter: ["!", ["has", "point_count"]], paint: { "circle-radius": 7.5, "circle-color": ["match", ["get", "forma"], "secca", COLORI.secca, "relitto", COLORI.relitto, "parete", COLORI.parete, "scogli", COLORI.scogli, COLORI.faraglioni], "circle-stroke-color": "#04131a", "circle-stroke-width": 2, "circle-opacity": ["case", ["==", ["get", "nasc"], 1], 0.4, 1], "circle-stroke-opacity": ["case", ["==", ["get", "nasc"], 1], 0.5, 1] } });
           map.addLayer({ id: "nome", type: "symbol", source: "punti", filter: ["!", ["has", "point_count"]], minzoom: 10, layout: { "text-field": ["get", "nome"], "text-size": 12, "text-offset": [0, 1.25], "text-anchor": "top", "text-font": ["Noto Sans Regular"] }, paint: temaScuro() ? { "text-color": "#f4f1ea", "text-halo-color": "#04131a", "text-halo-width": 1.5 } : { "text-color": "#0b2a33", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } });
           map.on("click", "gruppi", (event) => {
             const f = event.features?.[0];
@@ -305,28 +336,93 @@ function Punti() {
     }
   }
 
-  // «Posizione sbagliata»: il sub trascina un segnaposto dove sta davvero il punto.
-  function iniziaSposta(p: PuntoMappa) {
+  // Il segnaposto da trascinare: «Posizione sbagliata» del sub, «Sposta il punto» e «Nuovo punto» del diving.
+  function iniziaSposta(p: PuntoMappa | null, modo: "segnala" | "diving" | "nuovo") {
     setAperto(null);
     const map = mappa.current;
-    if (!map || lista) {
+    if (!map || lista || mappaRotta) {
       dire(t("Per indicare il posto giusto serve la mappa."));
       return;
     }
-    map.easeTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 13.5), duration: 500 });
-    setSposta({ punto: p, lat: p.lat, lon: p.lon });
+    const centro = p ? { lat: p.lat, lon: p.lon } : { lat: map.getCenter().lat, lon: map.getCenter().lng };
+    map.easeTo({ center: [centro.lon, centro.lat], zoom: Math.max(map.getZoom(), p ? 13.5 : 12), duration: 500 });
+    setSposta({ punto: p, lat: centro.lat, lon: centro.lon, gps: false, modo });
     void caricaMappa().then((libre) => {
       if (!mappa.current) return;
       segnaposto.current?.remove();
       const el = document.createElement("div");
       el.style.cssText = "width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e8b86d;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.5)";
-      const m = new libre.Marker({ element: el, draggable: true, anchor: "bottom-left" }).setLngLat([p.lon, p.lat]).addTo(mappa.current);
+      const m = new libre.Marker({ element: el, draggable: true, anchor: "bottom-left" }).setLngLat([centro.lon, centro.lat]).addTo(mappa.current);
       m.on("dragend", () => {
         const ll = m.getLngLat();
-        setSposta((ora) => (ora ? { ...ora, lat: ll.lat, lon: ll.lng } : ora));
+        setSposta((ora) => (ora ? { ...ora, lat: ll.lat, lon: ll.lng, gps: false } : ora));
       });
       segnaposto.current = m;
     });
+  }
+
+  // «Sono sopra il punto»: il diving è in barca sul punto e prende la posizione col GPS.
+  function posizioneGps() {
+    if (!navigator.geolocation) {
+      dire(t("Questo telefono non dà la posizione."));
+      return;
+    }
+    dire(t("Cerco la tua posizione…"));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const qui = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        setAvviso(null);
+        segnaposto.current?.setLngLat([qui.lon, qui.lat]);
+        mappa.current?.easeTo({ center: [qui.lon, qui.lat], zoom: Math.max(mappa.current.getZoom(), 14), duration: 500 });
+        setSposta((ora) => (ora ? { ...ora, ...qui, gps: true } : ora));
+        if (pos.coords.accuracy > 60) dire(t("Il GPS è impreciso (circa {m} m): se serve, ritocca il segnaposto.", { m: Math.round(pos.coords.accuracy) }));
+      },
+      () => dire(t("Non ho la tua posizione: controlla il permesso del GPS per Tritone.")),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  }
+
+  async function confermaSposta() {
+    if (!sposta) return;
+    if (sposta.modo === "segnala" && sposta.punto) {
+      if (await segnala(sposta.punto, "posizione", { lat: sposta.lat, lon: sposta.lon })) chiudiSposta();
+      return;
+    }
+    if (sposta.modo === "nuovo") {
+      setModulo({ punto: null, lat: sposta.lat, lon: sposta.lon, gps: sposta.gps });
+      chiudiSposta();
+      return;
+    }
+    if (!sposta.punto) return;
+    try {
+      const esito = await spostaPunto({ data: { id: sposta.punto.id, lat: sposta.lat, lon: sposta.lon, gps: sposta.gps } });
+      dire(esito.proposta ? t("Lo usa anche un altro diving: la posizione nuova va al gestore, che decide.") : t("Posizione salvata."));
+      chiudiSposta();
+      await ricarica();
+    } catch (reason) {
+      dire(messaggioErrore(reason, "Non salvato. Riprova."));
+    }
+  }
+
+  async function sceltaDiving(p: PuntoMappa, acceso: boolean) {
+    try {
+      await ciAndiamo({ data: { id: p.id, acceso } });
+      dire(acceso ? (p.nascosto ? t("Fatto: ora i sub lo vedono e sanno che ci andate.") : t("Fatto: i sub vedono che ci andate.")) : t("Tolto dai vostri punti."));
+      await ricarica(p.id);
+    } catch (reason) {
+      dire(messaggioErrore(reason, "Non salvato. Riprova."));
+    }
+  }
+
+  async function elimina(p: PuntoMappa) {
+    try {
+      await eliminaPunto({ data: { id: p.id } });
+      setAperto(null);
+      dire(t("Punto eliminato."));
+      await ricarica();
+    } catch (reason) {
+      dire(messaggioErrore(reason, "Non salvato. Riprova."));
+    }
   }
 
   function chiudiSposta() {
@@ -436,7 +532,24 @@ function Punti() {
           <Star className={`size-3.5 ${soloPreferiti ? "fill-brass text-brass" : ""}`} aria-hidden />
           {t("Preferiti")}
         </button>
+        {vistaDiving && dati ? (
+          <button type="button" aria-pressed={soloNascosti} className={`min-h-9 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
+            {t("Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
+          </button>
+        ) : null}
       </div>
+
+      {vistaDiving && dati?.mioClub ? (
+        <div className="mt-2 flex gap-2">
+          <button type="button" className="flex min-h-10 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm" onClick={() => dati.mioClub && scegliArea({ tipo: "diving", chiave: String(dati.mioClub.id), nome: dati.mioClub.nome })}>
+            {t("I nostri punti ({n})", { n: dati.punti.filter((p) => dati.mioClub && p.diving.includes(dati.mioClub.id)).length })}
+          </button>
+          <button type="button" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
+            <Plus className="size-4" aria-hidden />
+            {t("Nuovo punto")}
+          </button>
+        </div>
+      ) : null}
 
       {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
       {!dati && !errore ? <Sagome righe={4} /> : null}
@@ -461,17 +574,24 @@ function Punti() {
           ) : null}
           {sposta ? (
             <div className="absolute inset-x-3 top-3 z-10 rounded-2xl border border-brass/60 bg-deep/95 p-3 text-sm shadow-lg">
-              <p>{t("Trascina il segnaposto dove sta davvero «{nome}», poi tocca Invia.", { nome: sposta.punto.nome })}</p>
+              <p>
+                {sposta.modo === "segnala" && sposta.punto
+                  ? t("Trascina il segnaposto dove sta davvero «{nome}», poi tocca Invia.", { nome: sposta.punto.nome })
+                  : sposta.modo === "nuovo"
+                    ? t("Trascina il segnaposto sul punto nuovo, oppure, se sei lì sopra in barca, usa il GPS.")
+                    : t("Trascina il segnaposto dove sta davvero «{nome}», oppure, se sei lì sopra, usa il GPS.", { nome: sposta.punto?.nome ?? "" })}
+              </p>
+              {sposta.gps ? <p className="mt-1 text-xs text-lagoon">{t("✓ posizione dal GPS")}</p> : null}
+              {sposta.modo !== "segnala" ? (
+                <button type="button" className="mt-2 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-lagoon/60 px-3 text-lagoon" onClick={posizioneGps}>
+                  <LocateFixed className="size-4" aria-hidden />
+                  {t("Sono sopra il punto")}
+                </button>
+              ) : null}
               <div className="mt-2 flex gap-2">
                 <button type="button" className="min-h-10 flex-1 rounded-full border border-line px-3" onClick={chiudiSposta}>{t("Annulla")}</button>
-                <button
-                  type="button"
-                  className="min-h-10 flex-1 rounded-full bg-lagoon px-3 font-medium text-ink"
-                  onClick={() => {
-                    void segnala(sposta.punto, "posizione", { lat: sposta.lat, lon: sposta.lon }).then((ok) => ok && chiudiSposta());
-                  }}
-                >
-                  {t("Invia")}
+                <button type="button" className="min-h-10 flex-1 rounded-full bg-lagoon px-3 font-medium text-ink" onClick={() => void confermaSposta()}>
+                  {sposta.modo === "segnala" ? t("Invia") : sposta.modo === "nuovo" ? t("Avanti") : t("Salva posizione")}
                 </button>
               </div>
             </div>
@@ -517,7 +637,40 @@ function Punti() {
             diving={aperto.diving.map((id) => nomiDiving.get(id)).filter((d): d is NonNullable<typeof d> => Boolean(d))}
             onStella={() => void stella(aperto)}
             onSegnala={segnala}
-            onSposta={() => iniziaSposta(aperto)}
+            onSposta={() => iniziaSposta(aperto, "segnala")}
+            parteDiving={
+              vistaDiving && dati?.mioClub ? (
+                <ParteDiving
+                  p={aperto}
+                  nostro={aperto.diving.includes(dati.mioClub.id)}
+                  onCiAndiamo={(acceso) => void sceltaDiving(aperto, acceso)}
+                  onSposta={() => iniziaSposta(aperto, "diving")}
+                  onModifica={() => {
+                    setModulo({ punto: aperto, lat: aperto.lat, lon: aperto.lon, gps: false });
+                    setAperto(null);
+                  }}
+                  onElimina={() => void elimina(aperto)}
+                />
+              ) : null
+            }
+          />
+        ) : null}
+      </FoglioBasso>
+
+      <FoglioBasso aperto={modulo !== null} onChiudi={() => setModulo(null)} titolo={modulo?.punto ? t("Correggi «{nome}»", { nome: modulo.punto.nome }) : t("Nuovo punto")}>
+        {modulo ? (
+          <ModuloPunto
+            key={modulo.punto?.id ?? `${modulo.lat},${modulo.lon}`}
+            modulo={modulo}
+            onApri={(id) => {
+              setModulo(null);
+              apri(id);
+            }}
+            onFatto={(id, messaggio) => {
+              setModulo(null);
+              dire(messaggio);
+              void ricarica(id);
+            }}
           />
         ) : null}
       </FoglioBasso>
@@ -531,7 +684,7 @@ function geojson(punti: PuntoMappa[], preferiti: Set<number> = new Set()): Featu
     features: punti.map((p) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-      properties: { id: p.id, nome: p.nome, forma: p.forma, pref: preferiti.has(p.id) ? 1 : 0 },
+      properties: { id: p.id, nome: p.nome, forma: p.forma, pref: preferiti.has(p.id) ? 1 : 0, nasc: p.nascosto ? 1 : 0 },
     })),
   };
 }
@@ -549,6 +702,7 @@ function SchedaPunto({
   onStella,
   onSegnala,
   onSposta,
+  parteDiving,
 }: {
   p: PuntoMappa;
   preferito: boolean;
@@ -556,6 +710,8 @@ function SchedaPunto({
   onStella: () => void;
   onSegnala: (p: PuntoMappa, tipo: TipoSegnalazione, extra?: { nota?: string }) => Promise<boolean>;
   onSposta: () => void;
+  /** nella vista diving prende il posto di «Segnala un errore» */
+  parteDiving?: ReactNode;
 }) {
   const t = useT();
   const [mare, setMare] = useState<GiornoMare | null | "attesa" | "niente">("attesa");
@@ -642,7 +798,9 @@ function SchedaPunto({
         </Link>
       </div>
 
-      {!scelte ? (
+      {parteDiving ? (
+        parteDiving
+      ) : !scelte ? (
         <button type="button" className="mx-auto mt-4 block min-h-11 px-3 text-sm text-mist underline underline-offset-4" onClick={() => setScelte(true)}>
           {t("Segnala un errore")}
         </button>
@@ -693,6 +851,244 @@ function SchedaPunto({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Passo 2: la parte dei diving nella scheda, e il modulo per creare o correggere un punto.
+
+function ParteDiving({
+  p,
+  nostro,
+  onCiAndiamo,
+  onSposta,
+  onModifica,
+  onElimina,
+}: {
+  p: PuntoMappa;
+  nostro: boolean;
+  onCiAndiamo: (acceso: boolean) => void;
+  onSposta: () => void;
+  onModifica: () => void;
+  onElimina: () => void;
+}) {
+  const t = useT();
+  const [elimina, setElimina] = useState(false);
+  return (
+    <div className="mt-4 grid gap-1.5">
+      <p className="px-1 text-xs text-mist">{t("Per il vostro diving")}</p>
+      {p.nascosto ? (
+        <p className="rounded-2xl border border-brass/60 bg-brass/10 px-3 py-2.5 text-sm text-brass">
+          {t("Da confermare: i sub non lo vedono ancora. Se ci andate, toccate «Ci andiamo» e diventa visibile.")}
+        </p>
+      ) : null}
+      {nostro ? (
+        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-lagoon/60 bg-lagoon/10 px-3 text-sm">
+          <span className="flex-1 font-medium text-lagoon">{t("✓ Ci andiamo")}</span>
+          <button type="button" className="min-h-10 px-2 text-xs text-mist underline underline-offset-4" onClick={() => onCiAndiamo(false)}>
+            {t("Non ci andiamo più")}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink" onClick={() => onCiAndiamo(true)}>
+          {t("Ci andiamo")}
+        </button>
+      )}
+      <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={onSposta}>
+        {t("Sposta il punto")}<span aria-hidden>›</span>
+      </button>
+      <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={onModifica}>
+        {t("Correggi le informazioni")}<span aria-hidden>›</span>
+      </button>
+      {p.mio ? (
+        elimina ? (
+          <div className="rounded-2xl border border-danger/60 p-3 text-sm">
+            <p>{t("Eliminare «{nome}»? Sparisce per tutti.", { nome: p.nome })}</p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="min-h-10 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
+              <button type="button" className="min-h-10 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="mx-auto mt-1 block min-h-11 px-3 text-sm text-danger underline underline-offset-4" onClick={() => setElimina(true)}>
+            {t("Elimina il punto")}
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+const ENTRATE_SCELTA: { valore: string; nome: string }[] = [
+  { valore: "barca", nome: "da barca" },
+  { valore: "riva", nome: "da riva" },
+  { valore: "entrambe", nome: "da riva e da barca" },
+];
+const ASSETTI_SCELTA: { valore: string; nome: string }[] = [
+  { valore: "dritto", nome: "Dritto" },
+  { valore: "inclinato", nome: "Inclinato" },
+  { valore: "capovolto", nome: "Capovolto" },
+  { valore: "spezzato", nome: "Spezzato in due" },
+  { valore: "pezzi", nome: "A pezzi" },
+];
+
+type ModuloAperto = { punto: PuntoMappa | null; lat: number; lon: number; gps: boolean };
+
+function ModuloPunto({ modulo, onFatto, onApri }: { modulo: ModuloAperto; onFatto: (id: number, messaggio: string) => void; onApri: (id: number) => void }) {
+  const t = useT();
+  const p = modulo.punto;
+  const nomeLibero = !p || Boolean(p.mio);
+  const [nome, setNome] = useState(p?.nome ?? "");
+  const [forma, setForma] = useState<FormaPunto | null>(p?.forma ?? null);
+  const [min, setMin] = useState(p?.min != null ? String(p.min) : "");
+  const [max, setMax] = useState(p?.max != null ? String(p.max) : "");
+  const [entrata, setEntrata] = useState(p?.entrata ?? "");
+  const [assetto, setAssetto] = useState(p?.assetto ?? "");
+  const [grotta, setGrotta] = useState(Boolean(p?.grotta));
+  const [gorgonie, setGorgonie] = useState(Boolean(p?.gorgonie));
+  const [posidonia, setPosidonia] = useState(Boolean(p?.posidonia));
+  const [note, setNote] = useState(p?.note ?? "");
+  const [doppioni, setDoppioni] = useState<DoppioneVicino[] | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [invio, setInvio] = useState(false);
+
+  const numero = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
+  const svg = useMemo(
+    () =>
+      forma
+        ? (disegnoFondale({ forma, min: numero(min), max: numero(max), assetto, grotta, gorgonie, posidonia, entrata, note, quote: p?.quote ?? null }) as string)
+        : "",
+    [forma, min, max, assetto, grotta, gorgonie, posidonia, entrata, note, p],
+  );
+
+  async function salva(anche = false) {
+    if (!forma) {
+      setErrore(t("Scegli il tipo di punto."));
+      return;
+    }
+    setInvio(true);
+    setErrore(null);
+    const campi = { forma, min: numero(min), max: numero(max), entrata, assetto, grotta, gorgonie, posidonia, note };
+    try {
+      if (p) {
+        await modificaPunto({ data: { id: p.id, nome, ...campi } });
+        onFatto(p.id, t("Informazioni salvate."));
+      } else {
+        const risposta = await creaPunto({ data: { nome, ...campi, lat: modulo.lat, lon: modulo.lon, gps: modulo.gps, anche } });
+        if (risposta.id == null) setDoppioni(risposta.doppioni);
+        else onFatto(risposta.id, t("Punto creato: i sub lo vedono già."));
+      }
+    } catch (reason) {
+      setErrore(messaggioErrore(reason, "Non salvato. Riprova."));
+    } finally {
+      setInvio(false);
+    }
+  }
+
+  const chip = (acceso: boolean) => `min-h-10 rounded-full border px-3 text-sm ${acceso ? "border-lagoon bg-lagoon/20" : "border-line"}`;
+  const campo = "min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon";
+
+  if (doppioni) {
+    return (
+      <div className="pb-2">
+        <p className="px-1 text-sm">{t("Qui vicino c'è già:")}</p>
+        <div className="mt-2 grid gap-1.5">
+          {doppioni.map((d) => (
+            <button key={d.id} type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={() => onApri(d.id)}>
+              <span>{d.nome}<span className="block text-xs text-mist">{d.metri < 15 ? t("proprio qui") : t("a {m} m", { m: d.metri })}</span></span>
+              <span className="text-xs text-lagoon">{t("Apri")}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 px-1 text-xs text-mist">{t("Se è lo stesso punto, apritelo e spostatelo invece di crearne un altro.")}</p>
+        {errore ? <p className="mt-2 px-1 text-sm text-brass">{errore}</p> : null}
+        <div className="mt-3 flex gap-2">
+          <button type="button" className="min-h-11 flex-1 rounded-full border border-line text-sm" onClick={() => setDoppioni(null)}>{t("Indietro")}</button>
+          <button type="button" disabled={invio} className="min-h-11 flex-1 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva(true)}>{t("È un altro punto: crealo")}</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 pb-2">
+      {!p ? <p className="-mt-2 px-1 text-xs text-mist">{modulo.gps ? t("Posizione presa col GPS del telefono.") : t("Posizione scelta sulla mappa.")}</p> : null}
+      <label className="grid gap-1 text-xs text-mist">
+        {t("Nome")}
+        {nomeLibero ? (
+          <input value={nome} onChange={(e) => setNome(e.target.value.slice(0, 80))} placeholder={t("Es. Secca della Madonna")} className={campo} />
+        ) : (
+          <span className="px-1 text-sm text-current">{p?.nome} <span className="block text-[11px] text-mist">{t("Il nome lo cambia solo il diving che ha creato il punto.")}</span></span>
+        )}
+      </label>
+      <div>
+        <p className="px-1 text-xs text-mist">{t("Tipo")}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {(Object.keys(TIPO) as FormaPunto[]).map((f) => (
+            <button key={f} type="button" aria-pressed={forma === f} className={`flex items-center gap-1.5 ${chip(forma === f)}`} onClick={() => setForma(f)}>
+              <span className="size-2 rounded-full" style={{ background: COLORI[f] }} />
+              {t(TIPO[f])}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="grid gap-1 text-xs text-mist">
+          {t("Minima, m")}
+          <input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} className={campo} />
+        </label>
+        <label className="grid gap-1 text-xs text-mist">
+          {t("Massima, m")}
+          <input inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} className={campo} />
+        </label>
+      </div>
+      <div>
+        <p className="px-1 text-xs text-mist">{t("Come si entra")}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {ENTRATE_SCELTA.map((e) => (
+            <button key={e.valore} type="button" aria-pressed={entrata === e.valore} className={chip(entrata === e.valore)} onClick={() => setEntrata(entrata === e.valore ? "" : e.valore)}>
+              {t(e.nome)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {forma === "relitto" ? (
+        <div>
+          <p className="px-1 text-xs text-mist">{t("Com'è il relitto")}</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {ASSETTI_SCELTA.map((a) => (
+              <button key={a.valore} type="button" aria-pressed={assetto === a.valore} className={chip(assetto === a.valore)} onClick={() => setAssetto(assetto === a.valore ? "" : a.valore)}>
+                {t(a.nome)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div>
+        <p className="px-1 text-xs text-mist">{t("Cosa c'è")}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          <button type="button" aria-pressed={grotta} className={chip(grotta)} onClick={() => setGrotta(!grotta)}>{t("Grotta")}</button>
+          <button type="button" aria-pressed={gorgonie} className={chip(gorgonie)} onClick={() => setGorgonie(!gorgonie)}>{t("Gorgonie")}</button>
+          <button type="button" aria-pressed={posidonia} className={chip(posidonia)} onClick={() => setPosidonia(!posidonia)}>{t("Posidonia")}</button>
+        </div>
+      </div>
+      <label className="grid gap-1 text-xs text-mist">
+        {t("Note per i sub")}
+        <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 600))} rows={3} placeholder={t("Cosa si vede, dove si ormeggia, a cosa fare attenzione.")} className="w-full rounded-xl border border-line bg-abyss/40 px-3 py-2 text-sm outline-none focus-visible:border-lagoon" />
+      </label>
+      {svg ? (
+        <div>
+          <p className="px-1 text-xs text-mist">{t("Come lo vedranno i sub")}</p>
+          <div className="mt-1 overflow-hidden rounded-2xl border border-line">
+            <svg viewBox="0 0 340 150" className="block h-auto w-full" role="img" aria-label={t("Disegno del fondale, indicativo")} dangerouslySetInnerHTML={{ __html: svg }} />
+          </div>
+        </div>
+      ) : null}
+      {errore ? <p className="px-1 text-sm text-brass">{errore}</p> : null}
+      <button type="button" disabled={invio || (nomeLibero && nome.trim().length < 3) || !forma} className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva()}>
+        {p ? t("Salva le correzioni") : t("Crea il punto")}
+      </button>
     </div>
   );
 }

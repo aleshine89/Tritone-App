@@ -250,4 +250,12 @@ export const EN_ERRORI: Record<string, string> = {
   "Periodo non valido.": "Period is not valid.",
   "Solo titolare e staff vedono le statistiche.": "Only the owner and staff can see the statistics.",
   "Hai usato i 10 riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.": "You have used today's 10 identifications: they reset tomorrow. Meanwhile you can search the species by name.",
+  // Punti d'immersione, passo 2
+  "Profondità non valida.": "Depth is not valid.",
+  "Scegli il tipo di punto.": "Choose the type of site.",
+  "La profondità minima è più grande della massima.": "The minimum depth is greater than the maximum.",
+  "Posizione non valida.": "Position is not valid.",
+  "Scrivi il nome del punto.": "Write the site's name.",
+  "C'è già un punto con questo nome qui vicino: apritelo e spostatelo invece di crearne un altro.": "There's already a site with this name nearby: open it and move it instead of creating another one.",
+  "Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.": "You can move it, not delete it: only the platform manager removes sites created by others.",
 };

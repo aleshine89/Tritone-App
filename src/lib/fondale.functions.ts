@@ -1076,7 +1076,7 @@ function readJoin(input: unknown): JoinInput {
   };
 }
 
-async function requireStaff(sql: Sql, userId: string): Promise<Profile> {
+export async function requireStaff(sql: Sql, userId: string): Promise<Profile> {
   const profile = await loadProfile(sql, userId);
   if (!profile) throw new Error("Completa prima il profilo.");
   if (!profile.clubId) throw new Error("Questa utenza non è collegata a una scuola.");
