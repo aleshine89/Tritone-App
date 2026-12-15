@@ -81,7 +81,7 @@ function Catalog() {
   });
   // chi è staff (o titolare) trova la sua scheda istruttore/guida anche nell'area subacqueo, solo per il suo diving
   const schedaStaff = !latoScuola && frame.desk ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
-  return latoScuola ? <CatalogoScuola forms={forms} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
+  return latoScuola ? <CatalogoScuola forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
 }
 
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
@@ -240,7 +240,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
 }
 
 /** Centro: i moduli da compilare, senza scelta del diving (vanno al proprio centro). */
-function CatalogoScuola({ forms }: { forms: FormDef[] }) {
+function CatalogoScuola({ forms, mioDiving }: { forms: FormDef[]; mioDiving: number | null }) {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl">
@@ -249,7 +249,8 @@ function CatalogoScuola({ forms }: { forms: FormDef[] }) {
       <ul className="mt-5 grid gap-2.5">
         {forms.map((form) => (
           <li key={form.key}>
-            <SchedaModulo form={form} stato={null} />
+            {/* la scheda guida del titolare va solo al suo diving (sua scelta del 15/12/2026) */}
+            <SchedaModulo form={form} diving={form.key === STAFF && mioDiving != null ? mioDiving : undefined} stato={null} />
           </li>
         ))}
       </ul>
