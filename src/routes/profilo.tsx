@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
 import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
@@ -14,7 +15,6 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
 import { impostaPopupCuriosita, popupCuriositaAccesi } from "@/lib/curiosita";
 import { impostaTemaChiaro, temaChiaro } from "@/lib/tema";
-import { attivaNotificheTelefono, ascoltaNotificheTelefono, disattivaNotificheTelefono, notificheTelefonoAttive } from "@/lib/push-client";
 import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
@@ -27,10 +27,12 @@ import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
-  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" } => ({
+  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" } => ({
     scuola: search.scuola === true || search.scuola === "1" || search.scuola === 1,
     // «Dati personali › Completa» dalla home: apre subito «I tuoi dati».
     ...(search.apri === "dati" ? { apri: "dati" as const } : {}),
+    // la rotellina della pagina Avvisi: apre subito «Notifiche e aspetto»
+    ...(search.apri === "notifiche" ? { apri: "notifiche" as const } : {}),
   }),
   component: Page,
 });
@@ -378,10 +380,10 @@ function ProfilePage() {
         </details>
       ) : null}
 
-      <details className="porta">
-        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Notifiche, lingua, modalità chiara, popup curiosità" />
+      <details className="porta" open={search.apri === "notifiche" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "notifiche" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
+        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, lingua, modalità chiara" />
         <div className="porta-dentro">
-          <NotificheProfilo />
+          <ImpostazioniAvvisi />
           <LinguaAccount semplice />
           <TemaChiaro />
           <PopupCuriosita />
@@ -1118,48 +1120,6 @@ function TemaChiaro() {
       >
         {on ? t("Modalità chiara accesa") : t("Accendi la modalità chiara")}
       </button>
-    </section>
-  );
-}
-
-function NotificheProfilo() {
-  const t = useT();
-  const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-
-  useEffect(() => {
-    const sync = () => setOn(notificheTelefonoAttive());
-    sync();
-    return ascoltaNotificheTelefono(sync);
-  }, []);
-
-  return (
-    <section className="mt-10 space-y-3 border-t border-line pt-6">
-      <h2 className="text-2xl">{t("Notifiche sul telefono")}</h2>
-      <p className="text-sm text-mist">
-        {t("Un solo permesso per tutti. Cosa ti arriva e le ore di silenzio le scegli nella pagina Avvisi, in fondo.")}
-      </p>
-      <button
-        type="button"
-        disabled={busy}
-        className={`min-h-11 rounded-full px-5 text-sm font-medium disabled:opacity-60 ${on ? "bg-lagoon text-ink" : "border border-line"}`}
-        onClick={() => {
-          setBusy(true);
-          setNote(null);
-          const run = on ? disattivaNotificheTelefono().then(() => null) : attivaNotificheTelefono();
-          void run
-            .then((message) => {
-              setOn(notificheTelefonoAttive());
-              if (message) setNote(message);
-            })
-            .catch(() => setNote("Non riesco a cambiare le notifiche. Su iPhone l'app va aperta dalla Home."))
-            .finally(() => setBusy(false));
-        }}
-      >
-        {busy ? t("Attendo…") : on ? t("Notifiche accese") : t("Attiva le notifiche")}
-      </button>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
     </section>
   );
 }

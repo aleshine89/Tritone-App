@@ -2958,6 +2958,29 @@ export const markNoticeRead = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Avvisi visti nella pagina Avvisi (sua scelta del 15/12/2026): si segnano letti da soli, tranne quelli «Da fare». */
+export const markNoticesSeen = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input as { ids?: unknown } | null)?.ids;
+    const ids = Array.isArray(raw) ? [...new Set(raw.map(Number).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 300) : [];
+    return { ids };
+  })
+  .handler(async ({ context, data }): Promise<{ segnati: number }> => {
+    const sql = await getSql();
+    let segnati = 0;
+    for (const id of data.ids) {
+      if (!(await vedeAvviso(sql, context.userId, id))) continue;
+      await sql`
+        insert into notification_reads (notification_id, user_id)
+        values (${id}, ${context.userId})
+        on conflict (notification_id, user_id) do nothing
+      `;
+      segnati += 1;
+    }
+    return { segnati };
+  });
+
 export const markAllNoticesRead = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => ({ vista: vistaAvviso(input) }))
