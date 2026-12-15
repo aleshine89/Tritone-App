@@ -5588,6 +5588,43 @@ export const listStaff = createServerFn({ method: "POST" })
     }));
   });
 
+// il titolare toglie una guida dal suo staff (sua richiesta del 15/12/2026)
+export const togliDalloStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const userId = String((input as { userId?: unknown } | null)?.userId ?? "").trim();
+    if (!userId) throw new Error("Guida non valida.");
+    return { userId };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    if (data.userId === context.userId || eTitolare(club, data.userId)) throw new Error("Un titolare non si toglie da qui.");
+    const tolti = await sql<{ user_id: string }>`
+      delete from staff_membri where club_id = ${club.id} and user_id = ${data.userId}
+      returning user_id
+    `;
+    if (!tolti.length) throw new Error("Questa persona non è nello staff.");
+    const profilo = await loadProfile(sql, data.userId);
+    if (profilo && profilo.role === "istruttore" && profilo.clubId === Number(club.id)) {
+      // se è staff anche di un altro diving resta lì, altrimenti torna subacqueo
+      const altro = await sql<{ club_id: number }>`
+        select club_id from staff_membri where user_id = ${data.userId} order by club_id limit 1
+      `;
+      if (altro[0]) {
+        await sql`update profiles set club_id = ${altro[0].club_id} where user_id = ${data.userId}`;
+      } else {
+        const sub = nascitaSub(todayRome());
+        await sql`
+          update profiles
+          set role = 'subacqueo', ruolo = 'sub', club_id = null, piano = ${sub.piano}, prova_fino = ${sub.provaFino || null}
+          where user_id = ${data.userId}
+        `;
+      }
+    }
+    return { ok: true };
+  });
+
 export type CopiaGestore = {
   esportatoIl: string;
   conteggi: {

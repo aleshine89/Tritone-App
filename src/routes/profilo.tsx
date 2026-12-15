@@ -8,7 +8,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled, signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, leggiUsoPagine, listImbarcazioni, listStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio, type UsoPagina } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, leggiUsoPagine, listImbarcazioni, listStaff, togliDalloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio, type UsoPagina } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -179,7 +179,7 @@ function ProfilePage() {
           </div>
         </form>
         {frame.club.mezzoNautico ? <Imbarcazioni /> : null}
-        {frame.club.mezzoNautico ? <StaffScuola clubId={frame.club.id} /> : null}
+        {frame.club.mezzoNautico ? <StaffScuola /> : null}
         {!frame.club.mezzoNautico ? <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} /> : null}
         <SecondoTitolare />
         <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
@@ -1762,10 +1762,25 @@ function campoMancante(input: { nome: string; cognome: string; mail: string; pho
   return null;
 }
 
-function StaffScuola({ clubId }: { clubId: number | null | undefined }) {
+function StaffScuola() {
   const t = useT();
   const [people, setPeople] = useState<Allievo[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [daTogliere, setDaTogliere] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function togli(person: Allievo) {
+    setBusy(true);
+    setNote(null);
+    void togliDalloStaff({ data: { userId: person.userId } })
+      .then(() => {
+        setPeople((current) => (current ?? []).filter((item) => item.userId !== person.userId));
+        setDaTogliere(null);
+        setNote(t("{nome} non è più nello staff.", { nome: `${person.cognome} ${person.nome}`.trim() }));
+      })
+      .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a toglierla.")))
+      .finally(() => setBusy(false));
+  }
 
   useEffect(() => {
     let live = true;
@@ -1783,20 +1798,36 @@ function StaffScuola({ clubId }: { clubId: number | null | undefined }) {
 
   return (
     <section className="mt-6">
-      <div className="flex items-end justify-between gap-3">
-        <h2 className="text-2xl">{t("Guide")}</h2>
-        {/* la scheda della guida va solo al proprio diving (sua scelta del 15/12/2026) */}
-        <Link to="/nuova/$formKey" params={{ formKey: "scheda-istruttore" }} search={clubId ? { diving: clubId } : {}} className="text-sm text-lagoon">
-          {t("Apri una guida")}
-        </Link>
-      </div>
+      <h2 className="text-2xl">{t("Guide")}</h2>
       <ul className="mt-3 space-y-2">
         {(people ?? []).map((person) => (
           <li key={person.userId} className="rounded-card border border-line px-4 py-3">
-            <p className="text-sm">
-              {person.cognome} {person.nome}
-            </p>
-            <p className="mt-1 text-xs text-mist">{person.telefono || t("Telefono non indicato")}</p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm">
+                  {person.cognome} {person.nome}
+                </p>
+                <p className="mt-1 text-xs text-mist">{person.telefono || t("Telefono non indicato")}</p>
+              </div>
+              {daTogliere === person.userId ? null : (
+                <button type="button" className="shrink-0 text-xs text-mist underline" onClick={() => setDaTogliere(person.userId)}>
+                  {t("Togli dallo staff")}
+                </button>
+              )}
+            </div>
+            {daTogliere === person.userId ? (
+              <div className="mt-3 rounded-xl border border-brass/40 p-3">
+                <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. Le schede e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => togli(person)}>
+                    {busy ? t("Tolgo…") : t("Sì, togli")}
+                  </button>
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setDaTogliere(null)}>
+                    {t("Annulla")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
