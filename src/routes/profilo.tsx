@@ -457,6 +457,15 @@ function ProfilePage() {
         </Link>
       ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <Link to="/catalogo-foto" className="porta flex min-h-14 items-center gap-3 rounded-2xl border border-line px-4">
+          <span className="flex-1">
+            <span className="block text-base font-medium">{t("Foto per il catalogo")}</span>
+            <span className="block text-xs text-mist">{t("Le foto candidate dai sub, da mettere nel catalogo o scartare")}</span>
+          </span>
+          <span aria-hidden className="text-mist">›</span>
+        </Link>
+      ) : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
         <details className="porta">
           <Titolo uso="memoria-specie" testo="Memoria delle specie" sotto="Le correzioni dei sub, attive dalla terza segnalazione" />
           <MemoriaSpecie />

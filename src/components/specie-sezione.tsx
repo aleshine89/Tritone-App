@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Lock, X } from "lucide-react";
 import { Riconosci } from "@/components/riconosci";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
+import { MieFotoCatalogo } from "@/components/mie-foto-catalogo";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
@@ -51,6 +52,7 @@ export function SpecieSezione({ pro }: { pro: boolean }) {
           </span>
         </button>
         {riconosci ? <Riconosci pro={pro} onTenuta={() => setVersione((n) => n + 1)} /> : null}
+        <MieFotoCatalogo />
         <CercaNome />
         <Scubadex key={versione} />
       </div>

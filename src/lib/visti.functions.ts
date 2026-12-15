@@ -153,7 +153,14 @@ export const vistiQui = createServerFn({ method: "POST" })
 
 /* ---------- Miglioramenti del 15/12/2026 (suo «Si falle») ---------- */
 
-export type FotoVisti = { url: string; autore: string };
+export type FotoVisti = {
+  url: string;
+  /** Miniatura già pronta (foto dei sub di Tritone); per iNaturalist si ricava da url. */
+  mini?: string;
+  autore: string;
+  /** Foto di un sub di Tritone: la foto intera si chiede a parte con fotoTritone. */
+  tritoneId?: number;
+};
 
 // Solo licenze che permettono l'uso in un'app a pagamento (niente «NC»).
 const LICENZE_OK = new Set(["cc0", "cc-by", "cc-by-sa"]);
@@ -191,6 +198,10 @@ export const fotoVisti = createServerFn({ method: "POST" })
     return { nome };
   })
   .handler(async ({ data }): Promise<FotoVisti> => {
+    // Prima le foto dei sub approvate dal gestore (sua scelta del 15/12/2026).
+    const { fotoTritoneDiSpecie } = await import("@/lib/catalogo-foto.functions");
+    const nostra = await fotoTritoneDiSpecie(await getSql(), data.nome);
+    if (nostra) return { url: "", mini: nostra.mini, autore: nostra.autore, tritoneId: nostra.id };
     const chiave = data.nome.toLowerCase();
     const giaVista = cacheFoto.get(chiave);
     if (giaVista) return giaVista;

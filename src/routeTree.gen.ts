@@ -14,6 +14,7 @@ import { Route as AccettazioniRouteImport } from './routes/accettazioni'
 import { Route as ArchivioRouteImport } from './routes/archivio'
 import { Route as AttivitaSociRouteImport } from './routes/attivita-soci'
 import { Route as AttrezzaturaRouteImport } from './routes/attrezzatura'
+import { Route as CatalogoFotoRouteImport } from './routes/catalogo-foto'
 import { Route as CercaDivingRouteImport } from './routes/cerca-diving'
 import { Route as ComunicazioniSociRouteImport } from './routes/comunicazioni-soci'
 import { Route as CondizioniRouteImport } from './routes/condizioni'
@@ -59,6 +60,11 @@ const AttivitaSociRoute = AttivitaSociRouteImport.update({
 const AttrezzaturaRoute = AttrezzaturaRouteImport.update({
   id: '/attrezzatura',
   path: '/attrezzatura',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogoFotoRoute = CatalogoFotoRouteImport.update({
+  id: '/catalogo-foto',
+  path: '/catalogo-foto',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CercaDivingRoute = CercaDivingRouteImport.update({
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/archivio': typeof ArchivioRoute
   '/attivita-soci': typeof AttivitaSociRoute
   '/attrezzatura': typeof AttrezzaturaRoute
+  '/catalogo-foto': typeof CatalogoFotoRoute
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByTo {
   '/archivio': typeof ArchivioRoute
   '/attivita-soci': typeof AttivitaSociRoute
   '/attrezzatura': typeof AttrezzaturaRoute
+  '/catalogo-foto': typeof CatalogoFotoRoute
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/archivio': typeof ArchivioRoute
   '/attivita-soci': typeof AttivitaSociRoute
   '/attrezzatura': typeof AttrezzaturaRoute
+  '/catalogo-foto': typeof CatalogoFotoRoute
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
@@ -260,6 +269,7 @@ export interface FileRouteTypes {
     | '/archivio'
     | '/attivita-soci'
     | '/attrezzatura'
+    | '/catalogo-foto'
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/archivio'
     | '/attivita-soci'
     | '/attrezzatura'
+    | '/catalogo-foto'
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/archivio'
     | '/attivita-soci'
     | '/attrezzatura'
+    | '/catalogo-foto'
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
@@ -345,6 +357,7 @@ export interface RootRouteChildren {
   ArchivioRoute: typeof ArchivioRoute
   AttivitaSociRoute: typeof AttivitaSociRoute
   AttrezzaturaRoute: typeof AttrezzaturaRoute
+  CatalogoFotoRoute: typeof CatalogoFotoRoute
   CercaDivingRoute: typeof CercaDivingRoute
   ComunicazioniSociRoute: typeof ComunicazioniSociRoute
   CondizioniRoute: typeof CondizioniRoute
@@ -403,6 +416,13 @@ declare module '@tanstack/react-router' {
       path: '/attrezzatura'
       fullPath: '/attrezzatura'
       preLoaderRoute: typeof AttrezzaturaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalogo-foto': {
+      id: '/catalogo-foto'
+      path: '/catalogo-foto'
+      fullPath: '/catalogo-foto'
+      preLoaderRoute: typeof CatalogoFotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cerca-diving': {
@@ -561,6 +581,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArchivioRoute: ArchivioRoute,
   AttivitaSociRoute: AttivitaSociRoute,
   AttrezzaturaRoute: AttrezzaturaRoute,
+  CatalogoFotoRoute: CatalogoFotoRoute,
   CercaDivingRoute: CercaDivingRoute,
   ComunicazioniSociRoute: ComunicazioniSociRoute,
   CondizioniRoute: CondizioniRoute,

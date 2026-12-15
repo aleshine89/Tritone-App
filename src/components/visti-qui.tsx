@@ -5,6 +5,7 @@ import { SegnoPro } from "@/components/segno-pro";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { useCatalogo } from "@/lib/scubadex-pigro";
 import { VISTI_MIN_IMMERSIONI, fotoVisti, segnaVistaQui, vistiQui, type FotoVisti, type VistiQui as Dati } from "@/lib/visti.functions";
+import { fotoTritone } from "@/lib/catalogo-foto.functions";
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 const INIZIALI = ["G", "F", "M", "A", "M", "G", "L", "A", "S", "O", "N", "D"];
@@ -209,7 +210,7 @@ function Miniatura({ scientifico }: { scientifico: string }) {
     return () => io.disconnect();
   }, [visibile]);
   const foto = usaFoto(scientifico, visibile);
-  const src = foto?.url ? foto.url.replace("/medium.", "/square.") : "";
+  const src = foto?.mini || (foto?.url ? foto.url.replace("/medium.", "/square.") : "");
   return (
     <span ref={nodo} className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-abyss text-mist">
       {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="text-base">🐟</span>}
@@ -236,6 +237,19 @@ function Dettaglio({
 }) {
   const t = useT();
   const foto = usaFoto(id, true);
+  const [intera, setIntera] = useState<string>("");
+  useEffect(() => {
+    setIntera("");
+    if (!foto?.tritoneId) return;
+    let vivo = true;
+    void fotoTritone({ data: { id: foto.tritoneId } })
+      .then((f) => vivo && setIntera(f.url))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [foto?.tritoneId]);
+  const mostra = foto?.tritoneId ? intera || foto.mini || "" : foto?.url ?? "";
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -254,10 +268,12 @@ function Dettaglio({
 
   return (
     <div className="mt-1.5 overflow-hidden rounded-xl border border-line bg-abyss/40">
-      {foto?.url ? (
+      {mostra && foto ? (
         <figure>
-          <img src={foto.url} alt={id} className="max-h-56 w-full object-cover" />
-          <figcaption className="px-2.5 pt-1 text-[10px] text-mist">{foto.autore} · iNaturalist</figcaption>
+          <img src={mostra} alt={id} className="max-h-56 w-full object-cover" />
+          <figcaption className="px-2.5 pt-1 text-[10px] text-mist">
+            {foto.tritoneId ? t("Foto di {nome} · sub di Tritone", { nome: foto.autore }) : `${foto.autore} · iNaturalist`}
+          </figcaption>
         </figure>
       ) : null}
       <div className="p-2.5">

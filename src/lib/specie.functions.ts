@@ -375,6 +375,10 @@ export const fotoCatalogo = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ url: string }> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
+    // Se c'è una foto dei sub approvata dal gestore, si usa quella (sua scelta del 15/12/2026).
+    const { fotoTritoneDiSpecie } = await import("@/lib/catalogo-foto.functions");
+    const nostra = await fotoTritoneDiSpecie(sql, data.nome);
+    if (nostra?.mini) return { url: nostra.mini };
     const body = (await leggiMorbido(
       `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(data.nome)}&per_page=5&is_active=true`,
       6000,

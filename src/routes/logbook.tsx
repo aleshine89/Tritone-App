@@ -23,6 +23,7 @@ import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
 import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
+import { CandidaFoto } from "@/components/candida-foto";
 import { puntiPerNome, puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
 import { Link } from "@tanstack/react-router";
 
@@ -166,7 +167,7 @@ function Logbook() {
   const [fileScelte, setFileScelte] = useState<UddfRiga[] | null>(null);
   const [eriQui, setEriQui] = useState<PuntoVicino[] | null>(null);
   const eriChiesto = useRef(false);
-  const [cosE, setCosE] = useState<string | null>(null);
+  const [cosE, setCosE] = useState<{ data: string; id: number } | null>(null);
   const [brevetti, setBrevetti] = useState<string[]>([]);
   const [scanAperto, setScanAperto] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -725,7 +726,8 @@ function Logbook() {
             {cosE ? (
               <RiconosciImmersione
                 aperto
-                foto={cosE}
+                foto={cosE.data}
+                fotoId={cosE.id}
                 entryId={draft.id}
                 giorno={draft.data}
                 ids={specieIds}
@@ -1550,7 +1552,7 @@ function VistaImmersione({
     puntoId: number | null;
     puntoNome: string;
   };
-  shots: { key: string; name: string; data: string }[];
+  shots: { key: string; id: number; name: string; data: string }[];
   clip: { data: string } | null;
   preview: string | null;
   onModifica: () => void;
@@ -1561,10 +1563,11 @@ function VistaImmersione({
   onPreview: (src: string | null) => void;
   specie: { entryId: number; pro: boolean; giorno: string; ids: string[]; onChange: (ids: string[]) => void };
   numero: number | null;
-  onCosE: (foto: string) => void;
+  onCosE: (foto: { data: string; id: number }) => void;
 }) {
   const t = useT();
   const frame = useFondale();
+  const [candida, setCandida] = useState<{ data: string; id: number } | null>(null);
   const sito = nomeSito(draft.localita, t);
   const chi = frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}`.trim() : "";
   const righe: { etichetta: string; valore: string }[] = [
@@ -1650,9 +1653,14 @@ function VistaImmersione({
                   <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onPreview(shot.data)}>
                     <img src={shot.data} alt={shot.name || t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
                   </button>
-                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE(shot.data)}>
+                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE({ data: shot.data, id: shot.id })}>
                     {t("Cos'è questa?")}
                   </button>
+                  {shot.id > 0 ? (
+                    <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-brass/50 text-xs text-brass" onClick={() => setCandida({ data: shot.data, id: shot.id })}>
+                      {t("Candida per il catalogo")}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -1660,6 +1668,7 @@ function VistaImmersione({
             <p className="text-xs text-mist">{t("Apro le foto…")}</p>
           )}
           {preview ? <FotoPiena src={preview} alt={t("Foto dell'immersione")} onClose={() => onPreview(null)} /> : null}
+          {candida ? <CandidaFoto aperto fotoId={candida.id} foto={candida.data} specieIds={specie.ids} onChiudi={() => setCandida(null)} /> : null}
         </div>
       ) : null}
       {specie.pro && (draft.voce || clip) ? (
