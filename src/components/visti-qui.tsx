@@ -9,7 +9,8 @@ const INIZIALI = ["G", "F", "M", "A", "M", "G", "L", "A", "S", "O", "N", "D"];
 
 /**
  * «Visti qui» nella scheda del punto (approvato il 14/12/2026).
- * Dai logbook dei sub, anonimi: «in N immersioni su 10» nel mese scelto.
+ * Dai logbook dei sub, anonimi: una parola per quanto spesso si vede nel mese scelto
+ * (quasi sempre ≥8 su 10, spesso 5-7, a volte 2-4, sotto «Più rare»; sua scelta del 15/12/2026).
  * Sotto, separate, le specie segnalate in zona (GBIF) e i nudibranchi del Conero (Nudi Pixel).
  */
 export function VistiQui({ puntoId }: { puntoId: number }) {
@@ -50,6 +51,10 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
   const delMese = dati.specie.filter((s) => (s.mesi[mese] ?? 0) > 0).sort((a, b) => b.mesi[mese] - a.mesi[mese]);
   const suDieci = (k: number) => Math.max(1, Math.round((k / Math.max(n, 1)) * 10));
   const pochi = n < VISTI_MIN_IMMERSIONI;
+  const parola = (k: number) => {
+    const v = suDieci(k);
+    return v >= 8 ? t("quasi sempre") : v >= 5 ? t("spesso") : t("a volte");
+  };
   const comuni = pochi ? delMese : delMese.filter((s) => suDieci(s.mesi[mese]) >= 2);
   const rare = pochi ? [] : delMese.filter((s) => suDieci(s.mesi[mese]) < 2);
   const altriMesi = dati.specie.filter((s) => !(s.mesi[mese] > 0));
@@ -107,7 +112,7 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
                       <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line px-3 text-left text-sm" onClick={() => setAperta(aperta === s.id ? null : s.id)}>
                         <span>{nome(s.id)}{spunta(s.id)}</span>
                         <span className="shrink-0 text-xs text-mist">
-                          {pochi ? t("visto qui, ancora pochi dati") : t("in {n} immersioni su 10", { n: suDieci(s.mesi[mese]) })}
+                          {pochi ? t("visto qui, ancora pochi dati") : parola(s.mesi[mese])}
                         </span>
                       </button>
                       {aperta === s.id ? dettaglio(s.id) : null}
@@ -122,7 +127,8 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
               ) : null}
               {rare.length ? <p className="mt-2 text-xs text-mist">{t("Più rare: {lista}", { lista: rare.map((s) => nome(s.id)).join(", ") })}</p> : null}
               {altriMesi.length ? <p className="mt-1 text-xs text-mist">{t("In altri mesi: {lista}", { lista: altriMesi.map((s) => nome(s.id)).join(", ") })}</p> : null}
-              <p className="mt-2 text-[11px] text-mist">{t("Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni.")}</p>
+              {n ? <p className="mt-2 text-xs text-mist">{n === 1 ? t("Basato su 1 immersione a {mese}", { mese: t(MESI[mese]) }) : t("Basato su {n} immersioni a {mese}", { n, mese: t(MESI[mese]) })}</p> : null}
+              <p className="mt-1 text-[11px] text-mist">{t("Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni in cui sono state segnate le specie.")}</p>
             </div>
           ) : null}
           {dati.inZona.length || dati.costa.length ? (
