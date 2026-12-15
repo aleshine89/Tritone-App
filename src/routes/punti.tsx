@@ -5,11 +5,15 @@ import type { FeatureCollection, Point } from "geojson";
 import { List, LocateFixed, Map as IconaMappa, Plus, Search, Star, X } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { usePosizione } from "@/components/permesso-posizione";
 import { Sagome } from "@/components/bello";
 import { disegnoFondale } from "@/lib/disegno-fondale.js";
 import { STILE_MAPPA, caricaMappa, coloraMappa, temaScuro } from "@/lib/mappa-base";
 import { leggiMare, type GiornoMare } from "@/lib/mare.functions";
 import {
+  COSE_COME,
+  COSE_FONDALE,
+  MAX_SPECIE_TIPICHE,
   cercaInfoPunto,
   ciAndiamo,
   creaPunto,
@@ -27,6 +31,7 @@ import {
   type TipoSegnalazione,
 } from "@/lib/punti.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { useCatalogo } from "@/lib/scubadex-pigro";
 
 export const Route = createFileRoute("/punti")({
   // ?apri=id apre la scheda di quel punto (dalla pagina del gestore).
@@ -53,6 +58,22 @@ const FILTRI: { forma: FormaPunto; nome: string }[] = [
   { forma: "parete", nome: "Pareti" },
   { forma: "scogli", nome: "Scogli" },
 ];
+/** «Cosa c'è» (sua scelta del 14/12/2026): fondale (nel disegno) e com'è il punto. */
+const COSA: Record<string, string> = {
+  arco: "Arco",
+  coralligeno: "Coralligeno",
+  anfore: "Anfore",
+  ancore: "Ancore",
+  statua: "Statua",
+  principianti: "Per principianti",
+  corrente: "Spesso corrente",
+  foto: "Bello per le foto",
+  notturna: "Notturna",
+  amp: "Area marina protetta",
+  boa: "Boa d'ormeggio",
+};
+const gira = (lista: string[], voce: string) => (lista.includes(voce) ? lista.filter((v) => v !== voce) : [...lista, voce]);
+
 const ENTRATA: Record<string, string> = { barca: "da barca", riva: "da riva", entrambe: "da riva e da barca" };
 const REGIONI: Record<string, string> = {
   abruzzo: "Abruzzo",
@@ -107,6 +128,7 @@ function profondita(p: PuntoMappa, t: (s: string, v?: Record<string, string | nu
 
 function Punti() {
   const t = useT();
+  const gps = usePosizione();
   const [dati, setDati] = useState<MappaPunti | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [forma, setForma] = useState<FormaPunto | null>(null);
@@ -311,12 +333,7 @@ function Punti() {
   }
 
   function vicinoAMe() {
-    if (!navigator.geolocation) {
-      dire(t("Questo telefono non dà la posizione."));
-      return;
-    }
-    dire(t("Cerco la tua posizione…"));
-    navigator.geolocation.getCurrentPosition(
+    void gps.prendi(
       (pos) => {
         const qui = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setIo(qui);
@@ -334,7 +351,6 @@ function Punti() {
           ioMarker.current.setLngLat([qui.lon, qui.lat]).addTo(mappa.current);
         });
       },
-      () => dire(t("Non ho la tua posizione: controlla il permesso del GPS per Tritone.")),
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 },
     );
   }
@@ -390,12 +406,7 @@ function Punti() {
 
   // «Sono sopra il punto»: il diving è in barca sul punto e prende la posizione col GPS.
   function posizioneGps() {
-    if (!navigator.geolocation) {
-      dire(t("Questo telefono non dà la posizione."));
-      return;
-    }
-    dire(t("Cerco la tua posizione…"));
-    navigator.geolocation.getCurrentPosition(
+    void gps.prendi(
       (pos) => {
         const qui = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setAvviso(null);
@@ -404,7 +415,6 @@ function Punti() {
         setSposta((ora) => (ora ? { ...ora, ...qui, gps: true } : ora));
         if (pos.coords.accuracy > 60) dire(t("Il GPS è impreciso (circa {m} m): se serve, ritocca il segnaposto.", { m: Math.round(pos.coords.accuracy) }));
       },
-      () => dire(t("Non ho la tua posizione: controlla il permesso del GPS per Tritone.")),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   }
@@ -678,6 +688,7 @@ function Punti() {
 
       <p className="mt-3 text-[11px] leading-snug text-mist">{t("Mappa © OpenStreetMap, OpenFreeMap. Punti raccolti da siti dei diving, aree marine protette e parchi: posizioni e profondità indicative, controllale col tuo diving.")}</p>
 
+      {gps.foglio}
       <FoglioBasso aperto={aperto !== null} onChiudi={() => setAperto(null)} titolo={aperto?.nome}>
         {aperto ? (
           <SchedaPunto
@@ -779,7 +790,7 @@ function SchedaPunto({
   const [mare, setMare] = useState<GiornoMare | null | "attesa" | "niente">("attesa");
   const [scelte, setScelte] = useState(false);
   const [prof, setProf] = useState<{ min: string; max: string } | null>(null);
-  const svg = useMemo(() => disegnoFondale({ forma: p.forma, min: p.min, max: p.max, assetto: p.assetto, grotta: p.grotta, gorgonie: p.gorgonie, posidonia: p.posidonia, entrata: p.entrata, note: p.note, quote: p.quote }) as string, [p]);
+  const svg = useMemo(() => disegnoFondale({ forma: p.forma, min: p.min, max: p.max, assetto: p.assetto, grotta: p.grotta, gorgonie: p.gorgonie, posidonia: p.posidonia, entrata: p.entrata, note: p.note, quote: p.quote, cose: p.cose }) as string, [p]);
 
   useEffect(() => {
     let vivo = true;
@@ -812,6 +823,21 @@ function SchedaPunto({
         {ENTRATA[p.entrata] ? <span className="rounded-full border border-line px-2.5 py-1">{t(ENTRATA[p.entrata])}</span> : null}
         {conferma ? <span className={`rounded-full border px-2.5 py-1 ${p.posizione === "indicativa" ? "border-line text-mist" : "border-brass/60 text-brass"}`}>{conferma}</span> : null}
       </div>
+      {p.cose.some((c) => (COSE_COME as readonly string[]).includes(c)) ? (
+        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+          {COSE_COME.filter((c) => p.cose.includes(c)).map((c) => (
+            <span key={c} className="rounded-full border border-lagoon/40 bg-lagoon/10 px-2.5 py-1">{t(COSA[c])}</span>
+          ))}
+        </div>
+      ) : null}
+      {p.posizione === "indicativa" && !parteDiving ? (
+        <p className="mt-2 px-1 text-xs leading-relaxed text-mist">
+          {t("Posizione approssimativa, presa dalle descrizioni dei diving.")}{" "}
+          <button type="button" className="underline underline-offset-4" onClick={onSposta}>
+            {t("Aiutaci a correggerla")}
+          </button>
+        </p>
+      ) : null}
       {p.note ? <p className="mt-3 px-1 text-sm leading-relaxed">{p.note}</p> : null}
 
       <p className="mt-4 px-1 text-xs text-mist">{t("Mare di oggi")}</p>
@@ -835,6 +861,8 @@ function SchedaPunto({
           </div>
         </div>
       )}
+
+      {p.specieTipiche.length ? <SpecieDelPunto ids={p.specieTipiche} /> : null}
 
       <p className="mt-4 px-1 text-xs text-mist">{t("Chi ci va?")}</p>
       {diving.length ? (
@@ -1023,6 +1051,8 @@ function ModuloPunto({
   const [gorgonie, setGorgonie] = useState(Boolean(p?.gorgonie));
   const [posidonia, setPosidonia] = useState(Boolean(p?.posidonia));
   const [note, setNote] = useState(p?.note ?? "");
+  const [cose, setCose] = useState<string[]>(p?.cose ?? []);
+  const [specieTipiche, setSpecieTipiche] = useState<string[]>(p?.specieTipiche ?? []);
   const [doppioni, setDoppioni] = useState<DoppioneVicino[] | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
@@ -1062,9 +1092,9 @@ function ModuloPunto({
   const svg = useMemo(
     () =>
       forma
-        ? (disegnoFondale({ forma, min: numero(min), max: numero(max), assetto, grotta, gorgonie, posidonia, entrata, note, quote: p?.quote ?? null }) as string)
+        ? (disegnoFondale({ forma, min: numero(min), max: numero(max), assetto, grotta, gorgonie, posidonia, entrata, note, quote: p?.quote ?? null, cose }) as string)
         : "",
-    [forma, min, max, assetto, grotta, gorgonie, posidonia, entrata, note, p],
+    [forma, min, max, assetto, grotta, gorgonie, posidonia, entrata, note, cose, p],
   );
 
   async function salva(anche = false) {
@@ -1074,7 +1104,7 @@ function ModuloPunto({
     }
     setInvio(true);
     setErrore(null);
-    const campi = { forma, min: numero(min), max: numero(max), entrata, assetto, grotta, gorgonie, posidonia, note };
+    const campi = { forma, min: numero(min), max: numero(max), entrata, assetto, grotta, gorgonie, posidonia, note, cose, specieTipiche };
     try {
       if (p) {
         await modificaPunto({ data: { id: p.id, nome, ...campi, come } });
@@ -1180,13 +1210,26 @@ function ModuloPunto({
         </div>
       ) : null}
       <div>
-        <p className="px-1 text-xs text-mist">{t("Cosa c'è")}</p>
+        <p className="px-1 text-xs text-mist">{t("Cosa c'è sul fondale")}</p>
         <div className="mt-1 flex flex-wrap gap-1.5">
           <button type="button" aria-pressed={grotta} className={chip(grotta)} onClick={() => setGrotta(!grotta)}>{t("Grotta")}</button>
+          <button type="button" aria-pressed={cose.includes("arco")} className={chip(cose.includes("arco"))} onClick={() => setCose(gira(cose, "arco"))}>{t(COSA.arco)}</button>
           <button type="button" aria-pressed={gorgonie} className={chip(gorgonie)} onClick={() => setGorgonie(!gorgonie)}>{t("Gorgonie")}</button>
           <button type="button" aria-pressed={posidonia} className={chip(posidonia)} onClick={() => setPosidonia(!posidonia)}>{t("Posidonia")}</button>
+          {COSE_FONDALE.filter((c) => c !== "arco").map((c) => (
+            <button key={c} type="button" aria-pressed={cose.includes(c)} className={chip(cose.includes(c))} onClick={() => setCose(gira(cose, c))}>{t(COSA[c])}</button>
+          ))}
         </div>
       </div>
+      <div>
+        <p className="px-1 text-xs text-mist">{t("Com'è")}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {COSE_COME.map((c) => (
+            <button key={c} type="button" aria-pressed={cose.includes(c)} className={chip(cose.includes(c))} onClick={() => setCose(gira(cose, c))}>{t(COSA[c])}</button>
+          ))}
+        </div>
+      </div>
+      <SpecieTipiche scelte={specieTipiche} onCambia={setSpecieTipiche} />
       <label className="grid gap-1 text-xs text-mist">
         {t("Note per i sub")}
         <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 600))} rows={3} placeholder={t("Cosa si vede, dove si ormeggia, a cosa fare attenzione.")} className="w-full rounded-xl border border-line bg-abyss/40 px-3 py-2 text-sm outline-none focus-visible:border-lagoon" />
@@ -1257,6 +1300,70 @@ function ParteGestore({
         <button type="button" className="mx-auto mt-1 block min-h-11 px-3 text-sm text-danger underline underline-offset-4" onClick={() => setElimina(true)}>
           {t("Elimina il punto")}
         </button>
+      )}
+    </div>
+  );
+}
+
+/** Nella scheda del punto: le specie tipiche scelte dal diving (finché «Visti qui» non ha abbastanza logbook). */
+function SpecieDelPunto({ ids }: { ids: string[] }) {
+  const t = useT();
+  const cat = useCatalogo();
+  const nomi = ids.map((id) => cat?.CATALOGO_SCUBADEX.find((s) => s.id === id)).filter((s) => s != null);
+  return (
+    <div className="mt-4">
+      <p className="px-1 text-xs text-mist">{t("Specie tipiche · secondo il diving")}</p>
+      <ul className="mt-1 grid gap-1">
+        {(cat ? nomi : []).map((s) => (
+          <li key={s.id} className="flex items-baseline justify-between gap-3 rounded-xl border border-line px-3 py-2 text-sm">
+            <span>{s.nomeComune}</span>
+            <span className="truncate text-xs italic text-mist">{s.nomeScientifico}</span>
+          </li>
+        ))}
+        {!cat ? <li className="px-1 text-sm text-mist">{t("Carico le specie…")}</li> : null}
+      </ul>
+    </div>
+  );
+}
+
+/** Nel modulo del diving: fino a 5 specie tipiche dal catalogo Scubadex. */
+function SpecieTipiche({ scelte, onCambia }: { scelte: string[]; onCambia: (ids: string[]) => void }) {
+  const t = useT();
+  const cat = useCatalogo();
+  const [testo, setTesto] = useState("");
+  const q = testo.trim().toLowerCase();
+  const scheda = (id: string) => cat?.CATALOGO_SCUBADEX.find((s) => s.id === id);
+  const trovate = q.length >= 2 && cat ? cat.CATALOGO_SCUBADEX.filter((s) => !scelte.includes(s.id) && `${s.nomeComune} ${s.nomeScientifico}`.toLowerCase().includes(q)).slice(0, 6) : [];
+  const piene = scelte.length >= MAX_SPECIE_TIPICHE;
+  return (
+    <div>
+      <p className="px-1 text-xs text-mist">{t("Specie tipiche (fino a 5)")}</p>
+      <p className="px-1 text-[11px] leading-relaxed text-mist">{t("Quelle che i sub trovano quasi sempre. Poi le specie vere arriveranno dai logbook dei sub.")}</p>
+      {scelte.length ? (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {scelte.map((id) => (
+            <button key={id} type="button" className="min-h-10 rounded-full border border-lagoon bg-lagoon/20 px-3 text-sm" aria-label={t("Togli {nome}", { nome: scheda(id)?.nomeComune ?? id })} onClick={() => onCambia(scelte.filter((s) => s !== id))}>
+              {scheda(id)?.nomeComune ?? id} <span aria-hidden>✕</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {piene ? null : (
+        <>
+          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca una specie (es. cernia, polpo)")} className="mt-1.5 min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon" />
+          {trovate.length ? (
+            <ul className="mt-1 grid gap-1">
+              {trovate.map((s) => (
+                <li key={s.id}>
+                  <button type="button" className="flex min-h-11 w-full items-baseline justify-between gap-3 rounded-xl border border-line px-3 text-left text-sm" onClick={() => { onCambia([...scelte, s.id]); setTesto(""); }}>
+                    <span>{s.nomeComune}</span>
+                    <span className="truncate text-xs italic text-mist">{s.nomeScientifico}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       )}
     </div>
   );

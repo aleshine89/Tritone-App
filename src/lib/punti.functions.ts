@@ -12,6 +12,28 @@ import { pushUsers } from "@/lib/push.server";
 
 export type FormaPunto = "secca" | "relitto" | "parete" | "scogli" | "faraglioni";
 
+/**
+ * «Cosa c'è» (sua scelta del 14/12/2026): oltre a grotta, gorgonie e posidonia,
+ * le cose del fondale (finiscono nel disegno) e com'è il punto. Gli animali no: li dice «Visti qui».
+ */
+export const COSE_FONDALE = ["arco", "coralligeno", "anfore", "ancore", "statua"] as const;
+export const COSE_COME = ["principianti", "corrente", "foto", "notturna", "amp", "boa"] as const;
+const COSE: readonly string[] = [...COSE_FONDALE, ...COSE_COME];
+/** Fino a 5 specie del catalogo scelte dal diving, finché i logbook non bastano. */
+export const MAX_SPECIE_TIPICHE = 5;
+
+function listaTesti(v: unknown): string[] {
+  let x = v;
+  if (typeof x === "string") {
+    try {
+      x = JSON.parse(x);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(x) ? x.filter((e): e is string => typeof e === "string") : [];
+}
+
 export type QuotePunto = Record<string, number | number[] | (number | number[])[]>;
 
 export type PuntoMappa = {
@@ -31,6 +53,10 @@ export type PuntoMappa = {
   entrata: string;
   note: string;
   quote: QuotePunto | null;
+  /** chiavi di COSE_FONDALE e COSE_COME */
+  cose: string[];
+  /** id del catalogo Scubadex, scelte dal diving */
+  specieTipiche: string[];
   /** indicativa | fonte | diving | gps */
   posizione: string;
   /** id dei diving che ci vanno («Chi ci va?») */
@@ -68,6 +94,8 @@ type RigaPunto = {
   entrata: string;
   note: string;
   quote: QuotePunto | string | null;
+  cose: unknown;
+  specie_tipiche: unknown;
   posizione: string;
   diving: (number | string)[] | null;
   visibile: boolean;
@@ -103,7 +131,7 @@ export const listaPunti = createServerFn({ method: "POST" })
     const tutti = mioClubId != null || data.vista === "gestore";
     const righe = await sql<RigaPunto>`
       select p.id, p.nome, p.zona, p.regione, p.lat, p.lon, p.forma, p.min_m, p.max_m, p.assetto,
-             p.grotta, p.gorgonie, p.posidonia, p.entrata, p.note, p.quote, p.posizione, p.visibile, p.creato_da_club,
+             p.grotta, p.gorgonie, p.posidonia, p.entrata, p.note, p.quote, p.cose, p.specie_tipiche, p.posizione, p.visibile, p.creato_da_club,
              coalesce(array_agg(d.club_id) filter (where d.club_id is not null), '{}') as diving
       from punti_immersione p
       left join punti_diving d on d.punto_id = p.id
@@ -144,6 +172,8 @@ export const listaPunti = createServerFn({ method: "POST" })
         entrata: r.entrata,
         note: r.note,
         quote: quoteDi(r.quote),
+        cose: listaTesti(r.cose),
+        specieTipiche: listaTesti(r.specie_tipiche),
         posizione: r.posizione,
         diving: (r.diving ?? []).map(Number).filter((id) => attivi.has(id) || id === mioClubId),
         ...(tutti ? { nascosto: !r.visibile, mio: data.vista === "gestore" || (r.creato_da_club != null && Number(r.creato_da_club) === mioClubId) } : {}),
@@ -253,6 +283,9 @@ export type CampiPunto = {
   posidonia: boolean;
   assetto: string;
   note: string;
+  /** null = non mandati: restano come sono */
+  cose: string[] | null;
+  specieTipiche: string[] | null;
 };
 
 type RigaCompleta = {
@@ -271,6 +304,8 @@ type RigaCompleta = {
   posidonia: boolean;
   assetto: string;
   note: string;
+  cose: unknown;
+  specie_tipiche: unknown;
   posizione: string;
   visibile: boolean;
   creato_da_club: number | null;
@@ -278,7 +313,7 @@ type RigaCompleta = {
 
 async function puntoDi(sql: Sql, id: number): Promise<RigaCompleta> {
   const righe = await sql<RigaCompleta>`
-    select id, nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, posizione, visibile, creato_da_club
+    select id, nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, cose, specie_tipiche, posizione, visibile, creato_da_club
     from punti_immersione where id = ${id}
   `;
   if (!righe[0]) throw new Error("Punto non valido.");
@@ -299,6 +334,8 @@ function fotografia(r: RigaCompleta) {
     posidonia: Boolean(r.posidonia),
     assetto: r.assetto,
     note: r.note,
+    cose: listaTesti(r.cose),
+    specieTipiche: listaTesti(r.specie_tipiche),
     posizione: r.posizione,
     visibile: Boolean(r.visibile),
   };
@@ -335,6 +372,13 @@ function metri(raw: unknown): number | null {
   return Math.round(n * 10) / 10;
 }
 
+/** Tiene solo le specie che esistono nel catalogo (caricato solo sul server, quando serve). */
+async function specieDelCatalogo(ids: string[] | null): Promise<string[] | null> {
+  if (ids == null) return null;
+  const { specieNelCatalogo } = await import("@/lib/scubadex-catalogo");
+  return ids.filter((id) => specieNelCatalogo(id));
+}
+
 function campiDa(raw: Record<string, unknown>): CampiPunto {
   const forma = FORME.find((f) => f === raw.forma);
   if (!forma) throw new Error("Scegli il tipo di punto.");
@@ -344,7 +388,13 @@ function campiDa(raw: Record<string, unknown>): CampiPunto {
   const entrata = ENTRATE.find((e) => e === raw.entrata) ?? "";
   const assetto = forma === "relitto" ? (ASSETTI.find((a) => a === raw.assetto) ?? "") : "";
   const note = typeof raw.note === "string" ? raw.note.replace(/\s+/g, " ").trim().slice(0, 600) : "";
-  return { forma, min, max, entrata, grotta: raw.grotta === true, gorgonie: raw.gorgonie === true, posidonia: raw.posidonia === true, assetto, note };
+  const cose = Array.isArray(raw.cose) ? [...new Set(listaTesti(raw.cose).filter((c) => COSE.includes(c)))] : null;
+  let specieTipiche: string[] | null = null;
+  if (Array.isArray(raw.specieTipiche)) {
+    specieTipiche = [...new Set(listaTesti(raw.specieTipiche).map((id) => id.trim().slice(0, 120)).filter(Boolean))];
+    if (specieTipiche.length > MAX_SPECIE_TIPICHE) throw new Error("Al massimo 5 specie tipiche.");
+  }
+  return { forma, min, max, entrata, grotta: raw.grotta === true, gorgonie: raw.gorgonie === true, posidonia: raw.posidonia === true, assetto, note, cose, specieTipiche };
 }
 
 function coordinate(raw: Record<string, unknown>): { lat: number; lon: number } {
@@ -422,12 +472,13 @@ export const modificaPunto = createServerFn({ method: "POST" })
     const chi = await attore(sql, context.userId, data.come);
     const clubId = chi.clubId;
     const punto = await puntoDi(sql, data.id);
+    data.specieTipiche = await specieDelCatalogo(data.specieTipiche);
     const nome = data.nome.length >= 3 && (chi.gestore || Number(punto.creato_da_club) === clubId) ? data.nome : punto.nome;
     await sql`
       update punti_immersione set
         nome = ${nome}, forma = ${data.forma}, min_m = ${data.min}, max_m = ${data.max}, entrata = ${data.entrata},
         grotta = ${data.grotta}, gorgonie = ${data.gorgonie}, posidonia = ${data.posidonia}, assetto = ${data.assetto},
-        note = ${data.note}, updated_at = now()
+        note = ${data.note}, cose = coalesce(${data.cose == null ? null : JSON.stringify(data.cose)}::jsonb, cose), specie_tipiche = coalesce(${data.specieTipiche == null ? null : JSON.stringify(data.specieTipiche)}::jsonb, specie_tipiche), updated_at = now()
       where id = ${data.id}
     `;
     const dopo = await puntoDi(sql, data.id);
@@ -460,6 +511,7 @@ export const creaPunto = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ id: number | null; doppioni: DoppioneVicino[] }> => {
     const sql = await getSql();
     const clubId = (await attore(sql, context.userId, data.come)).clubId;
+    data.specieTipiche = await specieDelCatalogo(data.specieTipiche);
     const vicini = await sql<{ id: number; nome: string; lat: number; lon: number; zona: string; regione: string }>`
       select id, nome, lat, lon, zona, regione from punti_immersione
       where lat between ${data.lat - 0.05} and ${data.lat + 0.05} and lon between ${data.lon - 0.07} and ${data.lon + 0.07}
@@ -477,10 +529,11 @@ export const creaPunto = createServerFn({ method: "POST" })
     const zona = piuVicino?.zona || club?.citta || "";
     const regione = piuVicino?.regione || "";
     const inseriti = await sql<{ id: number }>`
-      insert into punti_immersione (nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note,
+      insert into punti_immersione (nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, cose, specie_tipiche,
                                     posizione, fonte_voto, visibile, creato_da_club, creato_da_user)
       values (${data.nome}, ${zona}, ${regione}, ${data.lat}, ${data.lon}, ${data.forma}, ${data.min}, ${data.max}, ${data.entrata},
               ${data.grotta}, ${data.gorgonie}, ${data.posidonia}, ${data.assetto}, ${data.note},
+              ${JSON.stringify(data.cose ?? [])}::jsonb, ${JSON.stringify(data.specieTipiche ?? [])}::jsonb,
               ${data.gps ? "gps" : clubId != null ? "diving" : "indicativa"}, ${clubId != null ? "diving" : "gestore"}, true, ${clubId}, ${context.userId})
       returning id
     `;
@@ -702,6 +755,8 @@ const NOMI_CAMPO: Record<string, string> = {
   posidonia: "posidonia",
   assetto: "com'è il relitto",
   note: "note",
+  cose: "cosa c'è",
+  specieTipiche: "specie tipiche",
   visibile: "visibile ai sub",
 };
 
@@ -718,7 +773,7 @@ function oggetto(v: unknown): Record<string, unknown> | null {
 }
 
 function cosaCambia(azione: string, prima: Record<string, unknown> | null, dopo: Record<string, unknown> | null): string[] {
-  const valore = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : v === true ? "sì" : v === false ? "no" : String(v));
+  const valore = (v: unknown) => (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length) ? "—" : v === true ? "sì" : v === false ? "no" : Array.isArray(v) ? v.join(", ") : String(v));
   if (azione === "sposta" && prima && dopo) {
     const m = distanzaMetri({ lat: Number(prima.lat), lon: Number(prima.lon) }, { lat: Number(dopo.lat), lon: Number(dopo.lon) });
     return [`spostato di ${m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`}${dopo.posizione === "gps" ? " col GPS" : ""}`];
@@ -1005,7 +1060,8 @@ export const annullaModifica = createServerFn({ method: "POST" })
         const c = campiDa(prima);
         await sql`
           update punti_immersione set nome = ${String(prima.nome ?? "")}, forma = ${c.forma}, min_m = ${c.min}, max_m = ${c.max}, entrata = ${c.entrata},
-            grotta = ${c.grotta}, gorgonie = ${c.gorgonie}, posidonia = ${c.posidonia}, assetto = ${c.assetto}, note = ${c.note}, updated_at = now()
+            grotta = ${c.grotta}, gorgonie = ${c.gorgonie}, posidonia = ${c.posidonia}, assetto = ${c.assetto}, note = ${c.note},
+            cose = coalesce(${c.cose == null ? null : JSON.stringify(c.cose)}::jsonb, cose), specie_tipiche = coalesce(${c.specieTipiche == null ? null : JSON.stringify(c.specieTipiche)}::jsonb, specie_tipiche), updated_at = now()
           where id = ${pid}
         `;
       } else {
