@@ -237,6 +237,14 @@ function otuPerMin(ppo2: number): number {
   return ((ppo2 - 0.5) / 0.5) ** 0.83;
 }
 
+/** Come MultiDeco: ogni tappa finisce su un minuto intero di runtime. Ogni tappa, dalla prima in poi, dura quindi almeno fino al minuto intero successivo, viaggio compreso. */
+function finoAlMinuto(runtime: number): number {
+  // si riparte al minuto intero successivo, anche se si arriva proprio allo scoccare del minuto
+  return Math.floor(runtime + 1e-6) + 1 - runtime;
+}
+
+const minutiRighe = (righe: { minutes: number }[]) => righe.reduce((somma, riga) => somma + riga.minutes, 0);
+
 function snapUp(depth: number, step: number, last: number): number {
   if (depth <= 0.05) return 0;
   const grid = Math.ceil((depth - 1e-6) / step) * step;
@@ -426,14 +434,14 @@ function planDiveOc(input: PlanInput): PlanResult {
       gas = pickGas(depth, bottom, decoAlla(depth));
       const next = depth <= last + 0.01 ? 0 : Math.max(last, depth - step);
       const target = next <= 0 ? 0 : next;
-      let wait = 0;
+      let wait = finoAlMinuto(descentMin + fondoMin + minutiRighe(rows));
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) expose(trial, gas, depth, depth, wait);
         const gf =
           input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * (target / Math.max(first, 0.1));
         const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
-        if (ceil <= target + 0.15) break;
+        if (ceil <= target + 1e-6) break;
         wait += 1;
       }
       if (wait >= 300) warnings.push("Sosta oltre 300 minuti: piano interrotto.");
@@ -555,9 +563,13 @@ function loopAt(depth: number, setpoint: number, dil: Gas) {
     pn2 = 0;
     phe = 0;
   } else if (setpoint <= po2Dil + 1e-6) {
+    // il diluente da solo supera il setpoint: per l'ossigeno conta la ppO2 vera, per i tessuti si fa come MultiDeco
+    // e si tiene il gas inerte del setpoint (più inerte, quindi più prudente)
     po2 = po2Dil;
-    pn2 = dry * mix.n2;
-    phe = dry * mix.he;
+    const inerte = mix.n2 + mix.he;
+    const resto = Math.max(0, dry - setpoint);
+    pn2 = inerte > 1e-6 ? resto * (mix.n2 / inerte) : 0;
+    phe = inerte > 1e-6 ? resto * (mix.he / inerte) : 0;
   } else {
     po2 = setpoint;
     const inert = mix.n2 + mix.he;
@@ -765,6 +777,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
   }
 
   const partenza = cursor;
+  const rtPartenza = descentMin + fondoMin + minutiRighe(trattiExtra);
   const profMix = ccr ? loopAt(input.depth, ccr.fondo, bottom) : { fn2: mix.n2, fhe: mix.he };
   const level = Math.min(5, Math.max(0, Math.round(input.vpmLevel)));
   const bump = VPM_BUMP[level];
@@ -776,7 +789,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
   const step = 3;
   const last = input.lastStop;
 
-  const salitaOc = (work: Load, da: number, gasFondo: Gas, g: number) => {
+  const salitaOc = (work: Load, da: number, gasFondo: Gas, g: number, rt0: number) => {
     const rows: RigaSalita[] = [];
     const tox: { gas: Gas; depth: number; minutes: number }[] = [];
     const alta = input.algo === "vpm" ? ceilingVpm(work, g, 0) : ceilingBuhl(work, buhl, gfHigh);
@@ -821,13 +834,13 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     while (depth >= last - 0.01) {
       gas = pickGas(depth, gasFondo, decoAlla(depth));
       const next = depth <= last + 0.01 ? 0 : Math.max(last, depth - step);
-      let wait = 0;
+      let wait = finoAlMinuto(rt0 + minutiRighe(rows));
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) expose(trial, gas, depth, depth, wait);
         const gf = input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * ((next <= 0 ? 0 : next) / Math.max(first, 0.1));
         const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
-        if (ceil <= (next <= 0 ? 0 : next) + 0.15) break;
+        if (ceil <= (next <= 0 ? 0 : next) + 1e-6) break;
         wait += 1;
       }
       if (wait >= 300) warnings.push("Sosta oltre 300 minuti: piano interrotto.");
@@ -881,7 +894,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     };
     for (let guardia = 0; guardia < 40 && qui > 0.05; guardia += 1) {
       if (bail != null && qui <= bail + 0.15) {
-        const aperto = salitaOc(work, qui, bottom, g);
+        const aperto = salitaOc(work, qui, bottom, g, rtPartenza + minutiRighe(rows));
         rows.push(...aperto.rows);
         first = first || aperto.first;
         deco += aperto.deco;
@@ -902,13 +915,13 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       let obiettivo = next <= 0 ? 0 : next;
       if (bail != null && bail < stop - 0.05 && bail > obiettivo) obiettivo = bail;
       const pFirst = ambient(Math.max(stop, 0.1));
-      let wait = 0;
+      let wait = finoAlMinuto(rtPartenza + minutiRighe(rows));
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) exposeLoop(trial, stop, stop, wait, sp, bottom, () => undefined);
         const gf = input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * (obiettivo / Math.max(first, 0.1));
         const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
-        if (ceil <= obiettivo + 0.15) break;
+        if (ceil <= obiettivo + 1e-6) break;
         wait += 1;
       }
       if (wait >= 300) warnings.push("Sosta oltre 300 minuti: piano interrotto.");
@@ -921,7 +934,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
   };
 
   let gradient = input.algo === "vpm" ? g0 : 0;
-  const sale = (g: number) => (ccr ? salitaCcr(g) : salitaOc(clone(load), partenza, bottom, g));
+  const sale = (g: number) => (ccr ? salitaCcr(g) : salitaOc(clone(load), partenza, bottom, g, rtPartenza));
   let built = sale(gradient);
   if (input.algo === "vpm" && built.deco > 0) {
     for (let pass = 0; pass < 4; pass += 1) {

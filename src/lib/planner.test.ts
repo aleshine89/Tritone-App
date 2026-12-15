@@ -332,3 +332,30 @@ test("due livelli restano nel profilo, nell'ordine, e il cambio gas vale anche l
   assert.ok(grafico.campioni.some((punto) => Math.abs(punto.depth - 15) < 0.2 && punto.sosta));
   assert.ok(grafico.cambi.some((cambio) => cambio.a === "EAN50"));
 });
+
+/**
+ * Confronto con MultiDeco 4.24 (15/12/2026, sul PC del gestore): ZHL-16C, acqua salata, discesa 20 m/min,
+ * risalita 10 m/min, dall'ultima tappa 1 m/min, tappe da 3 m, ultima a 6 m, nessun minuto in più al cambio gas.
+ * Runtime ±3 min, prima tappa uguale.
+ */
+const MULTIDECO = [
+  { nome: "MultiDeco: aria 40 m / 30 min, EAN50", input: { depth: 40, bottomMin: 30, deco: [EAN50] }, runtime: 75, prima: 21 },
+  { nome: "MultiDeco: Tx 18/45 60 m / 25 min", input: { depth: 60, bottomMin: 25, bottom: { o2: 18, he: 45, switchM: 0 }, deco: [EAN50, OSSIGENO] }, runtime: 88, prima: 33 },
+  { nome: "MultiDeco: Tx 10/70 90 m / 20 min", input: { depth: 90, bottomMin: 20, bottom: { o2: 10, he: 70, switchM: 0 }, deco: [{ o2: 21, he: 35, switchM: 42 }, EAN50, OSSIGENO] }, runtime: 152, prima: 60 },
+  { nome: "MultiDeco: Tx 21/35 45 m / 25 min, GF 50/80", input: { depth: 45, bottomMin: 25, gfLow: 50, gfHigh: 80, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [EAN50, OSSIGENO] }, runtime: 54, prima: 18 },
+  { nome: "MultiDeco: CCR Tx 18/45 70 m / 30 min, SP 1.3", input: { depth: 70, bottomMin: 30, bottom: { o2: 18, he: 45, switchM: 0 }, ccr: { discesa: 1.3, fondo: 1.3, deco: 1.3, diluente: { o2: 18, he: 45, switchM: 0 }, metabolismo: 1, rmv: 15 } }, runtime: 135, prima: 42 },
+  { nome: "MultiDeco: CCR Tx 21/35 50 m / 40 min, SP 1.3", input: { depth: 50, bottomMin: 40, bottom: { o2: 21, he: 35, switchM: 0 }, ccr: { discesa: 1.3, fondo: 1.3, deco: 1.3, diluente: { o2: 21, he: 35, switchM: 0 }, metabolismo: 1, rmv: 15 } }, runtime: 109, prima: 27 },
+];
+
+for (const caso of MULTIDECO) {
+  test(caso.nome, () => {
+    const plan = planDive(base(caso.input as Partial<PlanInput> & Pick<PlanInput, "depth" | "bottomMin">));
+    assert.ok(Math.abs(plan.runtime - caso.runtime) <= 3, `runtime ${plan.runtime} invece di ${caso.runtime}`);
+    assert.equal(plan.firstStop, caso.prima);
+  });
+}
+
+test("le tappe finiscono su un minuto intero di runtime", () => {
+  const plan = planDive(base({ depth: 60, bottomMin: 25, bottom: { o2: 18, he: 45, switchM: 0 }, deco: [EAN50, OSSIGENO] }));
+  for (const riga of plan.segments.filter((r) => r.fase.startsWith("Sosta"))) assert.ok(Math.abs(riga.runtime - Math.round(riga.runtime)) < 1e-6, `${riga.fase} finisce a ${riga.runtime}`);
+});
