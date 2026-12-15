@@ -100,7 +100,7 @@ export function CandidaFoto({
             ))}
           </div>
           <p className="mt-3 text-xs leading-relaxed text-mist">
-            {t("Se il gestore la sceglie, la foto compare nel catalogo di Tritone e in «Visti qui» con il tuo nome. Puoi ritirarla quando vuoi dallo Scubadex.")}
+            {t("Candida solo foto scattate da te, in cui non si riconoscono persone. Se il gestore la sceglie, la foto compare nel catalogo di Tritone e in «Visti qui» con il tuo nome e l'iniziale del cognome. Puoi ritirarla quando vuoi dallo Scubadex.")}
           </p>
           <button type="button" disabled={!scelta || busy} className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void invia()}>
             {t("Candida")}

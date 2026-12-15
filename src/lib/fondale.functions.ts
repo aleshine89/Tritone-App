@@ -1693,6 +1693,10 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from tool_files where user_id = ${id}`;
   await sql`delete from checklist_voci where user_id = ${id}`;
   await sql`delete from logbook_photos where user_id = ${id}`;
+  await sql`delete from catalogo_foto where user_id = ${id}`;
+  await sql`delete from logbook_specie where user_id = ${id}`;
+  await sql`delete from scubadex_viste where user_id = ${id}`;
+  await sql`delete from scubadex_proprie where user_id = ${id}`;
   await sql`delete from logbook_voice where user_id = ${id}`;
   await sql`delete from logbook_entries where user_id = ${id}`;
   await sql`delete from push_devices where user_id = ${id}`;
@@ -5728,6 +5732,7 @@ const TABELLE_DATABASE = [
   "logbook_condivisioni",
   "scubadex_viste",
   "scubadex_proprie",
+  "catalogo_foto",
   "platform",
   "staff_membri",
   "affiliazioni",

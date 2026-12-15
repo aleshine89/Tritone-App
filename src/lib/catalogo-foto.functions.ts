@@ -199,7 +199,7 @@ export const decidiFoto = createServerFn({ method: "POST" })
       return { ok: true };
     }
     if (data.azione === "togli") {
-      await sql`update catalogo_foto set stato = 'sostituita', principale = false, deciso_at = now() where id = ${data.id} and stato = 'approvata'`;
+      await sql`update catalogo_foto set stato = 'sostituita', principale = false, file_data = '', miniatura = '', deciso_at = now() where id = ${data.id} and stato = 'approvata'`;
       await assicuraPrincipale(sql, foto.specie_id);
       return { ok: true };
     }
@@ -215,7 +215,7 @@ export const decidiFoto = createServerFn({ method: "POST" })
     if (Number(piene[0]?.n ?? 0) >= FOTO_PER_SPECIE) {
       if (!data.sostituisce) throw new Error(`Questa specie ha già ${FOTO_PER_SPECIE} foto: scegli quale sostituire.`);
       await sql`
-        update catalogo_foto set stato = 'sostituita', principale = false, deciso_at = now()
+        update catalogo_foto set stato = 'sostituita', principale = false, file_data = '', miniatura = '', deciso_at = now()
         where id = ${data.sostituisce} and specie_id = ${foto.specie_id} and stato = 'approvata'
       `;
     }
