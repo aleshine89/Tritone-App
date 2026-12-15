@@ -54,6 +54,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Modelli allineati alla legge 70/2026 e alla prassi del settore.": "Templates aligned with Law 70/2026 and industry practice.",
   "Leggi di più": "Read more",
   "Scelto in Moduli": "Chosen in Forms",
+  "Il tuo diving": "Your dive centre",
   "Da leggere · {n}": "To read · {n}",
   "Lette": "Read",
   "Niente da leggere: le schede nuove arrivano qui.": "Nothing to read: new forms arrive here.",

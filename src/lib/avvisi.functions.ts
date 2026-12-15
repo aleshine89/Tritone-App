@@ -3,7 +3,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { TIPI_AVVISO } from "@/lib/avvisi-tipi";
 
-// Avvisi migliori (sua scelta del 15/12/2026): cosa arriva sul telefono e «Pulisci letti».
+// Avvisi migliori (sua scelta del 15/12/2026): cosa arriva sul telefono e «Cancella notifiche vecchie».
 
 export type PreferenzeAvvisi = { spenti: string[]; silenzio: boolean; da: number; a: number };
 

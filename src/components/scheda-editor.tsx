@@ -457,6 +457,8 @@ export function SchedaEditor({
   const riceve = (item: DivingScelta) => Boolean(item.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form));
   // diving scelto in Moduli: nel modulo nuovo si vede e basta
   const bloccato = !existing && !viaggio && divingFisso ? (scuole.find((item) => item.id === divingFisso && riceve(item)) ?? null) : null;
+  // scheda guida aperta dal proprio diving («Apri una guida»): va solo lì, niente «Cambia diving»
+  const guidaDelMioDiving = bloccato != null && form.key === "scheda-istruttore" && frame.club?.id === bloccato.id;
 
   const alert = form.key === "questionario-medico" && medicalAlert(data);
   const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data)];
@@ -768,9 +770,9 @@ export function SchedaEditor({
                   <ClubLogo id={bloccato.id} hasLogo={bloccato.hasLogo} name={bloccato.nome} className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-ink">{bloccato.nome}</span>
-                    <span className="block text-xs text-ink-soft">{t("Scelto in Moduli")}</span>
+                    <span className="block text-xs text-ink-soft">{t(guidaDelMioDiving ? "Il tuo diving" : "Scelto in Moduli")}</span>
                   </span>
-                  <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>
+                  {guidaDelMioDiving ? null : <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>}
                 </div>
               ) : (
               <SceltaDiving
