@@ -221,15 +221,23 @@ const FASCE_CNS: [number, number][] = [
   [1.6, 45],
 ];
 
-/** Minuti NOAA per il 100% alla ppO2 reale. Non sale alla fascia più alta. Sotto 0,5 non conta. */
+/**
+ * Minuti NOAA per il 100% del CNS, interpolati in linea retta tra una riga e l'altra della tabella
+ * (come MultiDeco da 0,6 a 1,5, verificato il 15/12/2026). Da 1,6 a 1,65 resta il limite NOAA di 45 minuti:
+ * è la stessa tolleranza del cambio gas (ossigeno a 6 m = 1,61 con la pressione vera in superficie).
+ * Sopra 1,65 la NOAA non dà limiti: il limite scende in fretta (a 1,7 circa 20 minuti; MultiDeco è ancora più severo).
+ * Sotto 0,6 non conta.
+ */
 function limiteCns(ppo2: number): number | null {
-  if (ppo2 < 0.5) return null;
-  const usata = ppo2 > 1.6 ? 1.6 : ppo2;
-  let limite: number | null = null;
-  for (const [soglia, minuti] of FASCE_CNS) {
-    if (usata + 1e-9 >= soglia) limite = minuti;
+  if (ppo2 < 0.6 - 1e-9) return null;
+  if (ppo2 > 1.65) return 45 * Math.exp(-(ppo2 - 1.65) / 0.064);
+  if (ppo2 > 1.6) return 45;
+  for (let i = 1; i < FASCE_CNS.length; i += 1) {
+    const [p0, m0] = FASCE_CNS[i - 1];
+    const [p1, m1] = FASCE_CNS[i];
+    if (ppo2 <= p1 + 1e-9) return m0 + ((ppo2 - p0) / (p1 - p0)) * (m1 - m0);
   }
-  return limite;
+  return FASCE_CNS[0][1];
 }
 
 function otuPerMin(ppo2: number): number {
