@@ -21,6 +21,10 @@ import { CartolinaImmersione } from "@/components/cartolina-immersione";
 import { salvaSpecieImmersione } from "@/lib/scubadex.functions";
 import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
+import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
+import { RiconosciImmersione } from "@/components/riconosci-immersione";
+import { puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/logbook")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -90,6 +94,8 @@ const empty = {
   pesi: "",
   viaggioGruppoId: null as number | null,
   convalidaGuida: "",
+  puntoId: null as number | null,
+  puntoNome: "",
 };
 
 type Shot = { key: string; id: number; name: string; type: string; data: string };
@@ -158,6 +164,9 @@ function Logbook() {
   const [specieIds, setSpecieIds] = useState<string[]>([]);
   const [speciePronte, setSpeciePronte] = useState(true);
   const [fileScelte, setFileScelte] = useState<UddfRiga[] | null>(null);
+  const [eriQui, setEriQui] = useState<PuntoVicino[] | null>(null);
+  const eriChiesto = useRef(false);
+  const [cosE, setCosE] = useState<string | null>(null);
   const [brevetti, setBrevetti] = useState<string[]>([]);
   const [scanAperto, setScanAperto] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -486,6 +495,8 @@ function Logbook() {
     setFileScelte(null);
     setSpecieIds([]);
     setSpeciePronte(true);
+    eriChiesto.current = false;
+    setEriQui(null);
     voiceReq.current += 1;
     setOpen(false);
     setError(null);
@@ -497,36 +508,46 @@ function Logbook() {
   }, []);
   const speciePro = frame.abbonamento.proAperto || frame.abbonamento.ruolo === "staff" || frame.abbonamento.ruolo === "titolare";
 
-  async function save() {
+  async function save(extra?: Partial<typeof draft>) {
+    const bozza = extra ? { ...draft, ...extra } : draft;
     setBusy(true);
     setError(null);
     try {
-      if (!draft.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
+      if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
+      // «Eri alla …?»: se c'è il GPS ma non il punto della mappa, lo chiede una volta sola.
+      if (!shareId && !bozza.puntoId && bozza.lat && bozza.lng && !eriChiesto.current) {
+        eriChiesto.current = true;
+        const vicini = await puntiVicini({ data: { lat: bozza.lat, lng: bozza.lng } }).catch(() => [] as PuntoVicino[]);
+        if (vicini.length) {
+          setEriQui(vicini);
+          return;
+        }
+      }
       if (shareId) {
         const accepted = await accettaCondivisione({
           data: {
             id: shareId,
             immersione: {
-              data: draft.data,
-              localita: draft.localita,
-              punto: draft.punto,
-              profondita: draft.profondita,
-              minuti: draft.minuti,
-              buddy: draft.buddy,
-              miscela: draft.miscela,
-              ossigeno: draft.ossigeno,
-              temperatura: draft.temperatura,
-              visibilita: draft.visibilita,
-              note: draft.note,
-              lat: draft.lat,
-              lng: draft.lng,
-              ora: draft.ora,
-              decompressione: draft.decompressione,
+              data: bozza.data,
+              localita: bozza.localita,
+              punto: bozza.punto,
+              profondita: bozza.profondita,
+              minuti: bozza.minuti,
+              buddy: bozza.buddy,
+              miscela: bozza.miscela,
+              ossigeno: bozza.ossigeno,
+              temperatura: bozza.temperatura,
+              visibilita: bozza.visibilita,
+              note: bozza.note,
+              lat: bozza.lat,
+              lng: bozza.lng,
+              ora: bozza.ora,
+              decompressione: bozza.decompressione,
             },
           },
         });
         if (speciePro && specieIds.length) {
-          await salvaSpecieImmersione({ data: { entryId: accepted.id, ids: specieIds, giorno: draft.data } });
+          await salvaSpecieImmersione({ data: { entryId: accepted.id, ids: specieIds, giorno: bozza.data } });
         }
         await load();
         await frame.refresh();
@@ -536,10 +557,10 @@ function Logbook() {
         void navigate({ to: "/logbook", search: { nuova: undefined, condivisione: undefined } });
         return;
       }
-      const daSalvare = { ...draft, oraFine: draft.oraFine || fineDaMinuti(draft.ora, draft.minuti) };
+      const daSalvare = { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) };
       const savedEntry = await saveLogbook({ data: daSalvare });
-      if (speciePro && (draft.id === 0 || speciePronte)) {
-        await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: specieIds, giorno: draft.data } });
+      if (speciePro && (bozza.id === 0 || speciePronte)) {
+        await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: specieIds, giorno: bozza.data } });
       }
       if (speciePro) {
         for (const id of drop) await deleteLogPhoto({ data: { id } });
@@ -554,10 +575,10 @@ function Logbook() {
       }
       await load();
       setCartolina({
-        localita: draft.localita,
-        punto: draft.punto,
-        profondita: draft.profondita,
-        minuti: draft.minuti,
+        localita: bozza.localita,
+        punto: bozza.punto,
+        profondita: bozza.profondita,
+        minuti: bozza.minuti,
         foto: shots[0]?.data ?? null,
       });
       close();
@@ -654,6 +675,15 @@ function Logbook() {
         />
       ) : null}
 
+      <EriQui
+        vicini={eriQui}
+        onRisposta={(p) => {
+          setEriQui(null);
+          const extra = p ? { puntoId: p.id, puntoNome: p.nome, punto: draft.punto.trim() ? draft.punto : p.nome } : {};
+          if (p) setDraft((current) => ({ ...current, ...extra }));
+          void save(extra);
+        }}
+      />
       <div
         className={open && draft.id ? "no-print fixed inset-0 z-40 flex items-end justify-center bg-ink/75 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:items-center" : "no-print mt-6"}
         role={open && draft.id ? "dialog" : undefined}
@@ -686,7 +716,19 @@ function Logbook() {
               preview={preview}
               specie={{ entryId: draft.id, pro: speciePro, giorno: draft.data, ids: specieIds, onChange: cambiaSpecie }}
               numero={numeri.get(draft.id) ?? null}
+              onCosE={setCosE}
             />
+            {cosE ? (
+              <RiconosciImmersione
+                aperto
+                foto={cosE}
+                entryId={draft.id}
+                giorno={draft.data}
+                ids={specieIds}
+                onChange={cambiaSpecie}
+                onChiudi={() => setCosE(null)}
+              />
+            ) : null}
           </div>
         ) : open ? (
           <form
@@ -774,6 +816,13 @@ function Logbook() {
               <Field label={t("Punto")}>
                 <input value={draft.punto} onChange={(event) => setDraft({ ...draft, punto: event.target.value })} className={inputClass} />
               </Field>
+              <ScegliPuntoLogbook
+                puntoId={draft.puntoId}
+                puntoNome={draft.puntoNome}
+                lat={draft.lat}
+                lng={draft.lng}
+                onScegli={(p) => setDraft((current) => ({ ...current, puntoId: p?.id ?? null, puntoNome: p?.nome ?? "", punto: p && !current.punto.trim() ? p.nome : current.punto }))}
+              />
               <Field label={t("Compagno")}>
                 <input value={draft.buddy} onChange={(event) => setDraft({ ...draft, buddy: event.target.value })} className={inputClass} />
               </Field>
@@ -1457,6 +1506,7 @@ function VistaImmersione({
   onPreview,
   specie,
   numero,
+  onCosE,
 }: {
   draft: {
     id: number;
@@ -1493,6 +1543,8 @@ function VistaImmersione({
     foto: number;
     voce: number;
     convalidaGuida: string;
+    puntoId: number | null;
+    puntoNome: string;
   };
   shots: { key: string; name: string; data: string }[];
   clip: { data: string } | null;
@@ -1505,6 +1557,7 @@ function VistaImmersione({
   onPreview: (src: string | null) => void;
   specie: { entryId: number; pro: boolean; giorno: string; ids: string[]; onChange: (ids: string[]) => void };
   numero: number | null;
+  onCosE: (foto: string) => void;
 }) {
   const t = useT();
   const frame = useFondale();
@@ -1556,6 +1609,15 @@ function VistaImmersione({
           </div>
         ) : null}
       </dl>
+      {draft.puntoId ? (
+        <Link to="/punti" search={{ apri: draft.puntoId }} className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-xl border border-lagoon/50 px-3 text-sm">
+          <span>
+            <span className="block text-xs text-mist">{t("Punto d'immersione")}</span>
+            <span className="block">{draft.puntoNome || t("Punto della mappa")}</span>
+          </span>
+          <span className="text-xs text-lagoon">{t("Visti qui e scheda")} ›</span>
+        </Link>
+      ) : null}
       {draft.profiloFoto || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
       {draft.guidaFirma ? (
         <div className="mt-4">
@@ -1583,6 +1645,9 @@ function VistaImmersione({
                 <li key={shot.key}>
                   <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onPreview(shot.data)}>
                     <img src={shot.data} alt={shot.name || t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
+                  </button>
+                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE(shot.data)}>
+                    {t("Cos'è questa?")}
                   </button>
                 </li>
               ))}

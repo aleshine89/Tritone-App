@@ -3038,6 +3038,9 @@ export type LogEntry = {
   pesi: string;
   viaggioGruppoId: number | null;
   convalidaGuida: string;
+  /** Il punto d'immersione della mappa (passo 4), se collegato. */
+  puntoId: number | null;
+  puntoNome: string;
 };
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
@@ -3101,6 +3104,8 @@ function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condi
     pesi: num("pesi", 40),
     profilo: profiloDi(raw.profilo),
     profiloFoto: fotoProfilo(raw.profiloFoto),
+    puntoId: Number.isInteger(Number(raw.puntoId)) && Number(raw.puntoId) > 0 ? Number(raw.puntoId) : null,
+    puntoNome: "",
   };
 }
 
@@ -3153,6 +3158,8 @@ function toLog(row: {
   pesi: string;
   viaggio_gruppo_id: number | null;
   convalida_guida: string | null;
+  punto_id?: number | null;
+  punto_nome?: string | null;
 }): LogEntry {
   const pacchetto = pacchettoProfilo(row.dive_profile);
   const profilo = profiloDi(pacchetto.punti);
@@ -3192,6 +3199,8 @@ function toLog(row: {
     pesi: row.pesi ?? "",
     viaggioGruppoId: row.viaggio_gruppo_id == null ? null : Number(row.viaggio_gruppo_id),
     convalidaGuida: row.convalida_guida ?? "",
+    puntoId: row.punto_id == null ? null : Number(row.punto_id),
+    puntoNome: row.punto_nome ?? "",
   };
 }
 
@@ -3255,9 +3264,12 @@ export const listLogbook = createServerFn({ method: "POST" })
       pesi: string;
       viaggio_gruppo_id: number | null;
       convalida_guida: string | null;
+      punto_id: number | null;
+      punto_nome: string | null;
     }>`
       select id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
-        ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id,
+        ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+        (select pi.nome from punti_immersione pi where pi.id = logbook_entries.punto_id) as punto_nome,
         (
           select trim(coalesce(p.cognome, '') || ' ' || coalesce(p.nome, ''))
           from logbook_convalide v
@@ -3285,6 +3297,10 @@ export const saveLogbook = createServerFn({ method: "POST" })
     if (!profile) throw new Error("Completa prima il profilo.");
     if (data.decompressione !== "si" && data.decompressione !== "no") throw new Error("Scegli se c'è stata decompressione.");
     await assicuraLibretto(sql);
+    // Il punto della mappa: solo se esiste davvero, altrimenti l'immersione resta senza punto.
+    const puntoId = data.puntoId
+      ? Number((await sql<{ id: number }>`select id from punti_immersione where id = ${data.puntoId}`)[0]?.id ?? 0) || null
+      : null;
     if (data.id) {
       const owned = await sql<{ id: number }>`
         select id from logbook_entries where id = ${data.id} and user_id = ${context.userId}
@@ -3319,6 +3335,7 @@ export const saveLogbook = createServerFn({ method: "POST" })
             muta = ${data.muta},
             sottomuta = ${data.sottomuta},
             pesi = ${data.pesi},
+            punto_id = ${puntoId},
             guida_firma = case when ${data.guidaFirma} = '' then guida_firma else ${data.guidaFirma} end,
             updated_at = now()
         where id = ${data.id} and user_id = ${context.userId}
@@ -3332,13 +3349,13 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const inserted = await sql<{ id: number }>`
       insert into logbook_entries (
         user_id, dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, decompressione,
-        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi
+        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id
       ) values (
         ${context.userId}, ${data.data}, ${data.localita}, ${data.punto}, ${data.profondita},
         ${data.minuti}, ${data.buddy}, ${data.miscela}, ${data.ossigeno}, ${data.temperatura},
         ${data.visibilita}, ${data.note}, ${data.lat}, ${data.lng}, ${data.decompressione},
         ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
-        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}
+        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}
       )
       returning id
     `;

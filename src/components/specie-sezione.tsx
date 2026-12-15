@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Lock, X } from "lucide-react";
 import { Riconosci } from "@/components/riconosci";
+import { RiconosciImmersione } from "@/components/riconosci-immersione";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
@@ -89,6 +90,7 @@ export function SpecieLogbook({
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
+  const [riconosci, setRiconosci] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [pronto, setPronto] = useState(entryId <= 0);
   const scelto = useRef(false);
@@ -129,9 +131,27 @@ export function SpecieLogbook({
 
   return (
     <div className="sm:col-span-2">
-      <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" disabled={!pronto} onClick={() => setAperto(true)}>
-        {t("Aggiungi specie viste")}<SegnoPro />
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" disabled={!pronto} onClick={() => setAperto(true)}>
+          {t("Aggiungi specie viste")}<SegnoPro />
+        </button>
+        <button type="button" className="min-h-11 rounded-full border border-lagoon/60 px-4 text-sm text-lagoon disabled:opacity-60" disabled={!pronto} onClick={() => setRiconosci(true)}>
+          📷 {t("Riconosci da foto")}<SegnoPro />
+        </button>
+      </div>
+      {riconosci ? (
+        <RiconosciImmersione
+          aperto
+          entryId={entryId}
+          giorno={giorno}
+          ids={ids}
+          onChange={(next) => {
+            scelto.current = true;
+            onChange(next);
+          }}
+          onChiudi={() => setRiconosci(false)}
+        />
+      ) : null}
       {ids.length ? <p className="mt-2 text-xs text-mist">{t("{n} specie in questa immersione", { n: ids.length })}</p> : null}
       {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
       {aperto ? (

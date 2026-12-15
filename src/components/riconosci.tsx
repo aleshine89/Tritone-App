@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { fotoUrlSafe, prepareFotoSpecie } from "@/lib/prepare-file";
@@ -37,7 +37,19 @@ function ricorda(sbagliate: string[], giusto: string, nota: string) {
   localStorage.setItem(MEMORIA, JSON.stringify([...prima, ...nuove].slice(-8)));
 }
 
-export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?: () => void }) {
+export function Riconosci({
+  pro = false,
+  onTenuta,
+  fotoIniziale,
+  nellImmersione,
+}: {
+  pro?: boolean;
+  onTenuta?: () => void;
+  /** «Cos'è questa?»: parte subito da una foto già nell'immersione. */
+  fotoIniziale?: string;
+  /** Dentro un'immersione: la specie va in QUELLA immersione, non nell'ultima. */
+  nellImmersione?: (id: string) => Promise<void>;
+}) {
   const t = useT();
   const [tenuta, setTenuta] = useState<{ scientifico: string; nome: string; catalogo: string | null } | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
@@ -170,6 +182,34 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
       setBusy(false);
     }
   }
+
+  // Dentro l'immersione: segna la specie nello Scubadex e la aggiunge a questa immersione.
+  async function tieniQui() {
+    if (!tenuta?.catalogo || !nellImmersione) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await tieniSpecieRiconosciuta({ data: { id: tenuta.catalogo, ultimaImmersione: false } });
+      await nellImmersione(tenuta.catalogo);
+      setFatto(t("Aggiunta a questa immersione e segnata nel tuo Scubadex."));
+      onTenuta?.();
+    } catch (reason) {
+      setError(messaggioErrore(reason, "Non salvata."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const partita = useRef(false);
+  useEffect(() => {
+    if (!fotoIniziale || partita.current) return;
+    partita.current = true;
+    void fetch(fotoIniziale)
+      .then((r) => r.blob())
+      .then((blob) => onFile(new File([blob], "foto-immersione.jpg", { type: blob.type || "image/jpeg" })))
+      .catch(() => setError(t("Foto non aperta. Riprova.")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fotoIniziale]);
 
   const trovato = esito?.marino ? esito : null;
 
@@ -306,6 +346,10 @@ export function Riconosci({ pro = false, onTenuta }: { pro?: boolean; onTenuta?:
             <div className="mt-3 rounded-2xl border border-lagoon/40 bg-lagoon/10 p-3">
               {fatto ? (
                 <p className="text-sm font-medium text-lagoon">✓ {fatto}</p>
+              ) : tenuta.catalogo && nellImmersione ? (
+                <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void tieniQui()}>
+                  {t("Aggiungi a questa immersione")}
+                </button>
               ) : tenuta.catalogo ? (
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void tieni(false)}>
