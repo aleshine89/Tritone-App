@@ -2,6 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { requirePlatform } from "@/lib/fondale.functions";
+import { pushUsers } from "@/lib/push.server";
+
+/** Avviso al gestore: una foto nuova da guardare in «Foto per il catalogo». */
+async function avvisaGestore(sql: Sql, specieId: string, autore: string) {
+  const titolo = "Foto candidata per il catalogo";
+  const corpo = `${autore} ha candidato una foto di ${specieId}.`;
+  await sql`
+    insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+    values (null, ${titolo}, ${corpo}, 'piattaforma', null, null, '/catalogo-foto')
+  `;
+  const gestori = await sql<{ user_id: string }>`select user_id from profiles where role = 'piattaforma'`;
+  await pushUsers(sql, gestori.map((g) => g.user_id), titolo, corpo, "/catalogo-foto");
+}
 
 /**
  * Foto dei sub nel catalogo di Tritone (sua scelta del 15/12/2026).
@@ -61,6 +74,7 @@ export const candidaFoto = createServerFn({ method: "POST" })
       values (${data.specieId}, ${context.userId}, ${autore}, ${data.fotoId}, ${foto[0].file_data})
       on conflict do nothing
     `;
+    await avvisaGestore(sql, data.specieId, autore).catch(() => undefined);
     return { stato: "candidata", nuova: true };
   });
 

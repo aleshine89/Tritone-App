@@ -148,6 +148,8 @@ export type Notice = {
   shareId?: number;
   shareStato?: string;
   convalidaId?: number;
+  /** Dove porta l'avviso; vuoto = decide la pagina dal titolo. */
+  link?: string;
 };
 
 const EMPTY_CLUB: ClubPublic = {
@@ -589,7 +591,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
         where n2.audience = 'piattaforma'
           and (
             (a2.id is not null and a2.stato <> 'accettata')
-            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -603,7 +605,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
     where n.audience = 'piattaforma'
       and (
         (a.id is not null and a.stato <> 'accettata')
-        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
       )
       and not exists (
         select 1 from notification_reads r
@@ -2746,8 +2748,9 @@ export const listNotices = createServerFn({ method: "POST" })
         diving_nome: string | null;
         nome: string | null;
         cognome: string | null;
+        link: string;
       }>`
-        select n.id, n.title, n.body,
+        select n.id, n.title, n.body, n.link,
                to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
                exists(
                  select 1 from notification_reads r
@@ -2759,15 +2762,16 @@ export const listNotices = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
         limit 80
       `;
       return {
         allowed: true,
         items: rows.map((row) => {
-          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare";
+          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare" || row.title === "Foto candidata per il catalogo";
           const abbandono = row.title === "Titolare ha abbandonato";
           return {
             id: Number(row.id),
@@ -2780,6 +2784,7 @@ export const listNotices = createServerFn({ method: "POST" })
             nota: iscrizione || abbandono ? null : leggiNotaAnagrafica(row.anagrafica_nota),
             divingNome: iscrizione || abbandono ? "" : (row.diving_nome ?? ""),
             persona: iscrizione || abbandono ? "" : `${row.cognome ?? ""} ${row.nome ?? ""}`.trim(),
+            link: row.link ?? "",
           };
         }),
       };
@@ -2800,8 +2805,9 @@ export const listNotices = createServerFn({ method: "POST" })
         convalida_id: number | null;
         convalida_stato: string | null;
         convalida_from: string | null;
+        link: string;
       }>`
-        select n.id, n.title, n.body,
+        select n.id, n.title, n.body, n.link,
                to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
                exists(
                  select 1 from notification_reads r
@@ -2820,6 +2826,7 @@ export const listNotices = createServerFn({ method: "POST" })
         left join logbook_convalide v on v.notification_id = n.id
         where n.audience = 'sub'
           and n.user_id = ${context.userId}
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
         limit 80
       `;
@@ -2842,6 +2849,7 @@ export const listNotices = createServerFn({ method: "POST" })
             shareId: row.share_id ? Number(row.share_id) : viaggio.viaggioId,
             shareStato: convalida ? (row.convalida_stato ?? "") : (row.share_stato ?? ""),
             convalidaId: convalida ? Number(row.convalida_id) : undefined,
+            link: row.link ?? "",
           };
         }),
       };
@@ -2858,8 +2866,9 @@ export const listNotices = createServerFn({ method: "POST" })
       body: string;
       created_at: string;
       read: boolean | string;
+      link: string;
     }>`
-      select n.id, n.submission_id, n.title, n.body,
+      select n.id, n.submission_id, n.title, n.body, n.link,
              to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
              exists(
                select 1 from notification_reads r
@@ -2868,6 +2877,7 @@ export const listNotices = createServerFn({ method: "POST" })
       from notifications n
       where n.club_id = ${clubId}
         and (n.audience = 'staff' or (${owner} and n.audience = 'owner'))
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
       order by n.created_at desc
       limit 80
     `;
@@ -2884,6 +2894,7 @@ export const listNotices = createServerFn({ method: "POST" })
         nota: null,
         divingNome: "",
         persona: "",
+        link: row.link ?? "",
       }))],
     };
   });
@@ -2909,6 +2920,7 @@ async function avvisiConvalida(sql: Sql, userId: string): Promise<Notice[]> {
     from notifications n
     join logbook_convalide v on v.notification_id = n.id
     where n.user_id = ${userId} and n.title = 'Convalida immersione'
+      and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${userId} and h.nascosto)
     order by n.created_at desc
     limit 20
   `;
@@ -2963,7 +2975,7 @@ export const markAllNoticesRead = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -3721,10 +3733,10 @@ export const firmaConvalida = createServerFn({ method: "POST" })
     `;
     const corpo = `${nome} ha convalidato la tua immersione.`;
     await sql`
-      insert into notifications (submission_id, title, body, audience, club_id, user_id)
-      values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id})
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id}, ${`/logbook?apri=${richiesta.entry_id}`})
     `;
-    await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, "/logbook");
+    await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, `/logbook?apri=${richiesta.entry_id}`);
     return { ok: true };
   });
 
@@ -10226,8 +10238,8 @@ function quandoAttivita(giorno: string, orario: string): string {
 async function avvisaScuolaAttivita(sql: Sql, clubId: number, title: string, body: string, url: string) {
   try {
     await sql`
-      insert into notifications (submission_id, title, body, audience, club_id)
-      values (null, ${title}, ${body}, ${"staff"}, ${clubId})
+      insert into notifications (submission_id, title, body, audience, club_id, link)
+      values (null, ${title}, ${body}, ${"staff"}, ${clubId}, ${url})
     `;
     await pushSchoolPhone(sql, clubId, title, body, undefined, url, true);
   } catch {
@@ -10246,8 +10258,8 @@ async function avvisaSociAttivita(sql: Sql, clubId: number, title: string, body:
     if (!destinatari.length) return;
     for (const userId of destinatari) {
       await sql`
-        insert into notifications (submission_id, title, body, audience, club_id, user_id)
-        values (null, ${title}, ${body}, ${"sub"}, ${clubId}, ${userId})
+        insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+        values (null, ${title}, ${body}, ${"sub"}, ${clubId}, ${userId}, ${url})
       `;
     }
     await pushUsers(sql, destinatari, title, body, url, true);

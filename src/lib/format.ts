@@ -4,6 +4,10 @@ export function impostaLocaleFormato(lingua: "it" | "en") {
   localeData = lingua === "en" ? "en-GB" : "it-IT";
 }
 
+export function localeFormato(): "it-IT" | "en-GB" {
+  return localeData;
+}
+
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return "—";
   const day = iso.slice(0, 10);

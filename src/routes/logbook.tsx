@@ -28,9 +28,11 @@ import { puntiPerNome, puntiVicini, type PuntoVicino } from "@/lib/visti.functio
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/logbook")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { nuova: 1 | undefined; condivisione: number | undefined; apri?: number } => ({
     nuova: search.nuova === 1 || search.nuova === "1" ? 1 : undefined,
     condivisione: Number.isInteger(Number(search.condivisione)) && Number(search.condivisione) > 0 ? Number(search.condivisione) : undefined,
+    // Dagli Avvisi (es. «Immersione validata»): apre quell'immersione.
+    ...(Number.isInteger(Number(search.apri)) && Number(search.apri) > 0 ? { apri: Number(search.apri) } : {}),
   }),
   component: Page,
 });
@@ -178,6 +180,7 @@ function Logbook() {
   const voiceReq = useRef(0);
   const openedNew = useRef(false);
   const openedShare = useRef(0);
+  const openedApri = useRef(0);
   const search = Route.useSearch();
   const navigate = useNavigate();
 
@@ -281,6 +284,15 @@ function Logbook() {
     openedNew.current = true;
     beginNew(items[0]);
   }, [search.nuova, items]);
+
+  useEffect(() => {
+    const id = search.apri;
+    if (!id || items === null || openedApri.current === id) return;
+    openedApri.current = id;
+    const entry = items.find((row) => row.id === id);
+    if (entry) edit(entry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.apri, items]);
 
   useEffect(() => {
     const id = search.condivisione;

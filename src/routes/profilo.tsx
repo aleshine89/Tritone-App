@@ -1136,7 +1136,7 @@ function NotificheProfilo() {
     <section className="mt-10 space-y-3 border-t border-line pt-6">
       <h2 className="text-2xl">{t("Notifiche sul telefono")}</h2>
       <p className="text-sm text-mist">
-        {t("Un solo permesso per tutti. Lo staff riceve i moduli. Il subacqueo, la scheda letta e le scadenze. Il gestore, le richieste di affiliazione.")}
+        {t("Un solo permesso per tutti. Cosa ti arriva e le ore di silenzio le scegli nella pagina Avvisi, in fondo.")}
       </p>
       <button
         type="button"
