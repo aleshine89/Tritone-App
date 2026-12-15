@@ -177,7 +177,7 @@ function ProfilePage() {
           </div>
         </form>
         {frame.club.mezzoNautico ? <Imbarcazioni /> : null}
-        {frame.club.mezzoNautico ? <StaffScuola /> : null}
+        {frame.club.mezzoNautico ? <StaffScuola clubId={frame.club.id} /> : null}
         {!frame.club.mezzoNautico ? <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} /> : null}
         <SecondoTitolare />
         <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
@@ -1802,7 +1802,7 @@ function campoMancante(input: { nome: string; cognome: string; mail: string; pho
   return null;
 }
 
-function StaffScuola() {
+function StaffScuola({ clubId }: { clubId: number | null | undefined }) {
   const t = useT();
   const [people, setPeople] = useState<Allievo[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -1825,7 +1825,8 @@ function StaffScuola() {
     <section className="mt-6">
       <div className="flex items-end justify-between gap-3">
         <h2 className="text-2xl">{t("Guide")}</h2>
-        <Link to="/nuova/$formKey" params={{ formKey: "scheda-istruttore" }} className="text-sm text-lagoon">
+        {/* la scheda della guida va solo al proprio diving (sua scelta del 15/12/2026) */}
+        <Link to="/nuova/$formKey" params={{ formKey: "scheda-istruttore" }} search={clubId ? { diving: clubId } : {}} className="text-sm text-lagoon">
           {t("Apri una guida")}
         </Link>
       </div>
