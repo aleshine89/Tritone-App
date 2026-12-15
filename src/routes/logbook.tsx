@@ -23,7 +23,7 @@ import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
 import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
-import { puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
+import { puntiPerNome, puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/logbook")({
@@ -515,9 +515,13 @@ function Logbook() {
     try {
       if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
       // «Eri alla …?»: se c'è il GPS ma non il punto della mappa, lo chiede una volta sola.
-      if (!shareId && !bozza.puntoId && bozza.lat && bozza.lng && !eriChiesto.current) {
+      // Senza GPS (o senza punti vicini) prova col nome scritto in «Punto» o «Località».
+      if (!shareId && !bozza.puntoId && !eriChiesto.current) {
         eriChiesto.current = true;
-        const vicini = await puntiVicini({ data: { lat: bozza.lat, lng: bozza.lng } }).catch(() => [] as PuntoVicino[]);
+        let vicini: PuntoVicino[] = bozza.lat && bozza.lng ? await puntiVicini({ data: { lat: bozza.lat, lng: bozza.lng } }).catch(() => [] as PuntoVicino[]) : [];
+        if (!vicini.length && (bozza.punto.trim() || bozza.localita.trim())) {
+          vicini = await puntiPerNome({ data: { punto: bozza.punto, localita: bozza.localita } }).catch(() => [] as PuntoVicino[]);
+        }
         if (vicini.length) {
           setEriQui(vicini);
           return;

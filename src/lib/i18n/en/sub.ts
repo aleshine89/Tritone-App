@@ -1548,4 +1548,7 @@ export const EN_SUB: Record<string, string> = {
   "Basato su 1 immersione a {mese}": "Based on 1 dive in {mese}",
   "Basato su {n} immersioni a {mese}": "Based on {n} dives in {mese}",
   "Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni in cui sono state segnate le specie.": "From divers' logbooks, without names. Only dives from the last 3 years with species logged count.",
+  "Il nome che hai scritto somiglia a questo punto della mappa.": "The name you wrote looks like this map site.",
+  "Mesi in cui i sub l'hanno vista qui": "Months when divers saw it here",
+  "L'ho vista": "I saw it",
 };

@@ -179,7 +179,9 @@ export function EriQui({
           </div>
           <p className="mt-3 text-sm text-mist">{t("Eri qui?")}</p>
           <p className="mt-0.5 text-xl font-medium">{primo.nome}</p>
-          <p className="mt-1 text-sm text-mist">{t("È a {distanza} dal punto GPS dell'immersione.", { distanza: distanza(primo.metri) })}</p>
+          <p className="mt-1 text-sm text-mist">
+            {primo.metri >= 0 ? t("È a {distanza} dal punto GPS dell'immersione.", { distanza: distanza(primo.metri) }) : t("Il nome che hai scritto somiglia a questo punto della mappa.")}
+          </p>
           <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => onRisposta(primo)}>
             {t("Sì, ero lì")}
           </button>
@@ -190,7 +192,7 @@ export function EriQui({
                 {altri.map((p) => (
                   <button key={p.id} type="button" className="flex min-h-11 w-full items-center justify-between rounded-xl border border-line px-3 text-sm" onClick={() => onRisposta(p)}>
                     <span>{p.nome}</span>
-                    <span className="text-xs text-mist">{distanza(p.metri)}</span>
+                    {p.metri >= 0 ? <span className="text-xs text-mist">{distanza(p.metri)}</span> : p.zona ? <span className="text-xs text-mist">{p.zona}</span> : null}
                   </button>
                 ))}
               </div>
