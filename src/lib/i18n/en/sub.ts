@@ -1513,7 +1513,6 @@ export const EN_SUB: Record<string, string> = {
   "Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni.": "From divers' logbooks, without names. Dives from the last 3 years count.",
   "Eri qui?": "Were you here?",
   "Fonte: GBIF.org, dati CC0 e CC BY": "Source: GBIF.org, CC0 and CC BY data",
-  "Fonte: Nudi Pixel, tramite GBIF.org (CC BY)": "Source: Nudi Pixel, via GBIF.org (CC BY)",
   "Foto non aperta. Riprova.": "Photo not opened. Try again.",
   "In altri mesi: {lista}": "In other months: {lista}",
   "In questo mese nessuno ha ancora segnato specie qui.": "Nobody has logged species here in this month yet.",
@@ -1530,8 +1529,6 @@ export const EN_SUB: Record<string, string> = {
   "Scegli dalla mappa dei punti": "Choose from the dive site map",
   "Scheda nello Scubadex": "Card in the Scubadex",
   "Scrivi il nome del punto o della zona.": "Type the name of the site or area.",
-  "Segnalate in zona, entro 2 km": "Reported in the area, within 2 km",
-  "Segnalate sulla costa del Conero": "Reported on the Conero coast",
   "Sì, ero lì": "Yes, I was there",
   "Torna a {mese}": "Back to {mese}",
   "Vedi tutte ({n})": "See all ({n})",
@@ -1545,4 +1542,6 @@ export const EN_SUB: Record<string, string> = {
   "visto qui, ancora pochi dati": "seen here, little data so far",
   "È a {distanza} dal punto GPS dell'immersione.": "It is {distanza} from the dive's GPS point.",
   "✓ già nel tuo Scubadex": "✓ already in your Scubadex",
+  "Segnalate in zona": "Reported in the area",
+  "Fonti: GBIF.org (CC0 e CC BY); nudibranchi della costa del Conero da Nudi Pixel (CC BY).": "Sources: GBIF.org (CC0 and CC BY); Conero coast nudibranchs from Nudi Pixel (CC BY).",
 };

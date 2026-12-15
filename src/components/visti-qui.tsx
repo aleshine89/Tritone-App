@@ -125,11 +125,18 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
               <p className="mt-2 text-[11px] text-mist">{t("Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni.")}</p>
             </div>
           ) : null}
-          {dati.inZona.length ? (
-            <Gruppo titolo={t("Segnalate in zona, entro 2 km")} fonte={t("Fonte: GBIF.org, dati CC0 e CC BY")} ids={dati.inZona} nome={nome} spunta={spunta} aperta={aperta} onApri={setAperta} dettaglio={dettaglio} />
-          ) : null}
-          {dati.costa.length ? (
-            <Gruppo titolo={t("Segnalate sulla costa del Conero")} fonte={t("Fonte: Nudi Pixel, tramite GBIF.org (CC BY)")} ids={dati.costa} nome={nome} spunta={spunta} aperta={aperta} onApri={setAperta} dettaglio={dettaglio} />
+          {dati.inZona.length || dati.costa.length ? (
+            // Un solo riquadro (sua scelta del 15/12/2026): GBIF e nudibranchi del Conero insieme, fonte scritta piccola.
+            <Gruppo
+              titolo={t("Segnalate in zona")}
+              fonte={dati.costa.length ? t("Fonti: GBIF.org (CC0 e CC BY); nudibranchi della costa del Conero da Nudi Pixel (CC BY).") : t("Fonte: GBIF.org, dati CC0 e CC BY")}
+              ids={[...dati.inZona, ...dati.costa.filter((id) => !dati.inZona.includes(id))]}
+              nome={nome}
+              spunta={spunta}
+              aperta={aperta}
+              onApri={setAperta}
+              dettaglio={dettaglio}
+            />
           ) : null}
         </>
       )}
