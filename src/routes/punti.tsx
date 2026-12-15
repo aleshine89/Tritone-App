@@ -5,6 +5,7 @@ import type { FeatureCollection, Point } from "geojson";
 import { List, LocateFixed, Map as IconaMappa, Plus, Search, Star, X } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { VistiQui } from "@/components/visti-qui";
 import { usePosizione } from "@/components/permesso-posizione";
 import { Sagome } from "@/components/bello";
 import { disegnoFondale } from "@/lib/disegno-fondale.js";
@@ -863,6 +864,7 @@ function SchedaPunto({
       )}
 
       {p.specieTipiche.length ? <SpecieDelPunto ids={p.specieTipiche} /> : null}
+      <VistiQui puntoId={p.id} />
 
       <p className="mt-4 px-1 text-xs text-mist">{t("Chi ci va?")}</p>
       {diving.length ? (
