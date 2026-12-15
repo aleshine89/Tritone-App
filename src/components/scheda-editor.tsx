@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
+import { avanzaGiro, chiudiGiro, postoNelGiro } from "@/lib/giro-moduli";
 import { useFondale } from "@/components/app-frame";
 import { DecisioneSocio } from "@/components/area-soci";
 import { DocumentiSocio } from "@/components/documenti-socio";
@@ -95,6 +96,18 @@ export function SchedaEditor({
   const [mancanti, setMancanti] = useState<string[] | null>(null);
   const [confermaInvio, setConfermaInvio] = useState(false);
   const [inviatoA, setInviatoA] = useState<{ nome: string; id: number | null; hasLogo: boolean } | null>(null);
+  // «Compila i moduli di oggi»: a che punto è il giro, e il prossimo modulo dopo l'invio.
+  const [nelGiro, setNelGiro] = useState<{ numero: number; totale: number } | null>(null);
+  const [dopoGiro, setDopoGiro] = useState<{ prossimo: string | null; fatti: number; totale: number } | null>(null);
+  const giroAvanzato = useRef(false);
+  useEffect(() => {
+    if (!existing) setNelGiro(postoNelGiro(formKey));
+  }, [formKey, existing]);
+  useEffect(() => {
+    if (!inviatoA || giroAvanzato.current) return;
+    giroAvanzato.current = true;
+    setDopoGiro(avanzaGiro(formKey));
+  }, [inviatoA, formKey]);
   const [passo, setPasso] = useState(salta ? 1 : 0);
   const [pronto, setPronto] = useState(!viaggio);
   const [modifica, setModifica] = useState(false);
@@ -395,7 +408,8 @@ export function SchedaEditor({
       </div>
     );
   }
-  if ((arrivata || soloLettura) && !modifica && existing?.status === "inviato") {
+  // Nel giro «moduli di oggi», dopo l'invio si mostra «Inviato» con «Avanti», non la lettura della scheda.
+  if ((arrivata || soloLettura) && !modifica && existing?.status === "inviato" && !(inviatoA && dopoGiro)) {
     return (
       <div className="mx-auto max-w-3xl">
         {form.key === "scheda-socio" ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
@@ -638,10 +652,29 @@ export function SchedaEditor({
           />
         ) : null}
         <h1 className="mt-6 text-4xl leading-none">{t("Inviato a {nome}", { nome: inviatoA.nome })}</h1>
-        <p className="mt-3 text-sm text-mist">{t("Lo staff ha la scheda. Puoi chiudere.")}</p>
-        <Link to="/" className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
-          {t("Torna alla Home")}
-        </Link>
+        {dopoGiro?.prossimo && formByKey(dopoGiro.prossimo) ? (
+          <>
+            <p className="mt-3 text-sm text-mist">{t("Moduli di oggi: {n} di {totale} inviati.", { n: dopoGiro.fatti, totale: dopoGiro.totale })}</p>
+            <Link
+              to="/nuova/$formKey"
+              params={{ formKey: dopoGiro.prossimo }}
+              search={inviatoA.id != null ? { diving: inviatoA.id } : {}}
+              className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium"
+            >
+              {t("Avanti: {titolo}", { titolo: t(formByKey(dopoGiro.prossimo)!.title) })}
+            </Link>
+            <Link to="/moduli" onClick={() => chiudiGiro()} className="mt-3 inline-flex min-h-11 items-center text-sm text-mist underline underline-offset-4">
+              {t("Mi fermo qui")}
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-sm text-mist">{dopoGiro ? t("Hai mandato tutti i moduli di oggi. Buona immersione!") : t("Lo staff ha la scheda. Puoi chiudere.")}</p>
+            <Link to="/" className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
+              {t("Torna alla Home")}
+            </Link>
+          </>
+        )}
       </div>
     );
   }
@@ -699,6 +732,11 @@ export function SchedaEditor({
         <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} />
       ) : null}
       {existing && form.key === "scheda-socio" ? <DocumentiSocio submissionId={existing.id} puoCaricare={existing.mine} /> : null}
+      {nelGiro ? (
+        <p className="no-print mb-3 rounded-full bg-lagoon/15 px-4 py-2 text-center text-sm text-lagoon">
+          {t("Moduli di oggi: {n} di {totale}", { n: nelGiro.numero, totale: nelGiro.totale })}
+        </p>
+      ) : null}
       <article ref={foglio} className="paper rounded-card border border-rule bg-paper text-ink shadow-lg">
         <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-5">
           <div className="min-w-0 flex-1">

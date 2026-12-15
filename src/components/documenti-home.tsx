@@ -4,6 +4,7 @@ import { useFondale } from "@/components/app-frame";
 import { listBrevetti, listDocumenti, listKit, type Brevetto, type Documento, type Pezzo } from "@/lib/fondale.functions";
 import { formatDay, oggiRoma, scadenzaStato } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { useDatiCompleti } from "@/lib/dati-completi";
 
 function dataUtile(dates: string[], oggi: string): string | null {
   const valide = dates.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)).sort();
@@ -20,6 +21,7 @@ export function DocumentiHome() {
   const [docs, setDocs] = useState<Documento[] | null>(null);
   const [kit, setKit] = useState<Pezzo[] | null>(null);
   const [oggi, setOggi] = useState(oggiRoma);
+  const datiCompleti = useDatiCompleti();
 
   useEffect(() => {
     let live = true;
@@ -71,16 +73,31 @@ export function DocumentiHome() {
   return (
     <>
     <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("I tuoi documenti")}</p>
+    <p className="mt-1 px-1 text-xs text-mist">{t("Tienili completi: i moduli si compilano da soli.")}</p>
     <section className="mt-2 rounded-card border border-line bg-deep px-4">
       <ul>
+        {/* Dati personali: niente semaforo (sua scelta del 15/12/2026), solo «Completi» o «Completa». */}
+        <li className="-mx-4 border-b border-line/70 px-4">
+          <Link to="/profilo" search={{ scuola: false, apri: "dati" }} className="flex min-h-12 items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-3">
+              {/* completi: pallino verde (sua richiesta del 15/12/2026); se manca qualcosa resta vuoto, mai rosso */}
+              <span className={`size-2.5 shrink-0 rounded-full ${datiCompleti ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]" : "border border-mist/50"}`} aria-hidden />
+              <span className="truncate text-sm">{t("Dati personali")}</span>
+            </span>
+            <span className={`shrink-0 text-sm ${datiCompleti === false ? "text-lagoon" : ""}`}>
+              {datiCompleti === null ? "" : datiCompleti ? t("Completi") : t("Completa ›")}
+            </span>
+          </Link>
+        </li>
         {righe.map((riga) => {
           // un brevetto (o un pezzo) senza scadenza c'è comunque: non è «Manca»
           const senzaData = riga.ce && !riga.giorno;
           const stato = senzaData ? "ok" : scadenzaStato(riga.giorno, oggi);
           const scaduta = stato === "scaduta";
           const vicina = stato === "in-scadenza";
-          // semaforo: verde a posto, oro entro 30 giorni, rosso scaduto o mancante
-          const luce = scaduta || stato === "mancante" ? "bg-danger shadow-[0_0_8px_rgba(248,113,113,0.55)]" : vicina ? "bg-brass shadow-[0_0_8px_rgba(232,184,109,0.55)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]";
+          // semaforo: verde a posto, oro entro 30 giorni, rosso scaduto. Se non c'è, grigio: non tutti devono averlo (15/12/2026).
+          const manca = stato === "mancante";
+          const luce = manca ? "border border-mist/50" : scaduta ? "bg-danger shadow-[0_0_8px_rgba(248,113,113,0.55)]" : vicina ? "bg-brass shadow-[0_0_8px_rgba(232,184,109,0.55)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]";
           return (
             <li key={riga.voce} className={`-mx-4 border-b border-line/70 px-4 last:border-b-0 ${scaduta ? "bg-danger/10 ring-1 ring-inset ring-danger/40" : ""}`}>
               <Link to="/personale" search={{ voce: riga.voce }} className="flex min-h-12 items-center justify-between gap-3">
@@ -88,8 +105,8 @@ export function DocumentiHome() {
                   <span className={`size-2.5 shrink-0 rounded-full ${luce}`} aria-hidden />
                   <span className="truncate text-sm">{t(riga.label)}</span>
                 </span>
-                <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-brass" : ""}`}>
-                  {senzaData ? t("Presente") : stato === "mancante" ? t("Manca") : formatDay(riga.giorno)}
+                <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-brass" : manca ? "text-mist" : ""}`}>
+                  {senzaData ? t("Presente") : manca ? t("Non inserito · Aggiungi ›") : formatDay(riga.giorno)}
                 </span>
               </Link>
             </li>
@@ -100,7 +117,7 @@ export function DocumentiHome() {
     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-mist">
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-400" />{t("a posto")}</span>
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brass" />{t("scade entro 30 giorni")}</span>
-      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />{t("scaduto o manca")}</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />{t("scaduto")}</span>
     </p>
     </>
   );

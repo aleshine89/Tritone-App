@@ -4,7 +4,7 @@ import { accettaLegali, type SessionContext } from "@/lib/fondale.functions";
 import { dichiarazioniDi, type ChiaveDichiarazione, type TipoLegale } from "@/lib/legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
-// Termini 3.12, art. 18.1: una casella per documento, nessuna già spuntata.
+// Termini 3.13, art. 18.1: una casella per documento, nessuna già spuntata.
 export function LegaliGate({ tipo, onDone, onEsci }: { tipo: TipoLegale; onDone: (next: SessionContext) => void; onEsci: () => void }) {
   const t = useT();
   const [spunte, setSpunte] = useState<Partial<Record<ChiaveDichiarazione, boolean>>>({});

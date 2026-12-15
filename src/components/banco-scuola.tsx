@@ -194,18 +194,19 @@ export function BancoScuola() {
         <Onda className="-mx-4 mt-1" />
         {pronta ? (
           <div className="mt-2 grid grid-cols-3 gap-2" aria-label={riassunto}>
-            <div className={numero}>
+            {/* I numeri portano dove sono le cose (sua scelta del 15/12/2026): con una sola uscita oggi si apre quella. */}
+            <Link to="/uscite" search={{ id: diOggi.length === 1 ? diOggi[0].id : undefined }} className={`${numero} block active:scale-[0.97]`}>
               <p className="font-display text-3xl leading-none text-lagoon"><Conta n={diOggi.length} /></p>
-              <p className="mt-1 text-xs text-mist">{diOggi.length === 1 ? t("uscita oggi") : t("uscite oggi")}</p>
-            </div>
-            <div className={numero}>
+              <p className="mt-1 text-xs text-mist">{diOggi.length === 1 ? t("uscita oggi") : t("uscite oggi")} ›</p>
+            </Link>
+            <Link to="/uscite" search={{ id: diOggi.length === 1 ? diOggi[0].id : undefined }} className={`${numero} block active:scale-[0.97]`}>
               <p className="font-display text-3xl leading-none text-lagoon"><Conta n={aBordo} /></p>
-              <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")}</p>
-            </div>
-            <div className={numero}>
+              <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")} ›</p>
+            </Link>
+            <button type="button" className={`${numero} text-left active:scale-[0.97]`} onClick={() => document.getElementById("da-sistemare")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               <p className={`font-display text-3xl leading-none ${daSistemare ? "text-brass" : "text-lagoon"}`}><Conta n={daSistemare} /></p>
-              <p className="mt-1 text-xs text-mist">{t("da sistemare")}</p>
-            </div>
+              <p className="mt-1 text-xs text-mist">{t("da sistemare")} ›</p>
+            </button>
           </div>
         ) : (
           <p className="mt-1 text-sm text-mist">{riassunto}</p>
@@ -259,7 +260,7 @@ export function BancoScuola() {
         </div>
       </section>
 
-      <section className={pronta ? "mt-6" : "hidden"}>
+      <section id="da-sistemare" className={pronta ? "mt-6 scroll-mt-24" : "hidden"}>
         <h2 className="mb-3 text-xl">{t("Da sistemare")}</h2>
         {errore ? <p className="mb-2 text-sm text-brass">{errore}</p> : null}
         <div className="grid gap-2.5">

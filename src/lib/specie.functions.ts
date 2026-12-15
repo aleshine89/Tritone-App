@@ -375,16 +375,31 @@ export const fotoCatalogo = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ url: string }> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
+    // Se c'è una foto dei sub approvata dal gestore, si usa quella (sua scelta del 15/12/2026).
+    const { fotoTritoneDiSpecie } = await import("@/lib/catalogo-foto.functions");
+    const nostra = await fotoTritoneDiSpecie(sql, data.nome);
+    if (nostra?.mini) return { url: nostra.mini };
+    // Solo la specie col nome scientifico identico: prima si prendeva il primo risultato,
+    // e la Foca monaca (Monachus monachus) mostrava il parrocchetto (Myiopsitta monachus).
     const body = (await leggiMorbido(
-      `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(data.nome)}&per_page=5&is_active=true`,
+      `https://api.inaturalist.org/v1/taxa/autocomplete?q=${encodeURIComponent(data.nome)}&per_page=10&is_active=true`,
       6000,
-    )) as { results?: Taxon[] } | null;
-    const taxon = (body?.results ?? []).find((item) => item.name?.toLowerCase() === data.nome.toLowerCase()) ?? body?.results?.[0];
-    const photo = taxon?.default_photo;
-    if (!photo?.license_code) return { url: "" };
-    const raw = photo.medium_url || photo.url || "";
-    if (!raw || !fotoOk(raw)) return { url: "" };
-    return { url: grande(raw) };
+    )) as { results?: (Taxon & { matched_term?: string })[] } | null;
+    const nome = data.nome.toLowerCase();
+    const taxon = (body?.results ?? []).find((item) => item.name?.toLowerCase() === nome || item.matched_term?.toLowerCase() === nome);
+    if (!taxon) return { url: "" };
+    const buona = (photo?: Photo | null) => {
+      const raw = photo?.license_code ? photo.medium_url || photo.url || "" : "";
+      return raw && fotoOk(raw) ? grande(raw) : "";
+    };
+    const prima = buona(taxon.default_photo);
+    if (prima) return { url: prima };
+    // Se la foto principale non ha licenza, si prova con le foto delle osservazioni verificate.
+    for (const photo of await altreFoto(taxon.id)) {
+      const url = buona(photo);
+      if (url) return { url };
+    }
+    return { url: "" };
   });
 
 export const riconosciSpecie = createServerFn({ method: "POST" })

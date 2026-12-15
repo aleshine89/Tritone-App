@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { iniziaGiro } from "@/lib/giro-moduli";
+import { useDatiCompleti } from "@/lib/dati-completi";
 import { Award, BadgeCheck, ClipboardList, HeartPulse, PenLine, UserRound, Waves, Wrench, type LucideIcon } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { useT } from "@/lib/i18n";
@@ -85,6 +87,8 @@ function Catalog() {
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
 function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; schedaStaff: FormDef | null; mioDiving: number | null }) {
   const t = useT();
+  const datiCompleti = useDatiCompleti();
+  const navigate = useNavigate();
   const [diving, setDiving] = useState<DivingScelta[] | null>(null);
   const [mie, setMie] = useState<SubmissionListItem[]>([]);
   const [scelto, setScelto] = useState<number | "">("");
@@ -160,6 +164,12 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
+      {datiCompleti === false ? (
+        <Link to="/profilo" search={{ scuola: false, apri: "dati" }} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-2.5 text-sm">
+          <span className="text-mist">{t("Ti mancano dati nel profilo: i moduli non si compilano da soli.")}</span>
+          <span className="shrink-0 text-lagoon">{t("Completa ›")}</span>
+        </Link>
+      ) : null}
       <div className="mt-5">
         <p className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</p>
         <SceltaDiving
@@ -203,6 +213,20 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
       ) : (
         <p className="mt-3 text-sm text-mist">{t("Scegli il diving: i moduli che compili vanno a lui, e qui vedi quali hai già mandato.")}</p>
       )}
+      {club && inviati < delGiorno.length ? (
+        <button
+          type="button"
+          className="mt-4 flex min-h-14 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium text-ink"
+          onClick={() => {
+            const daFare = delGiorno.filter((form) => stato.get(form.key)?.status !== "inviato").map((form) => form.key);
+            iniziaGiro(club.id, daFare);
+            void navigate({ to: "/nuova/$formKey", params: { formKey: daFare[0] }, search: { diving: club.id } });
+          }}
+        >
+          {inviati ? t("Continua i moduli di oggi ({n})", { n: delGiorno.length - inviati }) : t("Compila i moduli di oggi ({n})", { n: delGiorno.length })}
+        </button>
+      ) : null}
+      {club && inviati < delGiorno.length ? <p className="mt-1 text-center text-xs text-mist">{t("Uno dopo l'altro, già compilati con i tuoi dati: controlli e invii.")}</p> : null}
       <ul className="mt-5 grid gap-2.5">
         {delGiorno.map((form) => (
           <li key={form.key}>

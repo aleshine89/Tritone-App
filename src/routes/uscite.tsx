@@ -34,6 +34,7 @@ import {
   type UscitaGiorno,
   type VerbaleUscita,
 } from "@/lib/fondale.functions";
+import { ModuliPontile } from "@/components/moduli-pontile";
 import { formatDay, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
@@ -163,6 +164,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [aperta, setAperta] = useState(nuova);
   const [calendario, setCalendario] = useState(false);
+  const [vistaMese, setVistaMese] = useState(false);
   const [mese, setMese] = useState(frame.oggi.slice(0, 7));
   const [dal, setDal] = useState("");
   const [al, setAl] = useState("");
@@ -412,11 +414,33 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               {t("Oggi")}
             </button>
           ) : null}
-          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" aria-expanded={calendario} onClick={() => setCalendario((aperto) => !aperto)}>
+          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" aria-expanded={vistaMese} onClick={() => { setVistaMese((aperto) => !aperto); setCalendario(false); }}>
+            {t("Mese")}
+          </button>
+          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" aria-expanded={calendario} onClick={() => { setCalendario((aperto) => !aperto); setVistaMese(false); }}>
             {t("Scarica lista")}
           </button>
         </div>
       </div>
+      {vistaMese ? (
+        <div className="mt-2">
+          <p className="mb-1 text-xs text-mist">{t("I giorni con il pallino hanno uscite. Tocca un giorno per aprirlo.")}</p>
+          <MiniCalendario
+            mese={mese}
+            oggi={frame.oggi}
+            dal=""
+            al=""
+            segnati={tutte.map((row) => row.data.slice(0, 10))}
+            onMese={setMese}
+            onGiorno={(scelto) => {
+              setGiorno(scelto);
+              setVistaMese(false);
+            }}
+            onPulisci={() => undefined}
+            soloGiorno
+          />
+        </div>
+      ) : null}
       {calendario ? (
         <div className="mt-2">
           <MiniCalendario
@@ -613,7 +637,9 @@ function MiniCalendario({
   onMese,
   onGiorno,
   onPulisci,
+  soloGiorno = false,
 }: {
+  soloGiorno?: boolean;
   mese: string;
   oggi: string;
   dal: string;
@@ -664,7 +690,7 @@ function MiniCalendario({
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-mist">{t("Tocca un giorno. Un secondo tocco sceglie il periodo.")}</p>
+      {soloGiorno ? null : <p className="mt-2 text-xs text-mist">{t("Tocca un giorno. Un secondo tocco sceglie il periodo.")}</p>}
       {dal ? (
         <button type="button" className="mt-2 text-sm text-lagoon" onClick={onPulisci}>{t("Tutte le date")}</button>
       ) : null}
@@ -1562,6 +1588,8 @@ function SchedaUscita({ id }: { id: number }) {
           </div>
         </form>
       ) : null}
+
+      {fase === "prima" ? <ModuliPontile uscitaId={giornata.id} righe={giornata.righe} /> : null}
 
       {fase === "prima" ? (
         <div className="no-print mt-5 space-y-4">

@@ -148,6 +148,8 @@ export type Notice = {
   shareId?: number;
   shareStato?: string;
   convalidaId?: number;
+  /** Dove porta l'avviso; vuoto = decide la pagina dal titolo. */
+  link?: string;
 };
 
 const EMPTY_CLUB: ClubPublic = {
@@ -589,7 +591,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
         where n2.audience = 'piattaforma'
           and (
             (a2.id is not null and a2.stato <> 'accettata')
-            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -603,7 +605,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
     where n.audience = 'piattaforma'
       and (
         (a.id is not null and a.stato <> 'accettata')
-        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
       )
       and not exists (
         select 1 from notification_reads r
@@ -1693,6 +1695,10 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from tool_files where user_id = ${id}`;
   await sql`delete from checklist_voci where user_id = ${id}`;
   await sql`delete from logbook_photos where user_id = ${id}`;
+  await sql`delete from catalogo_foto where user_id = ${id}`;
+  await sql`delete from logbook_specie where user_id = ${id}`;
+  await sql`delete from scubadex_viste where user_id = ${id}`;
+  await sql`delete from scubadex_proprie where user_id = ${id}`;
   await sql`delete from logbook_voice where user_id = ${id}`;
   await sql`delete from logbook_entries where user_id = ${id}`;
   await sql`delete from push_devices where user_id = ${id}`;
@@ -2742,8 +2748,9 @@ export const listNotices = createServerFn({ method: "POST" })
         diving_nome: string | null;
         nome: string | null;
         cognome: string | null;
+        link: string;
       }>`
-        select n.id, n.title, n.body,
+        select n.id, n.title, n.body, n.link,
                to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
                exists(
                  select 1 from notification_reads r
@@ -2755,15 +2762,16 @@ export const listNotices = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
         limit 80
       `;
       return {
         allowed: true,
         items: rows.map((row) => {
-          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare";
+          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare" || row.title === "Foto candidata per il catalogo";
           const abbandono = row.title === "Titolare ha abbandonato";
           return {
             id: Number(row.id),
@@ -2776,6 +2784,7 @@ export const listNotices = createServerFn({ method: "POST" })
             nota: iscrizione || abbandono ? null : leggiNotaAnagrafica(row.anagrafica_nota),
             divingNome: iscrizione || abbandono ? "" : (row.diving_nome ?? ""),
             persona: iscrizione || abbandono ? "" : `${row.cognome ?? ""} ${row.nome ?? ""}`.trim(),
+            link: row.link ?? "",
           };
         }),
       };
@@ -2796,8 +2805,9 @@ export const listNotices = createServerFn({ method: "POST" })
         convalida_id: number | null;
         convalida_stato: string | null;
         convalida_from: string | null;
+        link: string;
       }>`
-        select n.id, n.title, n.body,
+        select n.id, n.title, n.body, n.link,
                to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
                exists(
                  select 1 from notification_reads r
@@ -2816,6 +2826,7 @@ export const listNotices = createServerFn({ method: "POST" })
         left join logbook_convalide v on v.notification_id = n.id
         where n.audience = 'sub'
           and n.user_id = ${context.userId}
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
         limit 80
       `;
@@ -2838,6 +2849,7 @@ export const listNotices = createServerFn({ method: "POST" })
             shareId: row.share_id ? Number(row.share_id) : viaggio.viaggioId,
             shareStato: convalida ? (row.convalida_stato ?? "") : (row.share_stato ?? ""),
             convalidaId: convalida ? Number(row.convalida_id) : undefined,
+            link: row.link ?? "",
           };
         }),
       };
@@ -2854,8 +2866,9 @@ export const listNotices = createServerFn({ method: "POST" })
       body: string;
       created_at: string;
       read: boolean | string;
+      link: string;
     }>`
-      select n.id, n.submission_id, n.title, n.body,
+      select n.id, n.submission_id, n.title, n.body, n.link,
              to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
              exists(
                select 1 from notification_reads r
@@ -2864,6 +2877,7 @@ export const listNotices = createServerFn({ method: "POST" })
       from notifications n
       where n.club_id = ${clubId}
         and (n.audience = 'staff' or (${owner} and n.audience = 'owner'))
+          and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
       order by n.created_at desc
       limit 80
     `;
@@ -2880,6 +2894,7 @@ export const listNotices = createServerFn({ method: "POST" })
         nota: null,
         divingNome: "",
         persona: "",
+        link: row.link ?? "",
       }))],
     };
   });
@@ -2905,6 +2920,7 @@ async function avvisiConvalida(sql: Sql, userId: string): Promise<Notice[]> {
     from notifications n
     join logbook_convalide v on v.notification_id = n.id
     where n.user_id = ${userId} and n.title = 'Convalida immersione'
+      and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${userId} and h.nascosto)
     order by n.created_at desc
     limit 20
   `;
@@ -2959,7 +2975,7 @@ export const markAllNoticesRead = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -3717,10 +3733,10 @@ export const firmaConvalida = createServerFn({ method: "POST" })
     `;
     const corpo = `${nome} ha convalidato la tua immersione.`;
     await sql`
-      insert into notifications (submission_id, title, body, audience, club_id, user_id)
-      values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id})
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id}, ${`/logbook?apri=${richiesta.entry_id}`})
     `;
-    await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, "/logbook");
+    await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, `/logbook?apri=${richiesta.entry_id}`);
     return { ok: true };
   });
 
@@ -5728,6 +5744,7 @@ const TABELLE_DATABASE = [
   "logbook_condivisioni",
   "scubadex_viste",
   "scubadex_proprie",
+  "catalogo_foto",
   "platform",
   "staff_membri",
   "affiliazioni",
@@ -8593,6 +8610,104 @@ export const listUscite = createServerFn({ method: "POST" })
     }));
   });
 
+/* ---------- Al pontile: chi ha mandato i moduli del giorno (sua scelta del 15/12/2026) ---------- */
+
+export type ModuliUscita = { chiavi: string[]; persone: { userId: string; mancanti: string[] }[] };
+
+async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number): Promise<ModuliUscita & { data: string }> {
+  const uscite = await sql<{ data: string }>`select data::text as data from uscite where id = ${uscitaId} and club_id = ${clubId}`;
+  if (!uscite[0]) throw new Error("Uscita non trovata.");
+  const giorno = uscite[0].data.slice(0, 10);
+  const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
+  const chiavi = moduliDelGiornoSub().map((form) => form.key);
+  const righe = await sql<{ user_id: string }>`
+    select distinct user_id from uscita_righe where uscita_id = ${uscitaId} and user_id is not null
+  `;
+  const ids = righe.map((r) => r.user_id).filter(Boolean);
+  if (!ids.length) return { data: giorno, chiavi, persone: [] };
+  const inviate = await sql.query<{ user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null }>(
+    `select user_id, form_key, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+     from submissions
+     where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
+    [clubId, ids, giorno],
+  );
+  const fatte = new Map<string, Set<string>>();
+  for (const row of inviate) {
+    const key = row.form_key === "scheda-cliente" ? "registro-immersione" : row.form_key;
+    // La Scheda subacqueo vale come per l'elenco «del giorno» dell'uscita; gli altri moduli per periodo o giorno d'invio.
+    const periodo = periodoIndicato(asPayload(row.payload));
+    const vale = key === "registro-immersione"
+      ? schedaCopreGiorno(row.payload, row.dive_date, giorno)
+      : periodo ? periodo.inizio <= giorno && giorno <= periodo.fine : row.giorno === giorno;
+    if (!vale) continue;
+    const set = fatte.get(row.user_id) ?? new Set<string>();
+    set.add(key);
+    fatte.set(row.user_id, set);
+  }
+  return {
+    data: giorno,
+    chiavi,
+    persone: ids.map((userId) => ({ userId, mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) })),
+  };
+}
+
+export const moduliUscita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<ModuliUscita> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const { chiavi, persone } = await moduliMancantiUscita(sql, Number(profile.clubId), data.id);
+    return { chiavi, persone };
+  });
+
+/** Avviso sul telefono a chi non ha ancora mandato i moduli per questa uscita. Al massimo uno ogni 2 ore a persona. */
+export const promemoriaModuliUscita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ avvisati: number; giaAvvisati: number }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const clubId = Number(profile.clubId);
+    const stato = await moduliMancantiUscita(sql, clubId, data.id);
+    const club = await loadClubById(sql, clubId);
+    const [a, m, g] = stato.data.split("-");
+    let avvisati = 0;
+    let giaAvvisati = 0;
+    for (const persona of stato.persone) {
+      if (!persona.mancanti.length) continue;
+      const titoli = persona.mancanti.map((k) => formByKey(k)?.title ?? k).join(", ");
+      const corpo = `${club?.nome ?? "Il diving"}: per l'uscita del ${g}/${m}/${a} ${persona.mancanti.length === 1 ? "manca" : "mancano"} ${titoli}.`;
+      const recente = await sql<{ id: number }>`
+        select id from notifications
+        where user_id = ${persona.userId} and audience = 'sub' and title = 'Moduli da inviare' and club_id = ${clubId}
+          and created_at > now() - interval '2 hours'
+        limit 1
+      `;
+      if (recente[0]) {
+        giaAvvisati += 1;
+        continue;
+      }
+      await sql`
+        insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+        values (null, 'Moduli da inviare', ${corpo}, 'sub', ${clubId}, ${persona.userId}, '/moduli')
+      `;
+      await pushUsers(sql, [persona.userId], "Moduli da inviare", corpo, "/moduli");
+      avvisati += 1;
+    }
+    return { avvisati, giaAvvisati };
+  });
+
 export type LuogoDiving = { id: number; tipo: "partenza" | "punto"; nome: string };
 
 /** Posti fissi del diving (porti di partenza e punti di immersione), salvati dallo staff col «+». */
@@ -10221,8 +10336,8 @@ function quandoAttivita(giorno: string, orario: string): string {
 async function avvisaScuolaAttivita(sql: Sql, clubId: number, title: string, body: string, url: string) {
   try {
     await sql`
-      insert into notifications (submission_id, title, body, audience, club_id)
-      values (null, ${title}, ${body}, ${"staff"}, ${clubId})
+      insert into notifications (submission_id, title, body, audience, club_id, link)
+      values (null, ${title}, ${body}, ${"staff"}, ${clubId}, ${url})
     `;
     await pushSchoolPhone(sql, clubId, title, body, undefined, url, true);
   } catch {
@@ -10241,8 +10356,8 @@ async function avvisaSociAttivita(sql: Sql, clubId: number, title: string, body:
     if (!destinatari.length) return;
     for (const userId of destinatari) {
       await sql`
-        insert into notifications (submission_id, title, body, audience, club_id, user_id)
-        values (null, ${title}, ${body}, ${"sub"}, ${clubId}, ${userId})
+        insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+        values (null, ${title}, ${body}, ${"sub"}, ${clubId}, ${userId}, ${url})
       `;
     }
     await pushUsers(sql, destinatari, title, body, url, true);

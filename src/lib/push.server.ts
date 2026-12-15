@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db";
+import { inSilenzio, oraRoma, tipoAvviso } from "@/lib/avvisi-tipi";
 
 type Keys = { publicKey: string; privateKey: string };
 
@@ -36,9 +37,11 @@ export async function ensureVapid(sql: Sql): Promise<Keys> {
 }
 
 async function deliver(sql: Sql, userIds: string[], title: string, body: string, url: string, foreground = false) {
-  const ids = [...new Set(userIds.filter((id) => id))];
+  let ids = [...new Set(userIds.filter((id) => id))];
   if (!ids.length || typeof window !== "undefined") return;
   try {
+    ids = await chiVuole(sql, ids, title, url);
+    if (!ids.length) return;
     const devices = await sql.query<{ endpoint: string; p256dh: string; auth: string }>(
       `select endpoint, p256dh, auth from push_devices where user_id = any($1::text[])`,
       [ids],
@@ -66,6 +69,27 @@ async function deliver(sql: Sql, userIds: string[], title: string, body: string,
   } catch {
     // La registrazione non deve fallire se il telefono non è raggiungibile.
   }
+}
+
+/**
+ * Toglie chi ha spento quel tipo di avviso o è nelle sue ore di silenzio (sua scelta del 15/12/2026).
+ * L'avviso resta comunque nella pagina Avvisi: qui si decide solo se il telefono suona.
+ */
+async function chiVuole(sql: Sql, ids: string[], title: string, url: string): Promise<string[]> {
+  const prefs = await sql.query<{ user_id: string; spenti: string; silenzio: boolean; silenzio_da: number; silenzio_a: number }>(
+    `select user_id, spenti, silenzio, silenzio_da, silenzio_a from avvisi_preferenze where user_id = any($1::text[])`,
+    [ids],
+  );
+  const tipo = tipoAvviso(title, url === "/notifiche" ? "" : url);
+  const ora = oraRoma();
+  const perUtente = new Map(prefs.map((p) => [p.user_id, p]));
+  return ids.filter((id) => {
+    const p = perUtente.get(id);
+    // Senza scelte salvate: silenzio dalle 22 alle 7, tutto il resto acceso.
+    const silenzio = p ? p.silenzio && inSilenzio(ora, Number(p.silenzio_da), Number(p.silenzio_a)) : inSilenzio(ora, 22, 7);
+    if (silenzio) return false;
+    return !(p?.spenti ?? "").split(",").includes(tipo);
+  });
 }
 
 export async function pushUsers(sql: Sql, userIds: string[], title: string, body: string, url = "/notifiche", foreground = false) {

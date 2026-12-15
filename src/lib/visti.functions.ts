@@ -74,10 +74,8 @@ export type VistiQui = {
   /** Immersioni nel punto con almeno una specie segnata, mese per mese. */
   immersioni: number[];
   specie: SpecieVistaQui[];
-  /** Segnalate entro 2 km (GBIF). */
-  inZona: string[];
-  /** Nudibranchi sulla costa del Conero (Nudi Pixel). */
-  costa: string[];
+  /** Segnalate in zona (GBIF entro 2 km e nudibranchi del Conero da Nudi Pixel), prima le più segnalate. */
+  inZona: { id: string; fonte: "gbif" | "nudipixel" }[];
   /** Specie già nello Scubadex di chi guarda. */
   mie: string[];
 };
@@ -119,9 +117,17 @@ export const vistiQui = createServerFn({ method: "POST" })
         and s.specie_id not like 'mia:%'
       group by 1, 2
     `;
-    const base = await sql<{ specie_id: string; fonte: string }>`
-      select specie_id, fonte from punti_specie_base where punto_id = ${data.id} order by specie_id
+    const base = await sql<{ specie_id: string; fonte: string; record: number }>`
+      select specie_id, fonte, record from punti_specie_base where punto_id = ${data.id}
+      order by record desc, specie_id
     `;
+    // Solo quello che un sub vede davvero: le specie piccole o da spiaggia (conchiglie, gamberetti minuscoli...)
+    // restano solo se sono state segnalate almeno 3 volte.
+    const { CATALOGO_SCUBADEX } = await import("@/lib/scubadex-catalogo");
+    const gruppo = new Map(CATALOGO_SCUBADEX.map((s) => [s.id, s.raggruppamento]));
+    const PICCOLE = new Set(["Gastropoda", "Bivalvia", "Scaphopoda", "Copepoda", "Branchiopoda", "Cirripedi", "Bryozoa", "Polyplacophora", "Malacostraca", "Taliacei", "Polychaeta"]);
+    const visibile = (b: { specie_id: string; fonte: string; record: number }) =>
+      b.fonte === "nudipixel" || (gruppo.get(b.specie_id) !== "Aves" && (!PICCOLE.has(gruppo.get(b.specie_id) ?? "") || Number(b.record) >= 3));
     const mie = await sql<{ specie_id: string }>`
       select specie_id from scubadex_viste where user_id = ${context.userId}
     `;
@@ -137,8 +143,158 @@ export const vistiQui = createServerFn({ method: "POST" })
     return {
       immersioni,
       specie: [...perSpecie].map(([id, mesi]) => ({ id, mesi })),
-      inZona: base.filter((b) => b.fonte === "gbif" && !dalLogbook.has(b.specie_id)).map((b) => b.specie_id),
-      costa: base.filter((b) => b.fonte === "nudipixel" && !dalLogbook.has(b.specie_id)).map((b) => b.specie_id),
+      inZona: base
+        .filter((b) => visibile(b) && !dalLogbook.has(b.specie_id))
+        .filter((b, i, tutte) => tutte.findIndex((x) => x.specie_id === b.specie_id) === i)
+        .map((b) => ({ id: b.specie_id, fonte: b.fonte === "nudipixel" ? ("nudipixel" as const) : ("gbif" as const) })),
       mie: mie.map((r) => r.specie_id),
     };
+  });
+
+/* ---------- Miglioramenti del 15/12/2026 (suo «Si falle») ---------- */
+
+export type FotoVisti = {
+  url: string;
+  /** Miniatura già pronta (foto dei sub di Tritone); per iNaturalist si ricava da url. */
+  mini?: string;
+  autore: string;
+  /** Foto di un sub di Tritone: la foto intera si chiede a parte con fotoTritone. */
+  tritoneId?: number;
+};
+
+// Solo licenze che permettono l'uso in un'app a pagamento (niente «NC»).
+const LICENZE_OK = new Set(["cc0", "cc-by", "cc-by-sa"]);
+const cacheFoto = new Map<string, FotoVisti>();
+
+type FotoINat = { license_code?: string | null; attribution?: string; medium_url?: string; url?: string };
+
+function fotoBuona(f: FotoINat | undefined): FotoVisti | null {
+  if (!f?.license_code || !LICENZE_OK.has(f.license_code.toLowerCase())) return null;
+  const raw = f.medium_url || f.url || "";
+  try {
+    const host = new URL(raw).hostname;
+    if (host !== "inaturalist-open-data.s3.amazonaws.com" && host !== "static.inaturalist.org") return null;
+  } catch {
+    return null;
+  }
+  return { url: raw.replace("/square.", "/medium.").replace("/small.", "/medium."), autore: (f.attribution || "iNaturalist").replace(/\s+/g, " ").trim().slice(0, 160) };
+}
+
+async function leggiJson(url: string): Promise<unknown | null> {
+  try {
+    const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Tritone/1.0" }, signal: AbortSignal.timeout(6000) });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Foto di una specie per «Visti qui», per tutti (anche senza Pro), con l'autore da citare. */
+export const fotoVisti = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const nome = String((input as { nome?: unknown } | null)?.nome ?? "").trim().slice(0, 80);
+    if (!/^[A-Za-z][A-Za-z .'-]{2,78}$/.test(nome)) throw new Error("Specie non valida.");
+    return { nome };
+  })
+  .handler(async ({ data }): Promise<FotoVisti> => {
+    // Prima le foto dei sub approvate dal gestore (sua scelta del 15/12/2026).
+    const { fotoTritoneDiSpecie } = await import("@/lib/catalogo-foto.functions");
+    const nostra = await fotoTritoneDiSpecie(await getSql(), data.nome);
+    if (nostra) return { url: "", mini: nostra.mini, autore: nostra.autore, tritoneId: nostra.id };
+    const chiave = data.nome.toLowerCase();
+    const giaVista = cacheFoto.get(chiave);
+    if (giaVista) return giaVista;
+    type Taxon = { id: number; name?: string; default_photo?: FotoINat; taxon_photos?: { photo?: FotoINat }[] };
+    const cerca = (await leggiJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(data.nome)}&per_page=5&is_active=true`)) as { results?: Taxon[] } | null;
+    const taxon = (cerca?.results ?? []).find((x) => x.name?.toLowerCase() === chiave);
+    let foto = fotoBuona(taxon?.default_photo);
+    if (!foto && taxon) {
+      // La foto principale ha una licenza che non va bene: cerco tra le altre foto della specie.
+      const pieno = (await leggiJson(`https://api.inaturalist.org/v1/taxa/${taxon.id}`)) as { results?: Taxon[] } | null;
+      for (const tp of pieno?.results?.[0]?.taxon_photos ?? []) {
+        foto = fotoBuona(tp.photo);
+        if (foto) break;
+      }
+    }
+    if (!foto) {
+      // Ultima prova: una foto di un'osservazione verificata con licenza libera (CC0, CC BY, CC BY-SA).
+      const oss = (await leggiJson(
+        `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(data.nome)}&photo_license=cc0,cc-by,cc-by-sa&quality_grade=research&photos=true&per_page=5&order_by=votes`,
+      )) as { results?: { photos?: FotoINat[] }[] } | null;
+      for (const o of oss?.results ?? []) {
+        for (const f of o.photos ?? []) {
+          foto = fotoBuona(f);
+          if (foto) break;
+        }
+        if (foto) break;
+      }
+    }
+    const esito = foto ?? { url: "", autore: "" };
+    if (cerca) cacheFoto.set(chiave, esito);
+    return esito;
+  });
+
+function normale(testo: string): string {
+  return testo
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** «Eri qui?» anche senza GPS: punti il cui nome somiglia a quello scritto nell'immersione. */
+export const puntiPerNome = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const testi = [raw.punto, raw.localita].map((v) => normale(String(v ?? "")).slice(0, 80)).filter((v) => v.length >= 4);
+    return { testi };
+  })
+  .handler(async ({ data }): Promise<PuntoVicino[]> => {
+    if (!data.testi.length) return [];
+    const sql = await getSql();
+    const righe = await sql<{ id: number; nome: string; zona: string }>`
+      select id, nome, zona from punti_immersione where visibile
+    `;
+    for (const testo of data.testi) {
+      // Il nome del punto sta dentro quello scritto («secca del casello sud»), o viceversa («due sorelle»).
+      // Prima il nome uguale, poi il nome più lungo contenuto nel testo, poi il testo contenuto nel nome.
+      const trovati = righe
+        .map((r) => {
+          const n = normale(r.nome);
+          const voto = n.length < 4 ? 0 : n === testo ? 3000 : testo.includes(n) ? 2000 + n.length : testo.length >= 6 && n.includes(testo) ? 1000 - n.length : 0;
+          return { r, voto };
+        })
+        .filter((x) => x.voto > 0)
+        .sort((a, b) => b.voto - a.voto)
+        .slice(0, 3)
+        .map(({ r }) => ({ id: Number(r.id), nome: r.nome, zona: r.zona, metri: -1 }));
+      if (trovati.length) return trovati; // prima il campo «Punto», poi la località
+    }
+    return [];
+  });
+
+/** «L'ho vista» dalla scheda di «Visti qui» (Pro, come il resto dello Scubadex). */
+export const segnaVistaQui = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = String((input as { id?: unknown } | null)?.id ?? "").trim().slice(0, 160);
+    if (!id) throw new Error("Specie non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const { requireSpeciePro } = await import("@/lib/fondale.functions");
+    await requireSpeciePro(sql, context.userId);
+    const { specieNelCatalogo } = await import("@/lib/scubadex-catalogo");
+    if (!specieNelCatalogo(data.id)) throw new Error("Specie non in catalogo.");
+    await sql`
+      insert into scubadex_viste (user_id, specie_id, vista_il)
+      values (${context.userId}, ${data.id}, current_date)
+      on conflict (user_id, specie_id) do nothing
+    `;
+    return { ok: true };
   });

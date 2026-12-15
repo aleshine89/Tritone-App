@@ -27,8 +27,10 @@ import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" } => ({
     scuola: search.scuola === true || search.scuola === "1" || search.scuola === 1,
+    // «Dati personali › Completa» dalla home: apre subito «I tuoi dati».
+    ...(search.apri === "dati" ? { apri: "dati" as const } : {}),
   }),
   component: Page,
 });
@@ -225,7 +227,7 @@ function ProfilePage() {
         </Link>
       ) : null}
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
-      <details className="porta">
+      <details className="porta" open={search.apri === "dati" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "dati" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
         <Titolo uso="dati" testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
       <form
         className="space-y-3"
@@ -452,6 +454,15 @@ function ProfilePage() {
           <span className="flex-1">
             <span className="block text-base font-medium">{t("Punti d'immersione")}</span>
             <span className="block text-xs text-mist">{t("Segnalazioni, proposte dei diving, storico e numeri")}</span>
+          </span>
+          <span aria-hidden className="text-mist">›</span>
+        </Link>
+      ) : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <Link to="/catalogo-foto" className="porta flex min-h-14 items-center gap-3 rounded-2xl border border-line px-4">
+          <span className="flex-1">
+            <span className="block text-base font-medium">{t("Foto per il catalogo")}</span>
+            <span className="block text-xs text-mist">{t("Le foto candidate dai sub, da mettere nel catalogo o scartare")}</span>
           </span>
           <span aria-hidden className="text-mist">›</span>
         </Link>
@@ -1127,7 +1138,7 @@ function NotificheProfilo() {
     <section className="mt-10 space-y-3 border-t border-line pt-6">
       <h2 className="text-2xl">{t("Notifiche sul telefono")}</h2>
       <p className="text-sm text-mist">
-        {t("Un solo permesso per tutti. Lo staff riceve i moduli. Il subacqueo, la scheda letta e le scadenze. Il gestore, le richieste di affiliazione.")}
+        {t("Un solo permesso per tutti. Cosa ti arriva e le ore di silenzio le scegli nella pagina Avvisi, in fondo.")}
       </p>
       <button
         type="button"
@@ -1158,8 +1169,8 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const [pdf, setPdf] = useState<{ titolo: string; href: string } | null>(null);
   const [testo, setTesto] = useState(false);
   const voci = [
-    { titolo: "Termini e Condizioni d'Uso", versione: "3.12", data: "11 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
-    { titolo: "Informativa Privacy", versione: "1.7", data: "11 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
+    { titolo: "Termini e Condizioni d'Uso", versione: "3.13", data: "15 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
+    { titolo: "Informativa Privacy", versione: "1.8", data: "15 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
     { titolo: "Condizioni Economiche", versione: "1.5", data: "11 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
       ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.6", data: "11 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]

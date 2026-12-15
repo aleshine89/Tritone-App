@@ -5,6 +5,7 @@ import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
 import { conferma } from "@/components/bello";
+import { aggiungiInCoda, leggiCoda, leggiElencoLocale, salvaElencoLocale, senzaRete, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
@@ -23,13 +24,16 @@ import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
 import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
-import { puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
+import { CandidaFoto } from "@/components/candida-foto";
+import { puntiPerNome, puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/logbook")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { nuova: 1 | undefined; condivisione: number | undefined; apri?: number } => ({
     nuova: search.nuova === 1 || search.nuova === "1" ? 1 : undefined,
     condivisione: Number.isInteger(Number(search.condivisione)) && Number(search.condivisione) > 0 ? Number(search.condivisione) : undefined,
+    // Dagli Avvisi (es. «Immersione validata»): apre quell'immersione.
+    ...(Number.isInteger(Number(search.apri)) && Number(search.apri) > 0 ? { apri: Number(search.apri) } : {}),
   }),
   component: Page,
 });
@@ -147,6 +151,10 @@ function Logbook() {
   const [drop, setDrop] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  // Senza rete (sua scelta del 15/12/2026): elenco dal telefono e immersioni nuove in coda.
+  const [senzaSegnale, setSenzaSegnale] = useState(false);
+  const [coda, setCoda] = useState<ImmersioneInCoda[]>([]);
+  const invioCoda = useRef(false);
   const [cartolina, setCartolina] = useState<{ localita: string; punto: string; profondita: string; minuti: string; foto: string | null } | null>(null);
   const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,7 +174,7 @@ function Logbook() {
   const [fileScelte, setFileScelte] = useState<UddfRiga[] | null>(null);
   const [eriQui, setEriQui] = useState<PuntoVicino[] | null>(null);
   const eriChiesto = useRef(false);
-  const [cosE, setCosE] = useState<string | null>(null);
+  const [cosE, setCosE] = useState<{ data: string; id: number } | null>(null);
   const [brevetti, setBrevetti] = useState<string[]>([]);
   const [scanAperto, setScanAperto] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -177,6 +185,7 @@ function Logbook() {
   const voiceReq = useRef(0);
   const openedNew = useRef(false);
   const openedShare = useRef(0);
+  const openedApri = useRef(0);
   const search = Route.useSearch();
   const navigate = useNavigate();
 
@@ -280,6 +289,15 @@ function Logbook() {
     openedNew.current = true;
     beginNew(items[0]);
   }, [search.nuova, items]);
+
+  useEffect(() => {
+    const id = search.apri;
+    if (!id || items === null || openedApri.current === id) return;
+    openedApri.current = id;
+    const entry = items.find((row) => row.id === id);
+    if (entry) edit(entry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.apri, items]);
 
   useEffect(() => {
     const id = search.condivisione;
@@ -396,17 +414,30 @@ function Logbook() {
   }, [open, draft.id, modifica]);
 
   async function load() {
-    setItems(await listLogbook());
+    const rows = await listLogbook();
+    setItems(rows);
+    setSenzaSegnale(false);
+    if (frame.profile?.userId) salvaElencoLocale(frame.profile.userId, rows);
   }
 
   useEffect(() => {
     let live = true;
+    const uid = frame.profile?.userId;
+    if (uid) setCoda(leggiCoda(uid));
     listLogbook()
       .then((rows) => {
-        if (live) setItems(rows);
+        if (!live) return;
+        setItems(rows);
+        if (uid) salvaElencoLocale(uid, rows);
       })
       .catch((reason: unknown) => {
         if (!live) return;
+        const locale = uid ? leggiElencoLocale(uid) : null;
+        if (locale && senzaRete(reason)) {
+          setItems(locale);
+          setSenzaSegnale(true);
+          return;
+        }
         setError(messaggioErrore(reason, "Logbook non aperto. Controlla la rete e riapri la pagina."));
         setItems([]);
       });
@@ -414,6 +445,64 @@ function Logbook() {
       live = false;
     };
   }, [frame.profile?.userId]);
+
+  // Quando torna il segnale, le immersioni salvate sul telefono partono da sole.
+  async function inviaCoda() {
+    const uid = frame.profile?.userId;
+    if (!uid || invioCoda.current || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    const daInviare = leggiCoda(uid);
+    if (!daInviare.length) return;
+    invioCoda.current = true;
+    let inviate = 0;
+    try {
+      for (const voce of daInviare) {
+        const savedEntry = await saveLogbook({ data: voce.bozza });
+        // Da qui l'immersione c'è: anche se una foto non parte, non la rimando due volte.
+        togliDallaCoda(uid, voce.tmp);
+        inviate += 1;
+        if (voce.specieIds.length) await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: voce.specieIds, giorno: voce.bozza.data } }).catch(() => undefined);
+        for (const foto of voce.foto) await addLogPhoto({ data: { entryId: savedEntry.id, file: foto } }).catch(() => undefined);
+      }
+    } catch {
+      // Rete ancora debole: riprovo al prossimo ritorno del segnale.
+    } finally {
+      invioCoda.current = false;
+      setCoda(leggiCoda(uid));
+      if (inviate) {
+        await load().catch(() => undefined);
+        conferma(inviate === 1 ? t("Immersione salvata sul telefono inviata") : t("{n} immersioni salvate sul telefono inviate", { n: inviate }));
+      }
+    }
+  }
+
+  useEffect(() => {
+    void inviaCoda();
+    const torna = () => {
+      setSenzaSegnale(false);
+      void inviaCoda();
+    };
+    const va = () => setSenzaSegnale(true);
+    window.addEventListener("online", torna);
+    window.addEventListener("offline", va);
+    return () => {
+      window.removeEventListener("online", torna);
+      window.removeEventListener("offline", va);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame.profile?.userId]);
+
+  /** Senza rete: l'immersione nuova resta sul telefono e parte appena c'è segnale. */
+  function mettiInCoda(bozza: LogEntry) {
+    const uid = frame.profile?.userId;
+    if (!uid) throw new Error("Senza rete. Riprova quando torna il segnale.");
+    const foto = speciePro ? shots.filter((item) => item.id === 0).map((s) => ({ name: s.name, type: s.type, data: s.data })) : [];
+    const { conFoto } = aggiungiInCoda(uid, { bozza: { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) }, specieIds: speciePro ? specieIds : [], foto });
+    setCoda(leggiCoda(uid));
+    setSenzaSegnale(true);
+    close();
+    setSaved(t("Salvata sul telefono"));
+    conferma(conFoto ? t("Salvata sul telefono: la mando appena torna la rete") : t("Salvata sul telefono senza foto: non ci stanno. Aggiungile quando torna la rete"));
+  }
 
   useEffect(() => {
     let live = true;
@@ -514,10 +603,20 @@ function Logbook() {
     setError(null);
     try {
       if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      if (offline && (bozza.id !== 0 || shareId)) throw new Error("Senza rete puoi segnare solo immersioni nuove. Le modifiche, quando torna il segnale.");
+      if (offline) {
+        mettiInCoda(bozza);
+        return;
+      }
       // «Eri alla …?»: se c'è il GPS ma non il punto della mappa, lo chiede una volta sola.
-      if (!shareId && !bozza.puntoId && bozza.lat && bozza.lng && !eriChiesto.current) {
+      // Senza GPS (o senza punti vicini) prova col nome scritto in «Punto» o «Località».
+      if (!shareId && !bozza.puntoId && !eriChiesto.current) {
         eriChiesto.current = true;
-        const vicini = await puntiVicini({ data: { lat: bozza.lat, lng: bozza.lng } }).catch(() => [] as PuntoVicino[]);
+        let vicini: PuntoVicino[] = bozza.lat && bozza.lng ? await puntiVicini({ data: { lat: bozza.lat, lng: bozza.lng } }).catch(() => [] as PuntoVicino[]) : [];
+        if (!vicini.length && (bozza.punto.trim() || bozza.localita.trim())) {
+          vicini = await puntiPerNome({ data: { punto: bozza.punto, localita: bozza.localita } }).catch(() => [] as PuntoVicino[]);
+        }
         if (vicini.length) {
           setEriQui(vicini);
           return;
@@ -558,7 +657,16 @@ function Logbook() {
         return;
       }
       const daSalvare = { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) };
-      const savedEntry = await saveLogbook({ data: daSalvare });
+      let savedEntry: Awaited<ReturnType<typeof saveLogbook>>;
+      try {
+        savedEntry = await saveLogbook({ data: daSalvare });
+      } catch (reason) {
+        if (bozza.id === 0 && senzaRete(reason)) {
+          mettiInCoda(bozza);
+          return;
+        }
+        throw reason;
+      }
       if (speciePro && (bozza.id === 0 || speciePronte)) {
         await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: specieIds, giorno: bozza.data } });
       }
@@ -721,7 +829,8 @@ function Logbook() {
             {cosE ? (
               <RiconosciImmersione
                 aperto
-                foto={cosE}
+                foto={cosE.data}
+                fotoId={cosE.id}
                 entryId={draft.id}
                 giorno={draft.data}
                 ids={specieIds}
@@ -1015,7 +1124,25 @@ function Logbook() {
         </div>
       ) : null}
 
-      {saved && !open ? <p className="mt-4 text-sm text-foam">{t("Salvata")}</p> : null}
+      {saved && !open ? <p className="mt-4 text-sm text-foam">{saved === t("Salvata sul telefono") ? saved : t("Salvata")}</p> : null}
+      {senzaSegnale ? (
+        <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">
+          {t("Senza rete. Vedi le immersioni salvate sul telefono e puoi segnarne di nuove: partono da sole quando torna il segnale.")}
+        </p>
+      ) : null}
+      {coda.length ? (
+        <div className="mt-4 rounded-2xl border border-line px-4 py-3">
+          <p className="text-sm font-medium">{t("Da inviare appena torna la rete ({n})", { n: coda.length })}</p>
+          <ul className="mt-1 text-sm text-mist">
+            {coda.map((voce) => (
+              <li key={voce.tmp}>
+                {formatDay(voce.bozza.data)} · {[voce.bozza.localita, voce.bozza.punto].filter(Boolean).join(" · ") || "—"}
+                {voce.foto.length ? ` · 📷 ${voce.foto.length}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {error && !open ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Apro il logbook…")}</p> : null}
       {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t("Nessuna immersione ancora. La prima la scrivi tu.")}</p> : null}
@@ -1546,7 +1673,7 @@ function VistaImmersione({
     puntoId: number | null;
     puntoNome: string;
   };
-  shots: { key: string; name: string; data: string }[];
+  shots: { key: string; id: number; name: string; data: string }[];
   clip: { data: string } | null;
   preview: string | null;
   onModifica: () => void;
@@ -1557,10 +1684,11 @@ function VistaImmersione({
   onPreview: (src: string | null) => void;
   specie: { entryId: number; pro: boolean; giorno: string; ids: string[]; onChange: (ids: string[]) => void };
   numero: number | null;
-  onCosE: (foto: string) => void;
+  onCosE: (foto: { data: string; id: number }) => void;
 }) {
   const t = useT();
   const frame = useFondale();
+  const [candida, setCandida] = useState<{ data: string; id: number } | null>(null);
   const sito = nomeSito(draft.localita, t);
   const chi = frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}`.trim() : "";
   const righe: { etichetta: string; valore: string }[] = [
@@ -1646,9 +1774,14 @@ function VistaImmersione({
                   <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onPreview(shot.data)}>
                     <img src={shot.data} alt={shot.name || t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
                   </button>
-                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE(shot.data)}>
+                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE({ data: shot.data, id: shot.id })}>
                     {t("Cos'è questa?")}
                   </button>
+                  {shot.id > 0 ? (
+                    <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-brass/50 text-xs text-brass" onClick={() => setCandida({ data: shot.data, id: shot.id })}>
+                      {t("Candida per il catalogo")}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -1656,6 +1789,7 @@ function VistaImmersione({
             <p className="text-xs text-mist">{t("Apro le foto…")}</p>
           )}
           {preview ? <FotoPiena src={preview} alt={t("Foto dell'immersione")} onClose={() => onPreview(null)} /> : null}
+          {candida ? <CandidaFoto aperto fotoId={candida.id} foto={candida.data} specieIds={specie.ids} onChiudi={() => setCandida(null)} /> : null}
         </div>
       ) : null}
       {specie.pro && (draft.voce || clip) ? (

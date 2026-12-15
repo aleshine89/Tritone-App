@@ -1,4 +1,4 @@
-export const INFORMATIVA_VERSION = "2026-12-11";
+export const INFORMATIVA_VERSION = "2026-12-15";
 
 export type TitolareTesto = { nome: string; sede: string; email: string };
 
@@ -18,6 +18,8 @@ export function paragrafiInformativa(titolare: TitolareTesto): string[] {
     "Dal Profilo puoi scaricare una copia dei tuoi dati o eliminare l'account. Puoi anche chiedere di correggerli. Le schede già inviate restano alla scuola: le serve per il registro.",
     "L'unico cookie è quello di accesso. Non c'è pubblicità e i dati non si vendono.",
     "Per capire quali funzioni si usano di più, l'app conta in forma anonima le pagine aperte: si registrano solo il giorno, la pagina e se chi la apre usa l'app come subacqueo o come diving. Non si salvano nome, account, indirizzo IP o orario, e non è possibile risalire a chi ha aperto cosa.",
-    "Questa informativa è il testo dell'app, versione dell'11 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
+    "Nella scheda di un punto d'immersione, «Visti qui» mostra quante immersioni hanno segnalato ogni specie, mese per mese. Sono numeri di tutti insieme degli ultimi tre anni, senza nomi, e una specie compare solo se l'hanno segnata almeno tre sub diversi in quel punto.",
+    "Se candidi una foto per il catalogo delle specie, Tritone ne tiene una copia. Se viene scelta, gli altri la vedono con il tuo nome e l'iniziale del cognome. La ritiri quando vuoi dallo Scubadex e la copia si cancella.",
+    "Questa informativa è il testo dell'app, versione del 15 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
   ];
 }
