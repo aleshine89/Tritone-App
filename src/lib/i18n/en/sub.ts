@@ -1650,4 +1650,10 @@ export const EN_SUB: Record<string, string> = {
   "{n} di {totale} in regola": "{n} of {totale} complete",
   "{n} immersioni salvate sul telefono inviate": "{n} dives saved on the phone have been sent",
   "Moduli da inviare": "Forms to send",
+  "Tienili completi: i moduli si compilano da soli.": "Keep them complete: the forms fill in by themselves.",
+  "Dati personali": "Personal details",
+  "Completi": "Complete",
+  "Completa ›": "Complete ›",
+  "Non inserito · Aggiungi ›": "Not added · Add ›",
+  "Ti mancano dati nel profilo: i moduli non si compilano da soli.": "Some profile details are missing: the forms can't fill in by themselves.",
 };

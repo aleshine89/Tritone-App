@@ -27,8 +27,10 @@ import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" } => ({
     scuola: search.scuola === true || search.scuola === "1" || search.scuola === 1,
+    // «Dati personali › Completa» dalla home: apre subito «I tuoi dati».
+    ...(search.apri === "dati" ? { apri: "dati" as const } : {}),
   }),
   component: Page,
 });
@@ -225,7 +227,7 @@ function ProfilePage() {
         </Link>
       ) : null}
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
-      <details className="porta">
+      <details className="porta" open={search.apri === "dati" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "dati" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
         <Titolo uso="dati" testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
       <form
         className="space-y-3"

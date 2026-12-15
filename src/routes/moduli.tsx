@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { iniziaGiro } from "@/lib/giro-moduli";
+import { useDatiCompleti } from "@/lib/dati-completi";
 import { Award, BadgeCheck, ClipboardList, HeartPulse, PenLine, UserRound, Waves, Wrench, type LucideIcon } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { useT } from "@/lib/i18n";
@@ -86,6 +87,7 @@ function Catalog() {
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
 function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; schedaStaff: FormDef | null; mioDiving: number | null }) {
   const t = useT();
+  const datiCompleti = useDatiCompleti();
   const navigate = useNavigate();
   const [diving, setDiving] = useState<DivingScelta[] | null>(null);
   const [mie, setMie] = useState<SubmissionListItem[]>([]);
@@ -162,6 +164,12 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
+      {datiCompleti === false ? (
+        <Link to="/profilo" search={{ scuola: false, apri: "dati" }} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-2.5 text-sm">
+          <span className="text-mist">{t("Ti mancano dati nel profilo: i moduli non si compilano da soli.")}</span>
+          <span className="shrink-0 text-lagoon">{t("Completa ›")}</span>
+        </Link>
+      ) : null}
       <div className="mt-5">
         <p className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</p>
         <SceltaDiving
