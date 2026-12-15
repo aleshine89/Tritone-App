@@ -659,11 +659,12 @@ export function IMieiDiving() {
     );
   }
 
+  // La sezione compare solo a chi è socio di almeno un diving (sua scelta del 15/12/2026).
+  if (!righe || righe.length === 0) return null;
+
   return (
     <section className="mt-8">
       <h2 className="text-sm font-medium">{t("I miei diving")}</h2>
-      {righe === null ? <p className="mt-2 text-sm text-mist">{t("Carico…")}</p> : null}
-      {righe && righe.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Non sei socio di nessun diving.")}</p> : null}
       <ul className="mt-3 grid gap-5">
         {righe?.map((row) => {
           const daRinnovare = row.anno < annoOggi;

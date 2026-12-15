@@ -8610,6 +8610,104 @@ export const listUscite = createServerFn({ method: "POST" })
     }));
   });
 
+/* ---------- Al pontile: chi ha mandato i moduli del giorno (sua scelta del 15/12/2026) ---------- */
+
+export type ModuliUscita = { chiavi: string[]; persone: { userId: string; mancanti: string[] }[] };
+
+async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number): Promise<ModuliUscita & { data: string }> {
+  const uscite = await sql<{ data: string }>`select data::text as data from uscite where id = ${uscitaId} and club_id = ${clubId}`;
+  if (!uscite[0]) throw new Error("Uscita non trovata.");
+  const giorno = uscite[0].data.slice(0, 10);
+  const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
+  const chiavi = moduliDelGiornoSub().map((form) => form.key);
+  const righe = await sql<{ user_id: string }>`
+    select distinct user_id from uscita_righe where uscita_id = ${uscitaId} and user_id is not null
+  `;
+  const ids = righe.map((r) => r.user_id).filter(Boolean);
+  if (!ids.length) return { data: giorno, chiavi, persone: [] };
+  const inviate = await sql.query<{ user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null }>(
+    `select user_id, form_key, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+     from submissions
+     where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
+    [clubId, ids, giorno],
+  );
+  const fatte = new Map<string, Set<string>>();
+  for (const row of inviate) {
+    const key = row.form_key === "scheda-cliente" ? "registro-immersione" : row.form_key;
+    // La Scheda subacqueo vale come per l'elenco «del giorno» dell'uscita; gli altri moduli per periodo o giorno d'invio.
+    const periodo = periodoIndicato(asPayload(row.payload));
+    const vale = key === "registro-immersione"
+      ? schedaCopreGiorno(row.payload, row.dive_date, giorno)
+      : periodo ? periodo.inizio <= giorno && giorno <= periodo.fine : row.giorno === giorno;
+    if (!vale) continue;
+    const set = fatte.get(row.user_id) ?? new Set<string>();
+    set.add(key);
+    fatte.set(row.user_id, set);
+  }
+  return {
+    data: giorno,
+    chiavi,
+    persone: ids.map((userId) => ({ userId, mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) })),
+  };
+}
+
+export const moduliUscita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<ModuliUscita> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const { chiavi, persone } = await moduliMancantiUscita(sql, Number(profile.clubId), data.id);
+    return { chiavi, persone };
+  });
+
+/** Avviso sul telefono a chi non ha ancora mandato i moduli per questa uscita. Al massimo uno ogni 2 ore a persona. */
+export const promemoriaModuliUscita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ avvisati: number; giaAvvisati: number }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const clubId = Number(profile.clubId);
+    const stato = await moduliMancantiUscita(sql, clubId, data.id);
+    const club = await loadClubById(sql, clubId);
+    const [a, m, g] = stato.data.split("-");
+    let avvisati = 0;
+    let giaAvvisati = 0;
+    for (const persona of stato.persone) {
+      if (!persona.mancanti.length) continue;
+      const titoli = persona.mancanti.map((k) => formByKey(k)?.title ?? k).join(", ");
+      const corpo = `${club?.nome ?? "Il diving"}: per l'uscita del ${g}/${m}/${a} ${persona.mancanti.length === 1 ? "manca" : "mancano"} ${titoli}.`;
+      const recente = await sql<{ id: number }>`
+        select id from notifications
+        where user_id = ${persona.userId} and audience = 'sub' and title = 'Moduli da inviare' and club_id = ${clubId}
+          and created_at > now() - interval '2 hours'
+        limit 1
+      `;
+      if (recente[0]) {
+        giaAvvisati += 1;
+        continue;
+      }
+      await sql`
+        insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+        values (null, 'Moduli da inviare', ${corpo}, 'sub', ${clubId}, ${persona.userId}, '/moduli')
+      `;
+      await pushUsers(sql, [persona.userId], "Moduli da inviare", corpo, "/moduli");
+      avvisati += 1;
+    }
+    return { avvisati, giaAvvisati };
+  });
+
 export type LuogoDiving = { id: number; tipo: "partenza" | "punto"; nome: string };
 
 /** Posti fissi del diving (porti di partenza e punti di immersione), salvati dallo staff col «+». */
