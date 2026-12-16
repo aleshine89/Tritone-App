@@ -447,3 +447,36 @@ test("VPM-B ripetitiva: i nuclei schiacciati allungano la seconda immersione, me
   assert.ok(seconda(60, true) > seconda(60, false));
   assert.ok(seconda(60, true) >= seconda(240, true));
 });
+
+test("SCR passivo 1:10: il loop perde ossigeno col consumo, di più vicino alla superficie", () => {
+  const scr = { rapporto: 10, metabolismo: 0.8, rmv: 20 };
+  const fondo = miscelaLoop(30, 0, 32, 0, scr);
+  // FO2 = 0,32 - 0,68 * 0,8 / (0,1 * 20 * 4 bar) = 0,252
+  assert.ok(Math.abs(fondo.fo2 - 25.2) < 0.2);
+  assert.ok(miscelaLoop(6, 0, 32, 0, scr).fo2 < fondo.fo2);
+  assert.ok(Math.abs(miscelaLoop(30, 1.3, 32, 0).po2 - 1.3) < 0.05);
+});
+
+test("SCR passivo: in risalita passa al circuito aperto sul primo gas deco e conta il gas di rifornimento", () => {
+  const dil = { o2: 21, he: 35, switchM: 0 };
+  const ccr = { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 };
+  const plan = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr }));
+  assert.ok(plan.segments.some((riga) => riga.gas === "SCR 1:10"));
+  assert.ok(!plan.segments.some((riga) => riga.gas.startsWith("SCR") && riga.depth < 21 - 0.1));
+  assert.ok(plan.segments.some((riga) => riga.gas === "EAN50"));
+  assert.equal(plan.ccr?.o2Litri, 0);
+  assert.ok((plan.ccr?.dilLitri ?? 0) > 400);
+  assert.ok(plan.warnings.some((riga) => riga.startsWith("SCR: sopra")));
+  // stesso profilo a circuito aperto: il loop passivo ha meno ossigeno, quindi deco più lunga
+  const aperto = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO] }));
+  assert.ok(plan.runtime >= aperto.runtime);
+  const grafico = serieGrafici(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr }));
+  assert.ok(grafico.campioni.length > 0);
+});
+
+test("SCR passivo senza gas deco: risale sul gas di fondo in circuito aperto da dove il loop diventa ipossico", () => {
+  const dil = { o2: 32, he: 0, switchM: 0 };
+  const plan = planDive(base({ depth: 30, bottomMin: 50, bottom: dil, ccr: { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 } }));
+  assert.ok(plan.segments.some((riga) => riga.gas === "EAN32"));
+  assert.ok(!plan.segments.some((riga) => riga.gas.startsWith("SCR") && riga.depth < 3));
+});

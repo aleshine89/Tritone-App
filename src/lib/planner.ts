@@ -31,6 +31,8 @@ export type PlanInput = {
     diluente: Gas;
     metabolismo: number;
     rmv: number;
+    /** SCR passivo: rapporto di scarico 1:N (es. 10). Senza, è un CCR a setpoint costante. */
+    passivo?: number;
   };
   /** Tratti in quota dopo il fondo, prima della risalita finale. */
   livelli?: { depth: number; minutes: number }[];
@@ -74,7 +76,7 @@ export type PlanResult = {
   /** Solo VPM-B: i gradienti ammessi finali, per i grafici dei tessuti. */
   vpm?: GradientiVpm;
   /** Litri di ossigeno metabolico e di diluente, e la miscela del loop in fondo. */
-  ccr?: { o2Litri: number; dilLitri: number; fo2: number; fhe: number };
+  ccr?: { o2Litri: number; dilLitri: number; fo2: number; fhe: number; scr?: boolean };
 };
 
 const N = 16;
@@ -103,18 +105,38 @@ export function pressioneAltitudine(metri: number): number {
 }
 
 /** Esegue un calcolo con il vapore dell'algoritmo e la pressione del luogo, poi rimette i valori di prima. */
-function conAmbiente<T>(algo: Algo | null, luogo: Luogo | undefined, calcolo: () => T): T {
-  const prima = { VAPOR, SURFACE, BAR_M };
+function conAmbiente<T>(algo: Algo | null, luogo: (Luogo & { ccr?: PlanInput["ccr"] }) | undefined, calcolo: () => T): T {
+  const prima = { VAPOR, SURFACE, BAR_M, SCR };
   if (algo) VAPOR = algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
   SURFACE = pressioneAltitudine(luogo?.altitudine ?? 0);
   BAR_M = luogo?.acqua === "dolce" ? BAR_M_DOLCE : BAR_M_SALATA;
+  const ccr = luogo?.ccr;
+  SCR = ccr?.passivo && ccr.passivo > 1 ? { scarico: 1 / ccr.passivo, vo2: Math.max(0, ccr.metabolismo), rmv: Math.max(1, ccr.rmv) } : null;
   try {
     return calcolo();
   } finally {
     VAPOR = prima.VAPOR;
     SURFACE = prima.SURFACE;
     BAR_M = prima.BAR_M;
+    SCR = prima.SCR;
   }
+}
+
+/** SCR passivo in corso (lo imposta conAmbiente): frazione scaricata, ossigeno consumato e ventilazione in L/min. */
+let SCR: { scarico: number; vo2: number; rmv: number } | null = null;
+
+/** Gas di rifornimento dell'SCR passivo, in litri di superficie al minuto: scarico più ossigeno consumato. */
+function rifornimentoScr(depth: number): number {
+  if (!SCR) return 0;
+  return SCR.scarico * SCR.rmv * ambient(depth) / SURFACE + SCR.vo2;
+}
+
+/** Quota più bassa a cui il loop passivo resta sopra 0,16 bar di ossigeno. 0 se va bene anche in superficie. */
+function quotaIpossicaScr(dil: Gas, finoA: number): number {
+  for (let q = 0; q <= finoA; q += 0.5) {
+    if (loopAt(q, 0, dil).po2 >= 0.16) return q;
+  }
+  return finoA;
 }
 
 /** Quota in metri a cui c'è questa pressione. */
@@ -840,6 +862,17 @@ type RigaSalita = { depth: number; minutes: number; gas: Gas | string; kind: "mo
 function loopAt(depth: number, setpoint: number, dil: Gas) {
   const dry = Math.max(0.2, ambient(depth) - VAPOR);
   const mix = fractions(dil);
+  if (SCR) {
+    // SCR passivo: ogni respiro se ne scarica una parte fissa e la si rimpiazza con gas fresco.
+    // Il consumo di ossigeno abbassa la frazione del loop: FO2 = Fs - (1 - Fs) * VO2 / scarico.
+    const scarico = Math.max(0.01, SCR.scarico * SCR.rmv * ambient(depth) / SURFACE);
+    const fo2 = Math.max(0, mix.o2 - (1 - mix.o2) * SCR.vo2 / scarico);
+    const inerte = mix.n2 + mix.he;
+    const resto = dry * (1 - fo2);
+    const pn2 = inerte > 1e-6 ? resto * (mix.n2 / inerte) : 0;
+    const phe = inerte > 1e-6 ? resto * (mix.he / inerte) : 0;
+    return { po2: dry * fo2, pn2, phe, fo2, fhe: phe / dry, fn2: pn2 / dry };
+  }
   const po2Dil = dry * mix.o2;
   const po2Max = dry;
   let po2: number;
@@ -873,6 +906,11 @@ function loopAt(depth: number, setpoint: number, dil: Gas) {
 }
 
 function quoteLoop(from: number, to: number, setpoint: number, dil: Gas): number[] {
+  if (SCR) {
+    // il loop passivo cambia piano con la quota: tratti da un metro
+    const passi = Math.max(1, Math.ceil(Math.abs(to - from)));
+    return Array.from({ length: passi + 1 }, (_, k) => from + (to - from) * (k / passi));
+  }
   const fo2 = fractions(dil).o2;
   const limiti = [from];
   const candidati = [setpoint + VAPOR <= SURFACE ? -1 : quotaDa(setpoint + VAPOR)];
@@ -915,13 +953,17 @@ function exposeLoop(load: Load, from: number, to: number, minutes: number, setpo
 }
 
 function etichettaSp(setpoint: number) {
+  if (SCR) return `SCR 1:${Math.round(1 / SCR.scarico)}`;
   return `SP ${setpoint.toFixed(2)}`;
 }
 
 /** Miscela inspirata sul loop a una quota. fo2 e fhe sono in percentuale. */
-export function miscelaLoop(depth: number, setpoint: number, o2: number, he: number) {
-  const loop = loopAt(depth, setpoint, { o2, he, switchM: 0 });
-  return { po2: loop.po2, fo2: loop.fo2 * 100, fhe: loop.fhe * 100, fn2: loop.fn2 * 100, end: endAzoto(depth, loop.fn2) };
+export function miscelaLoop(depth: number, setpoint: number, o2: number, he: number, passivo?: { rapporto: number; metabolismo: number; rmv: number }) {
+  const ccr = passivo ? { discesa: 0, fondo: 0, deco: 0, diluente: { o2, he, switchM: 0 }, metabolismo: passivo.metabolismo, rmv: passivo.rmv, passivo: passivo.rapporto } : undefined;
+  return conAmbiente(null, { ccr }, () => {
+    const loop = loopAt(depth, setpoint, { o2, he, switchM: 0 });
+    return { po2: loop.po2, fo2: loop.fo2 * 100, fhe: loop.fhe * 100, fn2: loop.fn2 * 100, end: endAzoto(depth, loop.fn2) };
+  });
 }
 
 /** CCR, livelli e bailout. Il circuito aperto quadrato resta in planDiveOc. */
@@ -942,7 +984,11 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     if (ppo2 > 1.4) warnings.push(`PpO2 di fondo ${ppo2.toFixed(2)} bar: sopra 1.40.`);
     if (ppo2 > 1.6) warnings.push("PpO2 di fondo sopra 1.60: miscela non usabile a questa quota.");
     const dilPo2 = mix.o2 * Math.max(0.2, ambient(input.depth) - VAPOR);
-    if (ccr.fondo <= dilPo2 + 0.02) warnings.push("A questa quota il diluente supera il setpoint: il loop è il diluente.");
+    if (SCR) {
+      if (ppo2 < 0.18) warnings.push(`SCR: in fondo il loop ha PpO2 ${ppo2.toFixed(2)} bar, ipossico.`);
+      const sicura = quotaIpossicaScr(bottom, input.depth);
+      if (sicura > 0) warnings.push(`SCR: sopra ${Math.ceil(sicura)} m il loop scende sotto 0,16 bar di ossigeno. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita.`);
+    } else if (ccr.fondo <= dilPo2 + 0.02) warnings.push("A questa quota il diluente supera il setpoint: il loop è il diluente.");
   }
   if (mix.o2 * SURFACE < 0.18) {
     warnings.push("In superficie questa miscela è ipossica: non respirarla prima della quota in cui la PpO2 sale.");
@@ -984,7 +1030,8 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     exposeLoop(load, from, to, minutes, setpoint, bottom, tossico);
     if (prima) schiacciaVpm(vpmStato, prima, load, from, to, minutes, (l, a, b, m) => exposeLoop(l, a, b, m, setpoint, bottom, () => undefined));
     minutiCcr += minutes;
-    if (to > from + 0.05) {
+    if (SCR) dilLitri += rifornimentoScr((from + to) / 2) * minutes;
+    else if (to > from + 0.05) {
       const media = (ambient(from) + ambient(to)) / 2;
       dilLitri += ccr.rmv * minutes * (media / SURFACE);
     }
@@ -1161,11 +1208,14 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     return { rows, first, deco, tox, tissues: work };
   };
 
+  // SCR passivo: in risalita si passa al circuito aperto sul primo gas deco, o dove il loop diventerebbe ipossico
+  const primoDeco = Math.max(-1, ...input.deco.filter((gas) => gas.switchM < input.depth && fractions(gas).o2 * ambient(Math.max(0, gas.switchM)) <= 1.65).map((gas) => gas.switchM));
+  const bailoutScr = SCR ? Math.max(primoDeco, Math.ceil(quotaIpossicaScr(bottom, input.depth))) : null;
   const salitaCcr = (gr: GradientiVpm | null) => {
     const work = clone(load);
     const rows: RigaSalita[] = [];
     const sp = ccr?.deco ?? 1.3;
-    const bail = ccr && input.bailoutDa != null && input.bailoutDa >= 0 ? input.bailoutDa : null;
+    const bail = ccr && input.bailoutDa != null && input.bailoutDa >= 0 ? input.bailoutDa : SCR ? bailoutScr : null;
     let qui = partenza;
     let first = 0;
     let deco = 0;
@@ -1301,6 +1351,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       const prof = row.kind === "stop" ? row.depth : (da + row.depth) / 2;
       if (typeof row.gas === "string") {
         minutiCcr += row.minutes;
+        if (SCR) dilLitri += rifornimentoScr(Math.max(0, prof)) * row.minutes;
         tossico(loopAt(Math.max(0, prof), ccr.deco, bottom).po2, row.minutes);
       } else {
         tossico(fractions(row.gas).o2 * ambient(Math.max(0, prof)), row.minutes);
@@ -1326,7 +1377,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     tissues: built.tissues,
     vpm: gradientiVpm,
     ccr: ccr
-      ? { o2Litri: ccr.metabolismo * minutiCcr, dilLitri, fo2: loopFondo ? loopFondo.fo2 * 100 : bottom.o2, fhe: loopFondo ? loopFondo.fhe * 100 : bottom.he }
+      ? { o2Litri: SCR ? 0 : ccr.metabolismo * minutiCcr, dilLitri, fo2: loopFondo ? loopFondo.fo2 * 100 : bottom.o2, fhe: loopFondo ? loopFondo.fhe * 100 : bottom.he, scr: SCR != null }
       : undefined,
   };
 }
@@ -1376,7 +1427,7 @@ export function densitaFondo(o2: number, he: number, depth: number): number {
 export function litriPerGas(segments: Segment[], sacFondo: number, sacDeco: number): { gas: string; litri: number }[] {
   const map = new Map<string, number>();
   for (const row of segments) {
-    if (row.gas.startsWith("SP ")) continue;
+    if (row.gas.startsWith("SP ") || row.gas.startsWith("SCR ")) continue;
     const fondo = row.fase === "Discesa" || row.fase === "Fondo" || row.fase.startsWith("Livello");
     const sac = fondo ? sacFondo : sacDeco;
     const pMedia = SURFACE + (row.da + row.depth) / 20;
@@ -1444,6 +1495,7 @@ type RespiroSegmento = { nome: string; ccr: boolean; sp: number; gas: Gas };
 function leggiGasSegmento(nome: string, diluente: Gas): RespiroSegmento {
   const sp = /^SP\s+([0-9]+(?:[.,][0-9]+)?)/.exec(nome);
   if (sp) return { nome, ccr: true, sp: Number(sp[1].replace(",", ".")), gas: diluente };
+  if (nome.startsWith("SCR ")) return { nome, ccr: true, sp: 0, gas: diluente };
   if (nome === "Aria") return { nome, ccr: false, sp: 0, gas: { o2: 21, he: 0, switchM: 0 } };
   if (nome === "Ossigeno") return { nome, ccr: false, sp: 0, gas: { o2: 100, he: 0, switchM: 0 } };
   const ean = /^EAN(\d+)/.exec(nome);

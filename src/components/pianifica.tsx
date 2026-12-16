@@ -28,7 +28,9 @@ const START_DECO: DecoDraft[] = [
 ];
 
 type ExtraPiano = {
-  circuito: "oc" | "ccr";
+  circuito: "oc" | "ccr" | "scr";
+  /** SCR passivo: rapporto di scarico 1:N. */
+  scarico: string;
   spFisso: boolean;
   sp: string;
   spDiscesa: string;
@@ -44,8 +46,14 @@ type ExtraPiano = {
 
 const MAX_LIVELLI = 6;
 
+/** Il fondo si respira da un loop: CCR o SCR passivo. */
+function sulLoop(extra: Pick<ExtraPiano, "circuito"> | null | undefined): boolean {
+  return extra?.circuito === "ccr" || extra?.circuito === "scr";
+}
+
 const EXTRA_VUOTO: ExtraPiano = {
   circuito: "oc",
+  scarico: "10",
   spFisso: true,
   sp: "1.3",
   spDiscesa: "0.7",
@@ -127,7 +135,19 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
   const endNow = mix && mix.n2 >= 0 && depthN != null ? endAzoto(depthN, mix.n2 / 100) : null;
   const ppo2Now = mix && depthN != null ? (mix.o2 / 100) * (1.01325 + depthN / 10) : null;
   const setpointVivo = extra.circuito !== "ccr" ? null : numberOrNull(extra.spFisso ? extra.sp : extra.spFondo);
-  const loopNow = extra.circuito === "ccr" && mix && depthN != null && setpointVivo != null ? miscelaLoop(depthN, setpointVivo, mix.o2, mix.he) : null;
+  const scaricoVivo = numberOrNull(extra.scarico);
+  const metabolismoVivo = numberOrNull(extra.metabolismo);
+  const rmvVivo = numberOrNull(consumoFondo);
+  const passivoVivo = extra.circuito === "scr" && scaricoVivo != null && scaricoVivo > 1 && metabolismoVivo != null && rmvVivo != null && rmvVivo > 0
+    ? { rapporto: scaricoVivo, metabolismo: metabolismoVivo, rmv: rmvVivo }
+    : null;
+  const loopNow = !mix || depthN == null
+    ? null
+    : extra.circuito === "ccr" && setpointVivo != null
+      ? miscelaLoop(depthN, setpointVivo, mix.o2, mix.he)
+      : passivoVivo
+        ? miscelaLoop(depthN, 0, mix.o2, mix.he, passivoVivo)
+        : null;
   const densitaNow = loopNow && depthN != null ? densitaFondo(loopNow.fo2, loopNow.fhe, depthN) : mix && depthN != null && depthN >= 0 ? densitaFondo(mix.o2, mix.he, depthN) : null;
   const ppo2Vivo = loopNow ? loopNow.po2 : ppo2Now;
   const endVivo = loopNow ? loopNow.end : endNow;
@@ -218,6 +238,16 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         diluente: bottom,
         metabolismo: num(extra.metabolismo, t("Metabolismo"), 0.4, 3),
         rmv: num(consumoFondo, t("Consumo di fondo"), 1, 80),
+      };
+    } else if (extra.circuito === "scr") {
+      piano.ccr = {
+        discesa: 0,
+        fondo: 0,
+        deco: 0,
+        diluente: bottom,
+        metabolismo: num(extra.metabolismo, t("Metabolismo"), 0.4, 3),
+        rmv: num(consumoFondo, t("Consumo di fondo"), 1, 80),
+        passivo: num(extra.scarico, t("Rapporto di scarico"), 3, 30),
       };
     }
     return piano;
@@ -347,7 +377,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     setAperte((cur) => ({
       ...cur,
       livelli: (voce.extra?.livelli ?? []).some((livello) => livello.depth.trim() || livello.minutes.trim()),
-      ccr: voce.extra?.circuito === "ccr",
+      ccr: sulLoop(voce.extra),
     }));
     if (voce.intervallo != null) setIntervallo(String(voce.intervallo));
     setError(null);
@@ -420,7 +450,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     setAperte((cur) => ({
       ...cur,
       livelli: extraModello.livelli.some((livello) => livello.depth.trim() || livello.minutes.trim()),
-      ccr: extraModello.circuito === "ccr",
+      ccr: sulLoop(extraModello),
     }));
     forget();
   }
@@ -483,7 +513,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
   const sommarioLivelli = prontiLivelli.length === 0
     ? t("Nessun livello: il profilo resta a quadrato.")
     : prontiLivelli.map((livello) => `${livello.depth} m × ${livello.minutes} min`).join(" · ");
-  const sommarioCcr = extra.spFisso ? `SP ${extra.sp} · ${fondoNome}` : `SP ${extra.spDiscesa}/${extra.spFondo}/${extra.spDeco} · ${fondoNome}`;
+  const sommarioCcr = extra.circuito === "scr" ? `${t("Scarico 1:{n}", { n: extra.scarico })} · ${fondoNome}` : extra.spFisso ? `SP ${extra.sp} · ${fondoNome}` : `SP ${extra.spDiscesa}/${extra.spFondo}/${extra.spDeco} · ${fondoNome}`;
 
   function StatoMix({ loop }: { loop: boolean }) {
     if (loop && loopNow) {
@@ -573,7 +603,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         <Sezione
           id="parametri-base"
           titolo={t("Parametri base")}
-          sommario={t("{m} m · {min} min · {modello}", { m: depth || "—", min: bottomMin || "—", modello: extra.circuito === "ccr" ? `CCR · ${modelloScelto}` : modelloScelto })}
+          sommario={t("{m} m · {min} min · {modello}", { m: depth || "—", min: bottomMin || "—", modello: extra.circuito === "ccr" ? `CCR · ${modelloScelto}` : extra.circuito === "scr" ? `SCR · ${modelloScelto}` : modelloScelto })}
           aperta={aperte.base}
           onToggle={() => setAperte((cur) => ({ ...cur, base: !cur.base }))}
         >
@@ -591,19 +621,19 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           <p className="mt-3 text-lg text-lagoon">{riga ?? "—"}</p>
           <div className="mt-4">
             <p className="text-sm font-medium">{t("Circuito")}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {(["oc", "ccr"] as const).map((modo) => (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(["oc", "ccr", "scr"] as const).map((modo) => (
                 <button
                   key={modo}
                   type="button"
                   onClick={() => {
                     setExtra((cur) => ({ ...cur, circuito: modo }));
-                    if (modo === "ccr") setAperte((cur) => ({ ...cur, ccr: true }));
+                    if (modo !== "oc") setAperte((cur) => ({ ...cur, ccr: true }));
                     forget();
                   }}
                   className={`min-h-11 rounded-xl border text-sm ${extra.circuito === modo ? "border-brass bg-surface text-brass" : "border-line"}`}
                 >
-                  {modo === "oc" ? t("Circuito aperto") : "CCR"}
+                  {modo === "oc" ? t("Circuito aperto") : modo === "ccr" ? "CCR" : t("SCR passivo")}
                 </button>
               ))}
             </div>
@@ -706,11 +736,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           aperta={aperte.gas}
           onToggle={() => setAperte((cur) => ({ ...cur, gas: !cur.gas }))}
         >
-          <ElencoGas fondo={fondoNome} deco={deco} ccr={extra.circuito === "ccr"} />
-          {extra.circuito === "ccr" ? (
+          <ElencoGas fondo={fondoNome} deco={deco} circuito={extra.circuito} />
+          {sulLoop(extra) ? (
             <div className="mt-4">
-              <p className="text-sm text-mist">{t("Diluente e bailout si modificano nella sezione CCR.")}</p>
-              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{t("Apri la sezione CCR")}</button>
+              <p className="text-sm text-mist">{extra.circuito === "scr" ? t("Gas di rifornimento e gas deco si modificano nella sezione SCR.") : t("Diluente e bailout si modificano nella sezione CCR.")}</p>
+              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{extra.circuito === "scr" ? t("Apri la sezione SCR") : t("Apri la sezione CCR")}</button>
             </div>
           ) : (
             <div className="mt-4">
@@ -732,14 +762,23 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           )}
         </Sezione>
 
-        {extra.circuito === "ccr" ? (
+        {sulLoop(extra) ? (
           <Sezione
             id="ccr-piano"
-            titolo="CCR"
+            titolo={extra.circuito === "scr" ? t("SCR passivo") : "CCR"}
             sommario={sommarioCcr}
             aperta={aperte.ccr}
             onToggle={() => setAperte((cur) => ({ ...cur, ccr: !cur.ccr }))}
           >
+            {extra.circuito === "scr" ? (
+              <div>
+                <Field label={t("Rapporto di scarico (1:N)")}>
+                  <input inputMode="numeric" value={extra.scarico} onChange={(event) => { setExtra((cur) => ({ ...cur, scarico: event.target.value })); forget(); }} className={inputClass} />
+                </Field>
+                <p className="mt-2 text-xs text-mist">{t("Quanta parte di ogni respiro esce dal loop: 10 vuol dire un decimo, come sull'RB80. L'ossigeno del loop scende sotto quello del gas di rifornimento, di più vicino alla superficie e con un metabolismo alto. Il consumo di fondo serve anche a questo calcolo.")}</p>
+              </div>
+            ) : (
+            <>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: true })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-brass bg-surface text-brass" : "border-line"}`}>{t("Setpoint fisso")}</button>
               <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: false })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-line" : "border-brass bg-surface text-brass"}`}>{t("Setpoint variabile")}</button>
@@ -763,14 +802,16 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                 </Field>
               </div>
             )}
+            </>
+            )}
             <div className="mt-3">
               <Field label={t("Metabolismo O2 (L/min)")}>
                 <input inputMode="decimal" value={extra.metabolismo} onChange={(event) => setExtra((cur) => ({ ...cur, metabolismo: event.target.value }))} className={inputClass} />
               </Field>
             </div>
             <div className="mt-5">
-              <p className="text-sm font-medium">{t("Diluente")}</p>
-              <p className="mt-1 text-xs text-mist">{t("Il diluente è il gas di fondo. Se il setpoint non sta nel gas secco, il loop diventa ossigeno puro. Se il diluente è già sopra il setpoint, respiri il diluente.")}</p>
+              <p className="text-sm font-medium">{extra.circuito === "scr" ? t("Gas di rifornimento") : t("Diluente")}</p>
+              <p className="mt-1 text-xs text-mist">{extra.circuito === "scr" ? t("Il gas di rifornimento è il gas di fondo. Il valore qui sotto è il loop alla profondità massima.") : t("Il diluente è il gas di fondo. Se il setpoint non sta nel gas secco, il loop diventa ossigeno puro. Se il diluente è già sopra il setpoint, respiri il diluente.")}</p>
               <div className="mt-3">
                 <CampiMix o2={o2} he={he} onO2={setO2} onHe={setHe} />
               </div>
@@ -781,8 +822,8 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
               <CampiDeco
                 deco={deco}
                 setDeco={setDeco}
-                titolo={t("Gas di bailout")}
-                nota={t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1.65.")}
+                titolo={extra.circuito === "scr" ? t("Gas di decompressione") : t("Gas di bailout")}
+                nota={extra.circuito === "scr" ? t("Fino a tre. In risalita il piano lascia il loop al primo cambio gas e finisce a circuito aperto. Senza gas deco, lascia il loop dove diventerebbe ipossico e risale sul gas di fondo.") : t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1.65.")}
               />
             </div>
           </Sezione>
@@ -835,12 +876,14 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             </Field>
           </div>
           <p className="mt-2 text-xs text-mist">
-            {extra.circuito === "ccr"
+            {extra.circuito === "scr"
+              ? t("In SCR il consumo di fondo è il respiro sul loop: con il rapporto di scarico dà il gas di rifornimento. Il circuito aperto in risalita usa il consumo in decompressione.")
+              : extra.circuito === "ccr"
               ? t("In CCR il consumo di fondo stima il diluente solo in discesa, come se fosse circuito aperto. L'ossigeno è il metabolismo per tutto il tempo sul loop. I gas di bailout usano il consumo in decompressione.")
               : t("Litri al minuto in superficie. Il fondo vale per discesa e quota. La decompressione vale per tappe e risalite.")}
           </p>
           <div className="mt-3">
-            <Field label={extra.circuito === "ccr" ? t("Litri di diluente") : t("Litri disponibili, fondo")}>
+            <Field label={extra.circuito === "ccr" ? t("Litri di diluente") : extra.circuito === "scr" ? t("Litri di gas di rifornimento") : t("Litri disponibili, fondo")}>
               <input inputMode="decimal" value={litriFondo} onChange={(event) => setLitriFondo(event.target.value)} placeholder={t("Vuoto: nessun controllo")} className={inputClass} />
             </Field>
             <p className="mt-2 text-xs text-mist">{t("Litri di superficie in bombola, per esempio 12 × 200 = 2400. Se il piano ne chiede di più, l'avviso diventa rosso.")}</p>
@@ -994,7 +1037,7 @@ function Piano({
           <p className="mt-1 text-sm text-mist">
             {t("{titolo} · {depth} m · {bottom} min · ultima tappa {stop} m", { titolo, depth, bottom: bottomMin, stop: lastStop })}
           </p>
-          {voce.extra?.circuito === "ccr" ? <p className="mt-1 text-sm text-lagoon">{testoCircuito(voce.extra)}</p> : null}
+          {sulLoop(voce.extra) ? <p className="mt-1 text-sm text-lagoon">{testoCircuito(voce.extra)}</p> : null}
           {voce.intervallo != null ? (
             <p className="mt-1 text-sm text-mist">{t("Intervallo di superficie: {min} min, respirando aria.", { min: voce.intervallo })}</p>
           ) : null}
@@ -1056,10 +1099,10 @@ function Piano({
         <Stat label={t("CNS")} value={`${Math.round(result.cns)}%`} tono={result.cns >= 80 ? "rosso" : result.cns >= 50 ? "ambra" : undefined} />
         <Stat label={t("OTU")} value={Math.round(result.otu).toString()} />
         <Stat label={t("Non deco")} value={ndl} />
-        <Stat label={result.ccr ? t("Diluente") : t("Gas fondo")} value={t(nomeGas(Number(o2), Number(he)))} />
+        <Stat label={result.ccr ? (result.ccr.scr ? t("Gas di rifornimento") : t("Diluente")) : t("Gas fondo")} value={t(nomeGas(Number(o2), Number(he)))} />
         {result.ccr ? <Stat label={t("Loop")} value={t("O2 {o2}% · He {he}%", { o2: Math.round(result.ccr.fo2), he: Math.round(result.ccr.fhe) })} /> : null}
-        {result.ccr ? <Stat label={t("Ossigeno metabolico")} value={`${Math.round(result.ccr.o2Litri)} L`} /> : null}
-        {result.ccr ? <Stat label={t("Diluente usato")} value={`${Math.round(result.ccr.dilLitri)} L`} tono={tonoScorta(result.ccr.dilLitri, litriDisponibili(voce.litriFondo))} /> : null}
+        {result.ccr && !result.ccr.scr ? <Stat label={t("Ossigeno metabolico")} value={`${Math.round(result.ccr.o2Litri)} L`} /> : null}
+        {result.ccr ? <Stat label={result.ccr.scr ? t("Gas di rifornimento usato") : t("Diluente usato")} value={`${Math.round(result.ccr.dilLitri)} L`} tono={tonoScorta(result.ccr.dilLitri, litriDisponibili(voce.litriFondo))} /> : null}
       </dl>
       {voce.residuo ? (
         <p className="mt-3 text-sm text-mist">
@@ -1179,7 +1222,7 @@ function Report({ voce, titolo }: { voce: VocePiano; titolo: string }) {
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <Stat label={t("Immersione")} value={String(voce.n)} />
         <Stat label={t("Algoritmo")} value={titolo} />
-        <Stat label={t("Altitudine")} value="0 m" />
+        <Stat label={t("Altitudine")} value={`${voce.extra?.altitudine?.trim() || "0"} m`} />
         <Stat label={t("CNS")} value={`${Math.round(voce.result.cns)}%`} tono={voce.result.cns >= 80 ? "rosso" : voce.result.cns >= 50 ? "ambra" : undefined} />
         <Stat label={t("OTU")} value={Math.round(voce.result.otu).toString()} />
         <Stat label={t("Densità gas di fondo")} value={`${densita.toFixed(1)} g/L`} tono={densita >= 6.2 ? "rosso" : densita >= 5.2 ? "ambra" : undefined} />
@@ -1189,11 +1232,13 @@ function Report({ voce, titolo }: { voce: VocePiano; titolo: string }) {
       <ul className="mt-3 grid gap-1 text-sm">
         {ccr ? (
           <>
-            <li className={rigaLitri("Ossigeno", ccr.o2Litri, litriDisponibili(voce.extra?.litriO2)).classe}>
-              {rigaLitri("Ossigeno", ccr.o2Litri, litriDisponibili(voce.extra?.litriO2)).testo}
-            </li>
-            <li className={rigaLitri("Diluente", ccr.dilLitri, litriDisponibili(voce.litriFondo)).classe}>
-              {rigaLitri("Diluente", ccr.dilLitri, litriDisponibili(voce.litriFondo)).testo}
+            {ccr.scr ? null : (
+              <li className={rigaLitri("Ossigeno", ccr.o2Litri, litriDisponibili(voce.extra?.litriO2)).classe}>
+                {rigaLitri("Ossigeno", ccr.o2Litri, litriDisponibili(voce.extra?.litriO2)).testo}
+              </li>
+            )}
+            <li className={rigaLitri(ccr.scr ? "Gas di rifornimento" : "Diluente", ccr.dilLitri, litriDisponibili(voce.litriFondo)).classe}>
+              {rigaLitri(ccr.scr ? "Gas di rifornimento" : "Diluente", ccr.dilLitri, litriDisponibili(voce.litriFondo)).testo}
             </li>
           </>
         ) : null}
@@ -1309,7 +1354,7 @@ function CampiDeco({ deco, setDeco, titolo, nota }: { deco: DecoDraft[]; setDeco
   );
 }
 
-function ElencoGas({ fondo, deco, ccr }: { fondo: string; deco: DecoDraft[]; ccr: boolean }) {
+function ElencoGas({ fondo, deco, circuito }: { fondo: string; deco: DecoDraft[]; circuito: ExtraPiano["circuito"] }) {
   const t = useT();
   const accesi = deco
     .filter((gas) => gas.on)
@@ -1319,7 +1364,7 @@ function ElencoGas({ fondo, deco, ccr }: { fondo: string; deco: DecoDraft[]; ccr
     <ol className="grid gap-2">
       <li className="flex items-center gap-3 rounded-xl border border-line px-3 py-3 text-sm">
         <span className="size-2.5 shrink-0 rounded-full bg-lagoon" aria-hidden />
-        <span>{ccr ? t("Loop e livelli: setpoint sul diluente {gas}", { gas: fondo }) : t("Fondo e livelli, finché un cambio non entra: {gas}", { gas: fondo })}</span>
+        <span>{circuito === "ccr" ? t("Loop e livelli: setpoint sul diluente {gas}", { gas: fondo }) : circuito === "scr" ? t("Loop passivo e livelli, gas di rifornimento {gas}", { gas: fondo }) : t("Fondo e livelli, finché un cambio non entra: {gas}", { gas: fondo })}</span>
       </li>
       {accesi.map((gas) => (
         <li key={`${gas.o2}-${gas.he}-${gas.switchM}`} className="flex items-center gap-3 rounded-xl border border-brass/40 px-3 py-3 text-sm">
@@ -1802,6 +1847,10 @@ function traduciAvviso(warning: string, t: Traduci): string {
   const oltre = /^(.+) a (\d+) m ha PpO2 (.+) bar, oltre 1\.65: non viene scelta\.$/.exec(warning);
   if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1.65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: oltre[3] });
   const quota = /^Altitudine (\d+) m: in superficie (.+) bar\. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza\.$/.exec(warning);
+  const scrFondo = /^SCR: in fondo il loop ha PpO2 (.+) bar, ipossico\.$/.exec(warning);
+  if (scrFondo) return t("SCR: in fondo il loop ha PpO2 {val} bar, ipossico.", { val: scrFondo[1] });
+  const scrQuota = /^SCR: sopra (\d+) m il loop scende sotto 0,16 bar di ossigeno\. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita\.$/.exec(warning);
+  if (scrQuota) return t("SCR: sopra {m} m il loop scende sotto 0,16 bar di ossigeno. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita.", { m: scrQuota[1] });
   if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: quota[2] });
   return t(warning);
 }
@@ -1841,8 +1890,10 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
       cns: Math.round(result.cns),
       otu: Math.round(result.otu),
     }),
-    voce.extra?.circuito === "ccr" ? testoCircuito(voce.extra) : "",
-    result.ccr
+    sulLoop(voce.extra) && voce.extra ? testoCircuito(voce.extra) : "",
+    result.ccr?.scr
+      ? t("Gas di rifornimento {dil} L · loop O2 {fo2}% · He {he}%", { dil: Math.round(result.ccr.dilLitri), fo2: Math.round(result.ccr.fo2), he: Math.round(result.ccr.fhe) })
+      : result.ccr
       ? t("Ossigeno metabolico {o2} L · diluente {dil} L · loop O2 {fo2}% · He {he}%", {
           o2: Math.round(result.ccr.o2Litri),
           dil: Math.round(result.ccr.dilLitri),
@@ -1859,10 +1910,12 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     t("Immersione {n} · {titolo}", { n: voce.n, titolo }),
     t("{acqua} · altitudine {m} m · CNS {cns}% · OTU {otu}", { acqua: voce.extra?.acqua === "dolce" ? t("Lago (acqua dolce)") : t("Mare (acqua salata)"), m: voce.extra?.altitudine?.trim() || "0", cns: Math.round(result.cns), otu: Math.round(result.otu) }),
     ...(result.ccr
-      ? [
-          t("{gas}: {litri} L", { gas: t("Ossigeno"), litri: Math.round(result.ccr.o2Litri) }),
-          t("{gas}: {litri} L", { gas: t("Diluente"), litri: Math.round(result.ccr.dilLitri) }),
-        ]
+      ? result.ccr.scr
+        ? [t("{gas}: {litri} L", { gas: t("Gas di rifornimento"), litri: Math.round(result.ccr.dilLitri) })]
+        : [
+            t("{gas}: {litri} L", { gas: t("Ossigeno"), litri: Math.round(result.ccr.o2Litri) }),
+            t("{gas}: {litri} L", { gas: t("Diluente"), litri: Math.round(result.ccr.dilLitri) }),
+          ]
       : []),
     ...litriPerGas(result.segments, voce.consumoFondo, voce.consumoDeco).map((riga) =>
       t("{gas}: {litri} L", { gas: t(riga.gas), litri: Math.round(riga.litri) }),
@@ -1985,7 +2038,9 @@ function avvisiPiano(voce: VocePiano): { livello: "ambra" | "rosso"; chiave: str
       gas,
     });
   };
-  if (voce.result.ccr) {
+  if (voce.result.ccr?.scr) {
+    pushScorta("Gas di rifornimento", voce.result.ccr.dilLitri, litriDisponibili(voce.litriFondo));
+  } else if (voce.result.ccr) {
     pushScorta("Diluente", voce.result.ccr.dilLitri, litriDisponibili(voce.litriFondo));
     pushScorta("Ossigeno", voce.result.ccr.o2Litri, litriDisponibili(voce.extra?.litriO2));
   }
@@ -2120,6 +2175,7 @@ function ProfiloGrafico({ segments, compatto = false }: { segments: Segment[]; c
 }
 
 function testoCircuito(extra: ExtraPiano): string {
+  if (extra.circuito === "scr") return `SCR · 1:${extra.scarico}`;
   if (extra.spFisso) return `CCR · SP ${extra.sp}`;
   return `CCR · SP ${extra.spDiscesa}/${extra.spFondo}/${extra.spDeco}`;
 }
@@ -2145,7 +2201,8 @@ function tonoScorta(richiesti: number, hai: number | undefined): "ambra" | "ross
 function normalizzaExtra(raw: unknown): ExtraPiano {
   const row = raw && typeof raw === "object" ? raw as Partial<ExtraPiano> : {};
   return {
-    circuito: row.circuito === "ccr" ? "ccr" : "oc",
+    circuito: row.circuito === "ccr" || row.circuito === "scr" ? row.circuito : "oc",
+    scarico: typeof row.scarico === "string" ? row.scarico : EXTRA_VUOTO.scarico,
     spFisso: row.spFisso !== false,
     sp: typeof row.sp === "string" ? row.sp : EXTRA_VUOTO.sp,
     spDiscesa: typeof row.spDiscesa === "string" ? row.spDiscesa : EXTRA_VUOTO.spDiscesa,
@@ -2371,6 +2428,9 @@ function inputDaVoce(voce: VocePiano, serie: VocePiano[]): PlanInput {
       metabolismo: sp(extra.metabolismo),
       rmv: voce.consumoFondo,
     };
+  } else if (extra.circuito === "scr") {
+    const n = (raw: string) => Number(String(raw).replace(",", "."));
+    input.ccr = { discesa: 0, fondo: 0, deco: 0, diluente: bottom, metabolismo: n(extra.metabolismo), rmv: voce.consumoFondo, passivo: n(extra.scarico ?? "10") };
   }
   const livelli = extra.livelli
     .map((row) => ({ depth: Number(String(row.depth).replace(",", ".")), minutes: Number(String(row.minutes).replace(",", ".")) }))
@@ -2462,8 +2522,10 @@ function scaricaPdfPiano(voce: VocePiano, t: Traduci) {
         stop: voce.lastStop,
         gas: t(nomeGas(Number(voce.o2), Number(voce.he))),
       }),
-      voce.extra?.circuito === "ccr" ? testoCircuito(voce.extra) : "",
-      voce.result.ccr
+      sulLoop(voce.extra) && voce.extra ? testoCircuito(voce.extra) : "",
+      voce.result.ccr?.scr
+        ? t("Gas di rifornimento {dil} L · loop O2 {fo2}% · He {he}%", { dil: Math.round(voce.result.ccr.dilLitri), fo2: Math.round(voce.result.ccr.fo2), he: Math.round(voce.result.ccr.fhe) })
+        : voce.result.ccr
         ? t("Ossigeno metabolico {o2} L · diluente {dil} L · loop O2 {fo2}% · He {he}%", {
             o2: Math.round(voce.result.ccr.o2Litri),
             dil: Math.round(voce.result.ccr.dilLitri),
