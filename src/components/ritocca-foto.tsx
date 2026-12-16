@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PASSI, STRUMENTI, VALORI_ZERO, lavora, piccola, type Strumento, type Valori } from "@/lib/ritocco";
+import { PASSI, STRUMENTI, VALORI_ZERO, lavora, lavoraDietro, piccola, type Strumento, type Valori } from "@/lib/ritocco";
 import { useT } from "@/lib/i18n";
 
 // L'editor di «Ritocca una foto», nello stile delle modifiche di Instagram (sua scelta del 13/12/2026):
@@ -34,6 +34,7 @@ export function RitoccaFoto({
   const [originale, setOriginale] = useState(false);
   const [lavoro, setLavoro] = useState(false);
   const [salvo, setSalvo] = useState(false);
+  const [passo, setPasso] = useState<{ fatti: number; totale: number } | null>(null);
   const cPrima = useRef<HTMLCanvasElement>(null);
   const cDopo = useRef<HTMLCanvasElement>(null);
   const anteprima = useRef<ImageData | null>(null);
@@ -108,11 +109,14 @@ export function RitoccaFoto({
   function fine() {
     if (salvo) return;
     setSalvo(true);
-    window.setTimeout(() => {
-      void Promise.resolve()
-        .then(() => onSalva(lavora(sorgente, valoriRef.current), valoriRef.current))
-        .finally(() => setSalvo(false));
-    }, 50);
+    setPasso(null);
+    const valoriFinali = valoriRef.current;
+    void lavoraDietro(sorgente, valoriFinali, (fatti, totale) => setPasso({ fatti, totale }))
+      .then((fatta) => onSalva(fatta, valoriFinali))
+      .finally(() => {
+        setSalvo(false);
+        setPasso(null);
+      });
   }
 
   const nomeAperto = aperto ? STRUMENTI.find((s) => s.k === aperto)?.nome ?? "" : "";
@@ -139,7 +143,18 @@ export function RitoccaFoto({
           <canvas ref={cDopo} className="absolute inset-0 block size-full" />
           <canvas ref={cPrima} className={`absolute inset-0 block size-full ${originale ? "opacity-100" : "opacity-0"}`} />
           <span className={`absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold ${originale ? "opacity-100" : "opacity-0"}`}>{t("Originale")}</span>
-          <span className={`absolute bottom-2.5 right-2.5 rounded-full bg-black/55 px-2.5 py-1 text-xs transition-opacity ${lavoro || salvo ? "opacity-100" : "opacity-0"}`}>{t("Elaboro…")}</span>
+          <span className={`absolute bottom-2.5 right-2.5 rounded-full bg-black/55 px-2.5 py-1 text-xs transition-opacity ${lavoro && !salvo ? "opacity-100" : "opacity-0"}`}>{t("Elaboro…")}</span>
+          {salvo ? (
+            <div className="absolute inset-0 grid place-items-center bg-black/45">
+              <div className="w-56 rounded-2xl bg-black/75 px-4 py-3 text-center">
+                <p className="text-sm font-semibold">{t("Preparo la foto intera…")}</p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full rounded-full bg-lagoon transition-[width] duration-300" style={{ width: `${passo && passo.totale ? Math.round(((passo.fatti + 0.5) / passo.totale) * 100) : 6}%` }} />
+                </div>
+                {passo && passo.totale ? <p className="mt-1.5 text-xs text-mist">{t("Passo {n} di {totale}", { n: Math.min(passo.fatti + 1, passo.totale), totale: passo.totale })}</p> : null}
+              </div>
+            </div>
+          ) : null}
         </div>
         <p className="mb-1 mt-2 text-center text-[12.5px] text-mist/70">{t("Tieni premuto sulla foto per vedere l'originale")}</p>
 

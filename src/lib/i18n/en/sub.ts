@@ -1818,4 +1818,7 @@ export const EN_SUB: Record<string, string> = {
   "La foto resta sul telefono: non viene mandata da nessuna parte.": "The photo stays on your phone: it isn't sent anywhere.",
   "Su questo telefono non si può condividere da qui: usa «Salva sul telefono».": "This phone can't share from here: use «Save to phone».",
   "Questa foto non si legge. Scegline un'altra.": "This photo can't be read. Choose another one.",
+  "Preparo la foto intera…": "Preparing the full photo…",
+  "Passo {n} di {totale}": "Step {n} of {totale}",
+  "Su iPhone si apre il menu: tocca «Salva immagine» e la trovi in Foto.": "On iPhone a menu opens: tap «Save Image» and you'll find it in Photos.",
 };

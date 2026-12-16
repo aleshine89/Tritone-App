@@ -227,14 +227,54 @@ export const PASSI: [Strumento, (img: ImageData, forza: number) => ImageData][] 
 ];
 
 /** Applica gli strumenti accesi. Con «deposito» tiene ogni passo, così si ricalcola solo da quello cambiato. */
-export function lavora(img: ImageData, valori: Valori, da = 0, deposito?: ImageData[]): ImageData {
+export function lavora(img: ImageData, valori: Valori, da = 0, deposito?: ImageData[], avanza?: (fatti: number, totale: number) => void): ImageData {
   let cur = da === 0 || !deposito ? img : deposito[da - 1];
-  for (let i = deposito ? da : 0; i < PASSI.length; i++) {
+  const inizio = deposito ? da : 0;
+  const totale = PASSI.slice(inizio).filter(([k]) => valori[k] > 0).length;
+  let fatti = 0;
+  for (let i = inizio; i < PASSI.length; i++) {
     const [k, fn] = PASSI[i];
-    cur = valori[k] > 0 ? fn(cur, valori[k]) : cur;
+    if (valori[k] > 0) {
+      avanza?.(fatti, totale);
+      cur = fn(cur, valori[k]);
+      fatti++;
+    }
     if (deposito) deposito[i] = cur;
   }
   return cur;
+}
+
+/** La foto intera si elabora «dietro le quinte» (Web Worker), così lo schermo non si blocca. Se il telefono non lo permette, si fa qui. */
+export function lavoraDietro(img: ImageData, valori: Valori, avanza?: (fatti: number, totale: number) => void): Promise<ImageData> {
+  let w: Worker;
+  try {
+    w = new Worker(new URL("./ritocco.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return Promise.resolve(lavora(img, valori, 0, undefined, avanza));
+  }
+  return new Promise((ok) => {
+    let finito = false;
+    const ripiega = () => {
+      if (finito) return;
+      finito = true;
+      w.terminate();
+      ok(lavora(img, valori, 0, undefined, avanza));
+    };
+    w.onmessage = (e: MessageEvent<{ img?: ImageData; fatti?: number; totale?: number }>) => {
+      if (e.data.img) {
+        finito = true;
+        w.terminate();
+        ok(e.data.img);
+      } else if (typeof e.data.fatti === "number" && typeof e.data.totale === "number") {
+        avanza?.(e.data.fatti, e.data.totale);
+      }
+    };
+    w.onerror = (ev) => {
+      ev.preventDefault();
+      ripiega();
+    };
+    w.postMessage({ img, valori });
+  });
 }
 
 /** Copia piccola per l'anteprima mentre si muovono i cursori. */

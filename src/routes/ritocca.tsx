@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { RitoccaFoto } from "@/components/ritocca-foto";
@@ -27,6 +27,11 @@ function Ritocca() {
   const [nome, setNome] = useState("foto");
   const [finita, setFinita] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  // Su iPhone e iPad il download finisce nell'app File: lì «Salva sul telefono» apre il menu con «Salva immagine», che va in Foto.
+  const [iphone, setIphone] = useState(false);
+  useEffect(() => {
+    setIphone(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  }, []);
 
   async function scegli(f: File | undefined) {
     if (!f) return;
@@ -39,12 +44,43 @@ function Ritocca() {
     }
   }
 
-  async function condividi() {
+  async function fileFoto(): Promise<File | null> {
+    if (!finita) return null;
+    const blob = await (await fetch(finita)).blob();
+    return new File([blob], `${nome}-ritoccata.jpg`, { type: "image/jpeg" });
+  }
+
+  function scarica() {
     if (!finita) return;
+    const a = document.createElement("a");
+    a.href = finita;
+    a.download = `${nome}-ritoccata.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function salvaTelefono() {
+    setErrore(null);
+    if (iphone) {
+      try {
+        const foto = await fileFoto();
+        if (foto && navigator.canShare?.({ files: [foto] })) {
+          await navigator.share({ files: [foto] });
+          return;
+        }
+      } catch (reason) {
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+      }
+    }
+    scarica();
+  }
+
+  async function condividi() {
+    setErrore(null);
     try {
-      const blob = await (await fetch(finita)).blob();
-      const foto = new File([blob], `${nome}-ritoccata.jpg`, { type: "image/jpeg" });
-      if (navigator.canShare?.({ files: [foto] })) await navigator.share({ files: [foto] });
+      const foto = await fileFoto();
+      if (foto && navigator.canShare?.({ files: [foto] })) await navigator.share({ files: [foto] });
       else setErrore(t("Su questo telefono non si può condividere da qui: usa «Salva sul telefono»."));
     } catch {
       /* condivisione annullata */
@@ -59,13 +95,14 @@ function Ritocca() {
           <h1 className="mt-2 text-4xl leading-none">{t("Foto pronta")}</h1>
           <img src={finita} alt={t("Foto ritoccata")} className="mt-4 w-full rounded-2xl border border-line" />
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <a href={finita} download={`${nome}-ritoccata.jpg`} className="flex min-h-12 items-center justify-center rounded-full bg-lagoon text-sm font-semibold text-ink">
+            <button type="button" className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink" onClick={() => void salvaTelefono()}>
               {t("Salva sul telefono")}
-            </a>
+            </button>
             <button type="button" className="min-h-12 rounded-full border border-line text-sm" onClick={() => void condividi()}>
               {t("Condividi")}
             </button>
           </div>
+          {iphone ? <p className="mt-2 text-center text-xs text-mist">{t("Su iPhone si apre il menu: tocca «Salva immagine» e la trovi in Foto.")}</p> : null}
           <button type="button" className="mt-3 min-h-11 w-full text-sm text-lagoon" onClick={() => { setFinita(null); setSorgente(null); }}>
             {t("Ritocca un'altra foto")}
           </button>
