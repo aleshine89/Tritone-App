@@ -2397,7 +2397,7 @@ function ossigenoIniziale(prima: PlanResult, minuti: number): Pick<PlanInput, "c
   return {
     cnsIniziale: resto.cns,
     otuIniziale: resto.otu,
-    vpmPrima: prima.vpm?.maxGrad ? { gradiente: prima.vpm.maxGrad, minuti } : undefined,
+    vpmPrima: prima.vpm?.maxGrad ? { gradiente: prima.vpm.maxGrad, minuti, inizialeN2: prima.vpm.inizialeN2, inizialeHe: prima.vpm.inizialeHe } : undefined,
   };
 }
 

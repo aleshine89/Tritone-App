@@ -45,8 +45,8 @@ export type PlanInput = {
   /** CNS (%) e OTU già accumulati nelle immersioni prima, dopo l'intervallo di superficie (vedi ossigenoDopo). */
   cnsIniziale?: number;
   otuIniziale?: number;
-  /** VPM-B ripetitiva: gradiente massimo dell'immersione prima (per compartimento) e minuti di superficie. */
-  vpmPrima?: { gradiente: number[]; minuti: number };
+  /** VPM-B ripetitiva: gradiente massimo dell'immersione prima (per compartimento), i suoi gradienti iniziali e i minuti di superficie. */
+  vpmPrima?: { gradiente: number[]; minuti: number; inizialeN2?: number[]; inizialeHe?: number[] };
 };
 
 /** Dove ci si immerge: altitudine e tipo d'acqua. */
@@ -368,19 +368,20 @@ export type GradientiVpm = {
  * Raggi critici di partenza. Nella ripetitiva i nuclei schiacciati dall'immersione prima non si sono ancora rigenerati:
  * il raggio cresce e il gradiente ammesso cala (VPM_REPETITIVE_ALGORITHM di Baker).
  */
-function statoVpm(livello: number, prima?: { gradiente: number[]; minuti: number }): StatoVpm {
+function statoVpm(livello: number, prima?: PlanInput["vpmPrima"]): StatoVpm {
   const bump = VPM_BUMP[Math.min(VPM_BUMP.length - 1, Math.max(0, Math.round(livello)))];
-  const regola = (r0: number, i: number) => {
+  const regola = (r0: number, i: number, inizialiPrima?: number[]) => {
     const g = prima?.gradiente[i] ?? 0;
     const gPa = g * PA;
-    const iniziale = (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (r0 * VPM_GAMMA_C);
+    // Baker: si confronta con il gradiente iniziale consentito dell'immersione prima (dopo schiacciamento e rigenerazione)
+    const iniziale = inizialiPrima?.[i] != null ? inizialiPrima[i] * PA : (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (r0 * VPM_GAMMA_C);
     if (!(gPa > iniziale)) return r0;
     const nuovo = (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (gPa * VPM_GAMMA_C);
     return r0 + (r0 - nuovo) * Math.exp(-Math.max(0, prima?.minuti ?? 0) / VPM_RIGENERA);
   };
   return {
-    raggioN2: Array.from({ length: N }, (_, i) => regola(R_N2 * bump, i)),
-    raggioHe: Array.from({ length: N }, (_, i) => regola(R_HE * bump, i)),
+    raggioN2: Array.from({ length: N }, (_, i) => regola(R_N2 * bump, i, prima?.inizialeN2)),
+    raggioHe: Array.from({ length: N }, (_, i) => regola(R_HE * bump, i, prima?.inizialeHe)),
     crushN2: Array.from({ length: N }, () => 0),
     crushHe: Array.from({ length: N }, () => 0),
   };

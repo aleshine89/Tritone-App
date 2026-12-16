@@ -480,3 +480,26 @@ test("SCR passivo senza gas deco: risale sul gas di fondo in circuito aperto da 
   assert.ok(plan.segments.some((riga) => riga.gas === "EAN32"));
   assert.ok(!plan.segments.some((riga) => riga.gas.startsWith("SCR") && riga.depth < 3));
 });
+
+test("MultiDeco SCR 1:10 (caduta di O2 inserita a mano): Tx 21/35 50 m / 40 min, EAN50 e ossigeno, runtime 121", () => {
+  const dil = { o2: 21, he: 35, switchM: 0 };
+  const plan = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr: { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 } }));
+  assert.ok(Math.abs(plan.runtime - 121) <= 1, `runtime ${plan.runtime}`);
+  assert.equal(plan.firstStop, 30);
+  assert.ok(Math.abs((plan.ccr?.fo2 ?? 0) - 15.7) < 0.2);
+});
+
+test("MultiDeco VPM-B ripetitiva: Tx 21/35 45 m / 25 min due volte, 30 min / 1 h / 2 h / 4 h di superficie", () => {
+  const piano = base({ algo: "vpm", depth: 45, bottomMin: 25, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [EAN50, OSSIGENO] });
+  const prima = planDive(piano);
+  assert.ok(Math.abs(prima.runtime - 49) <= 1);
+  const attesi: [number, number][] = [[30, 55], [60, 52], [120, 50], [240, 49]];
+  for (const [minuti, runtime] of attesi) {
+    const seconda = planDive({
+      ...piano,
+      start: intervalloSuperficie(prima.tissues, minuti),
+      vpmPrima: { gradiente: prima.vpm!.maxGrad!, minuti, inizialeN2: prima.vpm!.inizialeN2, inizialeHe: prima.vpm!.inizialeHe },
+    });
+    assert.ok(Math.abs(seconda.runtime - runtime) <= 1, `${minuti} min: runtime ${seconda.runtime} invece di ${runtime}`);
+  }
+});
