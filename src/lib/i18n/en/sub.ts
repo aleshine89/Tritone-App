@@ -1817,7 +1817,6 @@ export const EN_SUB: Record<string, string> = {
   "Ritocca un'altra foto": "Retouch another photo",
   "Scegli una foto subacquea dalla galleria del telefono: poi trovi tutti gli strumenti per sistemarla.": "Pick an underwater photo from your phone's gallery: then you'll find all the tools to fix it.",
   "Scegli foto dalla galleria": "Choose a photo from the gallery",
-  "Prova con una foto d'esempio": "Try with a sample photo",
   "La foto resta sul telefono: non viene mandata da nessuna parte.": "The photo stays on your phone: it isn't sent anywhere.",
   "Su questo telefono non si può condividere da qui: usa «Salva sul telefono».": "This phone can't share from here: use «Save to phone».",
   "Questa foto non si legge. Scegline un'altra.": "This photo can't be read. Choose another one.",

@@ -279,41 +279,6 @@ export function inJpeg(img: ImageData, qualita = 0.88): string {
   return c.toDataURL("image/jpeg", qualita);
 }
 
-/** Foto d'esempio: un fondale con la dominante blu, la sospensione e un velo d'acqua. */
-export function fotoEsempio(): ImageData {
-  const W = 600, H = 800;
-  const c = document.createElement("canvas");
-  c.width = W; c.height = H;
-  const g = c.getContext("2d");
-  if (!g) return new ImageData(W, H);
-  const gr = g.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, "#5aa9c9"); gr.addColorStop(0.6, "#2c6f8f"); gr.addColorStop(1, "#1b4a5e");
-  g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  g.fillStyle = "#8a7a5c"; g.beginPath(); g.moveTo(0, 620); g.bezierCurveTo(150, 560, 300, 640, 450, 590); g.bezierCurveTo(520, 570, 570, 600, 600, 590); g.lineTo(600, 800); g.lineTo(0, 800); g.fill();
-  g.fillStyle = "#6b5d45";
-  for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse(30 + i * 45, 690 + (i % 3) * 30, 40, 22, 0, 0, 7); g.fill(); }
-  g.strokeStyle = "#d8322a"; g.lineCap = "round";
-  const ramo = (x: number, y: number, a: number, l: number, w: number) => { if (l < 8) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); ramo(x2, y2, a - 0.38, l * 0.74, w * 0.72); ramo(x2, y2, a + 0.34, l * 0.72, w * 0.72); };
-  ramo(170, 640, -1.6, 120, 12); ramo(430, 610, -1.5, 95, 10);
-  ([["#f2b51d", 300, 640, 34], ["#ef7d22", 520, 600, 26], ["#f2b51d", 70, 650, 22]] as const).forEach(([col, x, y, r]) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r, r * 1.3, 0, 0, 7); g.fill(); g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(x, y - r * 0.7, r * 0.3, r * 0.2, 0, 0, 7); g.fill(); });
-  g.fillStyle = "#e0402e"; g.beginPath();
-  for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 30, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(380 + Math.cos(a) * r, 720 + Math.sin(a) * r); }
-  g.fill();
-  const pesce = (x: number, y: number, s: number, col: string, dir: number) => { g.save(); g.translate(x, y); g.scale(dir * s, s); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, 40, 18, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-36, 0); g.lineTo(-62, -16); g.lineTo(-62, 16); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(24, -4, 5, 0, 7); g.fill(); g.fillStyle = "#111"; g.beginPath(); g.arc(25, -4, 2.5, 0, 7); g.fill(); g.restore(); };
-  pesce(330, 520, 1.6, "#c8452f", -1);
-  [[110, 300], [180, 260], [260, 330], [420, 250], [480, 310], [360, 200], [520, 380]].forEach(([x, y], i) => pesce(x, y, 0.45, "#3b3f52", i % 2 ? 1 : -1));
-  g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,255,255,.05)";
-  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(80 + i * 90, 0); g.lineTo(130 + i * 90, 0); g.lineTo(60 + i * 110, 560); g.lineTo(20 + i * 110, 560); g.fill(); }
-  g.globalCompositeOperation = "source-over";
-  let seme = 7;
-  const caso = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 260; i++) { const r = 1 + caso() * 2.6; g.fillStyle = `rgba(255,255,250,${0.55 + caso() * 0.4})`; g.beginPath(); g.arc(caso() * W, caso() * H * 0.85, r, 0, 7); g.fill(); }
-  g.fillStyle = "rgba(150,170,170,.16)"; g.fillRect(0, 0, W, H);
-  const d = g.getImageData(0, 0, W, H), p = d.data;
-  for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2]; p[i] = r * 0.28 + 6; p[i + 1] = gg * 0.78 + r * 0.1 + 24; p[i + 2] = b * 0.9 + 40; }
-  return d;
-}
-
 /** JPEG per il logbook: lato lungo al massimo «lato» px e peso sotto «tetto» byte, come le altre foto. */
 export function inJpegLogbook(img: ImageData, lato = 1600, tetto = 280_000): string {
   const piccolo = piccola(img, lato);

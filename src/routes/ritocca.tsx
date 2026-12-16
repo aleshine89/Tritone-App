@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { RitoccaFoto } from "@/components/ritocca-foto";
-import { fotoEsempio, inJpeg, leggiFoto } from "@/lib/ritocco";
+import { inJpeg, leggiFoto } from "@/lib/ritocco";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 // «Ritocca una foto» (sua scelta del 13/12/2026): strumento a sé, gratis per tutti, senza tridente.
@@ -85,9 +85,6 @@ function Ritocca() {
             {t("Scegli foto dalla galleria")}
           </button>
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { void scegli(e.target.files?.[0]); e.target.value = ""; }} />
-          <button type="button" className="mt-3 min-h-11 text-sm text-lagoon underline underline-offset-2" onClick={() => { setNome("esempio"); setSorgente(fotoEsempio()); }}>
-            {t("Prova con una foto d'esempio")}
-          </button>
           <p className="mt-6 text-xs text-mist">{t("La foto resta sul telefono: non viene mandata da nessuna parte.")}</p>
           {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
         </section>
