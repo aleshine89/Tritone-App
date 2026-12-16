@@ -8,8 +8,8 @@ import type { CampioneGrafico, PlanResult, Segment } from "@/lib/planner";
 
 export type StileGas = { colore: string; tratto?: string; spessore: number };
 
-const COLORI_GAS = ["var(--color-lagoon)", "var(--color-brass)", "var(--color-gas3)", "var(--color-gas4)"];
-const TRATTI_GAS = [undefined, "9 5", "1.5 5", "12 4 2 4"];
+const COLORI_GAS = ["var(--color-lagoon)", "var(--color-brass)", "var(--color-gas3)", "var(--color-gas4)", "var(--color-gas5)", "var(--color-gas6)"];
+const TRATTI_GAS = [undefined, "9 5", "1.5 5", "12 4 2 4", "5 3", "2 3 8 3"];
 
 /** Un colore e un tipo di linea per ogni gas, nell'ordine in cui compare: si legge anche in bianco e nero. */
 export function stiliGas(...piani: (Segment[] | undefined | null)[]): Map<string, StileGas> {

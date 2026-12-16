@@ -19,9 +19,11 @@
   --color-ink: #07141a;
   --color-ink-soft: #5c6762;
   --color-rule: #e2d8c8;
-  /* terzo e quarto gas nei grafici del pianificatore */
+  /* dal terzo al sesto gas nei grafici del pianificatore */
   --color-gas3: #93c5fd;
   --color-gas4: #f0abfc;
+  --color-gas5: #fdba74;
+  --color-gas6: #c4b5fd;
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --radius-card: 1.25rem;
@@ -154,6 +156,8 @@
     --color-ink: #122028;
     --color-gas3: #1d4ed8;
     --color-gas4: #a21caf;
+    --color-gas5: #c2410c;
+    --color-gas6: #6d28d9;
   }
   html.chiara body {
     background:
