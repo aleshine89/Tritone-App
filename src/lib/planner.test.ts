@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, planDive, serieGrafici, tempoNonDeco, type Gas, type PlanInput, type PlanResult } from "./planner.ts";
+import { densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, planDive, serieGrafici, tempoNonDeco, type Gas, type PlanInput, type PlanResult, ossigenoDopo } from "./planner.ts";
 
 /**
  * Fascia di Dive Tools, confrontata con Subsurface, MultiDeco e Shearwater
@@ -389,4 +389,127 @@ for (const caso of VPM_MULTIDECO) {
 test("VPM-B: più prudenza, più decompressione", () => {
   const piano = (vpmLevel: number) => planDive(base({ algo: "vpm", vpmLevel, depth: 60, bottomMin: 25, bottom: { o2: 18, he: 45, switchM: 0 }, deco: [EAN50, OSSIGENO] })).runtime;
   for (let livello = 1; livello <= 5; livello += 1) assert.ok(piano(livello) >= piano(livello - 1), `+${livello}`);
+});
+
+test("altitudine: più in alto, più decompressione; senza altitudine resta il mare", () => {
+  const piano = (altitudine?: number) => planDive(base({ depth: 40, bottomMin: 30, deco: [EAN50], acqua: "dolce", altitudine })).runtime;
+  assert.equal(piano(0), piano(undefined));
+  assert.ok(piano(1000) > piano(0));
+  assert.ok(piano(2000) > piano(1000));
+});
+
+test("acqua dolce: alla stessa quota meno pressione che in mare", () => {
+  const mare = planDive(base({ depth: 40, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 } }));
+  const lago = planDive(base({ depth: 40, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 }, acqua: "dolce" }));
+  assert.ok(lago.ppo2 < mare.ppo2);
+  assert.ok(lago.runtime <= mare.runtime);
+});
+
+test("altitudine: l'intervallo di superficie scarica verso l'equilibrio della quota", () => {
+  const luogo = { altitudine: 1500 };
+  const prima = planDive(base({ depth: 30, bottomMin: 20, ...luogo }));
+  const residuo = gasResiduo(intervalloSuperficie(prima.tissues, 24 * 60, luogo), luogo);
+  assert.ok(Math.abs(residuo.bar - residuo.equilibrio) < 0.05);
+  assert.ok(residuo.equilibrio < 0.7);
+});
+
+test("altitudine e lago come MultiDeco 4.24 (profondimetro calibrato in quota)", () => {
+  const casi = [
+    { altitudine: 0, acqua: "dolce" as const, runtime: 73 },
+    { altitudine: 1000, acqua: "dolce" as const, runtime: 80 },
+    { altitudine: 2000, acqua: "dolce" as const, runtime: 87 },
+    { altitudine: 1000, acqua: "salata" as const, runtime: 81 },
+  ];
+  for (const caso of casi) {
+    const plan = planDive(base({ depth: 40, bottomMin: 30, deco: [EAN50], altitudine: caso.altitudine, acqua: caso.acqua }));
+    assert.ok(Math.abs(plan.runtime - caso.runtime) <= 3 + 1e-6, `${caso.acqua} ${caso.altitudine} m: ${plan.runtime} invece di ${caso.runtime}`);
+    assert.equal(plan.firstStop, 21);
+  }
+});
+
+test("CNS e OTU passano all'immersione dopo: il CNS si dimezza in 90 minuti", () => {
+  const resto = ossigenoDopo(60, 150, 90);
+  assert.ok(Math.abs(resto.cns - 30) < 1e-9);
+  assert.equal(resto.otu, 150);
+  assert.equal(ossigenoDopo(60, 150, 24 * 60).otu, 0);
+  const sola = planDive(base({ depth: 30, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 } }));
+  const dopo = planDive(base({ depth: 30, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 }, cnsIniziale: 20, otuIniziale: 40 }));
+  assert.ok(Math.abs(dopo.cns - sola.cns - 20) < 1e-6);
+  assert.ok(Math.abs(dopo.otu - sola.otu - 40) < 1e-6);
+});
+
+test("VPM-B ripetitiva: i nuclei schiacciati allungano la seconda immersione, meno con più superficie", () => {
+  const piano = base({ algo: "vpm", depth: 45, bottomMin: 25, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [EAN50, OSSIGENO] });
+  const prima = planDive(piano);
+  assert.ok(prima.vpm?.maxGrad?.some((g) => g > 0.5));
+  const seconda = (minuti: number, nuclei: boolean) =>
+    planDive({ ...piano, start: intervalloSuperficie(prima.tissues, minuti), vpmPrima: nuclei ? { gradiente: prima.vpm!.maxGrad!, minuti } : undefined }).runtime;
+  assert.ok(seconda(60, true) > seconda(60, false));
+  assert.ok(seconda(60, true) >= seconda(240, true));
+});
+
+test("SCR passivo 1:10: il loop perde ossigeno col consumo, di più vicino alla superficie", () => {
+  const scr = { rapporto: 10, metabolismo: 0.8, rmv: 20 };
+  const fondo = miscelaLoop(30, 0, 32, 0, scr);
+  // FO2 = 0,32 - 0,68 * 0,8 / (0,1 * 20 * 4 bar) = 0,252
+  assert.ok(Math.abs(fondo.fo2 - 25.2) < 0.2);
+  assert.ok(miscelaLoop(6, 0, 32, 0, scr).fo2 < fondo.fo2);
+  assert.ok(Math.abs(miscelaLoop(30, 1.3, 32, 0).po2 - 1.3) < 0.05);
+});
+
+test("SCR passivo: in risalita passa al circuito aperto sul primo gas deco e conta il gas di rifornimento", () => {
+  const dil = { o2: 21, he: 35, switchM: 0 };
+  const ccr = { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 };
+  const plan = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr }));
+  assert.ok(plan.segments.some((riga) => riga.gas === "SCR 1:10"));
+  assert.ok(!plan.segments.some((riga) => riga.gas.startsWith("SCR") && riga.depth < 21 - 0.1));
+  assert.ok(plan.segments.some((riga) => riga.gas === "EAN50"));
+  assert.equal(plan.ccr?.o2Litri, 0);
+  assert.ok((plan.ccr?.dilLitri ?? 0) > 400);
+  assert.ok(plan.warnings.some((riga) => riga.startsWith("SCR: sopra")));
+  // stesso profilo a circuito aperto: il loop passivo ha meno ossigeno, quindi deco più lunga
+  const aperto = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO] }));
+  assert.ok(plan.runtime >= aperto.runtime);
+  const grafico = serieGrafici(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr }));
+  assert.ok(grafico.campioni.length > 0);
+});
+
+test("SCR passivo senza gas deco: risale sul gas di fondo in circuito aperto da dove il loop diventa ipossico", () => {
+  const dil = { o2: 32, he: 0, switchM: 0 };
+  const plan = planDive(base({ depth: 30, bottomMin: 50, bottom: dil, ccr: { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 } }));
+  assert.ok(plan.segments.some((riga) => riga.gas === "EAN32"));
+  assert.ok(!plan.segments.some((riga) => riga.gas.startsWith("SCR") && riga.depth < 3));
+});
+
+test("MultiDeco SCR 1:10 (caduta di O2 inserita a mano): Tx 21/35 50 m / 40 min, EAN50 e ossigeno, runtime 121", () => {
+  const dil = { o2: 21, he: 35, switchM: 0 };
+  const plan = planDive(base({ depth: 50, bottomMin: 40, bottom: dil, deco: [EAN50, OSSIGENO], ccr: { discesa: 0, fondo: 0, deco: 0, diluente: dil, metabolismo: 0.8, rmv: 20, passivo: 10 } }));
+  assert.ok(Math.abs(plan.runtime - 121) <= 1, `runtime ${plan.runtime}`);
+  assert.equal(plan.firstStop, 30);
+  assert.ok(Math.abs((plan.ccr?.fo2 ?? 0) - 15.7) < 0.2);
+});
+
+test("MultiDeco VPM-B ripetitiva: Tx 21/35 45 m / 25 min due volte, 30 min / 1 h / 2 h / 4 h di superficie", () => {
+  const piano = base({ algo: "vpm", depth: 45, bottomMin: 25, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [EAN50, OSSIGENO] });
+  const prima = planDive(piano);
+  assert.ok(Math.abs(prima.runtime - 49) <= 1);
+  const attesi: [number, number][] = [[30, 55], [60, 52], [120, 50], [240, 49]];
+  for (const [minuti, runtime] of attesi) {
+    const seconda = planDive({
+      ...piano,
+      start: intervalloSuperficie(prima.tissues, minuti),
+      vpmPrima: { gradiente: prima.vpm!.maxGrad!, minuti, inizialeN2: prima.vpm!.inizialeN2, inizialeHe: prima.vpm!.inizialeHe },
+    });
+    assert.ok(Math.abs(seconda.runtime - runtime) <= 1, `${minuti} min: runtime ${seconda.runtime} invece di ${runtime}`);
+  }
+});
+
+test("grafici: il soffitto c'è in decompressione e sparisce in superficie", () => {
+  const input = { algo: "zhl16c" as const, gfLow: 30, gfHigh: 70, vpmLevel: 0, descent: 20, ascent: 10, lastStop: 6 as const, depth: 50, bottomMin: 30, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [{ o2: 50, he: 0, switchM: 21 }, { o2: 100, he: 0, switchM: 6 }] };
+  const plan = planDive(input);
+  const campioni = serieGrafici(input).campioni;
+  const fineFondo = campioni.find((c) => Math.abs(c.t - 30) < 0.01);
+  assert.ok(fineFondo && fineFondo.soffitto > plan.firstStop - 6, `soffitto a fine fondo ${fineFondo?.soffitto}`);
+  for (const c of campioni) assert.ok(c.soffitto <= c.depth + 0.6, `al minuto ${c.t} il soffitto ${c.soffitto} sta sotto la quota ${c.depth}`);
+  assert.ok(campioni[campioni.length - 1].soffitto < 0.5);
 });

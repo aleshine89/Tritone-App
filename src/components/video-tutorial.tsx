@@ -13,6 +13,9 @@ const PER_SUBACQUEI: Video[] = [
   { file: "08-logbook", titolo: "Il tuo logbook", durata: "0:47" },
   { file: "09-prima-di-immergerti", titolo: "Prima di immergerti", durata: "0:44" },
   { file: "10-calcolatori-e-specie", titolo: "Calcolatori e specie", durata: "0:41" },
+  { file: "14-pianificatore-circuito-aperto", titolo: "Pianificatore a circuito aperto", durata: "1:04" },
+  { file: "15-pianificatore-ccr", titolo: "Pianificatore CCR", durata: "0:56" },
+  { file: "16-pianificatore-scr", titolo: "Pianificatore SCR passivo", durata: "0:55" },
   { file: "01-apri-il-diving", titolo: "Apri il tuo diving", durata: "1:05" },
 ];
 
