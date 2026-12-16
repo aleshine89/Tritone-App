@@ -556,6 +556,8 @@ export const EN_SUB: Record<string, string> = {
   "Sosta oltre 300 minuti: piano interrotto.": "Stop over 300 minutes: plan stopped.",
   "Nessuna sosta decompressiva. Resta prudente una sosta di sicurezza di 3 minuti intorno ai 5 m.": "No decompression stop. A 3-minute safety stop around 5 m is still wise.",
   "CNS {n}%: carico di ossigeno alto.": "CNS {n}%: high oxygen exposure.",
+  "CNS e OTU comprendono le immersioni prima: il CNS si dimezza ogni 90 minuti in superficie, l'OTU vale per tutta la giornata.": "CNS and OTU include the earlier dives: CNS halves every 90 minutes at the surface, OTU counts for the whole day.",
+  "OTU della giornata {n}: oltre 300, il limite per più giorni di immersioni di fila.": "OTU for the day {n}: above 300, the limit for several diving days in a row.",
   "END {m} m: narcosi da tenere d'occhio.": "END {m} m: narcosis to keep an eye on.",
   "CCR, bailout, livelli, gas": "CCR, bailout, levels, gas",
   "Circuito": "Circuit",

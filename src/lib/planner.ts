@@ -40,6 +40,11 @@ export type PlanInput = {
   altitudine?: number;
   /** Acqua salata (mare, predefinita) o dolce (lago). */
   acqua?: "salata" | "dolce";
+  /** CNS (%) e OTU già accumulati nelle immersioni prima, dopo l'intervallo di superficie (vedi ossigenoDopo). */
+  cnsIniziale?: number;
+  otuIniziale?: number;
+  /** VPM-B ripetitiva: gradiente massimo dell'immersione prima (per compartimento) e minuti di superficie. */
+  vpmPrima?: { gradiente: number[]; minuti: number };
 };
 
 /** Dove ci si immerge: altitudine e tipo d'acqua. */
@@ -149,6 +154,15 @@ export function intervalloSuperficie(load: TissueState, minutes: number, luogo?:
     expose(next, ARIA, 0, 0, Math.max(0, minutes));
     return next;
   });
+}
+
+/**
+ * Ossigeno che resta dopo un intervallo di superficie: il CNS si dimezza ogni 90 minuti,
+ * l'OTU si somma su tutta la giornata e si azzera dopo 24 ore.
+ */
+export function ossigenoDopo(cns: number, otu: number, minuti: number): { cns: number; otu: number } {
+  const m = Math.max(0, minuti);
+  return { cns: Math.max(0, cns) * Math.pow(0.5, m / 90), otu: m >= 24 * 60 ? 0 : Math.max(0, otu) };
 }
 
 export function gasResiduo(load: TissueState, luogo?: Luogo): { bar: number; equilibrio: number } {
@@ -324,16 +338,45 @@ export type GradientiVpm = {
   inizialeHe: number[];
   crushN2: number[];
   crushHe: number[];
+  /** Gradiente massimo raggiunto alle tappe (bar), per la VPM-B ripetitiva. */
+  maxGrad?: number[];
 };
 
-function statoVpm(livello: number): StatoVpm {
+/**
+ * Raggi critici di partenza. Nella ripetitiva i nuclei schiacciati dall'immersione prima non si sono ancora rigenerati:
+ * il raggio cresce e il gradiente ammesso cala (VPM_REPETITIVE_ALGORITHM di Baker).
+ */
+function statoVpm(livello: number, prima?: { gradiente: number[]; minuti: number }): StatoVpm {
   const bump = VPM_BUMP[Math.min(VPM_BUMP.length - 1, Math.max(0, Math.round(livello)))];
+  const regola = (r0: number, i: number) => {
+    const g = prima?.gradiente[i] ?? 0;
+    const gPa = g * PA;
+    const iniziale = (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (r0 * VPM_GAMMA_C);
+    if (!(gPa > iniziale)) return r0;
+    const nuovo = (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (gPa * VPM_GAMMA_C);
+    return r0 + (r0 - nuovo) * Math.exp(-Math.max(0, prima?.minuti ?? 0) / VPM_RIGENERA);
+  };
   return {
-    raggioN2: Array.from({ length: N }, () => R_N2 * bump),
-    raggioHe: Array.from({ length: N }, () => R_HE * bump),
+    raggioN2: Array.from({ length: N }, (_, i) => regola(R_N2 * bump, i)),
+    raggioHe: Array.from({ length: N }, (_, i) => regola(R_HE * bump, i)),
     crushN2: Array.from({ length: N }, () => 0),
     crushHe: Array.from({ length: N }, () => 0),
   };
+}
+
+/** Ripercorre la risalita e tiene, per ogni compartimento, il gradiente più alto all'arrivo a una tappa (CALC_MAX_ACTUAL_GRADIENT). */
+function gradientiMassimi(load: Load, da: number, righe: { depth: number; minutes: number; kind: "move" | "stop" }[], esponi: (l: Load, riga: number, from: number) => void): number[] {
+  const work = clone(load);
+  const massimo = Array.from({ length: N }, () => 0);
+  let qui = da;
+  righe.forEach((riga, indice) => {
+    if (riga.kind === "stop") {
+      for (let i = 0; i < N; i += 1) massimo[i] = Math.max(massimo[i], work.n2[i] + work.he[i] + VPM_ALTRI - ambient(riga.depth));
+    }
+    esponi(work, indice, qui);
+    qui = riga.depth;
+  });
+  return massimo;
 }
 
 /** Radice di a·r³ − b·r² − c = 0 tra basso e alto (la funzione cambia segno nell'intervallo). */
@@ -581,8 +624,8 @@ function planDiveOc(input: PlanInput): PlanResult {
 
   const buhl = input.algo === "vpm" ? "zhl16c" : input.algo;
   const load = input.start ? clone(input.start) : emptyLoad();
-  let cns = 0;
-  let otu = 0;
+  let cns = Math.max(0, input.cnsIniziale ?? 0);
+  let otu = Math.max(0, input.otuIniziale ?? 0);
   const addTox = (gas: Gas, depth: number, minutes: number) => {
     const po2 = fractions(gas).o2 * ambient(depth);
     otu += otuPerMin(po2) * minutes;
@@ -594,7 +637,7 @@ function planDiveOc(input: PlanInput): PlanResult {
   if (input.bottomMin + 1e-6 < descentMin) {
     warnings.push("Il tempo di fondo è più corto della discesa: la risalita inizia appena raggiunta la quota.");
   }
-  const vpmStato = statoVpm(input.vpmLevel);
+  const vpmStato = statoVpm(input.vpmLevel, input.vpmPrima);
   const primaDiscesa = clone(load);
   expose(load, bottom, 0, input.depth, descentMin);
   addTox(bottom, input.depth / 2, descentMin);
@@ -722,7 +765,9 @@ function planDiveOc(input: PlanInput): PlanResult {
     const zona = rtFondo + inizioZonaDeco(load, input.depth, input.ascent, (l, a, b, m) => expose(l, bottom, a, b, m));
     const esito = cicloVpm(vpmIniziali, build, (risalita) => rtFondo + minutiRighe(risalita.rows) - zona);
     built = esito.risalita;
-    gradientiVpm = esito.gradienti;
+    const righe = esito.risalita.rows;
+    const maxGrad = gradientiMassimi(load, input.depth, righe, (l, k, da) => expose(l, righe[k].gas, da, righe[k].depth, righe[k].minutes));
+    gradientiVpm = { ...esito.gradienti, maxGrad };
   } else built = build(null);
   for (const dose of built.tox ?? []) addTox(dose.gas, dose.depth, dose.minutes);
 
@@ -772,6 +817,7 @@ function planDiveOc(input: PlanInput): PlanResult {
   }
   if (firstActual <= 0) warnings.push("Nessuna sosta decompressiva. Resta prudente una sosta di sicurezza di 3 minuti intorno ai 5 m.");
   if (cns > 80) warnings.push(`CNS ${Math.round(cns)}%: carico di ossigeno alto.`);
+  if (otu > 300 && (input.otuIniziale ?? 0) > 0) warnings.push(`OTU della giornata ${Math.round(otu)}: oltre 300, il limite per più giorni di immersioni di fila.`);
   if (end > 30) warnings.push(`END ${end.toFixed(0)} m: narcosi da tenere d'occhio.`);
 
   return {
@@ -915,8 +961,8 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
 
   const buhl = input.algo === "vpm" ? "zhl16c" : input.algo;
   const load = input.start ? clone(input.start) : emptyLoad();
-  let cns = 0;
-  let otu = 0;
+  let cns = Math.max(0, input.cnsIniziale ?? 0);
+  let otu = Math.max(0, input.otuIniziale ?? 0);
   let dilLitri = 0;
   let minutiCcr = 0;
   const tossico = (po2: number, minutes: number) => {
@@ -924,7 +970,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     const limite = limiteCns(po2);
     if (limite != null && minutes > 0) cns += (minutes / limite) * 100;
   };
-  const vpmStato = statoVpm(input.vpmLevel);
+  const vpmStato = statoVpm(input.vpmLevel, input.vpmPrima);
   const applicaOc = (gas: Gas, from: number, to: number, minutes: number) => {
     if (minutes <= 0) return;
     const prima = to > from ? clone(load) : null;
@@ -1201,7 +1247,13 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     const zona = rtPartenza + inizioZonaDeco(load, partenza, input.ascent, sali);
     const esito = cicloVpm(vpmIniziali, sale, (risalita) => rtPartenza + minutiRighe(risalita.rows) - zona);
     built = esito.risalita;
-    gradientiVpm = esito.gradienti;
+    const righe = esito.risalita.rows;
+    const maxGrad = gradientiMassimi(load, partenza, righe, (l, k, da) => {
+      const riga = righe[k];
+      if (typeof riga.gas === "string") exposeLoop(l, da, riga.depth, riga.minutes, ccr?.deco ?? 1.3, bottom, () => undefined);
+      else expose(l, riga.gas, da, riga.depth, riga.minutes);
+    });
+    gradientiVpm = { ...esito.gradienti, maxGrad };
   } else built = sale(null);
   if (!ccr) {
     for (const dose of built.tox ?? []) tossico(fractions(dose.gas).o2 * ambient(dose.depth), dose.minutes);
@@ -1258,6 +1310,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
   }
   if (firstActual <= 0) warnings.push("Nessuna sosta decompressiva. Resta prudente una sosta di sicurezza di 3 minuti intorno ai 5 m.");
   if (cns > 80) warnings.push(`CNS ${Math.round(cns)}%: carico di ossigeno alto.`);
+  if (otu > 300 && (input.otuIniziale ?? 0) > 0) warnings.push(`OTU della giornata ${Math.round(otu)}: oltre 300, il limite per più giorni di immersioni di fila.`);
   if (end > 30) warnings.push(`END ${end.toFixed(0)} m: narcosi da tenere d'occhio.`);
 
   return {

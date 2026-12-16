@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, planDive, serieGrafici, tempoNonDeco, type Gas, type PlanInput, type PlanResult } from "./planner.ts";
+import { densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, planDive, serieGrafici, tempoNonDeco, type Gas, type PlanInput, type PlanResult, ossigenoDopo } from "./planner.ts";
 
 /**
  * Fascia di Dive Tools, confrontata con Subsurface, MultiDeco e Shearwater
@@ -425,4 +425,25 @@ test("altitudine e lago come MultiDeco 4.24 (profondimetro calibrato in quota)",
     assert.ok(Math.abs(plan.runtime - caso.runtime) <= 3 + 1e-6, `${caso.acqua} ${caso.altitudine} m: ${plan.runtime} invece di ${caso.runtime}`);
     assert.equal(plan.firstStop, 21);
   }
+});
+
+test("CNS e OTU passano all'immersione dopo: il CNS si dimezza in 90 minuti", () => {
+  const resto = ossigenoDopo(60, 150, 90);
+  assert.ok(Math.abs(resto.cns - 30) < 1e-9);
+  assert.equal(resto.otu, 150);
+  assert.equal(ossigenoDopo(60, 150, 24 * 60).otu, 0);
+  const sola = planDive(base({ depth: 30, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 } }));
+  const dopo = planDive(base({ depth: 30, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 }, cnsIniziale: 20, otuIniziale: 40 }));
+  assert.ok(Math.abs(dopo.cns - sola.cns - 20) < 1e-6);
+  assert.ok(Math.abs(dopo.otu - sola.otu - 40) < 1e-6);
+});
+
+test("VPM-B ripetitiva: i nuclei schiacciati allungano la seconda immersione, meno con più superficie", () => {
+  const piano = base({ algo: "vpm", depth: 45, bottomMin: 25, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [EAN50, OSSIGENO] });
+  const prima = planDive(piano);
+  assert.ok(prima.vpm?.maxGrad?.some((g) => g > 0.5));
+  const seconda = (minuti: number, nuclei: boolean) =>
+    planDive({ ...piano, start: intervalloSuperficie(prima.tissues, minuti), vpmPrima: nuclei ? { gradiente: prima.vpm!.maxGrad!, minuti } : undefined }).runtime;
+  assert.ok(seconda(60, true) > seconda(60, false));
+  assert.ok(seconda(60, true) >= seconda(240, true));
 });

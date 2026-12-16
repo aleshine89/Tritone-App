@@ -8,7 +8,7 @@ import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { accettaScaricoPianificatore, statoScaricoPianificatore } from "@/lib/fondale.functions";
 import { scriviPdfPiano } from "@/lib/foglio-pdf";
 import { SCARICO_LINK } from "@/lib/scarico-pianificatore";
-import { CHIAVE_PIANO_LOGBOOK, planDive, densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, serieGrafici, tempoNonDeco, type Algo, type PlanInput, type PlanResult, type Segment, type SerieGrafici } from "@/lib/planner";
+import { CHIAVE_PIANO_LOGBOOK, ossigenoDopo, planDive, densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, serieGrafici, tempoNonDeco, type Algo, type PlanInput, type PlanResult, type Segment, type SerieGrafici } from "@/lib/planner";
 import { PannelloGrafici } from "@/components/grafici-piano";
 
 const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
@@ -257,7 +257,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
     const piano = corpo();
     const tessuti = intervalloSuperficie(precedente.result.tissues, minuti, piano);
-    return voceDa({ ...piano, start: tessuti }, { n, intervallo: minuti, residuo: gasResiduo(tessuti, piano) });
+    return voceDa({ ...piano, ...ossigenoIniziale(precedente.result, minuti), start: tessuti }, { n, intervallo: minuti, residuo: gasResiduo(tessuti, piano) });
   }
 
   function applicaModifica(n: number) {
@@ -315,7 +315,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       const tessuti = intervalloSuperficie(ultimo.result.tissues, minuti, piano);
       const n = serie.length + 1;
       const voce = voceDa(
-        { ...piano, start: tessuti },
+        { ...piano, ...ossigenoIniziale(ultimo.result, minuti), start: tessuti },
         { n, intervallo: minuti, residuo: gasResiduo(tessuti, piano) },
       );
       setSerie((rows) => [...rows, voce]);
@@ -456,11 +456,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         const precedente = serie.find((voce) => voce.n === modifica - 1);
         if (!precedente) throw new Error("Manca l'immersione precedente.");
         const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-        input = { ...base, start: intervalloSuperficie(precedente.result.tissues, minuti, base) };
+        input = { ...base, ...ossigenoIniziale(precedente.result, minuti), start: intervalloSuperficie(precedente.result.tissues, minuti, base) };
       } else if (modifica == null && serie.length > 0) {
         const ultimo = serie[serie.length - 1];
         const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-        input = { ...base, start: intervalloSuperficie(ultimo.result.tissues, minuti, base) };
+        input = { ...base, ...ossigenoIniziale(ultimo.result, minuti), start: intervalloSuperficie(ultimo.result.tissues, minuti, base) };
       }
       const plan = planDive(input);
       const livelliN = base.livelli?.length ?? 0;
@@ -1067,6 +1067,8 @@ function Piano({
             bar: voce.residuo.bar.toFixed(2),
             eq: voce.residuo.equilibrio.toFixed(2),
           })}
+          {" "}
+          {t("CNS e OTU comprendono le immersioni prima: il CNS si dimezza ogni 90 minuti in superficie, l'OTU vale per tutta la giornata.")}
         </p>
       ) : null}
 
@@ -1789,6 +1791,8 @@ function traduciAvviso(warning: string, t: Traduci): string {
   if (ppo2) return t("PpO2 di fondo {val} bar: sopra 1.40.", { val: ppo2[1] });
   const cns = /^CNS (\d+)%: carico di ossigeno alto\.$/.exec(warning);
   if (cns) return t("CNS {n}%: carico di ossigeno alto.", { n: cns[1] });
+  const otu = /^OTU della giornata (\d+): oltre 300, il limite per più giorni di immersioni di fila\.$/.exec(warning);
+  if (otu) return t("OTU della giornata {n}: oltre 300, il limite per più giorni di immersioni di fila.", { n: otu[1] });
   const end = /^END (\d+) m: narcosi da tenere d'occhio\.$/.exec(warning);
   if (end) return t("END {m} m: narcosi da tenere d'occhio.", { m: end[1] });
   const somma = /^(.+): ossigeno e elio superano il 100%\.$/.exec(warning);
@@ -2330,6 +2334,16 @@ function SchedaProfilo({ titolo, piano }: { titolo: string; piano: PlanResult | 
   );
 }
 
+/** Quello che l'immersione prima lascia alla successiva: CNS, OTU e, per il VPM-B, i nuclei schiacciati. */
+function ossigenoIniziale(prima: PlanResult, minuti: number): Pick<PlanInput, "cnsIniziale" | "otuIniziale" | "vpmPrima"> {
+  const resto = ossigenoDopo(prima.cns, prima.otu, minuti);
+  return {
+    cnsIniziale: resto.cns,
+    otuIniziale: resto.otu,
+    vpmPrima: prima.vpm?.maxGrad ? { gradiente: prima.vpm.maxGrad, minuti } : undefined,
+  };
+}
+
 function inputDaVoce(voce: VocePiano, serie: VocePiano[]): PlanInput {
   const bottom = { o2: Number(voce.o2), he: Number(voce.he), switchM: 0 };
   const input: PlanInput = {
@@ -2367,7 +2381,10 @@ function inputDaVoce(voce: VocePiano, serie: VocePiano[]): PlanInput {
   if (extra.acqua === "dolce") input.acqua = "dolce";
   if (voce.n > 1 && voce.intervallo != null) {
     const precedente = serie.find((row) => row.n === voce.n - 1);
-    if (precedente) input.start = intervalloSuperficie(precedente.result.tissues, voce.intervallo, input);
+    if (precedente) {
+      input.start = intervalloSuperficie(precedente.result.tissues, voce.intervallo, input);
+      Object.assign(input, ossigenoIniziale(precedente.result, voce.intervallo));
+    }
   }
   return input;
 }
