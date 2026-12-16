@@ -16,7 +16,7 @@ const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 t
 const ALGOS: { id: Algo; label: string }[] = [
   { id: "zhl16b", label: "Bühlmann ZHL-16B" },
   { id: "zhl16c", label: "Bühlmann ZHL-16C" },
-  // VPM-B tolto dalla scelta (15/12/2026): la versione semplificata dava meno deco del Bühlmann 100/100. Torna quando c'è il VPM-B completo.
+  { id: "vpm", label: "VPM-B" },
 ];
 
 type DecoDraft = { on: boolean; o2: string; he: string; switchM: string; litri: string };
@@ -390,7 +390,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
   }
 
   function richiama(modello: ModelloPiano) {
-    setAlgo(modello.algo === "vpm" ? "zhl16c" : modello.algo);
+    setAlgo(modello.algo);
     setGfLow(modello.gfLow);
     setGfHigh(modello.gfHigh);
     setVpmLevel(modello.vpmLevel);
@@ -830,7 +830,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           ) : null}
           {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: densitaNow.toFixed(1) })}</p> : null}
           <p className="mt-3 text-sm text-mist">{t("La perdita di un gas si simula sotto il piano, dopo il calcolo.")}</p>
-          <p className="mt-3 text-sm text-mist">{t("Profilo a quadrato: discesa, fondo, risalita a tappe da 3 m. Scegli ZHL-16B o ZHL-16C. Vale anche per trimix e per la decompressione, con gas di fondo e fino a tre gas di risalita. Dopo un piano puoi aggiungerne un altro: i minuti in superficie lasciano il gas inerte ancora nei tessuti, e il piano successivo ne tiene conto.")}</p>
+          <p className="mt-3 text-sm text-mist">{t("Profilo a quadrato: discesa, fondo, risalita a tappe da 3 m. Scegli ZHL-16B, ZHL-16C o VPM-B. Vale anche per trimix e per la decompressione, con gas di fondo e fino a tre gas di risalita. Dopo un piano puoi aggiungerne un altro: i minuti in superficie lasciano il gas inerte ancora nei tessuti, e il piano successivo ne tiene conto.")}</p>
           <p className="mt-3 rounded-2xl border border-brass/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
         </Sezione>
 

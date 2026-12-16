@@ -59,6 +59,8 @@ export type PlanResult = {
   warnings: string[];
   firstStop: number;
   tissues: TissueState;
+  /** Solo VPM-B: i gradienti ammessi finali, per i grafici dei tessuti. */
+  vpm?: GradientiVpm;
   /** Litri di ossigeno metabolico e di diluente, e la miscela del loop in fondo. */
   ccr?: { o2Litri: number; dilLitri: number; fo2: number; fhe: number };
 };
@@ -75,15 +77,16 @@ const A_N2: Record<"zhl16b" | "zhl16c", number[]> = {
 };
 
 const SURFACE = 1.01325;
-const VAPOR = 0.0627;
+/** Vapore acqueo negli alveoli: 0,0627 bar per Bühlmann; il VPM-B di Baker usa 0,0493. Lo sceglie planDive. */
+const VAPORE_BUHLMANN = 0.0627;
+const VAPORE_VPM = 0.0493;
+let VAPOR = VAPORE_BUHLMANN;
 const K_N2 = HT_N2.map((ht) => Math.LN2 / ht);
 const K_HE = HT_HE.map((ht) => Math.LN2 / ht);
 
-const GAMMA = 0.0179;
-const GAMMA_C = 0.257;
+/** Raggi critici VPM-B a +0 (micron 0,55 e 0,45) e i moltiplicatori dei livelli di prudenza da +0 a +5. */
 const R_N2 = 0.55e-6;
 const R_HE = 0.45e-6;
-const LAMBDA = 7500 / 33;
 const VPM_BUMP = [1, 1.05, 1.12, 1.22, 1.35, 1.5];
 
 type Load = TissueState;
@@ -159,43 +162,6 @@ function ceilingBuhl(load: Load, algo: "zhl16b" | "zhl16c", gf: number): number 
     if (depth > worst) worst = depth;
   }
   return Math.max(0, worst);
-}
-
-function boyle(g0: number, pFirst: number, pAmb: number): number {
-  if (g0 <= 0.01) return g0;
-  const c = (g0 + pFirst) / (g0 * g0 * g0);
-  let g = g0;
-  for (let n = 0; n < 16; n += 1) {
-    const f = c * g * g * g - g - pAmb;
-    const df = 3 * c * g * g - 1;
-    if (Math.abs(df) < 1e-8) break;
-    const next = g - f / df;
-    g = next > 0.02 ? next : g / 2;
-  }
-  return g;
-}
-
-function nucleusGradient(radius: number, pCrushBar: number): number {
-  const skin = 2 * (GAMMA_C - GAMMA);
-  const crushPa = Math.max(0, pCrushBar) * 1e5;
-  const crushed = skin / (crushPa + skin / radius);
-  const gPa = 2 * (GAMMA / GAMMA_C) * (GAMMA_C - GAMMA) / crushed;
-  return gPa / 1e5;
-}
-
-function ceilingVpm(load: Load, g0: number, pFirst: number): number {
-  let worst = 0;
-  for (let depth = 0; depth <= 160; depth += 0.5) {
-    const p = ambient(depth);
-    const g = pFirst > 0 ? boyle(g0, pFirst, p) : g0;
-    let limited = false;
-    for (let i = 0; i < N; i += 1) {
-      if (load.n2[i] + load.he[i] > p + g) limited = true;
-    }
-    if (!limited) return depth;
-    worst = depth;
-  }
-  return worst;
 }
 
 function gasName(gas: Gas): string {
@@ -287,32 +253,257 @@ function pickGas(depth: number, bottom: Gas, deco: Gas[]): Gas {
   return chosen;
 }
 
-function controllingK(load: Load): number {
-  let best = 0;
-  let k = K_N2[N - 1];
-  for (let i = 0; i < N; i += 1) {
-    const p = load.n2[i] + load.he[i];
-    if (p > best) {
-      best = p;
-      const he = p > 0 ? load.he[i] / p : 0;
-      k = K_N2[i] * (1 - he) + K_HE[i] * he;
-    }
-  }
-  return k;
+// ---------------------------------------------------------------------------
+// VPM-B: il modello a bolle di Erik Baker (VPMDECO con la compensazione di Boyle).
+// Pressioni in bar (1 bar = 10 m, come il resto del pianificatore), raggi in metri, tensioni superficiali in N/m.
+// ---------------------------------------------------------------------------
+const VPM_GAMMA = 0.0179;
+const VPM_GAMMA_C = 0.257;
+/** Parametro del volume critico, 7500 fsw·min come in VPMDECO, in Pa·min. */
+const VPM_LAMBDA_PA = (7500 / 33) * 101325;
+/** Gradiente a cui i nuclei diventano impermeabili: 8,2 atm. */
+const VPM_IMPERM = 8.2 * 1.01325;
+const VPM_RIGENERA = 20160;
+/** Ossigeno e anidride carbonica nei tessuti: 102 mmHg. */
+const VPM_ALTRI = (102 / 760) * 1.01325;
+const PA = 1e5;
+
+type Esposizione = (load: Load, from: number, to: number, minutes: number) => void;
+
+/** Raggi critici e massima pressione di schiacciamento di ogni compartimento, per azoto ed elio. */
+type StatoVpm = { raggioN2: number[]; raggioHe: number[]; crushN2: number[]; crushHe: number[] };
+
+/** Gradienti ammessi (bar) e i dati che servono al volume critico. */
+export type GradientiVpm = {
+  n2: number[];
+  he: number[];
+  inizialeN2: number[];
+  inizialeHe: number[];
+  crushN2: number[];
+  crushHe: number[];
+};
+
+function statoVpm(livello: number): StatoVpm {
+  const bump = VPM_BUMP[Math.min(VPM_BUMP.length - 1, Math.max(0, Math.round(livello)))];
+  return {
+    raggioN2: Array.from({ length: N }, () => R_N2 * bump),
+    raggioHe: Array.from({ length: N }, () => R_HE * bump),
+    crushN2: Array.from({ length: N }, () => 0),
+    crushHe: Array.from({ length: N }, () => 0),
+  };
 }
 
-function relaxGradient(g0: number, gCrush: number, k: number, decoMin: number): number {
-  if (decoMin <= 0 || g0 <= 0) return g0;
-  const alpha = Math.max(k, 1e-6);
-  const t = decoMin + 1 / alpha;
-  const a = t;
-  const b = -(LAMBDA + t * g0);
-  const c = LAMBDA * alpha * Math.max(gCrush, 0);
-  const disc = b * b - 4 * a * c;
-  if (disc <= 0) return g0;
-  const root = (-b + Math.sqrt(disc)) / (2 * a);
-  if (!Number.isFinite(root) || root < g0) return g0;
-  return root;
+/** Radice di a·r³ − b·r² − c = 0 tra basso e alto (la funzione cambia segno nell'intervallo). */
+function radiceRaggio(a: number, b: number, c: number, basso: number, alto: number): number {
+  const f = (r: number) => a * r * r * r - b * r * r - c;
+  let lo = basso;
+  let hi = alto;
+  let flo = f(lo);
+  for (let n = 0; n < 100; n += 1) {
+    const mid = (lo + hi) / 2;
+    const fm = f(mid);
+    if ((fm < 0) === (flo < 0)) {
+      lo = mid;
+      flo = fm;
+    } else hi = mid;
+    if (hi - lo < 1e-15) break;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Dopo un tratto in discesa: pressione di schiacciamento dei nuclei (CALC_CRUSHING_PRESSURE). */
+function schiacciaVpm(stato: StatoVpm, prima: Load, dopo: Load, from: number, to: number, minutes: number, esponi: Esposizione) {
+  if (to <= from + 1e-6 || minutes <= 0) return;
+  const pFine = ambient(to);
+  const pelle = 2 * (VPM_GAMMA_C - VPM_GAMMA);
+  for (let i = 0; i < N; i += 1) {
+    const tensioneFine = dopo.n2[i] + dopo.he[i] + VPM_ALTRI;
+    const gradFine = pFine - tensioneFine;
+    let crushN2 = gradFine;
+    let crushHe = gradFine;
+    if (gradFine > VPM_IMPERM) {
+      // punto in cui il nucleo diventa impermeabile, cercato lungo il tratto
+      let lo = 0;
+      let hi = minutes;
+      let pOnset = pFine;
+      let tOnset = tensioneFine;
+      for (let n = 0; n < 40; n += 1) {
+        const t = (lo + hi) / 2;
+        const quota = from + ((to - from) * t) / minutes;
+        const prova = clone(prima);
+        esponi(prova, from, quota, t);
+        const tensione = prova.n2[i] + prova.he[i] + VPM_ALTRI;
+        pOnset = ambient(quota);
+        tOnset = tensione;
+        if (pOnset - tensione > VPM_IMPERM) hi = t;
+        else lo = t;
+      }
+      const dopoOnset = (raggio: number) => {
+        const rOnset = 1 / ((VPM_IMPERM * PA) / pelle + 1 / raggio);
+        const a = (pFine - pOnset) * PA + tOnset * PA + pelle / rOnset;
+        const c = tOnset * PA * rOnset ** 3;
+        const rFine = radiceRaggio(a, pelle, c, pelle / a, rOnset);
+        return (VPM_IMPERM * PA + (pFine - pOnset) * PA + tOnset * PA * (1 - rOnset ** 3 / rFine ** 3)) / PA;
+      };
+      crushN2 = dopoOnset(stato.raggioN2[i]);
+      crushHe = dopoOnset(stato.raggioHe[i]);
+    }
+    stato.crushN2[i] = Math.max(stato.crushN2[i], crushN2);
+    stato.crushHe[i] = Math.max(stato.crushHe[i], crushHe);
+  }
+}
+
+/** Rigenerazione dei nuclei e gradienti iniziali (NUCLEAR_REGENERATION e CALC_INITIAL_ALLOWABLE_GRADIENT). */
+function gradientiInizialiVpm(stato: StatoVpm, minutiImmersione: number): GradientiVpm {
+  const pelle = 2 * (VPM_GAMMA_C - VPM_GAMMA);
+  const calcola = (raggio: number, crush: number) => {
+    const crushPa = Math.max(0, crush) * PA;
+    const rFine = 1 / (crushPa / pelle + 1 / raggio);
+    const rRig = raggio + (rFine - raggio) * Math.exp(-minutiImmersione / VPM_RIGENERA);
+    const denominatore = rRig * (raggio - rFine);
+    const rapporto = Math.abs(denominatore) > 1e-30 ? (rFine * (raggio - rRig)) / denominatore : 1;
+    const gPa = (2 * VPM_GAMMA * (VPM_GAMMA_C - VPM_GAMMA)) / (rRig * VPM_GAMMA_C);
+    return { g: gPa / PA, crush: Math.max(0, crush) * rapporto };
+  };
+  const n2 = stato.raggioN2.map((r, i) => calcola(r, stato.crushN2[i]));
+  const he = stato.raggioHe.map((r, i) => calcola(r, stato.crushHe[i]));
+  return {
+    n2: n2.map((x) => x.g),
+    he: he.map((x) => x.g),
+    inizialeN2: n2.map((x) => x.g),
+    inizialeHe: he.map((x) => x.g),
+    crushN2: n2.map((x) => x.crush),
+    crushHe: he.map((x) => x.crush),
+  };
+}
+
+function gradientePesato(load: Load, i: number, gN2: number, gHe: number): number {
+  const pt = load.n2[i] + load.he[i];
+  return pt > 1e-9 ? (gHe * load.he[i] + gN2 * load.n2[i]) / pt : gN2;
+}
+
+/** Compensazione di Boyle: il nucleo si espande salendo dalla prima tappa, il gradiente ammesso cala (BOYLES_LAW_COMPENSATION). */
+function gradienteBoyle(g: number, pPrima: number, pDopo: number): number {
+  if (g <= 1e-9 || pDopo >= pPrima - 1e-9) return g;
+  const r1 = (2 * VPM_GAMMA) / (g * PA);
+  const a = pDopo * PA;
+  const c = (pPrima * PA + (2 * VPM_GAMMA) / r1) * r1 ** 3;
+  const r = radiceRaggio(a, -2 * VPM_GAMMA, c, r1, r1 * Math.cbrt(pPrima / pDopo));
+  return (2 * VPM_GAMMA) / r / PA;
+}
+
+/** Quota più alta raggiungibile con i gradienti dati. Con primaTappa e prossima applica la compensazione di Boyle. */
+function soffittoVpm(load: Load, gr: GradientiVpm, primaTappa = 0, prossima = 0): number {
+  const pPrima = ambient(primaTappa);
+  const pDopo = ambient(Math.max(0, prossima));
+  let peggiore = 0;
+  for (let i = 0; i < N; i += 1) {
+    const gN2 = primaTappa > 0 ? gradienteBoyle(gr.n2[i], pPrima, pDopo) : gr.n2[i];
+    const gHe = primaTappa > 0 ? gradienteBoyle(gr.he[i], pPrima, pDopo) : gr.he[i];
+    const tollerata = load.n2[i] + load.he[i] + VPM_ALTRI - gradientePesato(load, i, gN2, gHe);
+    const quota = (tollerata - SURFACE) * 10;
+    if (quota > peggiore) peggiore = quota;
+  }
+  return Math.max(0, peggiore);
+}
+
+/** Prima tappa VPM: soffitto arrotondato, poi più fonda finché la risalita non sfora (PROJECTED_ASCENT). */
+function primaTappaVpm(load: Load, gr: GradientiVpm, da: number, step: number, last: number, sali: (load: Load, from: number, to: number) => void): number {
+  const soffitto = soffittoVpm(load, gr);
+  if (soffitto <= 0.05) return 0;
+  let tappa = snapUp(soffitto, step, last);
+  while (tappa < da - 1e-6) {
+    const prova = clone(load);
+    sali(prova, da, tappa);
+    const p = ambient(tappa);
+    let sfora = false;
+    for (let i = 0; i < N; i += 1) {
+      const ammessa = p + gradientePesato(load, i, gr.n2[i], gr.he[i]) - VPM_ALTRI;
+      if (prova.n2[i] + prova.he[i] > ammessa + 1e-9) sfora = true;
+    }
+    if (!sfora) break;
+    tappa += step;
+  }
+  return Math.min(tappa, snapUp(da, step, last));
+}
+
+/** Minuti dall'inizio della risalita a quando un compartimento comincia a cedere gas (CALC_START_OF_DECO_ZONE). */
+function inizioZonaDeco(load: Load, da: number, ascent: number, sali: Esposizione): number {
+  const prova = clone(load);
+  const passo = 0.1;
+  const minutiPasso = passo / Math.max(1, ascent);
+  let quota = da;
+  let minuti = 0;
+  while (quota > 0) {
+    for (let i = 0; i < N; i += 1) {
+      if (prova.n2[i] + prova.he[i] + VPM_ALTRI >= ambient(quota)) return minuti;
+    }
+    const meta = Math.max(0, quota - passo);
+    sali(prova, quota, meta, minutiPasso);
+    quota = meta;
+    minuti += minutiPasso;
+  }
+  return minuti;
+}
+
+/** Tempo di volume di fase dopo l'arrivo in superficie, per compartimento (CALC_SURFACE_PHASE_VOLUME_TIME). */
+function tempoSuperficieVpm(load: Load): number[] {
+  const azotoSuperficie = (SURFACE - VAPOR) * 0.7902;
+  return Array.from({ length: N }, (_, i) => {
+    const he = load.he[i];
+    const n2 = load.n2[i];
+    const kHe = K_HE[i];
+    const kN2 = K_N2[i];
+    if (n2 > azotoSuperficie) return (he / kHe + (n2 - azotoSuperficie) / kN2) / (he + n2 - azotoSuperficie);
+    if (he > 1e-9 && he + n2 >= azotoSuperficie) {
+      const tZero = (1 / (kN2 - kHe)) * Math.log((azotoSuperficie - n2) / he);
+      const integrale = (he / kHe) * (1 - Math.exp(-kHe * tZero)) + ((n2 - azotoSuperficie) / kN2) * (1 - Math.exp(-kN2 * tZero));
+      return integrale / (he + n2 - azotoSuperficie);
+    }
+    return 0;
+  });
+}
+
+/** Nuovi gradienti dal volume critico (CRITICAL_VOLUME). */
+function volumeCriticoVpm(gr: GradientiVpm, tempi: number[]): GradientiVpm {
+  const nuovo = (g0: number, crush: number, t: number) => {
+    const g0Pa = g0 * PA;
+    const crushPa = crush * PA;
+    const b = g0Pa + (VPM_LAMBDA_PA * VPM_GAMMA) / (VPM_GAMMA_C * t);
+    const c = (VPM_GAMMA * VPM_GAMMA * VPM_LAMBDA_PA * crushPa) / (VPM_GAMMA_C * VPM_GAMMA_C * t);
+    const disc = Math.max(0, b * b - 4 * c);
+    return (b + Math.sqrt(disc)) / 2 / PA;
+  };
+  return {
+    ...gr,
+    n2: gr.inizialeN2.map((g, i) => nuovo(g, gr.crushN2[i], Math.max(1e-3, tempi[i]))),
+    he: gr.inizialeHe.map((g, i) => nuovo(g, gr.crushHe[i], Math.max(1e-3, tempi[i]))),
+  };
+}
+
+/**
+ * Ciclo del volume critico: rifà la risalita con i gradienti nuovi finché i tempi di volume di fase non cambiano più di un minuto.
+ * sale(gr) calcola la risalita; rtSuperficie è il runtime all'arrivo in superficie, rtZona quello di inizio della zona deco.
+ */
+function cicloVpm<T extends { deco: number; tissues: Load }>(
+  iniziali: GradientiVpm,
+  sale: (gr: GradientiVpm) => T,
+  durata: (risalita: T) => number,
+): { risalita: T; gradienti: GradientiVpm } {
+  let gradienti = iniziali;
+  let risalita = sale(gradienti);
+  let ultimi: number[] = Array.from({ length: N }, () => 0);
+  for (let giro = 0; giro < 30; giro += 1) {
+    if (risalita.deco <= 0) break;
+    const fase = durata(risalita);
+    const superficie = tempoSuperficieVpm(risalita.tissues);
+    const tempi = superficie.map((t) => fase + t);
+    if (tempi.every((t, i) => Math.abs(t - ultimi[i]) <= 1)) break;
+    ultimi = tempi;
+    gradienti = volumeCriticoVpm(iniziali, tempi);
+    risalita = sale(gradienti);
+  }
+  return { risalita, gradienti };
 }
 
 /** END sull'azoto. Ossigeno ed elio non sono narcotici. fn2 è la frazione, da 0 a 1. */
@@ -360,21 +551,14 @@ function planDiveOc(input: PlanInput): PlanResult {
   if (input.bottomMin + 1e-6 < descentMin) {
     warnings.push("Il tempo di fondo è più corto della discesa: la risalita inizia appena raggiunta la quota.");
   }
+  const vpmStato = statoVpm(input.vpmLevel);
+  const primaDiscesa = clone(load);
   expose(load, bottom, 0, input.depth, descentMin);
   addTox(bottom, input.depth / 2, descentMin);
-  let gCrush = 0;
-  for (let i = 0; i < N; i += 1) {
-    gCrush = Math.max(gCrush, ambient(input.depth) - load.n2[i] - load.he[i]);
-  }
+  schiacciaVpm(vpmStato, primaDiscesa, load, 0, input.depth, descentMin, (l, a, b, m) => expose(l, bottom, a, b, m));
   expose(load, bottom, input.depth, input.depth, fondoMin);
   addTox(bottom, input.depth, fondoMin);
-
-  const level = Math.min(5, Math.max(0, Math.round(input.vpmLevel)));
-  const bump = VPM_BUMP[level];
-  const pCrush = Math.max(0, ambient(input.depth) - SURFACE);
-  let g0 =
-    nucleusGradient(R_N2 * bump, pCrush) * mix.n2 + nucleusGradient(R_HE * bump, pCrush) * mix.he;
-  if (g0 < 0.2) g0 = nucleusGradient(R_N2 * bump, pCrush);
+  const vpmIniziali = gradientiInizialiVpm(vpmStato, descentMin + fondoMin);
 
   const gfLow = input.gfLow / 100;
   const gfHigh = input.gfHigh / 100;
@@ -387,16 +571,17 @@ function planDiveOc(input: PlanInput): PlanResult {
     return input.deco.filter((_, index) => index !== perso.indice);
   };
 
-  let gradient = input.algo === "vpm" ? g0 : 0;
-
-  const build = (g: number) => {
+  const build = (gr: GradientiVpm | null) => {
     const work = clone(load);
-    const high = input.algo === "vpm" ? ceilingVpm(work, g, 0) : ceilingBuhl(work, buhl, gfHigh);
-    const low = input.algo === "vpm" ? high : ceilingBuhl(work, buhl, gfLow);
-    const obligation = input.algo === "vpm" ? high : high;
-    let first = obligation <= 0.5 ? 0 : snapUp(Math.max(high, low), step, last);
+    let first: number;
+    if (gr) {
+      first = primaTappaVpm(work, gr, input.depth, step, last, (l, a, b) => expose(l, bottom, a, b, minutiRisalita(a, b, input.ascent)));
+    } else {
+      const high = ceilingBuhl(work, buhl, gfHigh);
+      const low = ceilingBuhl(work, buhl, gfLow);
+      first = high <= 0.5 ? 0 : snapUp(Math.max(high, low), step, last);
+    }
     if (first > input.depth) first = snapUp(input.depth, step, last);
-    const pFirst = first > 0 ? ambient(first) : SURFACE;
     const rows: { depth: number; minutes: number; gas: Gas; kind: "move" | "stop" }[] = [];
     const tox: { gas: Gas; depth: number; minutes: number }[] = [];
     const addToxHold = (gasNow: Gas, depth: number, minutes: number) => {
@@ -430,13 +615,21 @@ function planDiveOc(input: PlanInput): PlanResult {
         cursor = meta;
       }
     };
+    let deco = 0;
     for (const depth of switches) {
       ascendTo(depth);
       gas = pickGas(depth, bottom, decoAlla(depth));
+      // VPM-B come MultiDeco: al cambio gas ci si ferma fino al minuto intero successivo
+      const cambio = gr ? finoAlMinuto(descentMin + fondoMin + minutiRighe(rows)) : 0;
+      if (cambio > 0) {
+        expose(work, gas, depth, depth, cambio);
+        addToxHold(gas, depth, cambio);
+        rows.push({ depth, minutes: cambio, gas, kind: "stop" });
+        deco += cambio;
+      }
     }
     if (cursor > first) ascendTo(first);
 
-    let deco = 0;
     let depth = first;
     while (depth >= last - 0.01) {
       gas = pickGas(depth, bottom, decoAlla(depth));
@@ -446,9 +639,8 @@ function planDiveOc(input: PlanInput): PlanResult {
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) expose(trial, gas, depth, depth, wait);
-        const gf =
-          input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * (target / Math.max(first, 0.1));
-        const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
+        const gf = gfHigh + (gfLow - gfHigh) * (target / Math.max(first, 0.1));
+        const ceil = gr ? soffittoVpm(trial, gr, first, target) : ceilingBuhl(trial, buhl, gf);
         if (ceil <= target + 1e-6) break;
         wait += 1;
       }
@@ -480,18 +672,15 @@ function planDiveOc(input: PlanInput): PlanResult {
     return { rows, first, deco, tox, tissues: work };
   };
 
-  let built = build(gradient);
-  if (input.algo === "vpm" && built.deco > 0) {
-    for (let pass = 0; pass < 4; pass += 1) {
-      const raw = relaxGradient(g0, gCrush, controllingK(load), built.deco);
-      const next = Math.min(raw, Math.max(g0 * 1.6, g0 + 0.15));
-      if (next <= gradient + 0.03) break;
-      const trial = build(next);
-      if (trial.deco < 1 || trial.first + 6 < built.first) break;
-      gradient = next;
-      built = trial;
-    }
-  }
+  let gradientiVpm: GradientiVpm | undefined;
+  let built: ReturnType<typeof build>;
+  if (input.algo === "vpm") {
+    const rtFondo = descentMin + fondoMin;
+    const zona = rtFondo + inizioZonaDeco(load, input.depth, input.ascent, (l, a, b, m) => expose(l, bottom, a, b, m));
+    const esito = cicloVpm(vpmIniziali, build, (risalita) => rtFondo + minutiRighe(risalita.rows) - zona);
+    built = esito.risalita;
+    gradientiVpm = esito.gradienti;
+  } else built = build(null);
   for (const dose of built.tox ?? []) addTox(dose.gas, dose.depth, dose.minutes);
 
   const tratti = [
@@ -553,6 +742,7 @@ function planDiveOc(input: PlanInput): PlanResult {
     warnings,
     firstStop: firstActual,
     tissues: built.tissues,
+    vpm: gradientiVpm,
   };
 }
 
@@ -691,14 +881,19 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     const limite = limiteCns(po2);
     if (limite != null && minutes > 0) cns += (minutes / limite) * 100;
   };
+  const vpmStato = statoVpm(input.vpmLevel);
   const applicaOc = (gas: Gas, from: number, to: number, minutes: number) => {
     if (minutes <= 0) return;
+    const prima = to > from ? clone(load) : null;
     expose(load, gas, from, to, minutes);
+    if (prima) schiacciaVpm(vpmStato, prima, load, from, to, minutes, (l, a, b, m) => expose(l, gas, a, b, m));
     tossico(fractions(gas).o2 * ambient((from + to) / 2), minutes);
   };
   const applicaCcr = (from: number, to: number, minutes: number, setpoint: number) => {
     if (!ccr || minutes <= 0) return;
+    const prima = to > from ? clone(load) : null;
     exposeLoop(load, from, to, minutes, setpoint, bottom, tossico);
+    if (prima) schiacciaVpm(vpmStato, prima, load, from, to, minutes, (l, a, b, m) => exposeLoop(l, a, b, m, setpoint, bottom, () => undefined));
     minutiCcr += minutes;
     if (to > from + 0.05) {
       const media = (ambient(from) + ambient(to)) / 2;
@@ -713,8 +908,6 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
   }
   if (ccr) applicaCcr(0, input.depth, descentMin, ccr.discesa);
   else applicaOc(bottom, 0, input.depth, descentMin);
-  let gCrush = 0;
-  for (let i = 0; i < N; i += 1) gCrush = Math.max(gCrush, ambient(input.depth) - load.n2[i] - load.he[i]);
   if (ccr) applicaCcr(input.depth, input.depth, fondoMin, ccr.fondo);
   else applicaOc(bottom, input.depth, input.depth, fondoMin);
 
@@ -773,7 +966,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     const meta = livello.depth;
     if (Math.abs(meta - cursor) > 0.4) {
       if (meta + 1 < cursor) {
-        const soffitto = input.algo === "vpm" ? ceilingVpm(load, 0.2, 0) : ceilingBuhl(load, buhl, input.gfHigh / 100);
+        const soffitto = input.algo === "vpm" ? soffittoVpm(load, gradientiInizialiVpm(vpmStato, 0)) : ceilingBuhl(load, buhl, input.gfHigh / 100);
         if (meta + 1 < soffitto) warnings.push("Tra un livello e l'altro la risalita passa oltre la quota di decompressione.");
       }
       muoviVerso(meta);
@@ -786,25 +979,26 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
 
   const partenza = cursor;
   const rtPartenza = descentMin + fondoMin + minutiRighe(trattiExtra);
-  const profMix = ccr ? loopAt(input.depth, ccr.fondo, bottom) : { fn2: mix.n2, fhe: mix.he };
-  const level = Math.min(5, Math.max(0, Math.round(input.vpmLevel)));
-  const bump = VPM_BUMP[level];
-  const pCrush = Math.max(0, ambient(input.depth) - SURFACE);
-  let g0 = nucleusGradient(R_N2 * bump, pCrush) * profMix.fn2 + nucleusGradient(R_HE * bump, pCrush) * profMix.fhe;
-  if (g0 < 0.2) g0 = nucleusGradient(R_N2 * bump, pCrush);
+  const vpmIniziali = gradientiInizialiVpm(vpmStato, rtPartenza);
   const gfLow = input.gfLow / 100;
   const gfHigh = input.gfHigh / 100;
   const step = 3;
   const last = input.lastStop;
 
-  const salitaOc = (work: Load, da: number, gasFondo: Gas, g: number, rt0: number) => {
+  const salitaOc = (work: Load, da: number, gasFondo: Gas, gr: GradientiVpm | null, rt0: number, primaFissa = 0) => {
     const rows: RigaSalita[] = [];
     const tox: { gas: Gas; depth: number; minutes: number }[] = [];
-    const alta = input.algo === "vpm" ? ceilingVpm(work, g, 0) : ceilingBuhl(work, buhl, gfHigh);
-    const bassa = input.algo === "vpm" ? alta : ceilingBuhl(work, buhl, gfLow);
-    let first = alta <= 0.5 ? 0 : snapUp(Math.max(alta, bassa), step, last);
+    let first: number;
+    if (gr) {
+      const gasQui = pickGas(da, gasFondo, decoAlla(da));
+      first = primaTappaVpm(work, gr, da, step, last, (l, a, b) => expose(l, gasQui, a, b, minutiRisalita(a, b, input.ascent)));
+    } else {
+      const alta = ceilingBuhl(work, buhl, gfHigh);
+      const bassa = ceilingBuhl(work, buhl, gfLow);
+      first = alta <= 0.5 ? 0 : snapUp(Math.max(alta, bassa), step, last);
+    }
     if (first > da) first = snapUp(da, step, last);
-    const pFirst = first > 0 ? ambient(first) : SURFACE;
+    const rifBoyle = Math.max(primaFissa, first);
     if (first <= 0) {
       const rows: RigaSalita[] = [];
       let qui = da;
@@ -832,12 +1026,20 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
         qui = meta;
       }
     };
+    let deco = 0;
     for (const depth of switches) {
       vai(depth);
       gas = pickGas(depth, gasFondo, decoAlla(depth));
+      // VPM-B come MultiDeco: al cambio gas ci si ferma fino al minuto intero successivo
+      const cambio = gr ? finoAlMinuto(rt0 + minutiRighe(rows)) : 0;
+      if (cambio > 0) {
+        expose(work, gas, depth, depth, cambio);
+        tox.push({ gas, depth, minutes: cambio });
+        rows.push({ depth, minutes: cambio, gas, kind: "stop" });
+        deco += cambio;
+      }
     }
     if (qui > first) vai(first);
-    let deco = 0;
     let depth = first;
     while (depth >= last - 0.01) {
       gas = pickGas(depth, gasFondo, decoAlla(depth));
@@ -846,8 +1048,8 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) expose(trial, gas, depth, depth, wait);
-        const gf = input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * ((next <= 0 ? 0 : next) / Math.max(first, 0.1));
-        const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
+        const gf = gfHigh + (gfLow - gfHigh) * ((next <= 0 ? 0 : next) / Math.max(first, 0.1));
+        const ceil = gr ? soffittoVpm(trial, gr, rifBoyle, next <= 0 ? 0 : next) : ceilingBuhl(trial, buhl, gf);
         if (ceil <= (next <= 0 ? 0 : next) + 1e-6) break;
         wait += 1;
       }
@@ -870,7 +1072,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     return { rows, first, deco, tox, tissues: work };
   };
 
-  const salitaCcr = (g: number) => {
+  const salitaCcr = (gr: GradientiVpm | null) => {
     const work = clone(load);
     const rows: RigaSalita[] = [];
     const sp = ccr?.deco ?? 1.3;
@@ -894,15 +1096,20 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       deco += minutes;
     };
     const soffitto = () => {
-      const alta = input.algo === "vpm" ? ceilingVpm(work, g, 0) : ceilingBuhl(work, buhl, gfHigh);
-      const bassa = input.algo === "vpm" ? alta : ceilingBuhl(work, buhl, gfLow);
+      if (gr) {
+        // VPM-B: dalla prima tappa in poi ci si ferma a ogni quota della griglia
+        if (first > 0) return qui <= 0.05 ? 0 : snapUp(qui, step, last);
+        return primaTappaVpm(work, gr, qui, step, last, (l, a, b) => exposeLoop(l, a, b, minutiRisalita(a, b, input.ascent), sp, bottom, () => undefined));
+      }
+      const alta = ceilingBuhl(work, buhl, gfHigh);
+      const bassa = ceilingBuhl(work, buhl, gfLow);
       let stop = alta <= 0.5 ? 0 : snapUp(Math.max(alta, bassa), step, last);
       if (stop > qui) stop = snapUp(qui, step, last);
       return stop;
     };
     for (let guardia = 0; guardia < 40 && qui > 0.05; guardia += 1) {
       if (bail != null && qui <= bail + 0.15) {
-        const aperto = salitaOc(work, qui, bottom, g, rtPartenza + minutiRighe(rows));
+        const aperto = salitaOc(work, qui, bottom, gr, rtPartenza + minutiRighe(rows), first);
         rows.push(...aperto.rows);
         first = first || aperto.first;
         deco += aperto.deco;
@@ -922,13 +1129,12 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       const next = stop <= last + 0.01 ? 0 : Math.max(last, stop - step);
       let obiettivo = next <= 0 ? 0 : next;
       if (bail != null && bail < stop - 0.05 && bail > obiettivo) obiettivo = bail;
-      const pFirst = ambient(Math.max(stop, 0.1));
       let wait = finoAlMinuto(rtPartenza + minutiRighe(rows));
       for (let guard = 0; guard < 300; guard += 1) {
         const trial = clone(work);
         if (wait > 0) exposeLoop(trial, stop, stop, wait, sp, bottom, () => undefined);
-        const gf = input.algo === "vpm" ? 0 : gfHigh + (gfLow - gfHigh) * (obiettivo / Math.max(first, 0.1));
-        const ceil = input.algo === "vpm" ? ceilingVpm(trial, g, pFirst) : ceilingBuhl(trial, buhl, gf);
+        const gf = gfHigh + (gfLow - gfHigh) * (obiettivo / Math.max(first, 0.1));
+        const ceil = gr ? soffittoVpm(trial, gr, first, obiettivo) : ceilingBuhl(trial, buhl, gf);
         if (ceil <= obiettivo + 1e-6) break;
         wait += 1;
       }
@@ -941,20 +1147,19 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     return { rows, first, deco, tissues: work, tox: [] as { gas: Gas; depth: number; minutes: number }[] };
   };
 
-  let gradient = input.algo === "vpm" ? g0 : 0;
-  const sale = (g: number) => (ccr ? salitaCcr(g) : salitaOc(clone(load), partenza, bottom, g, rtPartenza));
-  let built = sale(gradient);
-  if (input.algo === "vpm" && built.deco > 0) {
-    for (let pass = 0; pass < 4; pass += 1) {
-      const raw = relaxGradient(g0, gCrush, controllingK(load), built.deco);
-      const next = Math.min(raw, Math.max(g0 * 1.6, g0 + 0.15));
-      if (next <= gradient + 0.03) break;
-      const trial = sale(next);
-      if (trial.deco < 1 || trial.first + 6 < built.first) break;
-      gradient = next;
-      built = trial;
-    }
-  }
+  const sale = (gr: GradientiVpm | null) => (ccr ? salitaCcr(gr) : salitaOc(clone(load), partenza, bottom, gr, rtPartenza));
+  let gradientiVpm: GradientiVpm | undefined;
+  let built: ReturnType<typeof sale>;
+  if (input.algo === "vpm") {
+    const gasPartenza = pickGas(partenza, bottom, decoAlla(partenza));
+    const sali: Esposizione = ccr
+      ? (l, a, b, m) => exposeLoop(l, a, b, m, ccr.deco, bottom, () => undefined)
+      : (l, a, b, m) => expose(l, gasPartenza, a, b, m);
+    const zona = rtPartenza + inizioZonaDeco(load, partenza, input.ascent, sali);
+    const esito = cicloVpm(vpmIniziali, sale, (risalita) => rtPartenza + minutiRighe(risalita.rows) - zona);
+    built = esito.risalita;
+    gradientiVpm = esito.gradienti;
+  } else built = sale(null);
   if (!ccr) {
     for (const dose of built.tox ?? []) tossico(fractions(dose.gas).o2 * ambient(dose.depth), dose.minutes);
   }
@@ -1023,6 +1228,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     warnings,
     firstStop: firstActual,
     tissues: built.tissues,
+    vpm: gradientiVpm,
     ccr: ccr
       ? { o2Litri: ccr.metabolismo * minutiCcr, dilLitri, fo2: loopFondo ? loopFondo.fo2 * 100 : bottom.o2, fhe: loopFondo ? loopFondo.fhe * 100 : bottom.he }
       : undefined,
@@ -1030,6 +1236,16 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
 }
 
 export function planDive(input: PlanInput): PlanResult {
+  const prima = VAPOR;
+  VAPOR = input.algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
+  try {
+    return pianoConVapore(input);
+  } finally {
+    VAPOR = prima;
+  }
+}
+
+function pianoConVapore(input: PlanInput): PlanResult {
   const livelli = (input.livelli ?? []).filter((livello) => livello.minutes > 0 && livello.depth >= 3 && livello.depth <= 150);
   if (!input.ccr && livelli.length === 0) return planDiveOc(input);
   return planDiveEsteso(input, livelli);
@@ -1175,7 +1391,7 @@ function inertiPiuCarichi(load: TissueState): { n2: number; he: number } {
   return { n2, he };
 }
 
-function percentualiTessuti(load: Load, depth: number, input: PlanInput, firstStop: number, limiteVpm: ((depth: number) => number) | null): number[] {
+function percentualiTessuti(load: Load, depth: number, input: PlanInput, firstStop: number, limiteVpm: ((depth: number, i: number, load: Load) => number) | null): number[] {
   const buhl = input.algo === "vpm" ? "zhl16c" : input.algo;
   const gf = gfAllaQuota(depth, firstStop, input.gfLow, input.gfHigh);
   const g = Math.min(1, Math.max(0.05, gf));
@@ -1183,7 +1399,7 @@ function percentualiTessuti(load: Load, depth: number, input: PlanInput, firstSt
   return COMPARTI_GRAFICO.map((i) => {
     const pt = load.n2[i] + load.he[i];
     let limite: number;
-    if (limiteVpm) limite = limiteVpm(depth);
+    if (limiteVpm) limite = limiteVpm(depth, i, load);
     else {
       const ratio = pt > 1e-9 ? load.he[i] / pt : 0;
       const a = A_N2[buhl][i] * (1 - ratio) + A_HE[i] * ratio;
@@ -1195,7 +1411,7 @@ function percentualiTessuti(load: Load, depth: number, input: PlanInput, firstSt
   });
 }
 
-function valoriTessuto(load: Load, depth: number, input: PlanInput, firstStop: number, limiteVpm: ((depth: number) => number) | null): { carichi: number[]; limiti: number[]; valoriM: number[] } {
+function valoriTessuto(load: Load, depth: number, input: PlanInput, firstStop: number, limiteVpm: ((depth: number, i: number, load: Load) => number) | null): { carichi: number[]; limiti: number[]; valoriM: number[] } {
   const buhl = input.algo === "vpm" ? "zhl16c" : input.algo;
   const gf = gfAllaQuota(depth, firstStop, input.gfLow, input.gfHigh);
   const g = Math.min(1, Math.max(0.05, gf));
@@ -1212,7 +1428,7 @@ function valoriTessuto(load: Load, depth: number, input: PlanInput, firstStop: n
     const m = b > 0 ? a + p / b : 0;
     valoriM.push(Number.isFinite(m) ? m : 0);
     let limite: number;
-    if (limiteVpm) limite = limiteVpm(depth);
+    if (limiteVpm) limite = limiteVpm(depth, i, load);
     else limite = p * (g / b + 1 - g) + g * a;
     limiti.push(Number.isFinite(limite) ? limite : 0);
   }
@@ -1221,7 +1437,17 @@ function valoriTessuto(load: Load, depth: number, input: PlanInput, firstStop: n
 
 /** Campioni lungo il piano già calcolato: PpO2, END, tessuti e cambi gas. Non modifica il piano. */
 export function serieGrafici(input: PlanInput): SerieGrafici {
+  const prima = VAPOR;
   const plan = planDive(input);
+  VAPOR = input.algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
+  try {
+    return serieConVapore(input, plan);
+  } finally {
+    VAPOR = prima;
+  }
+}
+
+function serieConVapore(input: PlanInput, plan: PlanResult): SerieGrafici {
   const diluente = input.ccr?.diluente ?? input.bottom;
   const vuota: SerieGrafici = {
     campioni: [],
@@ -1235,20 +1461,14 @@ export function serieGrafici(input: PlanInput): SerieGrafici {
   };
   if (plan.segments.length === 0) return vuota;
 
-  const fondo = input.ccr ? loopAt(input.depth, input.ccr.fondo, diluente) : null;
-  const fn2 = fondo ? fondo.fn2 : fractions(input.bottom).n2;
-  const fhe = fondo ? fondo.fhe : fractions(input.bottom).he;
-  const level = Math.min(5, Math.max(0, Math.round(input.vpmLevel)));
-  const bump = VPM_BUMP[level];
-  const pCrush = Math.max(0, ambient(input.depth) - SURFACE);
-  let g0 = nucleusGradient(R_N2 * bump, pCrush) * fn2 + nucleusGradient(R_HE * bump, pCrush) * fhe;
-  if (!(g0 > 0.2)) g0 = nucleusGradient(R_N2 * bump, pCrush);
-  const pFirst = plan.firstStop > 0 ? ambient(plan.firstStop) : 0;
-  const limiteVpm = input.algo === "vpm"
-    ? (depth: number) => {
-        const base = depth <= plan.firstStop + 0.5 && pFirst > 0 ? boyle(g0, pFirst, ambient(depth)) : g0;
-        const g = Number.isFinite(base) && base > 0 ? base : g0;
-        return ambient(depth) + g;
+  const gr = plan.vpm;
+  const limiteVpm = input.algo === "vpm" && gr
+    ? (depth: number, i: number, carico: Load) => {
+        const p = ambient(depth);
+        const boyle = plan.firstStop > 0 && depth < plan.firstStop;
+        const gN2 = boyle ? gradienteBoyle(gr.n2[i], ambient(plan.firstStop), p) : gr.n2[i];
+        const gHe = boyle ? gradienteBoyle(gr.he[i], ambient(plan.firstStop), p) : gr.he[i];
+        return p + gradientePesato(carico, i, gN2, gHe) - VPM_ALTRI;
       }
     : null;
 
