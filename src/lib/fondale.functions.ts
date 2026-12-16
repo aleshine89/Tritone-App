@@ -1711,6 +1711,8 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from logbook_entries where user_id = ${id}`;
   await sql`delete from push_devices where user_id = ${id}`;
   await sql`delete from avvisi_push where user_id = ${id}`;
+  await sql`delete from giornata_perfetta where user_id = ${id}`;
+  await sql`delete from punti_preferiti where user_id = ${id}`;
   await sql`delete from staff_membri where user_id = ${id}`;
   await sql`delete from affiliazioni where user_id = ${id}`;
   await sql`delete from notification_reads where user_id = ${id}`;
