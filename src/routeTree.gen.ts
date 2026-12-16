@@ -29,6 +29,7 @@ import { Route as PianoRouteImport } from './routes/piano'
 import { Route as ProfiloRouteImport } from './routes/profilo'
 import { Route as PuntiRouteImport } from './routes/punti'
 import { Route as PuntiGestoreRouteImport } from './routes/punti-gestore'
+import { Route as RitoccaRouteImport } from './routes/ritocca'
 import { Route as SmileRouteImport } from './routes/smile'
 import { Route as SociRouteImport } from './routes/soci'
 import { Route as UsciteRouteImport } from './routes/uscite'
@@ -138,6 +139,11 @@ const PuntiGestoreRoute = PuntiGestoreRouteImport.update({
   path: '/punti-gestore',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RitoccaRoute = RitoccaRouteImport.update({
+  id: '/ritocca',
+  path: '/ritocca',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SmileRoute = SmileRouteImport.update({
   id: '/smile',
   path: '/smile',
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/profilo': typeof ProfiloRoute
   '/punti': typeof PuntiRoute
   '/punti-gestore': typeof PuntiGestoreRoute
+  '/ritocca': typeof RitoccaRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/profilo': typeof ProfiloRoute
   '/punti': typeof PuntiRoute
   '/punti-gestore': typeof PuntiGestoreRoute
+  '/ritocca': typeof RitoccaRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -261,6 +269,7 @@ export interface FileRoutesById {
   '/profilo': typeof ProfiloRoute
   '/punti': typeof PuntiRoute
   '/punti-gestore': typeof PuntiGestoreRoute
+  '/ritocca': typeof RitoccaRoute
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
@@ -293,6 +302,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/punti'
     | '/punti-gestore'
+    | '/ritocca'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/punti'
     | '/punti-gestore'
+    | '/ritocca'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/profilo'
     | '/punti'
     | '/punti-gestore'
+    | '/ritocca'
     | '/smile'
     | '/soci'
     | '/uscite'
@@ -384,6 +396,7 @@ export interface RootRouteChildren {
   ProfiloRoute: typeof ProfiloRoute
   PuntiRoute: typeof PuntiRoute
   PuntiGestoreRoute: typeof PuntiGestoreRoute
+  RitoccaRoute: typeof RitoccaRoute
   SmileRoute: typeof SmileRoute
   SociRoute: typeof SociRoute
   UsciteRoute: typeof UsciteRoute
@@ -536,6 +549,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PuntiGestoreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ritocca': {
+      id: '/ritocca'
+      path: '/ritocca'
+      fullPath: '/ritocca'
+      preLoaderRoute: typeof RitoccaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/smile': {
       id: '/smile'
       path: '/smile'
@@ -616,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfiloRoute: ProfiloRoute,
   PuntiRoute: PuntiRoute,
   PuntiGestoreRoute: PuntiGestoreRoute,
+  RitoccaRoute: RitoccaRoute,
   SmileRoute: SmileRoute,
   SociRoute: SociRoute,
   UsciteRoute: UsciteRoute,
