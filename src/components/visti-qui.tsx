@@ -4,7 +4,7 @@ import { useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { useCatalogo } from "@/lib/scubadex-pigro";
-import { VISTI_MIN_IMMERSIONI, fotoVisti, segnaVistaQui, vistiQui, type FotoVisti, type VistiQui as Dati } from "@/lib/visti.functions";
+import { VISTI_MIN_IMMERSIONI, fotoVisti, mesiInZona, segnaVistaQui, vistiQui, type FotoVisti, type MesiInZona, type VistiQui as Dati } from "@/lib/visti.functions";
 import { fotoTritone } from "@/lib/catalogo-foto.functions";
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -27,17 +27,29 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
   const pro = frame.abbonamento.proAperto || frame.abbonamento.ruolo === "staff" || frame.abbonamento.ruolo === "titolare";
   const oggi = new Date().getMonth();
   const [mese, setMese] = useState(oggi);
+  const [meseZona, setMeseZona] = useState(oggi);
   const [dati, setDati] = useState<Dati | null | "errore">(null);
   const [aperta, setAperta] = useState<string | null>(null);
   const [tutte, setTutte] = useState(false);
   const [segnate, setSegnate] = useState<string[]>([]);
+  // Mesi delle specie «Segnalate in zona», da GBIF (16/12/2026): arrivano dopo il resto.
+  const [zonaMesi, setZonaMesi] = useState<MesiInZona>({});
 
   useEffect(() => {
     let vivo = true;
     setDati(null);
     setAperta(null);
+    setZonaMesi({});
     void vistiQui({ data: { id: puntoId } })
-      .then((d) => vivo && setDati(d))
+      .then((d) => {
+        if (!vivo) return;
+        setDati(d);
+        if (d.inZona.length) {
+          void mesiInZona({ data: { id: puntoId } })
+            .then((m) => vivo && setZonaMesi(m))
+            .catch(() => undefined);
+        }
+      })
       .catch(() => vivo && setDati("errore"));
     return () => {
       vivo = false;
@@ -73,7 +85,7 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
   const niente = !dati.specie.length && !dati.inZona.length;
   const conNudiPixel = dati.inZona.some((s) => s.fonte === "nudipixel");
 
-  const riga = (id: string, destra: ReactNode) => (
+  const riga = (id: string, destra: ReactNode, mesiZona?: number[]) => (
     <li key={id}>
       <button
         type="button"
@@ -94,8 +106,9 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
       {aperta === id ? (
         <Dettaglio
           id={id}
-          mesi={dati.specie.find((x) => x.id === id)?.mesi ?? null}
-          mese={mese}
+          mesi={dati.specie.find((x) => x.id === id)?.mesi ?? mesiZona ?? null}
+          zona={!dati.specie.some((x) => x.id === id) && Boolean(mesiZona)}
+          mese={mesiZona ? meseZona : mese}
           vista={mie.has(id)}
           pro={pro}
           nelCatalogo={Boolean(scheda(id))}
@@ -146,8 +159,12 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
           {dati.inZona.length ? (
             <InZona
               ids={dati.inZona.map((s) => s.id)}
+              mesi={zonaMesi}
+              mese={meseZona}
+              onMese={setMeseZona}
+              oggi={oggi}
               fonte={conNudiPixel ? t("Fonti: GBIF.org (CC0 e CC BY); nudibranchi della costa del Conero da Nudi Pixel (CC BY).") : t("Fonte: GBIF.org, dati CC0 e CC BY")}
-              riga={(id) => riga(id, null)}
+              riga={riga}
             />
           ) : null}
         </>
@@ -156,19 +173,75 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
   );
 }
 
-/** «Segnalate in zona»: lista con miniature, prima le più segnalate (sua richiesta del 15/12/2026). */
-function InZona({ ids, fonte, riga }: { ids: string[]; fonte: string; riga: (id: string) => ReactNode }) {
+/** I mesi con segnalazioni, in breve: «giu · ago» o «8 mesi». */
+function mesiBrevi(mesi: number[], t: ReturnType<typeof useT>): string {
+  const si = mesi.map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0);
+  if (!si.length) return "";
+  if (si.length === 12) return t("tutto l'anno");
+  if (si.length > 4) return t("{n} mesi", { n: si.length });
+  return si.map((i) => t(MESI[i]).slice(0, 3)).join(" · ");
+}
+
+/** «Segnalate in zona»: lista con miniature, prima le più segnalate (sua richiesta del 15/12/2026).
+ *  Dal 16/12/2026 con i mesi delle segnalazioni GBIF: frecce per il mese, prima le specie segnalate in quel mese. */
+function InZona({
+  ids,
+  mesi,
+  mese,
+  onMese,
+  oggi,
+  fonte,
+  riga,
+}: {
+  ids: string[];
+  mesi: MesiInZona;
+  mese: number;
+  onMese: (m: number) => void;
+  oggi: number;
+  fonte: string;
+  riga: (id: string, destra: ReactNode, mesiZona?: number[]) => ReactNode;
+}) {
   const t = useT();
   const [tutte, setTutte] = useState(false);
-  const lista = tutte ? ids : ids.slice(0, 8);
+  const conMesi = ids.some((id) => (mesi[id] ?? []).some((n) => n > 0));
+  const ordinate = conMesi
+    ? [...ids].sort((a, b) => Number((mesi[b]?.[mese] ?? 0) > 0) - Number((mesi[a]?.[mese] ?? 0) > 0))
+    : ids;
+  const nelMese = conMesi ? ids.filter((id) => (mesi[id]?.[mese] ?? 0) > 0).length : 0;
+  const lista = tutte ? ordinate : ordinate.slice(0, 8);
   return (
     <div className="mt-2 rounded-2xl border border-dashed border-line p-3">
       <p className="text-xs text-mist">{t("Segnalate in zona")}</p>
-      <ul className="mt-1.5 grid gap-1">{lista.map((id) => riga(id))}</ul>
+      {conMesi ? (
+        <>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <button type="button" aria-label={t("Mese prima")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 11) % 12)}>‹</button>
+            <p className="text-center text-sm">
+              {t("Segnalate a {mese}", { mese: t(MESI[mese]) })}
+              <span className="block text-[11px] text-mist">{nelMese === 0 ? t("nessuna segnalazione in questo mese") : nelMese === 1 ? t("1 specie") : t("{n} specie", { n: nelMese })}{mese === oggi ? ` · ${t("questo mese")}` : ""}</span>
+            </p>
+            <button type="button" aria-label={t("Mese dopo")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 1) % 12)}>›</button>
+          </div>
+          {mese !== oggi ? (
+            <button type="button" className="mx-auto mt-1 block text-xs text-lagoon underline underline-offset-4" onClick={() => onMese(oggi)}>
+              {t("Torna a {mese}", { mese: t(MESI[oggi]) })}
+            </button>
+          ) : null}
+        </>
+      ) : null}
+      <ul className="mt-1.5 grid gap-1">
+        {lista.map((id) => {
+          const m = mesi[id];
+          const nelQuesto = (m?.[mese] ?? 0) > 0;
+          const breve = m ? mesiBrevi(m, t) : "";
+          return riga(id, conMesi && breve ? <span className={nelQuesto ? "text-lagoon" : ""}>{breve}</span> : null, m && m.some((n) => n > 0) ? m : undefined);
+        })}
+      </ul>
       {ids.length > 8 && !tutte ? (
         <button type="button" className="mt-2 text-xs text-lagoon underline underline-offset-4" onClick={() => setTutte(true)}>{t("Vedi tutte ({n})", { n: ids.length })}</button>
       ) : null}
-      <p className="mt-2 text-[11px] text-mist">{fonte}</p>
+      {conMesi ? <p className="mt-2 text-[11px] text-mist">{t("I mesi sono quelli delle segnalazioni registrate entro 2 km: dove ce ne sono poche, una specie può esserci anche in altri mesi.")}</p> : null}
+      <p className="mt-1 text-[11px] text-mist">{fonte}</p>
     </div>
   );
 }
@@ -221,6 +294,7 @@ function Miniatura({ scientifico }: { scientifico: string }) {
 function Dettaglio({
   id,
   mesi,
+  zona = false,
   mese,
   vista,
   pro,
@@ -229,6 +303,7 @@ function Dettaglio({
 }: {
   id: string;
   mesi: number[] | null;
+  zona?: boolean;
   mese: number;
   vista: boolean;
   pro: boolean;
@@ -279,7 +354,7 @@ function Dettaglio({
       <div className="p-2.5">
         {mesi ? (
           <>
-            <p className="text-[11px] text-mist">{t("Mesi in cui i sub l'hanno vista qui")}</p>
+            <p className="text-[11px] text-mist">{zona ? t("Mesi in cui è stata segnalata in zona") : t("Mesi in cui i sub l'hanno vista qui")}</p>
             <div className="mt-1 grid grid-cols-12 gap-0.5 text-center text-[10px]">
               {INIZIALI.map((l, i) => (
                 <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-brass" : ""}`}>{l}</span>

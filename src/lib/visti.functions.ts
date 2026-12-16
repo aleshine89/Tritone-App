@@ -298,3 +298,79 @@ export const segnaVistaQui = createServerFn({ method: "POST" })
     `;
     return { ok: true };
   });
+
+/* ---------- Mesi delle specie «Segnalate in zona» (suo «Si mettili» del 16/12/2026) ---------- */
+
+/** Per ogni specie segnalata in zona, quante segnalazioni GBIF mese per mese (gennaio = 0). */
+export type MesiInZona = Record<string, number[]>;
+
+const ZONA_RILEGGI_GIORNI = 180;
+
+async function mesiDaGbif(lat: number, lon: number, nomi: string[]): Promise<MesiInZona | null> {
+  const conta: MesiInZona = {};
+  const voluti = new Set(nomi);
+  for (let i = 0; i < nomi.length; i += 60) {
+    const gruppo = nomi.slice(i, i + 60);
+    for (let offset = 0, pagine = 0; pagine < 10; offset += 300, pagine++) {
+      const url =
+        `https://api.gbif.org/v1/occurrence/search?geoDistance=${lat.toFixed(5)},${lon.toFixed(5)},2km&hasCoordinate=true` +
+        `&license=CC0_1_0&license=CC_BY_4_0&limit=300&offset=${offset}&` +
+        gruppo.map((n) => `scientificName=${encodeURIComponent(n)}`).join("&");
+      const j = (await leggiJson(url)) as { results?: { species?: string; month?: number; coordinateUncertaintyInMeters?: number }[]; endOfRecords?: boolean } | null;
+      if (!j?.results) return null;
+      for (const o of j.results) {
+        const nome = o.species ?? "";
+        const m = Number(o.month);
+        if (!voluti.has(nome) || !(m >= 1 && m <= 12)) continue;
+        if (Number(o.coordinateUncertaintyInMeters) > 2000) continue;
+        (conta[nome] ??= Array.from({ length: 12 }, () => 0))[m - 1]++;
+      }
+      if (j.endOfRecords) break;
+    }
+  }
+  return conta;
+}
+
+export const mesiInZona = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Punto non valido.");
+    return { id };
+  })
+  .handler(async ({ data }): Promise<MesiInZona> => {
+    const sql = await getSql();
+    const leggi = async () => {
+      const righe = await sql<{ specie_id: string; mesi: number[] | null }>`
+        select specie_id, mesi from punti_specie_base where punto_id = ${data.id} and mesi is not null
+      `;
+      const fuori: MesiInZona = {};
+      for (const r of righe) if (Array.isArray(r.mesi) && r.mesi.length === 12) fuori[r.specie_id] = r.mesi.map(Number);
+      return fuori;
+    };
+    const letto = await sql<{ ok: boolean }>`
+      select letto_il > now() - make_interval(days => ${ZONA_RILEGGI_GIORNI}) as ok from punti_zona_mesi where punto_id = ${data.id}
+    `;
+    if (letto[0]?.ok) return leggi();
+    const punto = (await sql<{ lat: number; lon: number }>`select lat, lon from punti_immersione where id = ${data.id}`)[0];
+    if (!punto) return {};
+    const nomi = (await sql<{ specie_id: string }>`
+      select distinct specie_id from punti_specie_base where punto_id = ${data.id} and specie_id ~ '^[A-Z][a-z]+ [a-z]'
+    `).map((r) => r.specie_id).slice(0, 240);
+    if (!nomi.length) return {};
+    const conta = await mesiDaGbif(Number(punto.lat), Number(punto.lon), nomi);
+    if (!conta) return leggi(); // GBIF non risponde: si riprova alla prossima apertura
+    const tutti: MesiInZona = {};
+    for (const nome of nomi) tutti[nome] = conta[nome] ?? Array.from({ length: 12 }, () => 0);
+    await sql`
+      update punti_specie_base b
+      set mesi = array(select x::int from jsonb_array_elements_text(j.value) as x)
+      from jsonb_each(${JSON.stringify(tutti)}::jsonb) as j
+      where b.punto_id = ${data.id} and b.specie_id = j.key
+    `;
+    await sql`
+      insert into punti_zona_mesi (punto_id) values (${data.id})
+      on conflict (punto_id) do update set letto_il = now()
+    `;
+    return leggi();
+  });
