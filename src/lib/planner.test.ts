@@ -390,3 +390,39 @@ test("VPM-B: più prudenza, più decompressione", () => {
   const piano = (vpmLevel: number) => planDive(base({ algo: "vpm", vpmLevel, depth: 60, bottomMin: 25, bottom: { o2: 18, he: 45, switchM: 0 }, deco: [EAN50, OSSIGENO] })).runtime;
   for (let livello = 1; livello <= 5; livello += 1) assert.ok(piano(livello) >= piano(livello - 1), `+${livello}`);
 });
+
+test("altitudine: più in alto, più decompressione; senza altitudine resta il mare", () => {
+  const piano = (altitudine?: number) => planDive(base({ depth: 40, bottomMin: 30, deco: [EAN50], acqua: "dolce", altitudine })).runtime;
+  assert.equal(piano(0), piano(undefined));
+  assert.ok(piano(1000) > piano(0));
+  assert.ok(piano(2000) > piano(1000));
+});
+
+test("acqua dolce: alla stessa quota meno pressione che in mare", () => {
+  const mare = planDive(base({ depth: 40, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 } }));
+  const lago = planDive(base({ depth: 40, bottomMin: 30, bottom: { o2: 32, he: 0, switchM: 0 }, acqua: "dolce" }));
+  assert.ok(lago.ppo2 < mare.ppo2);
+  assert.ok(lago.runtime <= mare.runtime);
+});
+
+test("altitudine: l'intervallo di superficie scarica verso l'equilibrio della quota", () => {
+  const luogo = { altitudine: 1500 };
+  const prima = planDive(base({ depth: 30, bottomMin: 20, ...luogo }));
+  const residuo = gasResiduo(intervalloSuperficie(prima.tissues, 24 * 60, luogo), luogo);
+  assert.ok(Math.abs(residuo.bar - residuo.equilibrio) < 0.05);
+  assert.ok(residuo.equilibrio < 0.7);
+});
+
+test("altitudine e lago come MultiDeco 4.24 (profondimetro calibrato in quota)", () => {
+  const casi = [
+    { altitudine: 0, acqua: "dolce" as const, runtime: 73 },
+    { altitudine: 1000, acqua: "dolce" as const, runtime: 80 },
+    { altitudine: 2000, acqua: "dolce" as const, runtime: 87 },
+    { altitudine: 1000, acqua: "salata" as const, runtime: 81 },
+  ];
+  for (const caso of casi) {
+    const plan = planDive(base({ depth: 40, bottomMin: 30, deco: [EAN50], altitudine: caso.altitudine, acqua: caso.acqua }));
+    assert.ok(Math.abs(plan.runtime - caso.runtime) <= 3 + 1e-6, `${caso.acqua} ${caso.altitudine} m: ${plan.runtime} invece di ${caso.runtime}`);
+    assert.equal(plan.firstStop, 21);
+  }
+});

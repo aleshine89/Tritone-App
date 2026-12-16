@@ -37,6 +37,9 @@ type ExtraPiano = {
   metabolismo: string;
   litriO2: string;
   livelli: { depth: string; minutes: string }[];
+  /** Metri sul mare del punto d'immersione. */
+  altitudine: string;
+  acqua: "salata" | "dolce";
 };
 
 const MAX_LIVELLI = 6;
@@ -51,6 +54,8 @@ const EXTRA_VUOTO: ExtraPiano = {
   metabolismo: "1.0",
   litriO2: "",
   livelli: [],
+  altitudine: "0",
+  acqua: "salata",
 };
 
 function copiaExtra(row: ExtraPiano): ExtraPiano {
@@ -200,6 +205,9 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       bottom,
       deco: gases,
     };
+    const altitudine = extra.altitudine.trim() ? num(extra.altitudine, t("Altitudine"), 0, 4500) : 0;
+    if (altitudine > 0) piano.altitudine = altitudine;
+    if (extra.acqua === "dolce") piano.acqua = "dolce";
     if (livelli.length > 0) piano.livelli = livelli;
     if (extra.circuito === "ccr") {
       const fisso = extra.spFisso ? num(extra.sp, t("Setpoint"), 0.4, 1.6) : null;
@@ -247,8 +255,9 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     const precedente = serie.find((voce) => voce.n === n - 1);
     if (!precedente) throw new Error("Manca l'immersione precedente.");
     const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-    const tessuti = intervalloSuperficie(precedente.result.tissues, minuti);
-    return voceDa({ ...corpo(), start: tessuti }, { n, intervallo: minuti, residuo: gasResiduo(tessuti) });
+    const piano = corpo();
+    const tessuti = intervalloSuperficie(precedente.result.tissues, minuti, piano);
+    return voceDa({ ...piano, start: tessuti }, { n, intervallo: minuti, residuo: gasResiduo(tessuti, piano) });
   }
 
   function applicaModifica(n: number) {
@@ -302,11 +311,12 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     setCopied(null);
     try {
       const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-      const tessuti = intervalloSuperficie(ultimo.result.tissues, minuti);
+      const piano = corpo();
+      const tessuti = intervalloSuperficie(ultimo.result.tissues, minuti, piano);
       const n = serie.length + 1;
       const voce = voceDa(
-        { ...corpo(), start: tessuti },
-        { n, intervallo: minuti, residuo: gasResiduo(tessuti) },
+        { ...piano, start: tessuti },
+        { n, intervallo: minuti, residuo: gasResiduo(tessuti, piano) },
       );
       setSerie((rows) => [...rows, voce]);
       setAperta(n);
@@ -446,11 +456,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         const precedente = serie.find((voce) => voce.n === modifica - 1);
         if (!precedente) throw new Error("Manca l'immersione precedente.");
         const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-        input = { ...base, start: intervalloSuperficie(precedente.result.tissues, minuti) };
+        input = { ...base, start: intervalloSuperficie(precedente.result.tissues, minuti, base) };
       } else if (modifica == null && serie.length > 0) {
         const ultimo = serie[serie.length - 1];
         const minuti = num(intervallo, t("Intervallo di superficie"), 0, 1440);
-        input = { ...base, start: intervalloSuperficie(ultimo.result.tissues, minuti) };
+        input = { ...base, start: intervalloSuperficie(ultimo.result.tissues, minuti, base) };
       }
       const plan = planDive(input);
       const livelliN = base.livelli?.length ?? 0;
@@ -781,10 +791,24 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         <Sezione
           id="opzioni-avanzate"
           titolo={t("Opzioni avanzate")}
-          sommario={t("Discesa {discesa} m/min · risalita {risalita} m/min · ultima tappa {stop} m", { discesa: descent, risalita: ascent, stop: lastStop })}
+          sommario={`${extra.acqua === "dolce" || Number(extra.altitudine.replace(",", ".")) > 0 ? `${extra.acqua === "dolce" ? t("Lago") : t("Mare")} · ${t("{m} m sul mare", { m: extra.altitudine.trim() || "0" })} · ` : ""}${t("Discesa {discesa} m/min · risalita {risalita} m/min · ultima tappa {stop} m", { discesa: descent, risalita: ascent, stop: lastStop })}`}
           aperta={aperte.avanzate}
           onToggle={() => setAperte((cur) => ({ ...cur, avanzate: !cur.avanzate }))}
         >
+          <div className="mb-4">
+            <p className="text-sm text-mist">{t("Dove ti immergi")}</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {(["salata", "dolce"] as const).map((acqua) => (
+                <button key={acqua} type="button" onClick={() => { setExtra((cur) => ({ ...cur, acqua })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.acqua === acqua ? "border-brass bg-surface text-brass" : "border-line"}`}>{acqua === "salata" ? t("Mare (acqua salata)") : t("Lago (acqua dolce)")}</button>
+              ))}
+            </div>
+            <div className="mt-3">
+              <Field label={t("Altitudine (m sul mare)")}>
+                <input inputMode="numeric" value={extra.altitudine} onChange={(event) => { setExtra((cur) => ({ ...cur, altitudine: event.target.value })); forget(); }} className={inputClass} />
+              </Field>
+            </div>
+            <p className="mt-2 text-xs text-mist">{t("Sopra i 300 m la pressione in superficie è più bassa e la decompressione si allunga. Il piano considera i tessuti già adattati alla quota.")}</p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("Discesa (m/min)")}>
               <input inputMode="decimal" value={descent} onChange={(event) => setDescent(event.target.value)} className={inputClass} />
@@ -1773,6 +1797,8 @@ function traduciAvviso(warning: string, t: Traduci): string {
   if (cambio) return t("{gas}: il cambio a {m} m non è sopra il fondo, resta fuori dal piano.", { gas: t(cambio[1]), m: cambio[2] });
   const oltre = /^(.+) a (\d+) m ha PpO2 (.+) bar, oltre 1\.65: non viene scelta\.$/.exec(warning);
   if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1.65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: oltre[3] });
+  const quota = /^Altitudine (\d+) m: in superficie (.+) bar\. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza\.$/.exec(warning);
+  if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: quota[2] });
   return t(warning);
 }
 
@@ -1827,7 +1853,7 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     "",
     t("Report"),
     t("Immersione {n} · {titolo}", { n: voce.n, titolo }),
-    t("Altitudine 0 m · CNS {cns}% · OTU {otu}", { cns: Math.round(result.cns), otu: Math.round(result.otu) }),
+    t("{acqua} · altitudine {m} m · CNS {cns}% · OTU {otu}", { acqua: voce.extra?.acqua === "dolce" ? t("Lago (acqua dolce)") : t("Mare (acqua salata)"), m: voce.extra?.altitudine?.trim() || "0", cns: Math.round(result.cns), otu: Math.round(result.otu) }),
     ...(result.ccr
       ? [
           t("{gas}: {litri} L", { gas: t("Ossigeno"), litri: Math.round(result.ccr.o2Litri) }),
@@ -2123,6 +2149,8 @@ function normalizzaExtra(raw: unknown): ExtraPiano {
     spDeco: typeof row.spDeco === "string" ? row.spDeco : EXTRA_VUOTO.spDeco,
     metabolismo: typeof row.metabolismo === "string" ? row.metabolismo : EXTRA_VUOTO.metabolismo,
     litriO2: typeof row.litriO2 === "string" ? row.litriO2 : "",
+    altitudine: typeof row.altitudine === "string" ? row.altitudine : EXTRA_VUOTO.altitudine,
+    acqua: row.acqua === "dolce" ? "dolce" : "salata",
     livelli: (Array.isArray(row.livelli) ? row.livelli : []).flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const livello = item as { depth?: unknown; minutes?: unknown };
@@ -2334,9 +2362,12 @@ function inputDaVoce(voce: VocePiano, serie: VocePiano[]): PlanInput {
     .map((row) => ({ depth: Number(String(row.depth).replace(",", ".")), minutes: Number(String(row.minutes).replace(",", ".")) }))
     .filter((row) => row.minutes > 0 && row.depth >= 3 && row.depth <= 150);
   if (livelli.length > 0) input.livelli = livelli;
+  const altitudine = Number(String(extra.altitudine ?? "0").replace(",", "."));
+  if (Number.isFinite(altitudine) && altitudine > 0) input.altitudine = Math.min(4500, altitudine);
+  if (extra.acqua === "dolce") input.acqua = "dolce";
   if (voce.n > 1 && voce.intervallo != null) {
     const precedente = serie.find((row) => row.n === voce.n - 1);
-    if (precedente) input.start = intervalloSuperficie(precedente.result.tissues, voce.intervallo);
+    if (precedente) input.start = intervalloSuperficie(precedente.result.tissues, voce.intervallo, input);
   }
   return input;
 }

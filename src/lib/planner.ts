@@ -36,7 +36,14 @@ export type PlanInput = {
   livelli?: { depth: number; minutes: number }[];
   /** Quota a cui si passa al circuito aperto sui gas di bailout. Solo con ccr. */
   bailoutDa?: number;
+  /** Altitudine del punto d'immersione, in metri sul mare. Senza, livello del mare. */
+  altitudine?: number;
+  /** Acqua salata (mare, predefinita) o dolce (lago). */
+  acqua?: "salata" | "dolce";
 };
+
+/** Dove ci si immerge: altitudine e tipo d'acqua. */
+export type Luogo = { altitudine?: number; acqua?: "salata" | "dolce" };
 
 export type Segment = {
   fase: string;
@@ -76,7 +83,39 @@ const A_N2: Record<"zhl16b" | "zhl16c", number[]> = {
   zhl16c: [1.1696, 1, 0.8618, 0.7562, 0.62, 0.5043, 0.441, 0.4, 0.375, 0.35, 0.3295, 0.3065, 0.2835, 0.261, 0.248, 0.2327],
 };
 
-const SURFACE = 1.01325;
+const SURFACE_MARE = 1.01325;
+/** Pressione in superficie e bar per metro d'acqua: le imposta conAmbiente per ogni calcolo. */
+let SURFACE = SURFACE_MARE;
+/** Acqua salata: 1 bar ogni 10 m (come MultiDeco). Acqua dolce: 3% in meno. */
+const BAR_M_SALATA = 0.1;
+const BAR_M_DOLCE = 0.1 / 1.03;
+let BAR_M = BAR_M_SALATA;
+
+/** Pressione atmosferica a una quota, atmosfera standard. */
+export function pressioneAltitudine(metri: number): number {
+  const h = Math.min(6000, Math.max(0, metri));
+  return SURFACE_MARE * Math.pow(1 - 2.25577e-5 * h, 5.25588);
+}
+
+/** Esegue un calcolo con il vapore dell'algoritmo e la pressione del luogo, poi rimette i valori di prima. */
+function conAmbiente<T>(algo: Algo | null, luogo: Luogo | undefined, calcolo: () => T): T {
+  const prima = { VAPOR, SURFACE, BAR_M };
+  if (algo) VAPOR = algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
+  SURFACE = pressioneAltitudine(luogo?.altitudine ?? 0);
+  BAR_M = luogo?.acqua === "dolce" ? BAR_M_DOLCE : BAR_M_SALATA;
+  try {
+    return calcolo();
+  } finally {
+    VAPOR = prima.VAPOR;
+    SURFACE = prima.SURFACE;
+    BAR_M = prima.BAR_M;
+  }
+}
+
+/** Quota in metri a cui c'è questa pressione. */
+function quotaDa(pressione: number): number {
+  return (pressione - SURFACE) / BAR_M;
+}
 /** Vapore acqueo negli alveoli: 0,0627 bar per Bühlmann; il VPM-B di Baker usa 0,0493. Lo sceglie planDive. */
 const VAPORE_BUHLMANN = 0.0627;
 const VAPORE_VPM = 0.0493;
@@ -104,20 +143,24 @@ function clone(load: Load): Load {
 const ARIA: Gas = { o2: 21, he: 0, switchM: 0 };
 
 /** In superficie si respira aria: l'azoto e l'elio ancora nei tessuti scendono verso l'equilibrio. */
-export function intervalloSuperficie(load: TissueState, minutes: number): TissueState {
-  const next = clone(load);
-  expose(next, ARIA, 0, 0, Math.max(0, minutes));
-  return next;
+export function intervalloSuperficie(load: TissueState, minutes: number, luogo?: Luogo): TissueState {
+  return conAmbiente(null, luogo, () => {
+    const next = clone(load);
+    expose(next, ARIA, 0, 0, Math.max(0, minutes));
+    return next;
+  });
 }
 
-export function gasResiduo(load: TissueState): { bar: number; equilibrio: number } {
-  let bar = 0;
-  for (let i = 0; i < N; i += 1) bar = Math.max(bar, load.n2[i] + load.he[i]);
-  return { bar, equilibrio: (SURFACE - VAPOR) * 0.7902 };
+export function gasResiduo(load: TissueState, luogo?: Luogo): { bar: number; equilibrio: number } {
+  return conAmbiente(null, luogo, () => {
+    let bar = 0;
+    for (let i = 0; i < N; i += 1) bar = Math.max(bar, load.n2[i] + load.he[i]);
+    return { bar, equilibrio: (SURFACE - VAPOR) * 0.7902 };
+  });
 }
 
 function ambient(depth: number): number {
-  return SURFACE + depth / 10;
+  return SURFACE + depth * BAR_M;
 }
 
 function fractions(gas: Gas): { o2: number; he: number; n2: number } {
@@ -158,7 +201,7 @@ function ceilingBuhl(load: Load, algo: "zhl16b" | "zhl16c", gf: number): number 
     const a = A_N2[algo][i] * (1 - ratio) + A_HE[i] * ratio;
     const b = B_N2[i] * (1 - ratio) + B_HE[i] * ratio;
     const amb = (pt - g * a) / (g / b + 1 - g);
-    const depth = (amb - SURFACE) * 10;
+    const depth = quotaDa(amb);
     if (depth > worst) worst = depth;
   }
   return Math.max(0, worst);
@@ -401,7 +444,7 @@ function soffittoVpm(load: Load, gr: GradientiVpm, primaTappa = 0, prossima = 0)
     const gN2 = primaTappa > 0 ? gradienteBoyle(gr.n2[i], pPrima, pDopo) : gr.n2[i];
     const gHe = primaTappa > 0 ? gradienteBoyle(gr.he[i], pPrima, pDopo) : gr.he[i];
     const tollerata = load.n2[i] + load.he[i] + VPM_ALTRI - gradientePesato(load, i, gN2, gHe);
-    const quota = (tollerata - SURFACE) * 10;
+    const quota = quotaDa(tollerata);
     if (quota > peggiore) peggiore = quota;
   }
   return Math.max(0, peggiore);
@@ -786,8 +829,8 @@ function loopAt(depth: number, setpoint: number, dil: Gas) {
 function quoteLoop(from: number, to: number, setpoint: number, dil: Gas): number[] {
   const fo2 = fractions(dil).o2;
   const limiti = [from];
-  const candidati = [setpoint + VAPOR <= SURFACE ? -1 : (setpoint + VAPOR - SURFACE) * 10];
-  if (fo2 > 0.02) candidati.push((setpoint / fo2 + VAPOR - SURFACE) * 10);
+  const candidati = [setpoint + VAPOR <= SURFACE ? -1 : quotaDa(setpoint + VAPOR)];
+  if (fo2 > 0.02) candidati.push(quotaDa(setpoint / fo2 + VAPOR));
   const basso = Math.min(from, to);
   const alto = Math.max(from, to);
   for (const quota of candidati) {
@@ -1236,19 +1279,18 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
 }
 
 export function planDive(input: PlanInput): PlanResult {
-  const prima = VAPOR;
-  VAPOR = input.algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
-  try {
-    return pianoConVapore(input);
-  } finally {
-    VAPOR = prima;
-  }
-}
-
-function pianoConVapore(input: PlanInput): PlanResult {
-  const livelli = (input.livelli ?? []).filter((livello) => livello.minutes > 0 && livello.depth >= 3 && livello.depth <= 150);
-  if (!input.ccr && livelli.length === 0) return planDiveOc(input);
-  return planDiveEsteso(input, livelli);
+  return conAmbiente(input.algo, input, () => {
+    const livelli = (input.livelli ?? []).filter((livello) => livello.minutes > 0 && livello.depth >= 3 && livello.depth <= 150);
+    const piano = !input.ccr && livelli.length === 0 ? planDiveOc(input) : planDiveEsteso(input, livelli);
+    const quota = input.altitudine ?? 0;
+    if (quota >= 300) {
+      piano.warnings.push(`Altitudine ${Math.round(quota)} m: in superficie ${SURFACE.toFixed(2)} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.`);
+    }
+    if (quota >= 300 && input.algo === "vpm") {
+      piano.warnings.push("VPM-B in altitudine: i raggi dei nuclei non vengono corretti per la quota. Confronta il piano con un altro strumento.");
+    }
+    return piano;
+  });
 }
 
 /** Runtime di uscita dal fondo, discesa compresa, prima che compaia una sosta. 300 con oltre=true: ancora in curva. */
@@ -1437,14 +1479,8 @@ function valoriTessuto(load: Load, depth: number, input: PlanInput, firstStop: n
 
 /** Campioni lungo il piano già calcolato: PpO2, END, tessuti e cambi gas. Non modifica il piano. */
 export function serieGrafici(input: PlanInput): SerieGrafici {
-  const prima = VAPOR;
   const plan = planDive(input);
-  VAPOR = input.algo === "vpm" ? VAPORE_VPM : VAPORE_BUHLMANN;
-  try {
-    return serieConVapore(input, plan);
-  } finally {
-    VAPOR = prima;
-  }
+  return conAmbiente(input.algo, input, () => serieConVapore(input, plan));
 }
 
 function serieConVapore(input: PlanInput, plan: PlanResult): SerieGrafici {
