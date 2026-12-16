@@ -449,6 +449,14 @@ export async function requirePro(sql: Sql, userId: string) {
   if (!stato.proAperto) throw new Error("Questa funzione è chiusa.");
 }
 
+/** Pro aperto adesso? Per i lavori del server senza utente collegato (es. «Giornata perfetta» del giovedì). */
+export async function proApertoDi(sql: Sql, userId: string): Promise<boolean> {
+  const profile = await loadProfile(sql, userId);
+  if (!profile) return false;
+  const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
+  return abbonamentoDi(profile, club, todayRome()).proAperto;
+}
+
 export async function requireSpeciePro(sql: Sql, userId: string) {
   const profile = await loadProfile(sql, userId);
   if (!profile) throw new Error("Completa prima il profilo.");

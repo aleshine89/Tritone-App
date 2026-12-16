@@ -32,6 +32,7 @@ import { Route as PuntiGestoreRouteImport } from './routes/punti-gestore'
 import { Route as SmileRouteImport } from './routes/smile'
 import { Route as SociRouteImport } from './routes/soci'
 import { Route as UsciteRouteImport } from './routes/uscite'
+import { Route as ApiGiornataPerfettaRouteImport } from './routes/api/giornata-perfetta'
 import { Route as NuovaFormKeyRouteImport } from './routes/nuova.$formKey'
 import { Route as SchedaIdRouteImport } from './routes/scheda.$id'
 import { Route as TesseraTokenRouteImport } from './routes/tessera.$token'
@@ -152,6 +153,11 @@ const UsciteRoute = UsciteRouteImport.update({
   path: '/uscite',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiornataPerfettaRoute = ApiGiornataPerfettaRouteImport.update({
+  id: '/api/giornata-perfetta',
+  path: '/api/giornata-perfetta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NuovaFormKeyRoute = NuovaFormKeyRouteImport.update({
   id: '/nuova/$formKey',
   path: '/nuova/$formKey',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
+  '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByTo {
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
+  '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/smile': typeof SmileRoute
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
+  '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -287,6 +296,7 @@ export interface FileRouteTypes {
     | '/smile'
     | '/soci'
     | '/uscite'
+    | '/api/giornata-perfetta'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
     | '/smile'
     | '/soci'
     | '/uscite'
+    | '/api/giornata-perfetta'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/smile'
     | '/soci'
     | '/uscite'
+    | '/api/giornata-perfetta'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -375,6 +387,7 @@ export interface RootRouteChildren {
   SmileRoute: typeof SmileRoute
   SociRoute: typeof SociRoute
   UsciteRoute: typeof UsciteRoute
+  ApiGiornataPerfettaRoute: typeof ApiGiornataPerfettaRoute
   NuovaFormKeyRoute: typeof NuovaFormKeyRoute
   SchedaIdRoute: typeof SchedaIdRoute
   TesseraTokenRoute: typeof TesseraTokenRoute
@@ -544,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsciteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/giornata-perfetta': {
+      id: '/api/giornata-perfetta'
+      path: '/api/giornata-perfetta'
+      fullPath: '/api/giornata-perfetta'
+      preLoaderRoute: typeof ApiGiornataPerfettaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nuova/$formKey': {
       id: '/nuova/$formKey'
       path: '/nuova/$formKey'
@@ -599,6 +619,7 @@ const rootRouteChildren: RootRouteChildren = {
   SmileRoute: SmileRoute,
   SociRoute: SociRoute,
   UsciteRoute: UsciteRoute,
+  ApiGiornataPerfettaRoute: ApiGiornataPerfettaRoute,
   NuovaFormKeyRoute: NuovaFormKeyRoute,
   SchedaIdRoute: SchedaIdRoute,
   TesseraTokenRoute: TesseraTokenRoute,
