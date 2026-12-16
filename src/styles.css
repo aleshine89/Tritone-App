@@ -19,6 +19,9 @@
   --color-ink: #07141a;
   --color-ink-soft: #5c6762;
   --color-rule: #e2d8c8;
+  /* terzo e quarto gas nei grafici del pianificatore */
+  --color-gas3: #93c5fd;
+  --color-gas4: #f0abfc;
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --radius-card: 1.25rem;
@@ -149,6 +152,8 @@
     --color-danger: #b42318;
     --color-danger-soft: #b42318;
     --color-ink: #122028;
+    --color-gas3: #1d4ed8;
+    --color-gas4: #a21caf;
   }
   html.chiara body {
     background:
@@ -364,4 +369,13 @@ html:not(.chiara) .logo-accesso {
 @media (prefers-reduced-motion: reduce) {
   .anno-raggi, .anno-quadro, .anno-compare, .anno-punto { animation: none; opacity: 1; }
   .anno-sub { transition: none; }
+}
+
+/* «Stampa lavagnetta» nel pianificatore: si stampa solo la tabella, grande e chiara. */
+@media print {
+  body.stampa-lavagnetta * { visibility: hidden !important; }
+  body.stampa-lavagnetta .lavagnetta,
+  body.stampa-lavagnetta .lavagnetta * { visibility: visible !important; color: #000 !important; background: #fff !important; border-color: #999 !important; }
+  body.stampa-lavagnetta .lavagnetta { position: absolute; left: 0; top: 0; width: 100%; font-size: 18pt; }
+  body.stampa-lavagnetta .lavagnetta td, body.stampa-lavagnetta .lavagnetta th { font-size: 16pt !important; padding: 6pt !important; }
 }

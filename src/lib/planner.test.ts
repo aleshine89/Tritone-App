@@ -503,3 +503,13 @@ test("MultiDeco VPM-B ripetitiva: Tx 21/35 45 m / 25 min due volte, 30 min / 1 h
     assert.ok(Math.abs(seconda.runtime - runtime) <= 1, `${minuti} min: runtime ${seconda.runtime} invece di ${runtime}`);
   }
 });
+
+test("grafici: il soffitto c'è in decompressione e sparisce in superficie", () => {
+  const input = { algo: "zhl16c" as const, gfLow: 30, gfHigh: 70, vpmLevel: 0, descent: 20, ascent: 10, lastStop: 6 as const, depth: 50, bottomMin: 30, bottom: { o2: 21, he: 35, switchM: 0 }, deco: [{ o2: 50, he: 0, switchM: 21 }, { o2: 100, he: 0, switchM: 6 }] };
+  const plan = planDive(input);
+  const campioni = serieGrafici(input).campioni;
+  const fineFondo = campioni.find((c) => Math.abs(c.t - 30) < 0.01);
+  assert.ok(fineFondo && fineFondo.soffitto > plan.firstStop - 6, `soffitto a fine fondo ${fineFondo?.soffitto}`);
+  for (const c of campioni) assert.ok(c.soffitto <= c.depth + 0.6, `al minuto ${c.t} il soffitto ${c.soffitto} sta sotto la quota ${c.depth}`);
+  assert.ok(campioni[campioni.length - 1].soffitto < 0.5);
+});

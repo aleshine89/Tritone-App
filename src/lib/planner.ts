@@ -1465,6 +1465,8 @@ export type CampioneGrafico = {
   limiti: number[];
   /** Valore M di Bühlmann, a + Pamb / b, in ogni tessuto. */
   valoriM: number[];
+  /** Quota più alta a cui si può salire in quel momento, in metri (0 = superficie libera). */
+  soffitto: number;
 };
 
 export type CambioIbcd = {
@@ -1615,6 +1617,11 @@ function serieConVapore(input: PlanInput, plan: PlanResult): SerieGrafici {
     : null;
 
   const load = input.start ? clone(input.start) : emptyLoad();
+  const soffittoCampione = (carico: Load, depth: number) => {
+    if (input.algo === "vpm" && gr) return soffittoVpm(carico, gr, plan.firstStop, depth);
+    const algo = input.algo === "vpm" ? "zhl16c" : input.algo;
+    return ceilingBuhl(carico, algo, gfAllaQuota(depth, plan.firstStop, input.gfLow, input.gfHigh));
+  };
   const campioni: CampioneGrafico[] = [];
   const cambi: CambioIbcd[] = [];
   const registra = (t: number, depth: number, spec: RespiroSegmento, cambio: boolean, sosta: boolean) => {
@@ -1638,6 +1645,7 @@ function serieConVapore(input: PlanInput, plan: PlanResult): SerieGrafici {
       carichi: valori.carichi,
       limiti: valori.limiti,
       valoriM: valori.valoriM,
+      soffitto: soffittoCampione(load, depth),
     });
   };
 
