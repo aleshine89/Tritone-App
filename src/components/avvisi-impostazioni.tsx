@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { leggiPreferenzeAvvisi, salvaPreferenzeAvvisi, type PreferenzeAvvisi } from "@/lib/avvisi.functions";
 import { TIPI_AVVISO } from "@/lib/avvisi-tipi";
+import { GiornataPerfetta } from "@/components/giornata-perfetta";
 import { attivaNotificheTelefono, ascoltaNotificheTelefono, disattivaNotificheTelefono, notificheTelefonoAttive } from "@/lib/push-client";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
@@ -83,6 +84,7 @@ export function ImpostazioniAvvisi() {
                 </li>
               );
             })}
+            <GiornataPerfetta />
           </ul>
           <label className="mt-4 flex min-h-12 cursor-pointer items-center gap-3">
             <span aria-hidden className="text-lg">🌙</span>

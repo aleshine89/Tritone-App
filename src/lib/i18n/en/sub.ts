@@ -1779,9 +1779,8 @@ export const EN_SUB: Record<string, string> = {
   "Min: minuti della tappa. Run: minuto in cui la lasci. Riserve: minuti, in fondo il runtime.": "Min: minutes of the stop. Run: the minute you leave it. Backups: minutes, runtime at the bottom.",
   // Giornata perfetta
   "Giornata perfetta": "Perfect day",
-  "Il giovedì sera Tritone guarda il weekend nei tuoi punti preferiti. Se c'è una giornata buona, ti avvisa.": "On Thursday evening Tritone checks the weekend at your favourite dive sites. If there's a good day, it lets you know.",
-  "Avvisami": "Notify me",
-  "una notifica a settimana, al massimo": "one notification a week, at most",
+  "Giovedì sera, se il weekend è buono nei tuoi preferiti": "Thursday evening, if the weekend looks good at your favourites",
+  "Una notifica a settimana, al massimo.": "One notification a week, at most.",
   "Avvisami se il voto del mare è almeno": "Notify me if the sea score is at least",
   "6 su 10": "6 out of 10",
   "7 su 10": "7 out of 10",
@@ -1796,7 +1795,6 @@ export const EN_SUB: Record<string, string> = {
   "Secca del Trave": "Secca del Trave",
   "Sabato · {nome}: mare {voto} su 10": "Saturday · {nome}: sea {voto} out of 10",
   "Onda 0,3 m, acqua 15°, visibilità ~12 m. Tocca per vedere. (esempio)": "Waves 0.3 m, water 15°, visibility ~12 m. Tap to see. (example)",
-  "Su iPhone la notifica arriva solo se hai messo Tritone sulla schermata Home e hai detto sì agli avvisi. Su Android basta attivare le notifiche qui sopra.": "On iPhone the notification arrives only if Tritone is on the Home Screen and you allowed notifications. On Android, just turn on notifications above.",
   "Vuoi l'avviso quando il weekend qui è buono?": "Want a notice when the weekend here looks good?",
   // Ritocca una foto
   "Ritocca una foto": "Retouch a photo",

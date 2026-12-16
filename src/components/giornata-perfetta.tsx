@@ -6,7 +6,8 @@ import { SegnoPro } from "@/components/segno-pro";
 import { leggiGiornata, salvaGiornata, type Giornata } from "@/lib/giornata.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
-// «Giornata perfetta» (sua scelta del 13-14/12/2026): sta in Profilo › Notifiche e aspetto, solo Pro.
+// «Giornata perfetta» (sua scelta del 13-14/12/2026), solo Pro: dal 16/12 è una riga di «Cosa ti arriva»
+// in Profilo › Notifiche e aspetto, insieme agli altri avvisi (sua richiesta).
 
 const VOTI: { v: 6 | 7 | 8; nome: string; spiega: string }[] = [
   { v: 6, nome: "6 su 10", spiega: "anche giornate discrete" },
@@ -42,26 +43,25 @@ export function GiornataPerfetta() {
   const votoEsempio = Math.min(10, (g?.voto ?? 7) + 1);
 
   return (
-    <section id="giornata-perfetta" className="mt-10 space-y-1 border-t border-line pt-6">
-      <h2 className="flex items-center gap-1 text-2xl">{t("Giornata perfetta")}<SegnoPro className="size-6" /></h2>
-      <p className="text-sm text-mist">{t("Il giovedì sera Tritone guarda il weekend nei tuoi punti preferiti. Se c'è una giornata buona, ti avvisa.")}</p>
+    <li id="giornata-perfetta" className="scroll-mt-24">
+      <label className={`flex min-h-12 items-center gap-3 ${pro ? "cursor-pointer" : ""}`}>
+        <span aria-hidden className="text-lg">🌊</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1 text-sm">{t("Giornata perfetta")}<SegnoPro /></span>
+          <span className="block text-xs text-mist">{t("Giovedì sera, se il weekend è buono nei tuoi preferiti")}</span>
+        </span>
+        <input type="checkbox" className="size-5 accent-lagoon disabled:opacity-40" disabled={!pro || !g} checked={pro && !!g?.acceso} onChange={() => { if (g) void salva({ ...g, acceso: !g.acceso }); }} />
+      </label>
       {!pro ? (
-        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-2 inline-flex min-h-11 items-center rounded-full border border-brass/60 px-4 text-sm text-brass">
+        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mb-3 ml-9 inline-flex min-h-9 items-center rounded-full border border-brass/60 px-3 text-xs text-brass">
           {t("Disponibile con Pro")}
         </Link>
       ) : g ? (
         <>
-          <label className="mt-2 flex min-h-12 cursor-pointer items-center gap-3">
-            <span aria-hidden className="text-lg">🌊</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm">{t("Avvisami")}</span>
-              <span className="block text-xs text-mist">{t("una notifica a settimana, al massimo")}</span>
-            </span>
-            <input type="checkbox" className="size-5 accent-lagoon" checked={g.acceso} onChange={() => void salva({ ...g, acceso: !g.acceso })} />
-          </label>
           {g.acceso ? (
-            <>
-              <p className="mt-3 text-sm">{t("Avvisami se il voto del mare è almeno")}</p>
+            <div className="pb-4 pl-9">
+              <p className="text-xs text-mist">{t("Una notifica a settimana, al massimo.")}</p>
+              <p className="mt-2 text-sm">{t("Avvisami se il voto del mare è almeno")}</p>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
                 {VOTI.map((voce) => (
                   <button
@@ -104,12 +104,11 @@ export function GiornataPerfetta() {
                   </div>
                 </div>
               ) : null}
-              <p className="mt-3 text-xs text-mist">{t("Su iPhone la notifica arriva solo se hai messo Tritone sulla schermata Home e hai detto sì agli avvisi. Su Android basta attivare le notifiche qui sopra.")}</p>
-            </>
+            </div>
           ) : null}
         </>
       ) : null}
-      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
-    </section>
+      {nota ? <p className="mb-2 ml-9 text-sm text-brass">{nota}</p> : null}
+    </li>
   );
 }

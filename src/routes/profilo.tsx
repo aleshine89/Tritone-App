@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { GiornataPerfetta } from "@/components/giornata-perfetta";
 import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
 import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
@@ -385,7 +384,6 @@ function ProfilePage() {
         <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, lingua, modalità chiara" />
         <div className="porta-dentro">
           <ImpostazioniAvvisi />
-          <GiornataPerfetta />
           <LinguaAccount semplice />
           <TemaChiaro />
           <PopupCuriosita />
