@@ -1632,6 +1632,13 @@ export const scaricaMieiDati = createServerFn({ method: "POST" })
       minuti: row.minuti,
       note: row.note,
     }));
+    const preferiti = (await sql<{ nome: string }>`
+      select p.nome from punti_preferiti f join punti_immersione p on p.id = f.punto_id
+      where f.user_id = ${context.userId} order by p.nome
+    `).map((row) => row.nome);
+    const giornata = (await sql<{ acceso: boolean; voto_min: number }>`
+      select acceso, voto_min from giornata_perfetta where user_id = ${context.userId}
+    `)[0];
     return {
       informativa: INFORMATIVA_VERSION,
       profilo: { nome: profile.nome, cognome: profile.cognome, telefono: profile.telefono, ruolo: profile.role },
@@ -1639,6 +1646,8 @@ export const scaricaMieiDati = createServerFn({ method: "POST" })
       brevetti,
       documenti,
       logbook,
+      puntiPreferiti: preferiti,
+      giornataPerfetta: giornata ? { acceso: giornata.acceso, votoMinimo: giornata.voto_min } : null,
       nota: "Foto e file restano nell'app finché l'account è aperto. Qui ci sono i testi e i nomi dei file.",
     };
   });

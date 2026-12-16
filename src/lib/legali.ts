@@ -1,16 +1,16 @@
-// Termini 3.13 e Privacy 1.8 (15/12/2026: «Visti qui» e foto dei sub nel catalogo), Condizioni Economiche 1.5: dichiarazioni separate, non preselezionate.
+// Termini 3.14 e Privacy 1.9 (16/12/2026: notifiche sul telefono, Giornata perfetta, Ritocca una foto), Condizioni Economiche 1.5: dichiarazioni separate, non preselezionate.
 // Se cambia un documento, cambia LEGALI_PACCHETTO e tutti riaccettano.
-export const LEGALI_PACCHETTO = "2026-12-15";
+export const LEGALI_PACCHETTO = "2026-12-16";
 
-export const VERSIONE_TERMINI = "3.13";
-export const VERSIONE_PRIVACY = "1.8";
+export const VERSIONE_TERMINI = "3.14";
+export const VERSIONE_PRIVACY = "1.9";
 export const VERSIONE_CONDIZIONI = "1.5";
 export const VERSIONE_ACCORDO = "1.6";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
-  "/legali/termini-condizioni.pdf": "6720a05bd59cafc238fa27c4b90c7ba6d4cbeb1a3f3f6556debb1512f1f7e084",
-  "/legali/informativa-privacy.pdf": "0f972c0948bf29acdacab1d72ef31981699b49da34c596d9367cdcd0890ec085",
+  "/legali/termini-condizioni.pdf": "6f00c3a53e81cd9781eab6eb00ba52ba4399dbc9aae8a2f5e083dd5cdcbbf356",
+  "/legali/informativa-privacy.pdf": "1582a528374dcbf427175b1e784ff5a86ee40b1546045a56ce74d354dab83b24",
   "/legali/condizioni-economiche.pdf": "ea77f36895182b8e7f591b1f796e40006175a8878b44cab28ee4b933961b3f06",
   "/legali/accordo-trattamento.pdf": "32fca714377b4233de6d19e8192a66ba869ea3a7b8d8ad5d9406a4bcf57425b5",
 };
@@ -30,7 +30,7 @@ const TERMINI: Dichiarazione = {
 const PRIVACY: Dichiarazione = {
   chiave: "privacy",
   titolo: "Presa visione Privacy",
-  testo: `Dichiaro di aver ricevuto e potuto consultare l'Informativa Privacy v${VERSIONE_PRIVACY} del 15 dicembre 2026. Questa dichiarazione non costituisce consenso al trattamento.`,
+  testo: `Dichiaro di aver ricevuto e potuto consultare l'Informativa Privacy v${VERSIONE_PRIVACY} del 16 dicembre 2026. Questa dichiarazione non costituisce consenso al trattamento.`,
   href: "/legali/informativa-privacy.pdf",
 };
 const CONDIZIONI: Dichiarazione = {

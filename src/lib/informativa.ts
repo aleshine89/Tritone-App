@@ -1,4 +1,4 @@
-export const INFORMATIVA_VERSION = "2026-12-15";
+export const INFORMATIVA_VERSION = "2026-12-16";
 
 export type TitolareTesto = { nome: string; sede: string; email: string };
 
@@ -20,6 +20,9 @@ export function paragrafiInformativa(titolare: TitolareTesto): string[] {
     "Per capire quali funzioni si usano di più, l'app conta in forma anonima le pagine aperte: si registrano solo il giorno, la pagina e se chi la apre usa l'app come subacqueo o come diving. Non si salvano nome, account, indirizzo IP o orario, e non è possibile risalire a chi ha aperto cosa.",
     "Nella scheda di un punto d'immersione, «Visti qui» mostra quante immersioni hanno segnalato ogni specie, mese per mese. Sono numeri di tutti insieme degli ultimi tre anni, senza nomi, e una specie compare solo se l'hanno segnata almeno tre sub diversi in quel punto.",
     "Se candidi una foto per il catalogo delle specie, Tritone ne tiene una copia. Se viene scelta, gli altri la vedono con il tuo nome e l'iniziale del cognome. La ritiri quando vuoi dallo Scubadex e la copia si cancella.",
-    "Questa informativa è il testo dell'app, versione del 15 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
+    "Se attivi le notifiche sul telefono, Tritone tiene l'indirizzo tecnico che il browser dà per consegnarle. Gli avvisi passano dal servizio di notifica del telefono (Google, Apple, Microsoft o Mozilla, secondo il browser) già chiusi: li legge solo il tuo telefono. Scegli tu quali ricevere e le ore di silenzio.",
+    "Giornata perfetta (Pro): una volta a settimana Tritone guarda le previsioni del mare nei tuoi punti preferiti e, se il weekend arriva al voto che hai scelto, ti avvisa. Usa solo i preferiti, non la posizione del telefono.",
+    "«Ritocca una foto» lavora solo sul telefono: la foto non viene mandata da nessuna parte.",
+    "Questa informativa è il testo dell'app, versione del 16 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
   ];
 }
