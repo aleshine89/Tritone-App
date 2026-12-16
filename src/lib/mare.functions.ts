@@ -368,6 +368,16 @@ export const leggiMare = createServerFn({ method: "POST" })
     return conMemoria(lettura, misure);
   });
 
+/** Il mare di un punto, con la stessa memoria di 3 ore di leggiMare (per «Giornata perfetta»). */
+export async function letturaPunto(lat: number, lon: number): Promise<LetturaMare> {
+  const chiave = `3|${lat.toFixed(2)},${lon.toFixed(2)},${giornoRoma(0)}`;
+  const tenuto = memoria.get(chiave);
+  if (tenuto && Date.now() - tenuto.at < 3 * 60 * 60 * 1000) return tenuto.lettura;
+  const lettura = await leggiPunto(lat, lon);
+  if (lettura.copertura) memoria.set(chiave, { at: Date.now(), lettura });
+  return lettura;
+}
+
 async function leggiPunto(lat: number, lon: number): Promise<LetturaMare> {
   const giorniIso = [-2, -1, 0, 1, 2, 3, 4].map(giornoRoma);
   const variabiliOnda = ["VHM0", "VTM10", "VMDR", "VHM0_SW1", "VHM0_WW", "VTM01_SW1"];

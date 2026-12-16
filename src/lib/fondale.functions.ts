@@ -449,6 +449,14 @@ export async function requirePro(sql: Sql, userId: string) {
   if (!stato.proAperto) throw new Error("Questa funzione è chiusa.");
 }
 
+/** Pro aperto adesso? Per i lavori del server senza utente collegato (es. «Giornata perfetta» del giovedì). */
+export async function proApertoDi(sql: Sql, userId: string): Promise<boolean> {
+  const profile = await loadProfile(sql, userId);
+  if (!profile) return false;
+  const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
+  return abbonamentoDi(profile, club, todayRome()).proAperto;
+}
+
 export async function requireSpeciePro(sql: Sql, userId: string) {
   const profile = await loadProfile(sql, userId);
   if (!profile) throw new Error("Completa prima il profilo.");
@@ -1624,6 +1632,13 @@ export const scaricaMieiDati = createServerFn({ method: "POST" })
       minuti: row.minuti,
       note: row.note,
     }));
+    const preferiti = (await sql<{ nome: string }>`
+      select p.nome from punti_preferiti f join punti_immersione p on p.id = f.punto_id
+      where f.user_id = ${context.userId} order by p.nome
+    `).map((row) => row.nome);
+    const giornata = (await sql<{ acceso: boolean; voto_min: number }>`
+      select acceso, voto_min from giornata_perfetta where user_id = ${context.userId}
+    `)[0];
     return {
       informativa: INFORMATIVA_VERSION,
       profilo: { nome: profile.nome, cognome: profile.cognome, telefono: profile.telefono, ruolo: profile.role },
@@ -1631,6 +1646,8 @@ export const scaricaMieiDati = createServerFn({ method: "POST" })
       brevetti,
       documenti,
       logbook,
+      puntiPreferiti: preferiti,
+      giornataPerfetta: giornata ? { acceso: giornata.acceso, votoMinimo: giornata.voto_min } : null,
       nota: "Foto e file restano nell'app finché l'account è aperto. Qui ci sono i testi e i nomi dei file.",
     };
   });
@@ -1703,6 +1720,8 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from logbook_entries where user_id = ${id}`;
   await sql`delete from push_devices where user_id = ${id}`;
   await sql`delete from avvisi_push where user_id = ${id}`;
+  await sql`delete from giornata_perfetta where user_id = ${id}`;
+  await sql`delete from punti_preferiti where user_id = ${id}`;
   await sql`delete from staff_membri where user_id = ${id}`;
   await sql`delete from affiliazioni where user_id = ${id}`;
   await sql`delete from notification_reads where user_id = ${id}`;

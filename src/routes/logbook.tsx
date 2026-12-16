@@ -25,6 +25,8 @@ import type { UddfRiga } from "@/lib/uddf";
 import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
 import { CandidaFoto } from "@/components/candida-foto";
+import { RitoccaFoto } from "@/components/ritocca-foto";
+import { inJpegLogbook, leggiFoto } from "@/lib/ritocco";
 import { puntiPerNome, puntiVicini, type PuntoVicino } from "@/lib/visti.functions";
 import { Link } from "@tanstack/react-router";
 
@@ -162,6 +164,8 @@ function Logbook() {
   const [modifica, setModifica] = useState(false);
   const [seen, setSeen] = useState<number | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  // «Ritocca» su una foto dell'immersione: nel logbook resta solo la foto corretta (sua scelta del 13/12/2026).
+  const [ritocco, setRitocco] = useState<{ key: string; img: ImageData } | null>(null);
   const [clip, setClip] = useState<VoiceClip | null>(null);
   const [hadVoice, setHadVoice] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -1050,12 +1054,21 @@ function Logbook() {
                             <button type="button" className="block w-full" onClick={() => setPreview(shot.data)}>
                               <img src={shot.data} alt={shot.name} className="aspect-square w-full object-cover" />
                             </button>
-                            <button type="button" className="min-h-11 w-full text-xs text-danger-soft" onClick={() => {
-                              setShots((current) => current.filter((item) => item.key !== shot.key));
-                              if (shot.id) setDrop((current) => [...current, shot.id]);
-                            }}>
-                              {t("Togli")}
-                            </button>
+                            <div className="grid grid-cols-2">
+                              <button type="button" className="min-h-11 text-xs text-lagoon" onClick={() => {
+                                void leggiFoto(shot.data, 2000)
+                                  .then((img) => setRitocco({ key: shot.key, img }))
+                                  .catch(() => setError(t("Questa foto non si legge. Scegline un'altra.")));
+                              }}>
+                                {t("Ritocca")}
+                              </button>
+                              <button type="button" className="min-h-11 text-xs text-danger-soft" onClick={() => {
+                                setShots((current) => current.filter((item) => item.key !== shot.key));
+                                if (shot.id) setDrop((current) => [...current, shot.id]);
+                              }}>
+                                {t("Togli")}
+                              </button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1063,6 +1076,19 @@ function Logbook() {
                       <p className="mt-2 text-xs text-mist">{t("Nessuna foto ancora. Puoi scattarle o prenderle dalla galleria.")}</p>
                     )}
                     {preview ? <FotoPiena src={preview} alt={t("Foto dell'immersione")} onClose={() => setPreview(null)} /> : null}
+                    {ritocco ? (
+                      <RitoccaFoto
+                        sorgente={ritocco.img}
+                        onAnnulla={() => setRitocco(null)}
+                        onSalva={(img) => {
+                          const data = inJpegLogbook(img);
+                          const vecchia = shots.find((item) => item.key === ritocco.key);
+                          setShots((current) => current.map((item) => (item.key === ritocco.key ? { key: crypto.randomUUID(), id: 0, name: item.name, type: "image/jpeg", data } : item)));
+                          if (vecchia?.id) setDrop((current) => [...current, vecchia.id]);
+                          setRitocco(null);
+                        }}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <>

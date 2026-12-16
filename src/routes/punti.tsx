@@ -11,6 +11,7 @@ import { Sagome } from "@/components/bello";
 import { disegnoFondale } from "@/lib/disegno-fondale.js";
 import { STILE_MAPPA, caricaMappa, coloraMappa, temaScuro } from "@/lib/mappa-base";
 import { leggiMare, type GiornoMare } from "@/lib/mare.functions";
+import { leggiGiornata } from "@/lib/giornata.functions";
 import {
   COSE_COME,
   COSE_FONDALE,
@@ -153,6 +154,12 @@ function Punti() {
   const vistaGestore = frame.platform && !frame.comeCliente && frame.vista !== "club";
   const vista = vistaGestore ? ("gestore" as const) : vistaDiving ? ("diving" as const) : ("sub" as const);
   const come = vistaGestore ? "gestore" : undefined;
+  // «Giornata perfetta» spenta (solo Pro): sotto la stella si propone l'avviso del weekend.
+  const [giornataSpenta, setGiornataSpenta] = useState(false);
+  useEffect(() => {
+    if (!frame.abbonamento.proAperto) return;
+    void leggiGiornata().then((g) => setGiornataSpenta(!g.acceso)).catch(() => undefined);
+  }, [frame.abbonamento.proAperto]);
 
   const nodo = useRef<HTMLDivElement>(null);
   const mappa = useRef<MappaLibre | null>(null);
@@ -697,6 +704,7 @@ function Punti() {
             preferito={preferiti.has(aperto.id)}
             diving={aperto.diving.map((id) => nomiDiving.get(id)).filter((d): d is NonNullable<typeof d> => Boolean(d))}
             onStella={() => void stella(aperto)}
+            invitoGiornata={giornataSpenta && preferiti.has(aperto.id)}
             onSegnala={segnala}
             onSposta={() => iniziaSposta(aperto, "segnala")}
             parteDiving={
@@ -777,9 +785,11 @@ function SchedaPunto({
   onSegnala,
   onSposta,
   parteDiving,
+  invitoGiornata,
 }: {
   p: PuntoMappa;
   preferito: boolean;
+  invitoGiornata?: boolean;
   diving: { id: number; nome: string; citta: string }[];
   onStella: () => void;
   onSegnala: (p: PuntoMappa, tipo: TipoSegnalazione, extra?: { nota?: string }) => Promise<boolean>;
@@ -889,6 +899,13 @@ function SchedaPunto({
           {t("Condizioni del punto")}
         </Link>
       </div>
+      {invitoGiornata ? (
+        <Link to="/profilo" search={{ scuola: false, apri: "notifiche" }} hash="giornata-perfetta" className="mt-2 flex min-h-11 items-center gap-2 rounded-2xl border border-brass/50 bg-brass/10 px-3 text-sm">
+          <span aria-hidden>🌊</span>
+          <span className="min-w-0 flex-1">{t("Vuoi l'avviso quando il weekend qui è buono?")}</span>
+          <span className="text-brass">{t("Giornata perfetta")} ›</span>
+        </Link>
+      ) : null}
 
       {parteDiving ? (
         parteDiving
