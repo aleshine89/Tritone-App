@@ -232,6 +232,10 @@ export const EN_SUB: Record<string, string> = {
   "Non riesco ad aprirla": "I can't open it",
   "Apro…": "Opening…",
   "Apri il PDF": "Open the PDF",
+  "Scarica il PDF": "Download the PDF",
+  "Non riesco a mostrarlo qui. Scaricalo con il tasto qui sotto.": "I can't show it here. Download it with the button below.",
+  "Ingrandisci": "Zoom in",
+  "Rimpicciolisci": "Zoom out",
 
   "MOD": "MOD",
   "Calcolatore MOD": "MOD calculator",
