@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { PaginePdf } from "@/components/pdf-vista";
 
 export type Allegato = { name: string; type: string; data: string };
 
@@ -31,14 +32,21 @@ export function FotoPiena({ src, alt, onClose }: { src: string; alt: string; onC
       </div>
       <div className="min-h-0 flex-1 px-2" onClick={pdf ? undefined : onClose}>
         {pdf ? (
-          <iframe title={alt} src={shown} className="h-full w-full rounded-xl bg-white" />
+          <PaginePdf src={src} alt={alt} />
         ) : (
           <img src={src} alt={alt} className="h-full w-full object-contain" onClick={onClose} />
         )}
       </div>
       {pdf ? (
-        <div className="shrink-0 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <button type="button" className="min-h-12 w-full rounded-full bg-lagoon text-sm font-medium" onClick={onClose}>
+        <div className="flex shrink-0 gap-2 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <a
+            href={shown}
+            download={nomeFile(alt)}
+            className="grid min-h-12 flex-1 place-items-center rounded-full border border-line text-sm font-medium text-white"
+          >
+            {t("Scarica il PDF")}
+          </a>
+          <button type="button" className="min-h-12 flex-1 rounded-full bg-lagoon text-sm font-medium" onClick={onClose}>
             {t("Chiudi")}
           </button>
         </div>
@@ -122,6 +130,16 @@ export function AnteprimaLocale({ data, type, alt }: { data: string; type: strin
       {open ? <FotoPiena src={data} alt={alt} onClose={() => setOpen(false)} /> : null}
     </>
   );
+}
+
+function nomeFile(alt: string) {
+  const base = alt
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${base || "documento"}.pdf`;
 }
 
 function isPdf(src: string) {
