@@ -20,17 +20,25 @@ export function ScadenzaField({
   value,
   onChange,
   tone = "app",
+  nascita = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   tone?: "app" | "paper";
+  /** Data di nascita: l'anno si scrive (4 cifre) invece di scorrere decine di anni (gruppo 3, C4). */
+  nascita?: boolean;
 }) {
   const t = useT();
   const { lingua } = useLingua();
   const [parts, setParts] = useState<Parts>(() => split(value));
+  const [annoScritto, setAnnoScritto] = useState(() => split(value).y);
 
   useEffect(() => {
+    // mentre si scrive l'anno il valore resta vuoto: giorno e mese scelti non si perdono
+    if (nascita && !value) return;
     setParts(split(value));
+    const y = split(value).y;
+    if (y) setAnnoScritto(y);
   }, [value]);
 
   function commit(next: Parts) {
@@ -42,6 +50,7 @@ export function ScadenzaField({
   }
 
   const yearNow = new Date().getFullYear();
+  const annoValido = (y: string) => /^\d{4}$/.test(y) && Number(y) >= yearNow - 110 && Number(y) <= yearNow;
   const years: string[] = [];
   for (let year = yearNow + 20; year >= yearNow - 100; year -= 1) years.push(String(year));
   if (parts.y && !years.includes(parts.y)) years.unshift(parts.y);
@@ -70,13 +79,33 @@ export function ScadenzaField({
             return <option key={month} value={month}>{monthName(index)}</option>;
           })}
         </select>
-        <select aria-label={t("Anno")} value={parts.y} onChange={(event) => commit({ ...parts, y: event.target.value })} className={selectClass}>
-          <option value="">{t("Anno")}</option>
-          {years.map((year) => (
-            <option key={year} value={year}>{year}</option>
-          ))}
-        </select>
+        {nascita ? (
+          <input
+            aria-label={t("Anno")}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={4}
+            placeholder={t("Anno")}
+            value={annoScritto}
+            onChange={(event) => {
+              const y = event.target.value.replace(/\D/g, "").slice(0, 4);
+              setAnnoScritto(y);
+              commit({ ...parts, y: annoValido(y) ? y : "" });
+            }}
+            className={`${selectClass} text-center tabular-nums`}
+          />
+        ) : (
+          <select aria-label={t("Anno")} value={parts.y} onChange={(event) => commit({ ...parts, y: event.target.value })} className={selectClass}>
+            <option value="">{t("Anno")}</option>
+            {years.map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </select>
+        )}
       </div>
+      {nascita && annoScritto.length === 4 && !annoValido(annoScritto) ? (
+        <p className="mt-2 text-xs text-brass">{t("Scrivi un anno tra {da} e {a}.", { da: yearNow - 110, a: yearNow })}</p>
+      ) : null}
       {value ? <p className={`mt-2 text-xs ${tone === "paper" ? "text-ink-soft" : "text-mist"}`}>{formatDay(value)}</p> : null}
     </div>
   );

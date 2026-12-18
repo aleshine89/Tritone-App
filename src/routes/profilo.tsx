@@ -260,7 +260,7 @@ function ProfilePage() {
         <Pair>
           <label className="block text-sm">
             <span className="mb-1 block text-mist">{t("Data di nascita")}</span>
-            <ScadenzaField value={ana.data_nascita ?? ""} onChange={(data_nascita) => setAna((current) => ({ ...current, data_nascita }))} />
+            <ScadenzaField nascita value={ana.data_nascita ?? ""} onChange={(data_nascita) => setAna((current) => ({ ...current, data_nascita }))} />
           </label>
           <Input label="Luogo di nascita" value={ana.luogo_nascita ?? ""} onChange={(luogo_nascita) => setAna((current) => ({ ...current, luogo_nascita }))} />
         </Pair>

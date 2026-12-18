@@ -51,7 +51,7 @@ function telefonoDaInstallare(): Telefono {
   return null;
 }
 
-export function InstallApp() {
+export function InstallApp({ alto = false }: { alto?: boolean }) {
   const t = useT();
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [telefono, setTelefono] = useState<Telefono>(null);
@@ -92,7 +92,7 @@ export function InstallApp() {
   }
 
   return (
-    <div className="mt-8 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
+    <div className={`${alto ? "mt-4 border-lagoon/60" : "mt-8 border-line"} rounded-2xl border bg-surface px-4 py-3 text-sm`}>
       <p className="font-medium">{t("Installa Tritone sul telefono")}</p>
       <p className="mt-1 text-mist">{t("Si apre a tutto schermo, come un'app, senza l'indirizzo in alto.")}</p>
       {telefono === "iphone" ? (

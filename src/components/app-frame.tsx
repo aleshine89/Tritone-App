@@ -5,7 +5,7 @@ import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { signOut } from "@/lib/auth/client";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
+import { dimenticaUtenteNoto, useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { avvisaScadenze } from "@/lib/avvisi-scadenza";
 import { segnaAppAperta } from "@/lib/error-component";
 import { contaUso, impostaTipoUso, nomePagina } from "@/lib/uso-pagine";
@@ -13,10 +13,11 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaResponsabilita, segnaPresenza, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, type SessionContext } from "@/lib/fondale.functions";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
-import { LegaliGate } from "@/components/legali-gate";
+import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
+import { dichiarazioniDi } from "@/lib/legali";
 import { assicuratiChiaveMia, codiceFileGiaSpiegato, importaChiaveMia, segnaCodiceFileSpiegato } from "@/lib/cifrario";
 import { ACCORDO } from "@/lib/accordo";
 import { AL_GIORNO, curiositaDelGiorno, curiositaDiAvvio, letteOggi, salvaLette } from "@/lib/curiosita";
@@ -38,6 +39,8 @@ type Frame = SessionContext & {
   setComeCliente: (next: boolean) => void;
   desk: boolean;
   pronta: boolean;
+  /** Dati presi dal telefono: il server non ha ancora risposto. */
+  lenta: boolean;
 };
 
 const FondaleContext = createContext<Frame | null>(null);
@@ -50,8 +53,37 @@ export function useFondale(): Frame {
 
 let cache: SessionContext | null = null;
 
+/**
+ * Copia sul telefono dell'ultimo profilo aperto: con la rete lenta o assente l'app si apre con questi dati
+ * e dice «Connessione lenta…», invece di restare ferma o mandare all'iscrizione (gruppo 3, C1).
+ */
+const SESSIONE_NOTA = "tritone-sessione-nota";
+
+function leggiSessioneNota(userId: string): SessionContext | null {
+  try {
+    const dato = JSON.parse(localStorage.getItem(SESSIONE_NOTA) ?? "null") as SessionContext | null;
+    return dato?.profile?.userId === userId ? dato : null;
+  } catch {
+    return null;
+  }
+}
+
+function ricordaSessione(next: SessionContext) {
+  try {
+    if (next.profile) localStorage.setItem(SESSIONE_NOTA, JSON.stringify(next));
+  } catch {
+    // memoria piena o bloccata: si lavora lo stesso
+  }
+}
+
 export function clearFondaleCache() {
   cache = null;
+  try {
+    localStorage.removeItem(SESSIONE_NOTA);
+  } catch {
+    // niente da fare
+  }
+  dimenticaUtenteNoto();
 }
 
 function AccordoGate({ nome, onDone }: { nome: string; onDone: (next: SessionContext) => void }) {
@@ -198,6 +230,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const { user, isPending } = useCurrentUserState();
   const current = useCurrentUser();
+  const [lenta, setLenta] = useState(false);
   const { setLingua } = useLingua();
   const [session, setSession] = useState<SessionContext | null>(cache);
   const [codiceVisto, setCodiceVisto] = useState(() => codiceFileGiaSpiegato());
@@ -245,33 +278,68 @@ export function AppFrame({ children }: { children: ReactNode }) {
   async function refresh() {
     const next = await getSessionContext();
     cache = next;
+    ricordaSessione(next);
     setSession(next);
+    setLenta(false);
   }
 
   useEffect(() => {
     if (!user) return;
     let live = true;
+    let tentativo: number | undefined;
+    // Con la rete lenta si apre subito l'ultimo profilo salvato sul telefono, e intanto si riprova.
+    const nota = cache ? null : leggiSessioneNota(user.id);
     const slow = window.setTimeout(() => {
-      if (live) setError("Ci sta mettendo troppo. Controlla la rete e riprova.");
-    }, 8000);
-    getSessionContext()
-      .then((next) => {
-        if (!live) return;
-        cache = next;
-        setSession(next);
-        setError(null);
-      })
-      .catch((reason: unknown) => {
-        if (!live) return;
-        const message = reason instanceof Error ? reason.message : "";
-        if (message.toLowerCase().includes("unauthorized")) setSignedOut(true);
-        else setError(messaggioErrore(reason, "Non riesco ad aprire il quaderno."));
-      })
-      .finally(() => window.clearTimeout(slow));
+      if (!live) return;
+      const salvata = leggiSessioneNota(user.id);
+      if (salvata) {
+        setSession((current) => current ?? salvata);
+        setLenta(true);
+      } else setError("Ci sta mettendo troppo. Controlla la rete e riprova.");
+    }, nota ? 2500 : 8000);
+    const prova = (ritardo: number) => {
+      getSessionContext()
+        .then((next) => {
+          if (!live) return;
+          cache = next;
+          ricordaSessione(next);
+          setSession(next);
+          setLenta(false);
+          setError(null);
+        })
+        .catch((reason: unknown) => {
+          if (!live) return;
+          const message = reason instanceof Error ? reason.message : "";
+          if (message.toLowerCase().includes("unauthorized")) {
+            clearFondaleCache();
+            setSignedOut(true);
+            return;
+          }
+          const salvata = leggiSessioneNota(user.id);
+          if (salvata) {
+            // Niente rete: si resta dentro con i dati del telefono e si riprova da soli.
+            setSession((current) => current ?? salvata);
+            setLenta(true);
+            tentativo = window.setTimeout(() => prova(Math.min(ritardo * 2, 60000)), ritardo);
+          } else setError(messaggioErrore(reason, "Non riesco ad aprire il quaderno."));
+        })
+        .finally(() => window.clearTimeout(slow));
+    };
+    prova(10000);
     return () => {
       live = false;
+      window.clearTimeout(slow);
+      window.clearTimeout(tentativo);
     };
   }, [user?.id]);
+
+  // Torna la rete: si riprova subito.
+  useEffect(() => {
+    if (!lenta) return;
+    const torna = () => void refresh().catch(() => undefined);
+    window.addEventListener("online", torna);
+    return () => window.removeEventListener("online", torna);
+  }, [lenta]);
 
   useEffect(() => {
     if (!session?.profile) return;
@@ -392,6 +460,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     setComeCliente,
     desk: isStaff(session.profile?.role) || (session.platform && vista === "club" && session.club.id != null),
     pronta,
+    lenta,
   };
 
   return (
@@ -544,6 +613,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="min-w-0">
         <BarraTipi />
+        {frame.lenta ? <ConnessioneLenta /> : null}
         <RigaNome conto={conto} path={path} />
         <Conferme />
         <AvvisoRinnovo />
@@ -574,6 +644,29 @@ function Shell({ children }: { children: ReactNode }) {
           })}
         </div>
       </nav>
+    </div>
+  );
+}
+
+/** Rete lenta: si lavora con i dati del telefono, e lo si dice (gruppo 3, C1). */
+function ConnessioneLenta() {
+  const t = useT();
+  const frame = useFondale();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-brass/40 bg-brass/10 px-4 py-2 text-sm md:px-8">
+      <span className="text-brass">{t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
+      <button
+        type="button"
+        disabled={busy}
+        className="min-h-11 shrink-0 rounded-full border border-brass/60 px-3 text-sm text-brass disabled:opacity-60"
+        onClick={() => {
+          setBusy(true);
+          void frame.refresh().catch(() => undefined).finally(() => setBusy(false));
+        }}
+      >
+        {busy ? t("Riprovo…") : t("Riprova")}
+      </button>
     </div>
   );
 }
@@ -645,7 +738,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={gestoreAttivo}
-            className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${gestoreAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
             onClick={() => apri("gestore")}
           >
             {t("Gestore")}
@@ -655,7 +748,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={divingAttivo}
-            className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${divingAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
             onClick={() => apri("diving")}
           >
             {frame.platform && !frame.owner && !isStaff(frame.profile?.role) ? t("Diving") : latoDiving}
@@ -664,7 +757,7 @@ function BarraTipi() {
         <button
           type="button"
           aria-pressed={comeCliente}
-          className={`min-h-9 flex-1 rounded-full px-3 text-[13px] ${comeCliente ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
           onClick={() => apri("sub")}
         >
           {t("Subacqueo")}
@@ -854,30 +947,54 @@ function ProfileChip({ gate }: { gate: boolean }) {
   );
 }
 
-/** Dopo la prima registrazione: solo il nome. Si entra sempre come subacqueo; staff e diving si aggiungono dopo dal Profilo. */
+/**
+ * Dopo la prima registrazione, una schermata sola (gruppo 3, B1): chi sei e, sotto, i documenti da accettare.
+ * Si entra sempre come subacqueo; staff e diving si aggiungono dopo dal Profilo.
+ * Le dichiarazioni restano una per documento e non spuntate (Termini 18.1), registrate come prima.
+ */
 function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   const t = useT();
   const [nome, setNome] = useState("");
   const [cognome, setCognome] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [spunte, setSpunte] = useState<SpunteLegali>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pronte = tutteSpuntate("subacqueo", spunte);
 
   return (
     <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
         <img src="/brand/mark.png" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
-        <p className="mt-2 text-center text-base text-mist">{t("Come ti chiami?")}</p>
+        <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
         <form
           className="mt-6 space-y-4 rounded-card border border-line bg-deep p-5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!nome.trim() || !cognome.trim()) {
+              setError("Scrivi nome e cognome.");
+              return;
+            }
+            if (!pronte) {
+              setError("Spunta ogni dichiarazione per continuare.");
+              return;
+            }
             setBusy(true);
             setError(null);
             createProfile({
               data: { nome, cognome, telefono, role: "subacqueo", nomeScuola: "", sede: "", codice: "" },
             })
+              .then(async (creato) => {
+                // Se l'accettazione non si salva, il profilo c'è già: si chiedono solo i documenti.
+                try {
+                  // Solo le caselle spuntate davvero: se al profilo ne servono altre, le chiede la schermata dei documenti.
+                  const voci = dichiarazioniDi("subacqueo").map((voce) => voce.chiave).filter((chiave) => spunte[chiave]);
+                  return await accettaLegali({ data: { accetto: true, voci } });
+                } catch {
+                  return creato;
+                }
+              })
               .then(onDone)
               .catch((reason: unknown) => {
                 setError(messaggioErrore(reason, "Non riesco a salvare il profilo."));
@@ -886,13 +1003,27 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
           }}
         >
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Nome" value={nome} onChange={setNome} />
-            <Field label="Cognome" value={cognome} onChange={setCognome} />
+            <Field label="Nome" value={nome} onChange={setNome} autoComplete="given-name" />
+            <Field label="Cognome" value={cognome} onChange={setCognome} autoComplete="family-name" />
           </div>
-          <Field label="Telefono" value={telefono} onChange={setTelefono} />
+          <Field label="Telefono" value={telefono} onChange={setTelefono} autoComplete="tel" type="tel" hint="Facoltativo." />
+          <div className="border-t border-line pt-4">
+            <p className="mb-3 text-sm font-medium">{t("Documenti da accettare")}</p>
+            <DichiarazioniLegali tipo="subacqueo" spunte={spunte} onChange={setSpunte} />
+          </div>
           {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
           <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon px-4 font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] disabled:opacity-60">
-            {busy ? t("Salvo…") : t("Inizia")}
+            {busy ? t("Salvo…") : t("Accetta ed entra")}
+          </button>
+          <button
+            type="button"
+            className="min-h-11 w-full text-sm text-mist"
+            onClick={() => {
+              clearFondaleCache();
+              void signOut();
+            }}
+          >
+            {t("Esci")}
           </button>
         </form>
       </div>
@@ -905,17 +1036,23 @@ function Field({
   value,
   onChange,
   hint,
+  autoComplete,
+  type = "text",
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   hint?: string;
+  autoComplete?: string;
+  type?: string;
 }) {
   const t = useT();
   return (
     <label className="block text-sm">
       <span className="mb-1 block text-mist">{t(label)}</span>
       <input
+        type={type}
+        autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass"
