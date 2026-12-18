@@ -3,6 +3,8 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { requireOwner, requirePlatform, requireStaff } from "@/lib/fondale.functions";
 import { pushUsers } from "@/lib/push.server";
+import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_PUNTI_FINITE, MSG_PUNTO_IN_CORSO, MSG_RICERCHE_FERME } from "@/lib/gemini-limiti";
+import { contaRichiestaGemini, fineInCorso, iniziaInCorso, rendiGettone, tettoOppureFerma } from "@/lib/gemini-limiti.server";
 
 /**
  * Mappa dei punti d'immersione (passo 1: la parte dei sub).
@@ -572,7 +574,8 @@ async function eliminaConStorico(sql: Sql, id: number, userId: string, clubId: n
 // «Cerca info in rete»: solo il titolare. Gemini cerca su Google e propone i campi; il diving controlla e salva.
 // Le fonti restano in punti_ricerche: le vede il gestore, non il diving né i sub.
 
-export const RICERCHE_AL_GIORNO = 20;
+/** Ricerche per persona al giorno: il numero sta in gemini-limiti.ts (LIMITI_GEMINI), con il tetto di tutta l'app. */
+export const RICERCHE_AL_GIORNO = LIMITI_GEMINI.puntiPersona;
 
 export type InfoTrovate = {
   trovato: boolean;
@@ -632,10 +635,43 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
     const apiKey = chiaveGemini();
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
     const oggi = (await sql<{ g: string }>`select ((now() at time zone 'Europe/Rome')::date)::text as g`)[0].g;
-    const fatte = await sql<{ n: number }>`select count(*)::int as n from punti_ricerche where club_id = ${clubId} and giorno = ${oggi}`;
-    if (Number(fatte[0]?.n ?? 0) >= RICERCHE_AL_GIORNO) throw new Error("Avete fatto le 20 ricerche di oggi: domani ripartono.");
     const punto = data.id ? await puntoDi(sql, data.id) : null;
     const nome = punto?.nome ?? data.nome;
+    // Già cercato negli ultimi 30 giorni: si riusa quello che si era trovato, senza una ricerca nuova.
+    if (data.id) {
+      const prima = await sql<{ proposta: unknown }>`
+        select proposta from punti_ricerche
+        where punto_id = ${data.id} and created_at > now() - interval '30 days'
+        order by created_at desc limit 1
+      `;
+      const proposta = prima[0]?.proposta;
+      if (proposta) return infoDa((typeof proposta === "string" ? JSON.parse(proposta) : proposta) as Record<string, unknown>);
+    }
+    // Una ricerca alla volta per lo stesso punto.
+    const inCorso = data.id ? `punto:${data.id}` : `nome:${nome.toLowerCase()}`;
+    if (!(await iniziaInCorso(sql, inCorso))) throw new Error(MSG_PUNTO_IN_CORSO);
+    try {
+      return await cercaConGemini(sql, apiKey, { userId: context.userId, clubId, id: data.id, lat: data.lat, lon: data.lon, nome, punto, oggi });
+    } finally {
+      await fineInCorso(sql, inCorso).catch(() => undefined);
+    }
+  });
+
+async function cercaConGemini(
+  sql: Sql,
+  apiKey: string,
+  { userId, clubId, id, lat, lon, nome, punto, oggi }: { userId: string; clubId: number; id: number | null; lat: number; lon: number; nome: string; punto: RigaCompleta | null; oggi: string },
+): Promise<InfoTrovate> {
+    // Tetti (gruppo 4): si contano i tentativi, prima di chiedere. Le ricerche in rete hanno anche un tetto per tutta l'app.
+    await tettoOppureFerma(sql, `punti:${userId}`, LIMITI_GEMINI.puntiPersona, MSG_PUNTI_FINITE);
+    try {
+      await tettoOppureFerma(sql, "ricerche-web", LIMITI_GEMINI.ricercheWebGiorno, MSG_RICERCHE_FERME);
+    } catch (reason) {
+      await rendiGettone(sql, `punti:${userId}`).catch(() => undefined);
+      throw reason;
+    }
+    const data = { id, lat, lon };
+    const context = { userId };
     const dove = punto ? `${punto.zona}, ${punto.regione}, Italia (lat ${Number(punto.lat).toFixed(4)}, lon ${Number(punto.lon).toFixed(4)})` : `Italia (lat ${data.lat.toFixed(4)}, lon ${data.lon.toFixed(4)})`;
     const richiesta = [
       `Cerca in rete informazioni sul punto d'immersione subacquea «${nome}», ${dove}.`,
@@ -648,7 +684,14 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
       "note (in italiano, al massimo 300 caratteri, solo fatti trovati: cosa si vede, storia del relitto, ormeggio; niente nomi di diving).",
     ].join("\n");
     let ultimo = "Non ho trovato niente adesso. Riprova tra poco.";
+    // Il secondo modello solo se il primo non c'è più (404): niente catene di richieste.
     for (const model of ["gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+      try {
+        await contaRichiestaGemini(sql);
+      } catch {
+        ultimo = MSG_GEMINI_FERMO;
+        break;
+      }
       try {
         const risposta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST",
@@ -665,7 +708,8 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
             ultimo = "Gemini ha finito le richieste per oggi.";
             break;
           }
-          continue;
+          if (risposta.status === 404) continue;
+          break;
         }
         const payload = (await risposta.json()) as {
           candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[];
@@ -674,7 +718,7 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
         const testo = candidato?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
         const inizio = testo.indexOf("{");
         const fine = testo.lastIndexOf("}");
-        if (inizio < 0 || fine <= inizio) continue;
+        if (inizio < 0 || fine <= inizio) break;
         const info = infoDa(JSON.parse(testo.slice(inizio, fine + 1)) as Record<string, unknown>);
         const fonti = (candidato?.groundingMetadata?.groundingChunks ?? [])
           .map((c) => ({ uri: c.web?.uri ?? "", titolo: c.web?.title ?? "" }))
@@ -686,11 +730,12 @@ export const cercaInfoPunto = createServerFn({ method: "POST" })
         `;
         return info;
       } catch {
-        // si prova col modello dopo
+        // rete o risposta illeggibile: non si richiede, si riprova a mano
+        break;
       }
     }
     throw new Error(ultimo);
-  });
+}
 
 // ---------------------------------------------------------------------------------------------
 // Passo 3: la pagina del gestore. Solo lui vede chi ha cambiato cosa e le fonti.

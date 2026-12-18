@@ -264,6 +264,12 @@ export const EN_ERRORI: Record<string, string> = {
   "Potete spostarlo, non cancellarlo: i punti creati da altri li toglie solo il gestore.": "You can move it, not delete it: only the platform manager removes sites created by others.",
   // Punti d'immersione: Cerca info in rete
   "Avete fatto le 20 ricerche di oggi: domani ripartono.": "You've used today's 20 searches: they reset tomorrow.",
+  "Oggi le letture automatiche sono finite per tutta l'app: ripartono dopo mezzanotte. Il resto funziona come sempre.": "Automatic readings are used up for the whole app today: they restart after midnight. Everything else works as usual.",
+  "Oggi le ricerche in rete sono finite per tutta l'app: ripartono dopo mezzanotte. Puoi scrivere le info a mano.": "Web searches are used up for the whole app today: they restart after midnight. You can type the info yourself.",
+  "Su questa foto ho già fatto tutti i tentativi. Aggiungi un dettaglio nel campo o cerca la specie per nome.": "I have already made every attempt on this photo. Add a detail in the field or search the species by name.",
+  "Hai fatto le 5 ricerche di oggi: domani ripartono.": "You have used today's 5 searches: they reset tomorrow.",
+  "Sto già cercando questo punto: aspetta un momento.": "I'm already searching this site: wait a moment.",
+  "Il diving ha letto le 30 foto di moduli di oggi: domani ripartono. Intanto compila guardando il foglio.": "The dive centre has read today's 30 form photos: they reset tomorrow. Meanwhile fill it in from the paper form.",
   "Non ho trovato niente adesso. Riprova tra poco.": "I couldn't find anything right now. Try again shortly.",
   // Punti d'immersione, passo 3
   "Scelta non valida.": "Choice is not valid.",

@@ -29,6 +29,7 @@ import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 import { iscrizioniNonFinite, reinviaCodiceIscrizione, type IscrizioneNonFinita, type PassiIscrizione } from "@/lib/iscrizioni.functions";
+import { leggiUsoGemini, type UsoGemini } from "@/lib/gemini-uso.functions";
 
 export const Route = createFileRoute("/profilo")({
   validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" } => ({
@@ -459,6 +460,12 @@ function ProfilePage() {
         <details className="porta">
           <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
           <StatisticheUso />
+        </details>
+      ) : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="gemini" testo="Uso di Gemini" sotto="Richieste di oggi e del mese, con i tetti al giorno" />
+          <UsoGeminiGestore />
         </details>
       ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
@@ -2091,6 +2098,69 @@ function IscrizioniNonFinite() {
           })}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+const VOCI_GEMINI: { tipo: string; nome: string }[] = [
+  { tipo: "tutto", nome: "Richieste a Gemini" },
+  { tipo: "ricerche-web", nome: "Ricerche in rete dei punti" },
+  { tipo: "specie-foto", nome: "Foto di specie" },
+  { tipo: "punti", nome: "Ricerche di punti (per persona)" },
+  { tipo: "viaggi", nome: "Foto di moduli di viaggio" },
+];
+
+/** Gruppo 4: quante richieste a Gemini oggi e nel mese. I tetti stanno in gemini-limiti.ts. */
+function UsoGeminiGestore() {
+  const t = useT();
+  const [dati, setDati] = useState<UsoGemini | null>(null);
+  const [errore, setErrore] = useState(false);
+  useEffect(() => {
+    let live = true;
+    leggiUsoGemini()
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (errore) return <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p>;
+  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  const oggiTutto = dati.oggi.tutto ?? 0;
+  const quota = Math.min(100, (oggiTutto / Math.max(1, dati.tetto)) * 100);
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Oggi {n} richieste su {tetto}. Al tetto le letture automatiche si fermano fino a mezzanotte.", { n: oggiTutto, tetto: dati.tetto })}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-abyss">
+        <div className={`h-full rounded-full ${quota >= 80 ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
+      </div>
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-mist">
+            <th className="py-1 font-normal">{t("Cosa")}</th>
+            <th className="py-1 text-right font-normal">{t("Oggi")}</th>
+            <th className="py-1 text-right font-normal">{t("Questo mese")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {VOCI_GEMINI.map((voce) => (
+            <tr key={voce.tipo} className="border-t border-line">
+              <td className="py-2">
+                {t(voce.nome)}
+                {voce.tipo === "ricerche-web" ? <span className="block text-xs text-mist">{t("Tetto: {n} al giorno per tutta l'app", { n: dati.tettoRicerche })}</span> : null}
+              </td>
+              <td className="py-2 text-right tabular-nums">{dati.oggi[voce.tipo] ?? 0}</td>
+              <td className="py-2 text-right tabular-nums">{dati.mese[voce.tipo] ?? 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

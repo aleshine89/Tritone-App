@@ -1001,13 +1001,42 @@ export const segnaPresenza = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * «C'è qualcosa di nuovo?» (gruppo 4): una sola domanda leggera al posto di rileggere tutto il profilo.
+ * Il telefono la fa ogni minuto e rilegge tutto (getSessionContext) solo se il segno cambia:
+ * avvisi nuovi o cancellati per me, per il mio diving o per il gestore; profilo e diving cambiati;
+ * documenti accettati; posti staff; moduli del diving; giorno nuovo.
+ */
+export const segnaleNovita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<string> => {
+    const sql = await getSql();
+    const rows = await sql<{ segno: string }>`
+      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(p::text) as firma from profiles p where p.user_id = ${context.userId})
+      select concat_ws('|',
+        (select firma from io),
+        (select md5(c::text) from club c where c.id = (select club_id from io)),
+        (select coalesce(max(n.id), 0)::text || '.' || count(*)::text from notifications n
+          where n.user_id = ${context.userId}
+             or (n.club_id is not null and n.club_id = (select club_id from io))
+             or (n.audience = 'piattaforma' and coalesce((select gestore from io), false))),
+        (select count(*)::text from accettazioni_legali a where a.user_id = ${context.userId}),
+        (select count(*)::text from profiles s where s.club_id is not null and s.club_id = (select club_id from io) and s.ruolo = 'staff'),
+        (select coalesce(max(m.id), 0)::text from submissions m where m.club_id is not null and m.club_id = (select club_id from io)),
+        ((now() at time zone 'Europe/Rome')::date)::text
+      ) as segno
+    `;
+    return rows[0]?.segno ?? "";
+  });
+
+/** Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), quindi conta chi si è visto negli ultimi 6. */
 export const contaCollegati = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<number> => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const rows = await sql<{ n: number }>`
-      select count(*)::int as n from presenze where visto > now() - interval '90 seconds'
+      select count(*)::int as n from presenze where visto > now() - interval '6 minutes'
     `;
     return Number(rows[0]?.n ?? 0);
   });

@@ -14,7 +14,7 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, segnaleNovita, type SessionContext } from "@/lib/fondale.functions";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
@@ -30,6 +30,11 @@ import {
 import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
+
+/** Ogni quanto il telefono chiede «c'è qualcosa di nuovo?», rilegge comunque tutto, dice «sono presente». */
+const OGNI_CONTROLLO = 60_000;
+const OGNI_RILETTURA = 10 * 60_000;
+const OGNI_PRESENZA = 5 * 60_000;
 
 type Frame = SessionContext & {
   email: string | null;
@@ -347,23 +352,48 @@ export function AppFrame({ children }: { children: ReactNode }) {
     void collegaPushProprietario(false).catch(() => undefined);
   }, [session?.profile?.userId]);
 
+  // Gruppo 4 (costi): prima ogni 25 secondi si rileggeva tutto il profilo (10-15 richieste) e si scriveva
+  // «sono presente». Ora ogni minuto una sola domanda leggera, «c'è qualcosa di nuovo?», e la rilettura
+  // completa solo se la risposta cambia (o comunque ogni 10 minuti); «sono presente» ogni 5 minuti.
+  // Sempre solo con la pagina davanti agli occhi: una scheda in secondo piano non tiene sveglio il database.
   useEffect(() => {
     if (!session?.profile) return;
-    const beat = () => {
+    let segno = "";
+    let ultimaLettura = Date.now();
+    let ultimaPresenza = 0;
+    let ultimoControllo = Date.now();
+    const presenza = () => {
+      if (Date.now() - ultimaPresenza < OGNI_PRESENZA) return;
+      ultimaPresenza = Date.now();
       void segnaPresenza().catch(() => undefined);
     };
-    beat();
-    // Solo con la pagina davanti agli occhi: una scheda in secondo piano non
-    // deve tenere sveglio il database (Neon si spegne dopo 5 minuti senza richieste).
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+    const rileggi = () => {
+      ultimaLettura = Date.now();
       void refresh().catch(() => undefined);
-      beat();
-    }, 25000);
+    };
+    const controlla = () => {
+      if (document.visibilityState !== "visible") return;
+      ultimoControllo = Date.now();
+      presenza();
+      if (Date.now() - ultimaLettura >= OGNI_RILETTURA) {
+        rileggi();
+        return;
+      }
+      void segnaleNovita()
+        .then((nuovo) => {
+          if (segno && nuovo !== segno) rileggi();
+          segno = nuovo;
+        })
+        .catch(() => undefined);
+    };
+    presenza();
+    void segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
+    const timer = window.setInterval(controlla, OGNI_CONTROLLO);
     const tornata = () => {
       if (document.visibilityState !== "visible") return;
-      void refresh().catch(() => undefined);
-      beat();
+      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto.
+      if (Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
+      controlla();
     };
     document.addEventListener("visibilitychange", tornata);
     return () => {
