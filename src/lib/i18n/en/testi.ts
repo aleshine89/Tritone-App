@@ -69,4 +69,10 @@ export const EN_TESTI: Record<string, string> = {
   "Tritone e il suo titolare non si assumono nessuna responsabilità del servizio.": "Tritone and its owner accept no liability for the service.",
   "Non si assumono nessuna responsabilità della completezza dei moduli.": "They accept no liability for how complete the forms are.",
   "I moduli inseriti sono esattamente quelli proposti e resi pubblici da DAN e ASSOSUB.": "The forms included are exactly those proposed and published by DAN and ASSOSUB.",
+  "Non si apre? Entra con Google dal browser": "Not opening? Sign in with Google in the browser",
+  "Accesso con Google non riuscito. Riprova, o tocca «Non si apre? Entra con Google dal browser».": "Google sign-in didn't work. Try again, or tap «Not opening? Sign in with Google in the browser».",
+  "Uscendo, le chiavi restano su questo telefono": "When you sign out, your keys stay on this phone",
+  "Quando esci, le chiavi dei tuoi documenti restano su questo telefono chiuse a chiave: le riapri solo tu, rientrando con il tuo account, senza riscrivere il codice. Se il telefono non è tuo (o lo dai a qualcuno), toglile.": "When you sign out, the keys to your documents stay on this phone, locked: only you can reopen them, by signing back in with your account, without typing the code again. If the phone isn't yours (or you give it to someone), remove them.",
+  "Togliere le chiavi da questo telefono e uscire? Per riaprire qui i tuoi documenti servirà il codice di recupero.": "Remove the keys from this phone and sign out? To reopen your documents here you will need the recovery code.",
+  "Togli le mie chiavi da questo telefono ed esci": "Remove my keys from this phone and sign out",
 };

@@ -445,4 +445,11 @@ export const EN_ERRORI: Record<string, string> = {
   "Le risposte del questionario medico vanno chiuse sul telefono. Aggiorna l'app e riprova.": "Medical questionnaire answers must be locked on the phone. Update the app and try again.",
   "Scrivi almeno tre lettere.": "Type at least three letters.",
   "Risposta non salvata.": "Answer not saved.",
+  "Google non pronto.": "Google is not ready.",
+  "Google non si carica.": "Google does not load.",
+  "Google non risponde.": "Google is not responding.",
+  "Google diretto non attivo.": "Direct Google sign-in is not active.",
+  "Telefono non valido.": "Invalid phone.",
+  "Cassaforte di un'altra persona.": "This phone's safe belongs to someone else.",
+  "Non riuscito. Controlla la connessione e riprova.": "It didn't work. Check your connection and try again.",
 };

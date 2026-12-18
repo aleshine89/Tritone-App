@@ -43,6 +43,7 @@ import {
   type StatoChiavi,
 } from "@/lib/chiavi.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { apriLaCassaforte, cassaforteSulTelefono } from "@/lib/cassaforte";
 
 /**
  * Chiavi dei documenti (gruppo 3): sta sempre accesa dietro l'app e
@@ -203,7 +204,11 @@ export function GuardianoChiavi() {
   // all'avvio e quando cambia chi è entrato
   useEffect(() => {
     let vivo = true;
+    // rientro sullo stesso telefono: prima si riaprono le chiavi lasciate nella cassaforte (niente codice da scrivere)
+    const daCassaforte = Boolean(userId) && cassaforteSulTelefono(userId) && !copiaLocale(userId);
+    if (daCassaforte) bloccaChiaveNuova(true);
     void (async () => {
+      if (daCassaforte) await apriLaCassaforte(userId);
       const s = await leggi();
       if (!vivo || !s) return;
       const locale = copiaLocale(userId);
