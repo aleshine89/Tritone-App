@@ -1723,6 +1723,9 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from brevetti where user_id = ${id}`;
   await sql`delete from documenti_personali where user_id = ${id}`;
   await sql`delete from soci_documenti where user_id = ${id}`;
+  await sql`delete from chiavi_copia where user_id = ${id}`;
+  await sql`delete from chiavi_pubbliche where user_id = ${id}`;
+  await sql`delete from chiavi_centro_staff where user_id = ${id}`;
   await sql`delete from kit_personale where user_id = ${id}`;
   await sql`delete from tool_files where user_id = ${id}`;
   await sql`delete from checklist_voci where user_id = ${id}`;
@@ -1867,6 +1870,7 @@ export const esciDalloStaff = createServerFn({ method: "POST" })
     }
     const clubId = profile.clubId;
     await sql`delete from staff_membri where user_id = ${context.userId} and club_id = ${clubId}`;
+    await sql`delete from chiavi_centro_staff where user_id = ${context.userId} and club_id = ${clubId}`;
     const sub = nascitaSub(todayRome());
     await sql`
       update profiles
@@ -5770,6 +5774,7 @@ export const togliDalloStaff = createServerFn({ method: "POST" })
       returning user_id
     `;
     if (!tolti.length) throw new Error("Questa persona non è nello staff.");
+    await sql`delete from chiavi_centro_staff where club_id = ${club.id} and user_id = ${data.userId}`;
     const profilo = await loadProfile(sql, data.userId);
     if (profilo && profilo.role === "istruttore" && profilo.clubId === Number(club.id)) {
       // se è staff anche di un altro diving resta lì, altrimenti torna subacqueo

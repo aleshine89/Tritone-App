@@ -8,7 +8,7 @@ import { DocumentiSocio } from "@/components/documenti-socio";
 import { ClubLogo } from "@/components/club-logo";
 import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, listBrevetti, listDivingScelte, listDocumenti, salvaAnagrafica, saveSubmission, ultimaDataLogbook, verificaLogbookBrevetto, type Brevetto, type DivingScelta, type Documento, type VerificaLogbook } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
-import { cifra, decifra, chiaveMia, chiaveSulTelefono, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
+import { cifra, decifra, chiaveMia, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
 import { emptyData, campiMancanti, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
@@ -1204,10 +1204,21 @@ function SchedaSanitaria({
   }
 
   useEffect(() => {
-    const locale = chiaveSulTelefono();
-    if (!locale) return;
+    // tutte le chiavi del centro del telefono (anche quelle vecchie o di un altro diving): la prima che apre
+    const chiavi = chiaviCentro();
+    if (!chiavi.length) return;
     const msg = "Su questo telefono la chiave non apre la scheda. In Profilo, sotto Chiave della scuola, incolla il codice del primo titolare.";
-    void apri(locale).catch(() => setError(messaggioErrore(new Error(msg), msg)));
+    void (async () => {
+      for (const chiave of chiavi) {
+        try {
+          await apri(chiave);
+          return;
+        } catch {
+          // provo la prossima
+        }
+      }
+      setError(messaggioErrore(new Error(msg), msg));
+    })();
   }, [busta]);
 
   const tutto = dati ? { ...aperti, ...dati } : null;

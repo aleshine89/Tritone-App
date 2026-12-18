@@ -3,7 +3,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
 import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
-import { signOut } from "@/lib/auth/client";
+// uscendo si puliscono anche chiavi e dati dal telefono (gruppo 3)
+import { esci as signOut } from "@/lib/esci";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { avvisaScadenze } from "@/lib/avvisi-scadenza";
@@ -17,7 +18,7 @@ import { createProfile, getSessionContext, listScadenze, accettaInformativa, acc
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { LegaliGate } from "@/components/legali-gate";
-import { assicuratiChiaveMia, codiceFileGiaSpiegato, importaChiaveMia, segnaCodiceFileSpiegato } from "@/lib/cifrario";
+import { GuardianoChiavi } from "@/components/guardiano-chiavi";
 import { ACCORDO } from "@/lib/accordo";
 import { AL_GIORNO, curiositaDelGiorno, curiositaDiAvvio, letteOggi, salvaLette } from "@/lib/curiosita";
 import {
@@ -200,7 +201,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const current = useCurrentUser();
   const { setLingua } = useLingua();
   const [session, setSession] = useState<SessionContext | null>(cache);
-  const [codiceVisto, setCodiceVisto] = useState(() => codiceFileGiaSpiegato());
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [vista, setVistaState] = useState<"gestione" | "club">("gestione");
@@ -397,14 +397,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <FondaleContext.Provider value={frame}>
       {session.legaliOk ? (
-        codiceVisto ? (
-          <>
-            <Shell>{children}</Shell>
-            <Curiosita oggi={session.oggi} />
-          </>
-        ) : (
-          <CodicePrimaVolta onFatto={() => setCodiceVisto(true)} />
-        )
+        <>
+          <Shell>{children}</Shell>
+          <Curiosita oggi={session.oggi} />
+          {/* la chiave dei documenti nasce col primo documento: niente più codice al primo avvio */}
+          <GuardianoChiavi />
+        </>
       ) : (
         <LegaliGate
           tipo={session.tipoLegale}
@@ -925,88 +923,3 @@ function Field({
   );
 }
 
-function CodicePrimaVolta({ onFatto }: { onFatto: () => void }) {
-  const t = useT();
-  const [codice, setCodice] = useState("");
-  const [presa, setPresa] = useState("");
-  const [altro, setAltro] = useState(false);
-  const [copiata, setCopiata] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-
-  async function crea() {
-    setNote(null);
-    const pair = await assicuratiChiaveMia();
-    setCodice(JSON.stringify({ pubblica: pair.pubblica, privata: pair.privata }));
-    setCopiata(false);
-    setAltro(false);
-  }
-
-  function chiudi() {
-    segnaCodiceFileSpiegato();
-    onFatto();
-  }
-
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-8 pt-[calc(1.25rem+env(safe-area-inset-top))]">
-      <p className="text-xs uppercase tracking-widest text-lagoon">{t("Solo questa volta")}</p>
-      <h1 className="mt-2 text-3xl leading-none">{t("Salva il codice di crittografia")}</h1>
-      <p className="mt-4 text-sm leading-relaxed text-mist">
-        {t("Chiude su questo telefono brevetti, certificato medico e assicurazione. Se cambi telefono, senza questo codice quei file non si riaprono. Le scadenze restano visibili lo stesso. Dopo questa schermata non compare più: lo copi quando vuoi da Profilo, Sicurezza e privacy.")}
-      </p>
-      {altro ? (
-        <form
-          className="mt-6 space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            try {
-              importaChiaveMia(presa.trim());
-              chiudi();
-            } catch {
-              setNote("Codice non valido.");
-            }
-          }}
-        >
-          <p className="text-sm text-mist">{t("Incolla il codice salvato sull'altro telefono. Non crearne uno nuovo, altrimenti i file vecchi restano chiusi.")}</p>
-          <textarea value={presa} onChange={(event) => setPresa(event.target.value)} className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
-          <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
-            {t("Usa questo codice")}
-          </button>
-        </form>
-      ) : codice ? (
-        <div className="mt-6 space-y-3">
-          <textarea readOnly value={codice} className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
-              onClick={() => {
-                void navigator.clipboard.writeText(codice).then(
-                  () => {
-                    setCopiata(true);
-                    setNote("Codice copiato. Mettilo al sicuro, poi continua.");
-                  },
-                  () => setNote("Seleziona il codice e copialo a mano."),
-                );
-              }}
-            >
-              {t("Copia il codice")}
-            </button>
-            <button type="button" disabled={!copiata} onClick={chiudi} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-40">
-              {t("Ho salvato il codice")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={() => void crea()} className="mt-6 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
-          {t("Crea il codice di questo telefono")}
-        </button>
-      )}
-      {!altro ? (
-        <button type="button" className="mt-4 text-left text-sm text-mist underline-offset-4 hover:underline" onClick={() => setAltro(true)}>
-          {t("Ho già un codice, è un telefono nuovo")}
-        </button>
-      ) : null}
-      {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
-    </main>
-  );
-}
