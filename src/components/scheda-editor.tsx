@@ -1,3 +1,4 @@
+import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
@@ -924,6 +925,7 @@ export function SchedaEditor({
         ) : null}
         <footer className="border-t border-rule px-5 py-4 text-xs leading-relaxed text-ink-soft">
           <p>{t(form.legal)}</p>
+          <NotaTestoItaliano className="mt-1 text-ink-soft" />
           {existing ? (
             <p className="mt-2">
               {t("Registrata il {quando} · {chi}", { quando: formatWhen(existing.createdAt), chi: existing.authorName })}

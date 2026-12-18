@@ -1,3 +1,4 @@
+import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -151,6 +152,7 @@ function Piano() {
           <span>{t(ACQUISTO_AVVIO)}</span>
         </label>
       ) : null}
+      <NotaTestoItaliano className="mt-2 text-mist" />
       {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}
       <button
         type="button"

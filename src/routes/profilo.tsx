@@ -25,6 +25,7 @@ import { contaUso, nomeUso } from "@/lib/uso-pagine";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { decidiCorrezione, leggiCorrezioniComuni, type CorrezioneComune } from "@/lib/correzioni.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { localeFormato } from "@/lib/format";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
@@ -2069,7 +2070,7 @@ function IscrizioniNonFinite() {
               <li key={riga.email} className="rounded-2xl border border-line p-3">
                 <p className="break-all text-sm font-medium">{riga.email}</p>
                 <p className="mt-1 text-xs text-mist">
-                  {t("Account creato il {data}", { data: creata.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) })}
+                  {t("Account creato il {data}", { data: creata.toLocaleDateString(localeFormato(), { day: "numeric", month: "short", year: "numeric" }) })}
                   {riga.codiceFino && new Date(riga.codiceFino) > new Date() ? ` · ${t("codice ancora valido")}` : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -2169,7 +2170,7 @@ function StatisticheUso() {
       </div>
       {errore ? <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p> : null}
       {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
-      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
+      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString(localeFormato(), { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
       {dati ? (
         <>
           {blocco("subacqueo", "Subacquei")}
@@ -2229,7 +2230,7 @@ function MemoriaSpecie() {
                     {" → "}
                     <span className="italic">{nome(riga.giusto)}</span>
                   </p>
-                  <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString("it-IT") })}</p>
+                  <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString(localeFormato()) })}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {stato !== "scartata" ? (
                       <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "scartata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">

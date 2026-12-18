@@ -1,3 +1,4 @@
+import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { TappetoFirmaDito } from "@/components/firma-dito";
 import { useEffect, useState } from "react";
 import {
@@ -1006,6 +1007,7 @@ function CampiModulo({ chiave, campi, onChange }: { chiave: string; campi: Recor
         <SiNo label={t("Acconsento a consegnare questi moduli al mio club, solo per questo viaggio")} value={campi.consenso_invio ?? ""} onChange={(value) => onChange("consenso_invio", value)} />
         <label className="text-sm"><span className="mb-1 block text-mist">{t("Data")}</span><input type="date" value={campi.data_compilazione ?? ""} onChange={(event) => onChange("data_compilazione", event.target.value)} className={inputClass} /></label>
         <label className="text-sm"><span className="mb-1 block text-mist">{t("Firma, nome e cognome")}</span><input value={campi.firma ?? ""} onChange={(event) => onChange("firma", event.target.value)} className={inputClass} /></label>
+        <NotaTestoItaliano />
       </div>
     );
   }
