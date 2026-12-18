@@ -8,6 +8,7 @@ import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { authEnabled } from "@/lib/auth/client";
 import { esci as signOut } from "@/lib/esci";
+import { dimenticaQuestoTelefono } from "@/lib/cassaforte";
 import { apriChiavi } from "@/components/guardiano-chiavi";
 import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
@@ -1089,7 +1090,7 @@ function DatiPersonali() {
         return;
       }
       clearFondaleCache();
-      await signOut("/", { senzaDomanda: true });
+      await signOut("/", { senzaDomanda: true, senzaCassaforte: true });
     } catch (reason) {
       setNote(messaggioErrore(reason, "Account non eliminato."));
       setBusy(null);
@@ -1323,6 +1324,33 @@ function CodiceCrittografia() {
           </button>
         </form>
       </details>
+      {chiavi ? (
+        <details className="text-sm">
+          <summary className="min-h-11 cursor-pointer py-2 text-mist">{t("Uscendo, le chiavi restano su questo telefono")}</summary>
+          <div className="space-y-2">
+            <p className="text-mist">{t("Quando esci, le chiavi dei tuoi documenti restano su questo telefono chiuse a chiave: le riapri solo tu, rientrando con il tuo account, senza riscrivere il codice. Se il telefono non è tuo (o lo dai a qualcuno), toglile.")}</p>
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-brass/70 px-4 text-sm text-brass"
+              onClick={() => {
+                if (!window.confirm(t("Togliere le chiavi da questo telefono e uscire? Per riaprire qui i tuoi documenti servirà il codice di recupero."))) return;
+                const userId = frame.profile?.userId ?? "";
+                void dimenticaQuestoTelefono(userId)
+                  .then(() => {
+                    clearFondaleCache();
+                    return signOut("/", { userId, senzaCassaforte: true });
+                  })
+                  .catch((reason: unknown) => {
+                    if (reason instanceof Error && reason.message === "Uscita annullata.") return;
+                    setNote(messaggioErrore(reason, "Non riuscito. Controlla la connessione e riprova."));
+                  });
+              }}
+            >
+              {t("Togli le mie chiavi da questo telefono ed esci")}
+            </button>
+          </div>
+        </details>
+      ) : null}
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
     </section>
   );

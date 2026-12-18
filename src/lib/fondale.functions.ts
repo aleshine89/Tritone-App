@@ -1753,6 +1753,7 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from documenti_personali where user_id = ${id}`;
   await sql`delete from soci_documenti where user_id = ${id}`;
   await sql`delete from chiavi_copia where user_id = ${id}`;
+  await sql`delete from chiavi_telefono where user_id = ${id}`;
   await sql`delete from chiavi_pubbliche where user_id = ${id}`;
   await sql`delete from chiavi_centro_staff where user_id = ${id}`;
   await sql`delete from kit_personale where user_id = ${id}`;

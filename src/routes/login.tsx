@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { authClient, authEnabled, GROK_PROVIDERS, signIn, signInGoogle } from "@/lib/auth/client";
+import { AccessoGoogle, BottoneGoogle } from "@/components/accesso-google";
 import { googleDirettoAttivo } from "@/lib/auth/google-mode";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { clearFondaleCache } from "@/components/app-frame";
@@ -203,6 +204,11 @@ function LoginCard() {
     setCodice("");
     setSchermata("codice");
     setAttesa(ATTESA_INVIO);
+  }
+
+  /** Accesso Google dentro l'app riuscito: come dopo ogni accesso. */
+  async function dentroConGoogle() {
+    await dentro();
   }
 
   function googleDiretto() {
@@ -563,7 +569,7 @@ function LoginCard() {
           {authEnabled ? (
             <div className="space-y-2">
               {googleNuovo ? (
-                <BottoneGoogle onClick={googleDiretto} testo={t("Entra con Google")} />
+                <AccessoGoogle testo={t("Entra con Google")} onRedirect={googleDiretto} onDentro={dentroConGoogle} onErrore={setError} conRiquadro />
               ) : googleNuovo === false ? (
                 GROK_PROVIDERS.filter((provider) => provider.idp === "google").map((provider) =>
                   provider.idp === "google" ? (
@@ -638,17 +644,18 @@ function LoginCard() {
               <div className="rounded-xl border border-brass/60 bg-abyss p-3">
                 <p className="text-sm">{t("Questa mail entra con Google. Tocca il tasto qui sotto: la password non serve.")}</p>
                 <div className="mt-3">
-                  <BottoneGoogle
-                    onClick={() => {
-                      if (googleNuovo) googleDiretto();
-                      else {
+                  {googleNuovo ? (
+                    <AccessoGoogle testo={t("Entra con Google")} onRedirect={googleDiretto} onDentro={dentroConGoogle} onErrore={setError} />
+                  ) : (
+                    <BottoneGoogle
+                      onClick={() => {
                         const google = GROK_PROVIDERS.find((provider) => provider.idp === "google");
                         salvaAttesa(null);
                         if (google) void signIn(google.providerId, { callbackURL: "/" });
-                      }
-                    }}
-                    testo={t("Entra con Google")}
-                  />
+                      }}
+                      testo={t("Entra con Google")}
+                    />
+                  )}
                 </div>
               </div>
             ) : null}
@@ -685,24 +692,6 @@ function LoginCard() {
       </div>
       <Copyright className="mx-auto mt-10 max-w-5xl" />
     </main>
-  );
-}
-
-function BottoneGoogle({ onClick, testo }: { onClick: () => void; testo: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-13 w-full items-center justify-center gap-3 rounded-full bg-white text-base font-semibold text-[#1f1f1f] shadow"
-    >
-      <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
-        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-      </svg>
-      {testo}
-    </button>
   );
 }
 

@@ -240,3 +240,46 @@ export const chiaveCentroSbagliata = createServerFn({ method: "POST" })
     `;
     return { ok: true };
   });
+
+/**
+ * Cassaforte del telefono (18/12/2026). La chiave che apre le chiavi lasciate su questo telefono
+ * da chi è uscito: sta solo sul server, una per persona e telefono. «crea» la fa nascere se manca.
+ */
+function telefonoValido(input: unknown): string {
+  const id = testo((input as { telefonoId?: unknown } | null)?.telefonoId, 80);
+  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Telefono non valido.");
+  return id;
+}
+
+export const chiaveCassaforte = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ telefonoId: telefonoValido(input), crea: Boolean((input as { crea?: unknown } | null)?.crea) }))
+  .handler(async ({ context, data }): Promise<{ chiave: string | null; userId: string }> => {
+    const sql = await getSql();
+    const userId = context.userId;
+    // chiavi di telefoni non usati da più di un anno: via
+    await sql`delete from chiavi_telefono where user_id = ${userId} and usato_il < now() - interval '365 days'`;
+    const righe = await sql<{ chiave: string }>`
+      update chiavi_telefono set usato_il = now() where user_id = ${userId} and telefono_id = ${data.telefonoId} returning chiave
+    `;
+    if (righe[0]) return { chiave: righe[0].chiave, userId };
+    if (!data.crea) return { chiave: null, userId };
+    const byte = crypto.getRandomValues(new Uint8Array(32));
+    const chiave = btoa(String.fromCharCode(...byte));
+    const nuove = await sql<{ chiave: string }>`
+      insert into chiavi_telefono (user_id, telefono_id, chiave) values (${userId}, ${data.telefonoId}, ${chiave})
+      on conflict (user_id, telefono_id) do update set usato_il = now()
+      returning chiave
+    `;
+    return { chiave: nuove[0]?.chiave ?? chiave, userId };
+  });
+
+/** «Togli le mie chiavi da questo telefono»: la cassaforte di questo telefono non si apre più. */
+export const togliCassaforte = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => ({ telefonoId: telefonoValido(input) }))
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    await sql`delete from chiavi_telefono where user_id = ${context.userId} and telefono_id = ${data.telefonoId}`;
+    return { ok: true };
+  });

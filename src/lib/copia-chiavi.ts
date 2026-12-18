@@ -159,3 +159,28 @@ export async function pubblicaDaPrivata(privata: string): Promise<string> {
 export async function improntaChiaveCopia(kb: string): Promise<string> {
   return b64(await crypto.subtle.digest("SHA-256", daB64(kb)));
 }
+
+/**
+ * Cassaforte del telefono (18/12/2026): uscendo, le chiavi restano sul telefono chiuse con una chiave casuale
+ * che sta solo sul server (una per persona e telefono). Rientrando con lo stesso account il server la ridà
+ * e le chiavi tornano senza codice di recupero. Dentro c'è anche la chiave della copia (copia), così la copia
+ * di sicurezza continua ad aggiornarsi senza chiedere il codice.
+ */
+export type ContenutoCassaforte<C = unknown> = { userId: string; chiavi: ChiaveDelTelefono[]; copia: C | null };
+
+export async function chiudiCassaforte<C>(chiave: string, contenuto: ContenutoCassaforte<C>): Promise<string> {
+  return chiudiAes(await chiaveAes(chiave, ["encrypt"]), new TextEncoder().encode(JSON.stringify({ v: 1, ...contenuto })));
+}
+
+/** Apre la cassaforte; lancia se la chiave non è quella giusta o se è di un'altra persona. */
+export async function apriCassaforte<C>(chiave: string, testo: string, userId: string): Promise<ContenutoCassaforte<C>> {
+  const aperto = JSON.parse(new TextDecoder().decode(await apriAes(await chiaveAes(chiave, ["decrypt"]), testo))) as Partial<ContenutoCassaforte<C>>;
+  if (aperto.userId !== userId) throw new Error("Cassaforte di un'altra persona.");
+  const chiavi = Array.isArray(aperto.chiavi) ? aperto.chiavi.filter((item) => item && typeof item.privata === "string" && item.privata) : [];
+  return { userId, chiavi, copia: aperto.copia ?? null };
+}
+
+/** Id casuale del telefono (32 cifre esadecimali). */
+export function creaIdTelefono(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}

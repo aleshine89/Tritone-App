@@ -1,11 +1,14 @@
 import { signOut } from "@/lib/auth/client";
 import { copiaLocale, tutteLeChiavi, togliTutteLeChiavi } from "@/lib/cifrario";
 import { tOra } from "@/lib/i18n";
+import { chiudiNellaCassaforte } from "@/lib/cassaforte";
 
 /**
  * Uscire dall'account (gruppo 3): prima di salutare il telefono si dimentica di chi è uscito.
  * Via le chiavi dei documenti, l'anagrafica, le copie dei moduli a metà e l'elenco del logbook,
- * così chi entra dopo sullo stesso telefono non trova niente. Le chiavi si ritrovano col codice di recupero.
+ * così chi entra dopo sullo stesso telefono non trova niente. Le chiavi restano solo chiuse nella
+ * cassaforte del telefono (cassaforte.ts, 18/12/2026): chi rientra con lo stesso account le ritrova senza codice.
+ * Altrove (o dopo «Togli le mie chiavi da questo telefono») si ritrovano col codice di recupero.
  * Restano solo le cose non ancora inviate (immersioni in coda, registro con dati da mandare).
  */
 
@@ -41,11 +44,13 @@ export function pulisciTelefono() {
 }
 
 /**
- * Al posto di signOut. Se sul telefono ci sono chiavi e il codice di recupero non è mai stato salvato,
+ * Al posto di signOut. Prima chiude le chiavi nella cassaforte del telefono. Se non riesce (rete giù)
+ * o se non si vuole (senzaCassaforte), e il codice di recupero non è mai stato salvato,
  * prima avvisa: chi annulla resta dentro e gli si apre la schermata del codice.
  */
-export async function esci(redirectTo = "/", opzioni: { senzaDomanda?: boolean; userId?: string } = {}): Promise<void> {
-  if (!opzioni.senzaDomanda && typeof window !== "undefined" && tutteLeChiavi().length) {
+export async function esci(redirectTo = "/", opzioni: { senzaDomanda?: boolean; userId?: string; senzaCassaforte?: boolean } = {}): Promise<void> {
+  const inCassaforte = !opzioni.senzaCassaforte && typeof window !== "undefined" && tutteLeChiavi().length > 0 ? await chiudiNellaCassaforte() : false;
+  if (!inCassaforte && !opzioni.senzaDomanda && typeof window !== "undefined" && tutteLeChiavi().length) {
     const salvato = opzioni.userId ? Boolean(copiaLocale(opzioni.userId)?.salvato) : soloCopiaSalvata();
     if (!salvato) {
       const ok = window.confirm(tOra(

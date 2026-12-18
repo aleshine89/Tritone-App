@@ -53,3 +53,18 @@ test("dalla privata si ritrova la sua pubblica", async () => {
   const pubblica = b64(await crypto.subtle.exportKey("spki", pair.publicKey));
   assert.equal(await pubblicaDaPrivata(privata), pubblica);
 });
+
+test("cassaforte: si riapre con la chiave del telefono e solo per la stessa persona", async () => {
+  const { chiudiCassaforte, apriCassaforte, creaChiaveCopia, creaIdTelefono } = await import("./copia-chiavi.ts");
+  const chiave = creaChiaveCopia();
+  const chiavi = [{ tipo: "mia" as const, privata: "AAAA", pubblica: "BBBB" }, { tipo: "centro" as const, privata: "CCCC", clubId: 3 }];
+  const copia = { userId: "u1", kb: "KB", creata: 1, salvato: true };
+  const testo = await chiudiCassaforte(chiave, { userId: "u1", chiavi, copia });
+  assert.ok(!testo.includes("AAAA") && !testo.includes("KB"));
+  const aperta = await apriCassaforte<typeof copia>(chiave, testo, "u1");
+  assert.deepEqual(aperta.chiavi, chiavi);
+  assert.deepEqual(aperta.copia, copia);
+  await assert.rejects(apriCassaforte(chiave, testo, "u2"));
+  await assert.rejects(apriCassaforte(creaChiaveCopia(), testo, "u1"));
+  assert.match(creaIdTelefono(), /^[a-f0-9]{32}$/);
+});

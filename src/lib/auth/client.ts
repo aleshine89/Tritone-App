@@ -251,3 +251,22 @@ export async function signOut(redirectTo = "/"): Promise<void> {
     },
   });
 }
+
+/**
+ * Accesso Google «dentro l'app» (18/12/2026): Google Identity Services dà un id token nella pagina,
+ * senza portare l'app installata sulla pagina di Google (che su Android la lasciava nel browser).
+ * Il server controlla il token (firma, destinatario = il nostro client id, nonce) e apre la sessione.
+ */
+export async function signInGoogleIdToken(token: string, nonce?: string): Promise<void> {
+  await runPreSignInSignOut({
+    livePreview: inLivePreview(),
+    hasBearer: Boolean(getBearerToken()),
+    requestSignOut: () => authClient.signOut(),
+    clearToken: () => setBearerToken(null),
+  });
+  const { error } = await authClient.signIn.social({
+    provider: "google",
+    idToken: nonce ? { token, nonce } : { token },
+  });
+  if (error) throw new Error(error.message ?? "Sign-in failed");
+}
