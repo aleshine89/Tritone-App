@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
@@ -24,6 +24,7 @@ import {
   riapriRegistro,
   salvaVerbale,
   leggiVerbale,
+  VERBALE_CAMBIATO,
   togliGruppoUscita,
   togliPartecipante,
   type CandidatoUscita,
@@ -35,6 +36,7 @@ import {
   type VerbaleUscita,
 } from "@/lib/fondale.functions";
 import { ModuliPontile } from "@/components/moduli-pontile";
+import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
 import { formatDay, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
@@ -844,7 +846,7 @@ function RigaSubScelta({
 
 type Rientro = Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">;
 type Comune = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
-type Coda = { righe?: ({ id: number } & Rientro)[]; verbale?: VerbaleUscita };
+type Coda = { righe?: ({ id: number } & Rientro)[]; verbale?: VerbaleUscita & { base?: string } };
 type Memoria = { comune?: Comune; diversi?: number[]; rientri?: Record<number, Rientro>; appello?: Record<number, string>; coda?: Coda };
 
 const COMUNE_VUOTO: Comune = { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", gas: "Aria", o2: "", he: "" };
@@ -1043,6 +1045,10 @@ function SchedaUscita({ id }: { id: number }) {
   const [testa, setTesta] = useState({ data: "", localita: "", punto: "", ora: "", barca: "" });
   const [verbale, setVerbale] = useState<VerbaleUscita | null>(null);
   const [passo, setPasso] = useState<null | "domanda" | "scheda">(null);
+  // verbale aperto per cambiarlo (chi l'ha scritto o il titolare)
+  const [cambiaVerbale, setCambiaVerbale] = useState(false);
+  // la copia del verbale su questo telefono è più vecchia di quella sul server: si chiede cosa fare
+  const [verbaleConflitto, setVerbaleConflitto] = useState<(VerbaleUscita & { base?: string }) | null>(null);
   const [conferma, setConferma] = useState(false);
   const [online, setOnline] = useState(true);
   const [coda, setCoda] = useState<Coda | null>(null);
@@ -1157,8 +1163,15 @@ function SchedaUscita({ id }: { id: number }) {
     setError(null);
     try {
       if (lavoro.verbale) {
-        const salvato = await salvaVerbale({ data: { id, ...lavoro.verbale } });
-        setVerbale(salvato);
+        try {
+          const salvato = await salvaVerbale({ data: { id, ...lavoro.verbale, base: lavoro.verbale.base ?? "" } });
+          setVerbale(salvato);
+        } catch (reason) {
+          if (!(reason instanceof Error && reason.message.includes(VERBALE_CAMBIATO))) throw reason;
+          // il registro si chiude lo stesso; per il verbale decide la guida
+          setVerbaleConflitto(lavoro.verbale);
+          void leggiVerbale({ data: { id } }).then(setVerbale).catch(() => undefined);
+        }
       }
       if (lavoro.righe) {
         const next = await chiudiRegistro({ data: { id, righe: lavoro.righe } });
@@ -1397,8 +1410,9 @@ function SchedaUscita({ id }: { id: number }) {
   }
 
   function chiudiConVerbale(dato: VerbaleUscita | null) {
-    const lavoro: Coda = { righe: chiusaDopo ? undefined : righeDaInviare(), verbale: dato ?? undefined };
+    const lavoro: Coda = { righe: chiusaDopo ? undefined : righeDaInviare(), verbale: dato ? { ...dato, base: verbale?.aggiornato ?? "" } : undefined };
     setPasso(null);
+    setCambiaVerbale(false);
     if (!online) {
       setCoda(lavoro);
       scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
@@ -1819,7 +1833,20 @@ function SchedaUscita({ id }: { id: number }) {
               {t("Stampa il PDF del giorno")}
             </button>
           )}
-          {verbale ? null : (
+          {verbale ? (
+            verbale.puoModificare ? (
+              <button
+                type="button"
+                className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
+                onClick={() => {
+                  setCambiaVerbale(true);
+                  setPasso("scheda");
+                }}
+              >
+                {t("Modifica il verbale")}
+              </button>
+            ) : null
+          ) : (
             <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setPasso("scheda")}>
               {t("Aggiungi un verbale")}
             </button>
@@ -2242,12 +2269,45 @@ function SchedaUscita({ id }: { id: number }) {
           nomi={giornata.righe.map((row) => `${row.cognome} ${row.nome}`.trim())}
           soloSalva={chiusaDopo}
           busy={busy}
-          onAnnulla={() => setPasso(null)}
+          iniziale={cambiaVerbale && verbale ? verbale : undefined}
+          onAnnulla={() => {
+            setPasso(null);
+            setCambiaVerbale(false);
+          }}
           onBene={() => chiudiConVerbale(null)}
           onProblema={() => setPasso("scheda")}
           onSalva={(dato) => chiudiConVerbale(dato)}
           passo={passo}
         />
+      ) : null}
+
+      {verbaleConflitto ? (
+        <Foglio onChiudi={() => setVerbaleConflitto(null)}>
+          <h2 className="font-display text-2xl">{t("C'è un verbale più nuovo")}</h2>
+          <p className="text-sm text-mist">{t("Mentre questo telefono era senza rete, il verbale è stato cambiato. Quale tieni?")}</p>
+          {verbale ? <VerbaleLetto verbale={verbale} /> : null}
+          <button type="button" className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium text-ink" onClick={() => setVerbaleConflitto(null)}>
+            {t("Tieni quello sul server")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
+            onClick={() => {
+              const mio = verbaleConflitto;
+              setBusy(true);
+              void salvaVerbale({ data: { id, ...mio, base: verbale?.aggiornato ?? "", forza: true } })
+                .then((salvato) => {
+                  setVerbale(salvato);
+                  setVerbaleConflitto(null);
+                })
+                .catch((reason: unknown) => setError(messaggioErrore(reason, "Verbale non salvato.")))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t("Salva quello di questo telefono")}
+          </button>
+        </Foglio>
       ) : null}
     </div>
   );
@@ -2293,7 +2353,7 @@ function VerbaleLetto({ verbale }: { verbale: VerbaleUscita }) {
       <p className="mt-2 whitespace-pre-wrap text-sm">{verbale.racconto}</p>
       <p className="mt-2 text-sm">{verbale.chi}</p>
       <p className="mt-1 text-sm">{fatti.join(" · ")} · {verbale.ora}</p>
-      {verbale.firma ? <img src={verbale.firma} alt={t("Firma della guida")} className="mt-3 h-24 rounded-xl border border-rule bg-white" /> : null}
+      {verbale.firma ? <FirmaImmagine src={verbale.firma} alt={t("Firma della guida")} className="mt-3 h-24 rounded-xl border border-rule" /> : null}
     </section>
   );
 }
@@ -2303,6 +2363,7 @@ function VerbaleFoglio({
   soloSalva,
   busy,
   passo,
+  iniziale,
   onAnnulla,
   onBene,
   onProblema,
@@ -2311,6 +2372,8 @@ function VerbaleFoglio({
   nomi: string[];
   soloSalva: boolean;
   busy: boolean;
+  /** il verbale già salvato, quando lo si cambia */
+  iniziale?: VerbaleUscita;
   passo: "domanda" | "scheda";
   onAnnulla: () => void;
   onBene: () => void;
@@ -2318,17 +2381,19 @@ function VerbaleFoglio({
   onSalva: (dato: VerbaleUscita) => void;
 }) {
   const t = useT();
-  const [cosa, setCosa] = useState("");
-  const [racconto, setRacconto] = useState("");
-  const [scelti, setScelti] = useState<string[]>([]);
-  const [extra, setExtra] = useState("");
-  const [fatti, setFatti] = useState<string[]>([]);
+  const giaChi = (iniziale?.chi ?? "").split(",").map((voce) => voce.trim()).filter(Boolean);
+  const [cosa, setCosa] = useState(iniziale?.cosa ?? "");
+  const [racconto, setRacconto] = useState(iniziale?.racconto ?? "");
+  const [scelti, setScelti] = useState<string[]>(() => giaChi.filter((nome) => nomi.includes(nome)));
+  const [extra, setExtra] = useState(() => giaChi.filter((nome) => !nomi.includes(nome)).join(", "));
+  const [fatti, setFatti] = useState<string[]>(() => (iniziale?.fatto ?? "").split(",").filter(Boolean));
   const [ora, setOra] = useState(() => {
+    if (iniziale?.ora) return iniziale.ora;
     const adesso = new Date();
     return `${String(adesso.getHours()).padStart(2, "0")}:${String(adesso.getMinutes()).padStart(2, "0")}`;
   });
-  const [firma, setFirma] = useState("");
-  if (passo === "domanda") {
+  const [firma, setFirma] = useState(iniziale?.firma ?? "");
+  if (passo === "domanda" && !iniziale) {
     return (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:items-center">
         <div className="w-full max-w-md rounded-3xl bg-deep p-5">
@@ -2415,62 +2480,17 @@ function VerbaleFoglio({
 
 function FirmaGuida({ value, onChange }: { value: string; onChange: (firma: string) => void }) {
   const t = useT();
-  const ref = useRef<HTMLCanvasElement>(null);
-  const tratto = useRef<{ x: number; y: number } | null>(null);
-  const mosso = useRef(false);
-  const pronto = useRef(false);
-
-  function misura() {
-    const canvas = ref.current;
-    if (!canvas || pronto.current) return;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.floor(rect.width * 2));
-    canvas.height = Math.max(1, Math.floor(rect.height * 2));
-    pronto.current = true;
-  }
-
-  function punto(event: PointerEvent<HTMLCanvasElement>) {
-    const canvas = ref.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((event.clientX - rect.left) / rect.width) * canvas.width, y: ((event.clientY - rect.top) / rect.height) * canvas.height };
-  }
-
+  const [nuova, setNuova] = useState(false);
   return (
     <div>
-      <p className="text-sm">{t("Firma della guida")}</p>
-      <canvas
-        ref={ref}
-        className="mt-2 h-36 w-full touch-none rounded-xl border border-line bg-abyss"
-        onPointerDown={(event) => {
-          misura();
-          tratto.current = punto(event);
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          const canvas = ref.current;
-          const da = tratto.current;
-          const ctx = canvas?.getContext("2d");
-          if (!canvas || !da || !ctx) return;
-          const a = punto(event);
-          ctx.strokeStyle = "#f4f1ea";
-          ctx.lineWidth = 3;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(da.x, da.y);
-          ctx.lineTo(a.x, a.y);
-          ctx.stroke();
-          tratto.current = a;
-          mosso.current = true;
-        }}
-        onPointerUp={(event) => {
-          tratto.current = null;
-          const canvas = ref.current;
-          if (canvas && mosso.current) onChange(canvas.toDataURL("image/png"));
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+      {value && !nuova ? <FirmaImmagine src={value} alt={t("Firma della guida")} className="h-24 rounded-xl border border-line" /> : null}
+      <TappetoFirmaDito
+        etichetta={t("Firma della guida")}
+        onChange={(data, tratti) => {
+          setNuova(true);
+          onChange(tratti > 0 ? data : "");
         }}
       />
-      {value ? <p className="mt-1 text-xs text-lagoon">{t("Firma della guida")}</p> : null}
     </div>
   );
 }

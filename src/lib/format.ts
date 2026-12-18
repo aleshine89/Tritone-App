@@ -16,15 +16,25 @@ export function formatDay(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(localeData, { dateStyle: "medium" }).format(date);
 }
 
+/**
+ * Data e ora sempre nell'ora italiana, anche su un telefono con un altro fuso (18/12/2026).
+ * Con il fuso (…Z o +01:00) si converte all'ora di Roma, ora legale compresa;
+ * senza fuso è già l'ora italiana scritta dal server, e si mostra così com'è.
+ */
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "—";
   if (iso.length <= 10) return formatDay(iso);
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return formatDay(iso);
-  return new Intl.DateTimeFormat(localeData, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const conFuso = /(?:Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  if (conFuso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return formatDay(iso);
+    return new Intl.DateTimeFormat(localeData, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome" }).format(date);
+  }
+  const parti = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(iso);
+  if (!parti) return formatDay(iso);
+  const [, anno, mese, giorno, ore, minuti, secondi] = parti;
+  const date = new Date(Date.UTC(Number(anno), Number(mese) - 1, Number(giorno), Number(ore), Number(minuti), Number(secondi ?? 0)));
+  return new Intl.DateTimeFormat(localeData, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
 }
 
 export function scadenzaStato(
