@@ -294,8 +294,15 @@ function profonditaLibere(testo: string): string[] {
   return unici.slice(0, 2).map((n) => String(n));
 }
 
-function dataDi(testo: string): string {
-  const match = testo.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+export function dataDi(testo: string): string {
+  // Prima l'anno davanti (2024-06-01, 2024/6/1): prima veniva letto come 24/06/2001.
+  // Niente lookbehind: i Safari più vecchi non lo leggono.
+  const iso = testo.match(/(?:^|\D)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/);
+  if (iso) {
+    const giusta = dataValida(iso[3], iso[2], iso[1]);
+    if (giusta) return giusta;
+  }
+  const match = testo.match(/(?:^|\D)(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?!\d)/);
   if (match) return dataValida(match[1], match[2], match[3]);
   const compatta = testo.match(/(\d{2})(\d{2})(20\d{2})/);
   if (!compatta) return "";
@@ -308,6 +315,9 @@ function dataValida(giorno: string, mese: string, annoLetto: string): string {
   let anno = annoLetto;
   if (anno.length === 2) anno = Number(anno) > 50 ? `19${anno}` : `20${anno}`;
   if (Number(meseOk) < 1 || Number(meseOk) > 12 || Number(giornoOk) < 1 || Number(giornoOk) > 31) return "";
+  // Un giorno che esiste davvero (niente 31/02).
+  const prova = new Date(Date.UTC(Number(anno), Number(meseOk) - 1, Number(giornoOk)));
+  if (prova.getUTCMonth() !== Number(meseOk) - 1) return "";
   return `${anno}-${meseOk}-${giornoOk}`;
 }
 

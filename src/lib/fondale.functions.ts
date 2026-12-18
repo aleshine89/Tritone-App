@@ -3124,6 +3124,8 @@ export type LogEntry = {
   /** Il punto d'immersione della mappa (passo 4), se collegato. */
   puntoId: number | null;
   puntoNome: string;
+  /** Numero progressivo nel logbook (1 = la prima), contato dal server su tutte le immersioni. */
+  numero?: number;
 };
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
@@ -3304,9 +3306,54 @@ export const ultimaDataLogbook = createServerFn({ method: "POST" })
     return { data: /^\d{4}-\d{2}-\d{2}$/.test(giorno) ? giorno : "" };
   });
 
+/** Quante immersioni chiede il logbook per volta: oltre, le più vecchie arrivano a pezzi. */
+export const PAGINA_LOGBOOK = 500;
+
+/**
+ * I numeri del logbook contati dal server su tutte le immersioni (anche oltre le 500 dell'elenco).
+ * La home chiede solo questi: niente più logbook intero per quattro numeri.
+ */
+export const riepilogoLogbook = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const anno = Number((input as { anno?: unknown } | null)?.anno);
+    return { anno: Number.isInteger(anno) && anno >= 1950 && anno <= 2200 ? anno : new Date().getFullYear() };
+  })
+  .handler(async ({ context, data }): Promise<{ immersioni: number; minuti: number; media: number; massima: number; annoImmersioni: number; anno: number }> => {
+    const sql = await getSql();
+    const rows = await sql<{ immersioni: number; minuti: string | null; media: string | null; massima: string | null; anno_immersioni: number }>`
+      with r as (
+        select dive_date,
+          case when replace(trim(minutes), ',', '.') ~ '^[0-9]+([.][0-9]+)?$' then replace(trim(minutes), ',', '.')::numeric end as minuti,
+          case when replace(trim(depth_m), ',', '.') ~ '^[0-9]+([.][0-9]+)?$' then replace(trim(depth_m), ',', '.')::numeric end as metri
+        from logbook_entries
+        where user_id = ${context.userId}
+      )
+      select count(*)::int as immersioni,
+        coalesce(sum(minuti), 0)::text as minuti,
+        avg(metri) filter (where metri > 0)::text as media,
+        max(metri)::text as massima,
+        (count(*) filter (where extract(year from dive_date) = ${data.anno}))::int as anno_immersioni
+      from r
+    `;
+    const riga = rows[0];
+    return {
+      immersioni: Number(riga?.immersioni ?? 0),
+      minuti: Math.round(Number(riga?.minuti ?? 0)),
+      media: Math.round(Number(riga?.media ?? 0)),
+      massima: Number(riga?.massima ?? 0) || 0,
+      annoImmersioni: Number(riga?.anno_immersioni ?? 0),
+      anno: data.anno,
+    };
+  });
+
 export const listLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<LogEntry[]> => {
+  .validator((input: unknown) => {
+    const da = Number((input as { da?: unknown } | null)?.da ?? 0);
+    return { da: Number.isInteger(da) && da > 0 ? da : 0 };
+  })
+  .handler(async ({ context, data }): Promise<LogEntry[]> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
@@ -3349,8 +3396,14 @@ export const listLogbook = createServerFn({ method: "POST" })
       convalida_guida: string | null;
       punto_id: number | null;
       punto_nome: string | null;
+      numero: number;
     }>`
-      select id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
+      with numeri as (
+        select id, row_number() over (order by dive_date asc, dive_time asc, id asc)::int as numero
+        from logbook_entries
+        where user_id = ${context.userId}
+      )
+      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
         ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
         (select pi.nome from punti_immersione pi where pi.id = logbook_entries.punto_id) as punto_nome,
         (
@@ -3366,14 +3419,20 @@ export const listLogbook = createServerFn({ method: "POST" })
       from logbook_entries
       where user_id = ${context.userId}
       order by dive_date desc, id desc
-      limit 500
+      limit ${PAGINA_LOGBOOK} offset ${data.da}
     `;
-    return rows.map(toLog);
+    return rows.map((row) => ({ ...toLog(row), numero: Number(row.numero) || undefined }));
   });
+
+/** Il codice che il telefono dà a un'immersione nuova (vedi migrations/0089). */
+function codiceClient(input: unknown): string | null {
+  const raw = asText((input as { codice?: unknown } | null)?.codice).trim();
+  return /^[A-Za-z0-9-]{8,64}$/.test(raw) ? raw : null;
+}
 
 export const saveLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: unknown) => readLog(input))
+  .validator((input: unknown) => ({ ...readLog(input), codice: codiceClient(input) }))
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
@@ -3432,14 +3491,15 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const inserted = await sql<{ id: number }>`
       insert into logbook_entries (
         user_id, dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, decompressione,
-        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id
+        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
       ) values (
         ${context.userId}, ${data.data}, ${data.localita}, ${data.punto}, ${data.profondita},
         ${data.minuti}, ${data.buddy}, ${data.miscela}, ${data.ossigeno}, ${data.temperatura},
         ${data.visibilita}, ${data.note}, ${data.lat}, ${data.lng}, ${data.decompressione},
         ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
-        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}
+        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}, ${data.codice}
       )
+      on conflict (user_id, codice_client) where codice_client is not null do update set updated_at = logbook_entries.updated_at
       returning id
     `;
     return { id: Number(inserted[0]?.id) };

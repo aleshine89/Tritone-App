@@ -5,11 +5,11 @@ import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
 import { conferma } from "@/components/bello";
-import { aggiungiInCoda, leggiCoda, leggiElencoLocale, salvaElencoLocale, senzaRete, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
+import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoLocale, senzaRete, svuotaCoda, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay } from "@/lib/format";
 import { leggiComputer, type LetturaComputer } from "@/lib/leggi-computer";
@@ -157,6 +157,15 @@ function Logbook() {
   const [senzaSegnale, setSenzaSegnale] = useState(false);
   const [coda, setCoda] = useState<ImmersioneInCoda[]>([]);
   const invioCoda = useRef(false);
+  // Immersione nuova (gruppo 2, 18/12/2026): il codice unico va al server a ogni tentativo, così non si raddoppia;
+  // dopo il primo salvataggio riuscito, un nuovo «Salva» aggiorna quella (idSalvato) invece di crearne un'altra.
+  const idSalvato = useRef(0);
+  const codiceNuova = useRef("");
+  // Immersione aperta da «Da sistemare»: se si salva, esce dalla coda.
+  const daCoda = useRef("");
+  const [riprova, setRiprova] = useState(false);
+  // Numeri contati dal server su tutto il logbook (anche oltre le prime 500).
+  const [riepilogo, setRiepilogo] = useState<{ immersioni: number; minuti: number; massima: number } | null>(null);
   const [cartolina, setCartolina] = useState<{ localita: string; punto: string; profondita: string; minuti: string; foto: string | null } | null>(null);
   const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -193,8 +202,16 @@ function Logbook() {
   const search = Route.useSearch();
   const navigate = useNavigate();
 
+  function nuoviRiferimenti(codice: string) {
+    idSalvato.current = 0;
+    codiceNuova.current = codice;
+    daCoda.current = "";
+    setRiprova(false);
+  }
+
   function beginNew(last?: LogEntry) {
     const piano = leggiPianoLogbook();
+    nuoviRiferimenti(nuovoCodice());
     setDraft({
       ...empty,
       data: frame.oggi,
@@ -417,10 +434,28 @@ function Logbook() {
     );
   }, [open, draft.id, modifica]);
 
+  /** Tutto il logbook, a pezzi di 500: oltre le 500 immersioni non si perde niente. */
+  async function tutteLeImmersioni(): Promise<LogEntry[]> {
+    let tutte: LogEntry[] = [];
+    for (let da = 0; da < 100000; da += PAGINA_LOGBOOK) {
+      const pezzo = await listLogbook({ data: { da } });
+      tutte = [...tutte, ...pezzo];
+      if (pezzo.length < PAGINA_LOGBOOK) break;
+    }
+    return tutte;
+  }
+
+  function aggiornaRiepilogo() {
+    void riepilogoLogbook({ data: { anno: Number(frame.oggi.slice(0, 4)) } })
+      .then((numeri) => setRiepilogo(numeri))
+      .catch(() => undefined);
+  }
+
   async function load() {
-    const rows = await listLogbook();
+    const rows = await tutteLeImmersioni();
     setItems(rows);
     setSenzaSegnale(false);
+    aggiornaRiepilogo();
     if (frame.profile?.userId) salvaElencoLocale(frame.profile.userId, rows);
   }
 
@@ -428,7 +463,8 @@ function Logbook() {
     let live = true;
     const uid = frame.profile?.userId;
     if (uid) setCoda(leggiCoda(uid));
-    listLogbook()
+    aggiornaRiepilogo();
+    tutteLeImmersioni()
       .then((rows) => {
         if (!live) return;
         setItems(rows);
@@ -448,34 +484,36 @@ function Logbook() {
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame.profile?.userId]);
 
   // Quando torna il segnale, le immersioni salvate sul telefono partono da sole.
   async function inviaCoda() {
     const uid = frame.profile?.userId;
     if (!uid || invioCoda.current || (typeof navigator !== "undefined" && !navigator.onLine)) return;
-    const daInviare = leggiCoda(uid);
-    if (!daInviare.length) return;
+    if (!leggiCoda(uid).some((voce) => !voce.errore)) return;
     invioCoda.current = true;
-    let inviate = 0;
+    let esito = { inviate: 0, daSistemare: 0, allegatiPersi: 0 };
     try {
-      for (const voce of daInviare) {
-        const savedEntry = await saveLogbook({ data: voce.bozza });
-        // Da qui l'immersione c'è: anche se una foto non parte, non la rimando due volte.
-        togliDallaCoda(uid, voce.tmp);
-        inviate += 1;
-        if (voce.specieIds.length) await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: voce.specieIds, giorno: voce.bozza.data } }).catch(() => undefined);
-        for (const foto of voce.foto) await addLogPhoto({ data: { entryId: savedEntry.id, file: foto } }).catch(() => undefined);
-      }
+      esito = await svuotaCoda(uid, {
+        salva: (bozza, codice) => saveLogbook({ data: { ...bozza, id: 0, codice } }),
+        specie: (entryId, ids, giorno) => salvaSpecieImmersione({ data: { entryId, ids, giorno } }),
+        foto: (entryId, file) => addLogPhoto({ data: { entryId, file } }),
+        voce: (entryId, file) => saveLogVoice({ data: { entryId, file } }),
+        messaggio: (reason) => messaggioErrore(reason, "Non salvata."),
+      });
     } catch {
-      // Rete ancora debole: riprovo al prossimo ritorno del segnale.
+      // Errore inatteso: la coda resta com'è, si riprova al prossimo ritorno del segnale.
     } finally {
       invioCoda.current = false;
       setCoda(leggiCoda(uid));
-      if (inviate) {
-        await load().catch(() => undefined);
-        conferma(inviate === 1 ? t("Immersione salvata sul telefono inviata") : t("{n} immersioni salvate sul telefono inviate", { n: inviate }));
-      }
+      if (esito.inviate) await load().catch(() => undefined);
+      const pezzi = [
+        esito.inviate ? (esito.inviate === 1 ? t("Immersione salvata sul telefono inviata") : t("{n} immersioni salvate sul telefono inviate", { n: esito.inviate })) : "",
+        esito.allegatiPersi ? (esito.allegatiPersi === 1 ? t("1 foto o nota non è partita") : t("{n} foto o note non sono partite", { n: esito.allegatiPersi })) : "",
+        esito.daSistemare ? (esito.daSistemare === 1 ? t("1 immersione da sistemare") : t("{n} immersioni da sistemare", { n: esito.daSistemare })) : "",
+      ].filter(Boolean);
+      if (pezzi.length) conferma(pezzi.join(" · "));
     }
   }
 
@@ -500,7 +538,10 @@ function Logbook() {
     const uid = frame.profile?.userId;
     if (!uid) throw new Error("Senza rete. Riprova quando torna il segnale.");
     const foto = speciePro ? shots.filter((item) => item.id === 0).map((s) => ({ name: s.name, type: s.type, data: s.data })) : [];
-    const { conFoto } = aggiungiInCoda(uid, { bozza: { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) }, specieIds: speciePro ? specieIds : [], foto });
+    const voce = speciePro && clip?.fresh ? { type: clip.type, data: clip.data } : null;
+    // Da «Da sistemare»: la voce vecchia lascia il posto a questa.
+    if (daCoda.current) togliDallaCoda(uid, daCoda.current);
+    const { conFoto } = aggiungiInCoda(uid, { tmp: codiceNuova.current || undefined, bozza: { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) }, specieIds: speciePro ? specieIds : [], foto, voce });
     setCoda(leggiCoda(uid));
     setSenzaSegnale(true);
     close();
@@ -522,7 +563,33 @@ function Logbook() {
     };
   }, [frame.profile?.userId]);
 
+  /** «Modifica» su un'immersione in «Da sistemare»: si apre come nuova, con foto, specie e nota che aveva. */
+  function sistema(voce: ImmersioneInCoda) {
+    nuoviRiferimenti(voce.tmp);
+    daCoda.current = voce.tmp;
+    setDraft({ ...empty, ...voce.bozza, id: 0 });
+    setShots(voce.foto.map((foto) => ({ key: nuovoCodice(), id: 0, ...foto })));
+    setDrop([]);
+    setPreview(null);
+    setClip(voce.voce ? { type: voce.voce.type, data: voce.voce.data, fresh: true } : null);
+    setHadVoice(false);
+    setModifica(true);
+    setOpen(true);
+    setError(voce.errore ?? null);
+    setSaved(null);
+    setSpecieIds(voce.specieIds);
+    setSpeciePronte(true);
+  }
+
+  function eliminaDaCoda(voce: ImmersioneInCoda) {
+    const uid = frame.profile?.userId;
+    if (!uid || !window.confirm(t("Eliminare questa immersione salvata sul telefono?"))) return;
+    togliDallaCoda(uid, voce.tmp);
+    setCoda(leggiCoda(uid));
+  }
+
   function edit(entry: LogEntry) {
+    nuoviRiferimenti("");
     setDraft(entry);
     setModifica(false);
     setOpen(true);
@@ -588,6 +655,7 @@ function Logbook() {
     setFileScelte(null);
     setSpecieIds([]);
     setSpeciePronte(true);
+    nuoviRiferimenti("");
     eriChiesto.current = false;
     setEriQui(null);
     voiceReq.current += 1;
@@ -608,7 +676,7 @@ function Logbook() {
     try {
       if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
       const offline = typeof navigator !== "undefined" && !navigator.onLine;
-      if (offline && (bozza.id !== 0 || shareId)) throw new Error("Senza rete puoi segnare solo immersioni nuove. Le modifiche, quando torna il segnale.");
+      if (offline && (bozza.id !== 0 || shareId || idSalvato.current)) throw new Error("Senza rete puoi segnare solo immersioni nuove. Le modifiche, quando torna il segnale.");
       if (offline) {
         mettiInCoda(bozza);
         return;
@@ -660,30 +728,83 @@ function Logbook() {
         void navigate({ to: "/logbook", search: { nuova: undefined, condivisione: undefined } });
         return;
       }
-      const daSalvare = { ...bozza, oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti) };
+      const nuova = bozza.id === 0 && !idSalvato.current;
+      const daSalvare = {
+        ...bozza,
+        id: bozza.id || idSalvato.current,
+        codice: nuova ? codiceNuova.current : "",
+        oraFine: bozza.oraFine || fineDaMinuti(bozza.ora, bozza.minuti),
+      };
       let savedEntry: Awaited<ReturnType<typeof saveLogbook>>;
       try {
         savedEntry = await saveLogbook({ data: daSalvare });
       } catch (reason) {
-        if (bozza.id === 0 && senzaRete(reason)) {
+        if (nuova && senzaRete(reason)) {
           mettiInCoda(bozza);
           return;
         }
         throw reason;
       }
+      // Da qui l'immersione c'è: un altro «Salva» la aggiorna, non ne crea una seconda.
+      if (bozza.id === 0) idSalvato.current = savedEntry.id;
+      const uid = frame.profile?.userId;
+      if (daCoda.current && uid) {
+        togliDallaCoda(uid, daCoda.current);
+        daCoda.current = "";
+        setCoda(leggiCoda(uid));
+      }
+      // Foto, specie e nota vocale: ognuna per conto suo. Quelle partite non si rimandano;
+      // quelle che non partono restano qui con «Riprova».
+      const nonPartite: string[] = [];
+      let ultimoErrore: unknown = null;
+      const prova = async (cosa: string, fare: () => Promise<unknown>): Promise<boolean> => {
+        try {
+          await fare();
+          return true;
+        } catch (reason) {
+          ultimoErrore = reason;
+          nonPartite.push(cosa);
+          return false;
+        }
+      };
       if (speciePro && (bozza.id === 0 || speciePronte)) {
-        await salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: specieIds, giorno: bozza.data } });
+        await prova(t("le specie"), () => salvaSpecieImmersione({ data: { entryId: savedEntry.id, ids: specieIds, giorno: bozza.data } }));
       }
       if (speciePro) {
-        for (const id of drop) await deleteLogPhoto({ data: { id } });
+        for (const id of drop) {
+          if (await prova(t("una foto da togliere"), () => deleteLogPhoto({ data: { id } }))) setDrop((current) => current.filter((item) => item !== id));
+        }
+        let fotoFallite = 0;
         for (const shot of shots.filter((item) => item.id === 0)) {
-          await addLogPhoto({ data: { entryId: savedEntry.id, file: { name: shot.name, type: shot.type, data: shot.data } } });
+          try {
+            const caricata = await addLogPhoto({ data: { entryId: savedEntry.id, file: { name: shot.name, type: shot.type, data: shot.data } } });
+            const nuovoId = Number(caricata?.id) || 0;
+            if (!nuovoId) throw new Error("Foto non salvata.");
+            setShots((current) => current.map((item) => (item.key === shot.key ? { ...item, id: nuovoId } : item)));
+          } catch (reason) {
+            ultimoErrore = reason;
+            fotoFallite += 1;
+          }
         }
+        if (fotoFallite) nonPartite.push(fotoFallite === 1 ? t("1 foto") : t("{n} foto", { n: fotoFallite }));
         if (clip?.fresh) {
-          await saveLogVoice({ data: { entryId: savedEntry.id, file: { type: clip.type, data: clip.data } } });
+          const nota = clip;
+          if (await prova(t("la nota vocale"), () => saveLogVoice({ data: { entryId: savedEntry.id, file: { type: nota.type, data: nota.data } } }))) {
+            setClip({ ...nota, fresh: false });
+            setHadVoice(true);
+          }
         } else if (!clip && hadVoice) {
-          await deleteLogVoice({ data: { id: savedEntry.id } });
+          if (await prova(t("la nota vocale da togliere"), () => deleteLogVoice({ data: { id: savedEntry.id } }))) setHadVoice(false);
         }
+      }
+      if (nonPartite.length) {
+        await load().catch(() => undefined);
+        setRiprova(true);
+        setError(
+          t("Immersione salvata, ma non sono partite: {cose}. Tocca «Riprova».", { cose: nonPartite.join(", ") }) +
+            (ultimoErrore && !senzaRete(ultimoErrore) ? ` (${messaggioErrore(ultimoErrore, "")})` : ""),
+        );
+        return;
       }
       await load();
       setCartolina({
@@ -721,8 +842,10 @@ function Logbook() {
   const rows = items ?? [];
   const gruppi = gruppiAnno(rows);
   const numeri = numeriLogbook(rows);
-  const minutes = rows.reduce((sum, row) => sum + (Number(row.minuti) || 0), 0);
-  const deepest = rows.reduce((max, row) => Math.max(max, Number(row.profondita) || 0), 0);
+  // Offline o prima che il server risponda: si conta dall'elenco del telefono.
+  const totale = riepilogo && !senzaSegnale ? riepilogo.immersioni : rows.length;
+  const minutes = riepilogo && !senzaSegnale ? riepilogo.minuti : rows.reduce((sum, row) => sum + (Number(row.minuti) || 0), 0);
+  const deepest = riepilogo && !senzaSegnale ? riepilogo.massima : rows.reduce((max, row) => Math.max(max, Number(row.profondita) || 0), 0);
   const spots = rows.filter((row) => row.lat && row.lng).map((row) => ({ lat: row.lat, lng: row.lng, label: row.localita }));
   const first = rows[0];
 
@@ -750,7 +873,7 @@ function Logbook() {
         <div>
           <h1 className="text-3xl leading-none">{t("Logbook")}</h1>
           <p className="mt-2 text-sm text-mist">
-            {items === null ? "…" : t("{n} immersioni · {minuti} minuti", { n: rows.length, minuti: minutes })}
+            {items === null ? "…" : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes })}
           </p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
@@ -772,7 +895,7 @@ function Logbook() {
       </div>
 
       <dl className="mt-6 grid grid-cols-3 gap-2">
-        <Stat label={t("Immersioni")} value={items === null ? "…" : String(rows.length)} />
+        <Stat label={t("Immersioni")} value={items === null ? "…" : String(totale)} />
         <Stat label={t("Minuti")} value={items === null ? "…" : String(minutes)} />
         <Stat label={t("Max metri")} value={items === null ? "…" : deepest ? String(deepest) : "—"} />
       </dl>
@@ -1116,7 +1239,7 @@ function Logbook() {
             {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
-                {busy ? t("Salvo…") : t("Salva nel logbook")}
+                {busy ? t("Salvo…") : riprova ? t("Riprova") : t("Salva nel logbook")}
               </button>
               <button
                 type="button"
@@ -1156,16 +1279,46 @@ function Logbook() {
           {t("Senza rete. Vedi le immersioni salvate sul telefono e puoi segnarne di nuove: partono da sole quando torna il segnale.")}
         </p>
       ) : null}
-      {coda.length ? (
+      {coda.some((voce) => voce.errore) ? (
+        <div className="mt-4 rounded-2xl border border-danger px-4 py-3">
+          <p className="text-sm font-medium">{t("Da sistemare ({n})", { n: coda.filter((voce) => voce.errore).length })}</p>
+          <p className="mt-1 text-xs text-mist">{t("Il server non le ha accettate. Correggile e salvale di nuovo: le altre partono lo stesso.")}</p>
+          <ul className="mt-2 grid gap-3">
+            {coda
+              .filter((voce) => voce.errore)
+              .map((voce) => (
+                <li key={voce.tmp} className="text-sm">
+                  <span className="block">
+                    {formatDay(voce.bozza.data)} · {[voce.bozza.localita, voce.bozza.punto].filter(Boolean).join(" · ") || "—"}
+                  </span>
+                  <span className="block text-danger">{voce.errore}</span>
+                  <span className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => sistema(voce)}>
+                      {t("Modifica")}
+                    </button>
+                    <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => eliminaDaCoda(voce)}>
+                      {t("Elimina")}
+                    </button>
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
+      {coda.some((voce) => !voce.errore) ? (
         <div className="mt-4 rounded-2xl border border-line px-4 py-3">
-          <p className="text-sm font-medium">{t("Da inviare appena torna la rete ({n})", { n: coda.length })}</p>
+          <p className="text-sm font-medium">{t("Da inviare appena torna la rete ({n})", { n: coda.filter((voce) => !voce.errore).length })}</p>
           <ul className="mt-1 text-sm text-mist">
-            {coda.map((voce) => (
-              <li key={voce.tmp}>
-                {formatDay(voce.bozza.data)} · {[voce.bozza.localita, voce.bozza.punto].filter(Boolean).join(" · ") || "—"}
-                {voce.foto.length ? ` · 📷 ${voce.foto.length}` : ""}
-              </li>
-            ))}
+            {coda
+              .filter((voce) => !voce.errore)
+              .map((voce) => (
+                <li key={voce.tmp}>
+                  {formatDay(voce.bozza.data)} · {[voce.bozza.localita, voce.bozza.punto].filter(Boolean).join(" · ") || "—"}
+                  {voce.entryId ? ` · ${t("arrivata, mancano gli allegati")}` : ""}
+                  {voce.foto.length ? ` · 📷 ${voce.foto.length}` : ""}
+                  {voce.voce ? " · 🎙" : ""}
+                </li>
+              ))}
           </ul>
         </div>
       ) : null}
@@ -1888,13 +2041,14 @@ function eDeco(row: { decompressione: "" | "si" | "no"; profilo: LogEntry["profi
   return false;
 }
 
+/** Il numero di ogni immersione: quello del server (contato su tutto il logbook); dal telefono offline, contato qui. */
 function numeriLogbook(rows: LogEntry[]): Map<number, number> {
   const ordine = [...rows].sort((a, b) => {
     if (a.data !== b.data) return a.data < b.data ? -1 : 1;
     if (a.ora !== b.ora) return a.ora < b.ora ? -1 : 1;
     return a.id - b.id;
   });
-  return new Map(ordine.map((row, index) => [row.id, index + 1]));
+  return new Map(ordine.map((row, index) => [row.id, row.numero ?? index + 1]));
 }
 
 function gruppiAnno(rows: LogEntry[]): { anno: string; righe: LogEntry[] }[] {
