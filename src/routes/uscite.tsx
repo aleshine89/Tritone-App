@@ -22,6 +22,7 @@ import {
   togliLuogo,
   type LuogoDiving,
   riapriRegistro,
+  sincronizzaAppello,
   salvaVerbale,
   leggiVerbale,
   VERBALE_CAMBIATO,
@@ -41,6 +42,7 @@ import { formatDay, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
+import { chiaveRiga, unisciAppello, type StatoAppelloTelefono } from "@/lib/appello";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 
 export const Route = createFileRoute("/uscite")({
@@ -94,6 +96,24 @@ function spostaGiorni(iso: string, giorni: number): string {
   const [anno, mese, giorno] = iso.split("-").map(Number);
   const data = new Date(Date.UTC(anno, mese - 1, giorno + giorni));
   return data.toISOString().slice(0, 10);
+}
+
+/** Primo e ultimo giorno del mese «2026-12». */
+function giorniDelMese(mese: string): { dal: string; al: string } {
+  const [anno, numero] = mese.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(anno, numero, 0)).getUTCDate();
+  return { dal: `${mese}-01`, al: `${mese}-${String(ultimo).padStart(2, "0")}` };
+}
+
+/** Le uscite arrivano mese per mese: unisce quelle nuove a quelle già scaricate (quelle del periodo vengono rimpiazzate). */
+function unisciUscite(prima: RigaElenco[] | null, nuove: RigaElenco[], dal: string, al: string): RigaElenco[] {
+  const ids = new Set(nuove.map((row) => row.id));
+  const restano = (prima ?? []).filter((row) => {
+    if (ids.has(row.id)) return false;
+    const giorno = row.data.slice(0, 10);
+    return giorno < dal || giorno > al;
+  });
+  return [...restano, ...nuove].sort((x, y) => (x.data < y.data ? 1 : x.data > y.data ? -1 : y.id - x.id));
 }
 
 function lunediDi(iso: string): string {
@@ -170,16 +190,34 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const [mese, setMese] = useState(frame.oggi.slice(0, 7));
   const [dal, setDal] = useState("");
   const [al, setAl] = useState("");
+  // Mesi già scaricati: niente più limite delle ultime 40 uscite.
+  const mesiCaricati = useRef(new Set<string>());
+
+  function caricaMese(meseDaCaricare: string) {
+    const periodo = giorniDelMese(meseDaCaricare);
+    mesiCaricati.current.add(meseDaCaricare);
+    return listUscite({ data: periodo }).then((items) => setRows((current) => unisciUscite(current, items, periodo.dal, periodo.al)));
+  }
+
+  function ricaricaUscite() {
+    const mesi = [...mesiCaricati.current];
+    return Promise.all(mesi.map((item) => caricaMese(item)));
+  }
+
+  const mesiVisti = [...new Set([giorno.slice(0, 7), lunediDi(giorno).slice(0, 7), spostaGiorni(lunediDi(giorno), 6).slice(0, 7), mese])].sort();
+  const chiaveMesi = mesiVisti.join(",");
+  useEffect(() => {
+    for (const item of mesiVisti) {
+      if (mesiCaricati.current.has(item)) continue;
+      void caricaMese(item).catch(() => {
+        mesiCaricati.current.delete(item);
+        setRows((current) => current ?? []);
+      });
+    }
+  }, [chiaveMesi]);
 
   useEffect(() => {
     let live = true;
-    listUscite()
-      .then((items) => {
-        if (live) setRows(items);
-      })
-      .catch(() => {
-        if (live) setRows([]);
-      });
     listaViaggi()
       .then((items) => {
         if (live) setArrivi(items.filter((item) => item.mio === "ospito" && item.stato === "inviato"));
@@ -242,11 +280,19 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
     } else setAl(iso);
   }
 
-  function stampaElenco() {
+  async function stampaElenco() {
     const scelto = intervallo();
     const da = scelto?.da ?? giorno;
     const a = scelto?.a ?? giorno;
-    const voci = (rows ?? [])
+    // Tutte le uscite del periodo, prese dal server: il PDF non dipende da quelle già scaricate.
+    let delPeriodo: RigaElenco[];
+    try {
+      delPeriodo = await listUscite({ data: { dal: da, al: a } });
+    } catch (reason) {
+      setError(messaggioErrore(reason, "Lista non scaricata."));
+      return;
+    }
+    const voci = delPeriodo
       .filter((row) => {
         const quando = row.data.slice(0, 10);
         return quando >= da && quando <= a;
@@ -347,7 +393,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   return (
     <div className="mx-auto max-w-3xl pb-28">
       <TiraGiu
-        onAggiorna={() => Promise.all([listUscite().then(setRows), listaViaggi().then((items) => setArrivi(items.filter((item) => item.mio === "ospito" && item.stato === "inviato")))])}
+        onAggiorna={() => Promise.all([ricaricaUscite(), listaViaggi().then((items) => setArrivi(items.filter((item) => item.mio === "ospito" && item.stato === "inviato")))])}
         testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }}
       />
       <Link to="/" className="text-sm text-lagoon">
@@ -370,9 +416,8 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               setBusy(true);
               setError(null);
               void accettaViaggio({ data: { id: viaggio.id } })
-                .then(() => listUscite())
-                .then((items) => {
-                  setRows(items);
+                .then(() => ricaricaUscite())
+                .then(() => {
                   setArrivi((current) => current.filter((item) => item.id !== viaggio.id));
                 })
                 .catch((reason: unknown) => setError(messaggioErrore(reason, "Non riesco ad accettare.")))
@@ -458,7 +503,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               setAl("");
             }}
           />
-          <button type="button" className="mt-2 min-h-11 w-full rounded-full bg-lagoon px-4 text-sm font-medium" onClick={stampaElenco}>
+          <button type="button" className="mt-2 min-h-11 w-full rounded-full bg-lagoon px-4 text-sm font-medium" onClick={() => void stampaElenco()}>
             {periodo
               ? t("Scarica la lista · {periodo}", { periodo: periodo.da === periodo.a ? formatDay(periodo.da) : `${formatDay(periodo.da)} – ${formatDay(periodo.a)}` })
               : t("Scarica la lista · {periodo}", { periodo: formatDay(giorno) })}
@@ -846,8 +891,45 @@ function RigaSubScelta({
 
 type Rientro = Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">;
 type Comune = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
-type Coda = { righe?: ({ id: number } & Rientro)[]; verbale?: VerbaleUscita & { base?: string } };
-type Memoria = { comune?: Comune; diversi?: number[]; rientri?: Record<number, Rientro>; appello?: Record<number, string>; coda?: Coda };
+type Coda = { righe?: ({ id: number; nonImmerso?: boolean } & Rientro)[]; verbale?: VerbaleUscita & { base?: string } };
+type Memoria = {
+  comune?: Comune;
+  diversi?: number[];
+  rientri?: Record<number, Rientro>;
+  appello?: Record<number, string>;
+  nonImmersi?: number[];
+  /** ora (ms) dell'ultimo tocco per persona ("r12") e per «uguale per tutti» ("comune") */
+  tempi?: Record<string, number>;
+  /** tocchi non ancora arrivati al server */
+  daInviare?: string[];
+  coda?: Coda;
+};
+
+type StatoAppelloLocale = StatoAppelloTelefono<Rientro, Comune>;
+
+/** Chi ha fatto diverso tiene i suoi valori; quelli lasciati vuoti li prende da «uguale per tutti». */
+function rientroCalcolato(stato: Pick<StatoAppelloLocale, "comune" | "diversi" | "rientri">, rigaId: number): Rientro {
+  const base = rientroDaComune(stato.comune);
+  const proprio = stato.diversi.includes(rigaId) ? stato.rientri[rigaId] : undefined;
+  if (!proprio) return base;
+  return {
+    orarioFine: proprio.orarioFine || base.orarioFine,
+    profondita: proprio.profondita || base.profondita,
+    autorespiratore: proprio.autorespiratore || base.autorespiratore,
+    miscela: proprio.miscela || base.miscela,
+    percentualeO2: proprio.miscela ? proprio.percentualeO2 : base.percentualeO2,
+  };
+}
+
+function righeDaStato(righe: RigaUscita[], stato: StatoAppelloLocale): ({ id: number; nonImmerso: boolean } & Rientro)[] {
+  return righe.map((row) => ({ id: row.id, nonImmerso: stato.nonImmersi.includes(row.id), ...rientroCalcolato(stato, row.id) }));
+}
+
+function rientroIncompleto(r: Rientro): boolean {
+  const gas = leggiGas(r.miscela, r.percentualeO2);
+  return !/^\d{2}:\d{2}$/.test(r.orarioFine) || !r.profondita || !r.autorespiratore || !gasCompleto(gas.gas, gas.o2, gas.he);
+}
+
 
 const COMUNE_VUOTO: Comune = { orarioFine: "", profondita: "", autorespiratore: "ARA monobombola", gas: "Aria", o2: "", he: "" };
 
@@ -919,6 +1001,11 @@ function cancellaMemoria(id: number) {
   } catch {
     // niente da fare
   }
+}
+
+/** «2026-12-18T12:40» → «12:40» */
+function oraDi(quando: string | null): string {
+  return (quando ?? "").slice(11, 16);
 }
 
 function iniziali(cognome: string, nome: string): string {
@@ -1033,6 +1120,10 @@ function SchedaUscita({ id }: { id: number }) {
   const [motivi, setMotivi] = useState<Record<number, string>>({});
   const [rientri, setRientri] = useState<Record<number, Rientro>>({});
   const [appello, setAppello] = useState<Record<number, string>>({});
+  const [nonImmersi, setNonImmersi] = useState<number[]>([]);
+  const [tempi, setTempi] = useState<Record<string, number>>({});
+  const [daInviare, setDaInviare] = useState<string[]>([]);
+  const [riapri, setRiapri] = useState(false);
   const [persona, setPersona] = useState<number | null>(null);
   const [bozza, setBozza] = useState<Comune>(COMUNE_VUOTO);
   const [guide, setGuide] = useState<GuidaUscita[]>([]);
@@ -1053,6 +1144,10 @@ function SchedaUscita({ id }: { id: number }) {
   const [online, setOnline] = useState(true);
   const [coda, setCoda] = useState<Coda | null>(null);
   const pronta = useRef(false);
+  // Lo stato più recente, letto dallo scambio col server che parte ogni pochi secondi.
+  const statoRef = useRef<StatoAppelloLocale>({ appello, diversi, rientri, nonImmersi, comune, tempi, daInviare });
+  statoRef.current = { appello, diversi, rientri, nonImmersi, comune, tempi, daInviare };
+  const inVolo = useRef(false);
 
   function load(next: UscitaGiorno) {
     setUscita(next);
@@ -1079,6 +1174,9 @@ function SchedaUscita({ id }: { id: number }) {
     setDiversi(memoria.diversi ?? []);
     const giaSu = next.chiusaDopo ? {} : next.righe.filter((row) => row.orarioFine).reduce<Record<number, string>>((acc, row) => ({ ...acc, [row.id]: row.orarioFine }), {});
     setAppello(memoria.appello ?? (next.righe.some((row) => row.orarioFine) ? giaSu : {}));
+    setNonImmersi(memoria.nonImmersi ?? next.righe.filter((row) => row.nonImmerso).map((row) => row.id));
+    setTempi(memoria.tempi ?? {});
+    setDaInviare(memoria.daInviare ?? []);
     setCoda(memoria.coda ?? null);
     pronta.current = true;
     if (!riva) {
@@ -1140,8 +1238,86 @@ function SchedaUscita({ id }: { id: number }) {
   // In mare il segnale va e viene: il rientro resta sul telefono finché il registro non è chiuso nell'app.
   useEffect(() => {
     if (!pronta.current || !uscita || !uscita.chiusaPrima || uscita.chiusaDopo) return;
-    scriviMemoria(id, { comune, diversi, rientri, appello, coda: coda ?? undefined });
-  }, [id, uscita, comune, diversi, rientri, appello, coda]);
+    scriviMemoria(id, { comune, diversi, rientri, appello, nonImmersi, tempi, daInviare, coda: coda ?? undefined });
+  }, [id, uscita, comune, diversi, rientri, appello, nonImmersi, tempi, daInviare, coda]);
+
+  /** Manda al server i tocchi di questo telefono e prende quelli delle altre guide. Con `severo` un errore si fa sentire. */
+  async function sincronizza(severo = false): Promise<StatoAppelloLocale | null> {
+    if (inVolo.current && !severo) return null;
+    inVolo.current = true;
+    try {
+      const prima = statoRef.current;
+      const inviati: Record<string, number> = {};
+      const voci = prima.daInviare
+        .filter((chiave) => chiave.startsWith("r"))
+        .map((chiave) => {
+          const rigaId = Number(chiave.slice(1));
+          inviati[chiave] = prima.tempi[chiave] ?? Date.now();
+          const diverso = prima.diversi.includes(rigaId);
+          return {
+            rigaId,
+            su: prima.appello[rigaId] ?? "",
+            nonImmerso: prima.nonImmersi.includes(rigaId),
+            diverso,
+            rientro: diverso ? (prima.rientri[rigaId] ?? null) : null,
+            quando: inviati[chiave],
+          };
+        });
+      let comuneDaMandare: { valore: Comune; quando: number } | undefined;
+      if (prima.daInviare.includes("comune")) {
+        inviati.comune = prima.tempi.comune ?? Date.now();
+        comuneDaMandare = { valore: prima.comune, quando: inviati.comune };
+      }
+      const risposta = await sincronizzaAppello({ data: { id, voci, comune: comuneDaMandare } });
+      // Un'altra guida ha già chiuso il registro: si vede subito com'è stato chiuso.
+      if (risposta.chiusa) {
+        void getUscita({ data: { id } }).then(load).catch(() => undefined);
+        return null;
+      }
+      const unito = unisciAppello(statoRef.current, risposta, inviati);
+      statoRef.current = unito;
+      setAppello(unito.appello);
+      setDiversi(unito.diversi);
+      setRientri(unito.rientri);
+      setNonImmersi(unito.nonImmersi);
+      setComune(unito.comune);
+      setTempi(unito.tempi);
+      setDaInviare(unito.daInviare);
+      return unito;
+    } catch (reason) {
+      if (reason instanceof Error && reason.message === "Il registro è già chiuso.") {
+        void getUscita({ data: { id } }).then(load).catch(() => undefined);
+      }
+      if (severo) throw reason;
+      return null;
+    } finally {
+      inVolo.current = false;
+    }
+  }
+
+  // Con più guide sulla stessa uscita: ognuno vede le spunte dell'altro dopo pochi secondi.
+  const fasePerScambio = uscita ? (uscita.chiusaDopo ? "chiusa" : uscita.chiusaPrima ? "dopo" : "prima") : "prima";
+  useEffect(() => {
+    if (fasePerScambio !== "dopo" || !online || coda) return;
+    void sincronizza();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void sincronizza();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [id, fasePerScambio, online, coda]);
+
+  // Un tocco nuovo parte subito, senza aspettare il giro dei cinque secondi.
+  useEffect(() => {
+    if (fasePerScambio !== "dopo" || !online || coda || !daInviare.length) return;
+    const timer = window.setTimeout(() => void sincronizza(), 400);
+    return () => window.clearTimeout(timer);
+  }, [daInviare, fasePerScambio, online, coda]);
+
+  function tocca(...chiavi: string[]) {
+    const ora = Date.now();
+    setTempi((current) => ({ ...current, ...Object.fromEntries(chiavi.map((chiave) => [chiave, ora])) }));
+    setDaInviare((current) => [...new Set([...current, ...chiavi])]);
+  }
 
   useEffect(() => {
     const aggiorna = () => setOnline(navigator.onLine);
@@ -1174,7 +1350,16 @@ function SchedaUscita({ id }: { id: number }) {
         }
       }
       if (lavoro.righe) {
-        const next = await chiudiRegistro({ data: { id, righe: lavoro.righe } });
+        // Prima di chiudere prendo l'appello di tutte le guide: nessuno sovrascrive l'altro.
+        const unito = await sincronizza(true);
+        let righe = lavoro.righe;
+        if (unito && uscita) {
+          const inAcqua = uscita.righe.filter((row) => !unito.appello[row.id] && !unito.nonImmersi.includes(row.id));
+          const senzaRientro = uscita.righe.filter((row) => !unito.nonImmersi.includes(row.id) && rientroIncompleto(rientroCalcolato(unito, row.id)));
+          if (inAcqua.length || senzaRientro.length) throw new Error("L'appello è cambiato su un altro telefono: controlla e chiudi di nuovo.");
+          righe = righeDaStato(uscita.righe, unito);
+        }
+        const next = await chiudiRegistro({ data: { id, righe } });
         cancellaMemoria(id);
         setCoda(null);
         load(next);
@@ -1188,7 +1373,7 @@ function SchedaUscita({ id }: { id: number }) {
     } catch (reason) {
       if (senzaRete(reason)) {
         setCoda(lavoro);
-        scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+        scriviMemoria(id, { comune, diversi, rientri, appello, nonImmersi, tempi, daInviare, coda: lavoro });
       } else {
         setCoda(null);
         setError(messaggioErrore(reason, "Registro non chiuso."));
@@ -1220,34 +1405,20 @@ function SchedaUscita({ id }: { id: number }) {
   // In barca il gruppo senza guida (Supporto Logistico) non ha il limite di sei.
   const senzaLimite = (gruppo: GruppoUscita) => gruppo.passaggio && giornata.imbarcazioneId != null;
   const totale = giornata.righe.length;
-  const mancano = giornata.righe.filter((row) => !appello[row.id]);
-  // Chi ha fatto diverso tiene i suoi valori; quelli lasciati vuoti li prende da «uguale per tutti».
-  const rientroDi = (rigaId: number): Rientro => {
-    const base = rientroDaComune(comune);
-    const proprio = diversi.includes(rigaId) ? rientri[rigaId] : undefined;
-    if (!proprio) return base;
-    return {
-      orarioFine: proprio.orarioFine || base.orarioFine,
-      profondita: proprio.profondita || base.profondita,
-      autorespiratore: proprio.autorespiratore || base.autorespiratore,
-      miscela: proprio.miscela || base.miscela,
-      percentualeO2: proprio.miscela ? proprio.percentualeO2 : base.percentualeO2,
-    };
-  };
-  const incompleti = giornata.righe.filter((row) => {
-    const r = rientroDi(row.id);
-    const gas = leggiGas(r.miscela, r.percentualeO2);
-    return !/^\d{2}:\d{2}$/.test(r.orarioFine) || !r.profondita || !r.autorespiratore || !gasCompleto(gas.gas, gas.o2, gas.he);
-  });
+  // Chi non si è immerso non si aspetta all'appello e non ha rientro.
+  const mancano = giornata.righe.filter((row) => !appello[row.id] && !nonImmersi.includes(row.id));
+  const rientroDi = (rigaId: number): Rientro => rientroCalcolato({ comune, diversi, rientri }, rigaId);
+  const incompleti = giornata.righe.filter((row) => !nonImmersi.includes(row.id) && rientroIncompleto(rientroDi(row.id)));
   const gruppoInAggiunta = giornata.gruppi.find((gruppo) => gruppo.id === gruppoAperto) ?? null;
   const rigaPersona = giornata.righe.find((row) => row.id === persona) ?? null;
 
   function aggiornaComune(next: Comune) {
     setComune(next);
+    tocca("comune");
   }
 
   function righeDaInviare() {
-    return giornata.righe.map((row) => ({ id: row.id, ...rientroDi(row.id) }));
+    return righeDaStato(giornata.righe, { appello, diversi, rientri, nonImmersi, comune, tempi, daInviare });
   }
 
   function aggiungiDa(item: CandidatoUscita, gruppoId: number) {
@@ -1415,7 +1586,7 @@ function SchedaUscita({ id }: { id: number }) {
     setCambiaVerbale(false);
     if (!online) {
       setCoda(lavoro);
-      scriviMemoria(id, { comune, diversi, rientri, appello, coda: lavoro });
+      scriviMemoria(id, { comune, diversi, rientri, appello, nonImmersi, tempi, daInviare, coda: lavoro });
       if (lavoro.righe) vibra();
       return;
     }
@@ -1740,36 +1911,45 @@ function SchedaUscita({ id }: { id: number }) {
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Appello")}</p>
             <p className="text-sm text-mist">{t("Quando uno risale in barca, tocca il suo cerchio o scorri il nome verso destra.")}</p>
+            <p className="text-sm text-mist">{t("Chi è rimasto a bordo: tocca il suo nome e scegli «Non si è immerso».")}</p>
+            {giornata.gruppi.length > 1 ? <p className="text-xs text-mist">{t("L'appello si aggiorna da solo anche sui telefoni delle altre guide.")}</p> : null}
           </div>
           {giornata.gruppi.map((gruppo) => (
             <section key={gruppo.id} className="rounded-card border border-line bg-deep p-4">
               <h2 className="text-lg leading-tight">{nomeGruppo(gruppo)}</h2>
-              <p className="text-xs text-mist">{t("{n} di {tot} risaliti", { n: gruppo.righe.filter((row) => appello[row.id]).length, tot: gruppo.righe.length })}</p>
+              <p className="text-xs text-mist">
+                {t("{n} di {tot} risaliti", { n: gruppo.righe.filter((row) => appello[row.id] && !nonImmersi.includes(row.id)).length, tot: gruppo.righe.filter((row) => !nonImmersi.includes(row.id)).length })}
+                {gruppo.righe.some((row) => nonImmersi.includes(row.id)) ? ` · ${t("{n} non immersi", { n: gruppo.righe.filter((row) => nonImmersi.includes(row.id)).length })}` : ""}
+              </p>
               <ul className="mt-2">
                 {gruppo.righe.map((row) => {
-                  const su = appello[row.id];
+                  const fuori = nonImmersi.includes(row.id);
+                  const su = fuori ? "" : appello[row.id];
                   const r = rientroDi(row.id);
                   const diverso = diversi.includes(row.id);
                   const segna = () => {
-                    setAppello((current) => {
-                      const next = { ...current };
-                      if (next[row.id]) delete next[row.id];
-                      else next[row.id] = oraAdesso();
-                      const tutti = giornata.righe.every((item) => next[item.id]);
-                      if (tutti && !comune.orarioFine) setComune((c) => ({ ...c, orarioFine: oraAdesso() }));
-                      return next;
-                    });
+                    if (fuori) return;
+                    const next = { ...appello };
+                    if (next[row.id]) delete next[row.id];
+                    else next[row.id] = oraAdesso();
+                    setAppello(next);
+                    const tutti = giornata.righe.every((item) => next[item.id] || nonImmersi.includes(item.id));
+                    if (tutti && !comune.orarioFine) {
+                      setComune((c) => ({ ...c, orarioFine: oraAdesso() }));
+                      tocca(chiaveRiga(row.id), "comune");
+                    } else tocca(chiaveRiga(row.id));
                   };
                   return (
                     <ScorriPerSegnare key={row.id} segnato={Boolean(su)} testo={su ? t("Di nuovo in acqua") : t("Risalito ✓")} onSegna={segna} className="border-t border-line">
                       <button
                         type="button"
+                        disabled={fuori}
                         aria-pressed={Boolean(su)}
-                        aria-label={su ? t("{nome} risalito alle {ora}. Tocca per annullare", { nome: `${row.cognome} ${row.nome}`, ora: su }) : t("{nome} è risalito", { nome: `${row.cognome} ${row.nome}` })}
-                        className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${su ? "border-lagoon bg-lagoon text-ink" : "border-brass"}`}
+                        aria-label={fuori ? t("{nome} non si è immerso", { nome: `${row.cognome} ${row.nome}` }) : su ? t("{nome} risalito alle {ora}. Tocca per annullare", { nome: `${row.cognome} ${row.nome}`, ora: su }) : t("{nome} è risalito", { nome: `${row.cognome} ${row.nome}` })}
+                        className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${fuori ? "border-line text-mist" : su ? "border-lagoon bg-lagoon text-ink" : "border-brass"}`}
                         onClick={segna}
                       >
-                        {su ? "✓" : ""}
+                        {fuori ? "–" : su ? "✓" : ""}
                       </button>
                       <button
                         type="button"
@@ -1781,14 +1961,16 @@ function SchedaUscita({ id }: { id: number }) {
                         }}
                       >
                         <span className="min-w-0">
-                          <span className={`block ${su ? "" : "font-medium text-brass"}`}>{row.cognome} {row.nome}</span>
-                          <span className={`block text-xs ${su ? "text-mist" : "text-brass"}`}>{su ? t("su alle {ora}", { ora: su }) : t("in acqua")}</span>
+                          <span className={`block ${su || fuori ? "" : "font-medium text-brass"}`}>{row.cognome} {row.nome}</span>
+                          <span className={`block text-xs ${su || fuori ? "text-mist" : "text-brass"}`}>{fuori ? t("non si è immerso") : su ? t("su alle {ora}", { ora: su }) : t("in acqua")}</span>
                         </span>
-                        <span className={`shrink-0 text-right text-xs tabular-nums ${diverso ? "text-brass" : "text-mist"}`}>
-                          {r.profondita ? `${r.profondita} m · ` : ""}
-                          {testoGas(r, t)}
-                          {diverso ? <span className="block">{t("diverso")}</span> : null}
-                        </span>
+                        {fuori ? null : (
+                          <span className={`shrink-0 text-right text-xs tabular-nums ${diverso ? "text-brass" : "text-mist"}`}>
+                            {r.profondita ? `${r.profondita} m · ` : ""}
+                            {testoGas(r, t)}
+                            {diverso ? <span className="block">{t("diverso")}</span> : null}
+                          </span>
+                        )}
                       </button>
                     </ScorriPerSegnare>
                   );
@@ -1812,6 +1994,11 @@ function SchedaUscita({ id }: { id: number }) {
             <Spunta className="mx-auto size-14" />
             <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
             <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
+            {giornata.riapertoIl ? (
+              <p className="text-xs text-mist">
+                {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-2 pt-2">
               <div className="rounded-2xl border border-line bg-abyss py-2">
                 <p className="font-display text-2xl tabular-nums">{totale}</p>
@@ -1855,18 +2042,7 @@ function SchedaUscita({ id }: { id: number }) {
             type="button"
             disabled={busy}
             className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
-            onClick={() => {
-              setBusy(true);
-              setError(null);
-              void riapriRegistro({ data: { id } })
-                .then((next) => {
-                  load(next);
-                  const su = Object.fromEntries(next.righe.map((row) => [row.id, row.orarioFine || oraAdesso()]));
-                  setAppello(su);
-                })
-                .catch((reason: unknown) => setError(messaggioErrore(reason, "Registro non riaperto.")))
-                .finally(() => setBusy(false));
-            }}
+            onClick={() => setRiapri(true)}
           >
             {t("Modifica")}
           </button>
@@ -1889,6 +2065,11 @@ function SchedaUscita({ id }: { id: number }) {
         {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
         {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
         {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: giornata.chiusaDopo.replace("T", " ") })}</p> : null}
+        {giornata.riapertoIl ? (
+          <p className="mt-1 text-sm text-ink">
+            {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+          </p>
+        ) : null}
         {verbale ? <VerbaleLetto verbale={verbale} /> : null}
         {giornata.gruppi.map((gruppo) => (
           <section key={gruppo.id} className="mt-5 border-t border-rule pt-4">
@@ -1903,7 +2084,7 @@ function SchedaUscita({ id }: { id: number }) {
                   <p className="text-sm font-medium">{row.cognome} {row.nome}</p>
                   <p className="mt-1 text-xs text-ink-soft">{rigaBrevetto(row, t)}</p>
                   <p className="mt-1 text-sm">
-                    {t("Fine {ora}", { ora: row.orarioFine })} · {row.profondita} m · {row.autorespiratore ? t(row.autorespiratore) : ""} · {testoGas(row, t)}
+                    {row.nonImmerso ? t("Non si è immerso") : <>{t("Fine {ora}", { ora: row.orarioFine })} · {row.profondita} m · {row.autorespiratore ? t(row.autorespiratore) : ""} · {testoGas(row, t)}</>}
                   </p>
                 </div>
               ))}
@@ -1924,10 +2105,16 @@ function SchedaUscita({ id }: { id: number }) {
                   <tr key={row.id}>
                     <td className="border-b border-rule py-1">{row.cognome} {row.nome}</td>
                     <td className="border-b border-rule py-1">{rigaBrevetto(row, t)}</td>
-                    <td className="border-b border-rule py-1">{row.orarioFine}</td>
-                    <td className="border-b border-rule py-1">{row.profondita}</td>
-                    <td className="border-b border-rule py-1">{row.autorespiratore ? t(row.autorespiratore) : ""}</td>
-                    <td className="border-b border-rule py-1">{testoGas(row, t)}</td>
+                    {row.nonImmerso ? (
+                      <td className="border-b border-rule py-1" colSpan={4}>{t("Non si è immerso")}</td>
+                    ) : (
+                      <>
+                        <td className="border-b border-rule py-1">{row.orarioFine}</td>
+                        <td className="border-b border-rule py-1">{row.profondita}</td>
+                        <td className="border-b border-rule py-1">{row.autorespiratore ? t(row.autorespiratore) : ""}</td>
+                        <td className="border-b border-rule py-1">{testoGas(row, t)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -2221,34 +2408,103 @@ function SchedaUscita({ id }: { id: number }) {
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Solo per questa persona")}</p>
             <h2 className="mt-1 font-display text-2xl">{rigaPersona.cognome} {rigaPersona.nome}</h2>
           </div>
-          <CampiRientro value={bozza} onChange={setBozza} prefisso="persona" />
+          {nonImmersi.includes(rigaPersona.id) ? (
+            <>
+              <p className="text-sm text-mist">{t("Segnato come «non si è immerso»: nel registro resta a bordo, senza dati di rientro.")}</p>
+              <button
+                type="button"
+                className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+                onClick={() => {
+                  setNonImmersi((current) => current.filter((item) => item !== rigaPersona.id));
+                  tocca(chiaveRiga(rigaPersona.id));
+                  setPersona(null);
+                }}
+              >
+                {t("Si è immerso")}
+              </button>
+              <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => setPersona(null)}>
+                {t("Annulla")}
+              </button>
+            </>
+          ) : (
+            <>
+              <CampiRientro value={bozza} onChange={setBozza} prefisso="persona" />
+              <button
+                type="button"
+                className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
+                onClick={() => {
+                  setRientri((current) => ({ ...current, [rigaPersona.id]: rientroDaComune(bozza) }));
+                  setDiversi((current) => (current.includes(rigaPersona.id) ? current : [...current, rigaPersona.id]));
+                  tocca(chiaveRiga(rigaPersona.id));
+                  setPersona(null);
+                }}
+              >
+                {t("Salva")}
+              </button>
+              {diversi.includes(rigaPersona.id) ? (
+                <button
+                  type="button"
+                  className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
+                  onClick={() => {
+                    setDiversi((current) => current.filter((item) => item !== rigaPersona.id));
+                    tocca(chiaveRiga(rigaPersona.id));
+                    setPersona(null);
+                  }}
+                >
+                  {t("Come gli altri")}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="min-h-12 w-full rounded-full border border-brass px-4 text-sm text-brass"
+                onClick={() => {
+                  setNonImmersi((current) => [...new Set([...current, rigaPersona.id])]);
+                  setAppello((current) => {
+                    const next = { ...current };
+                    delete next[rigaPersona.id];
+                    return next;
+                  });
+                  tocca(chiaveRiga(rigaPersona.id));
+                  setPersona(null);
+                }}
+              >
+                {t("Non si è immerso")}
+              </button>
+              <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => setPersona(null)}>
+                {t("Annulla")}
+              </button>
+            </>
+          )}
+        </Foglio>
+      ) : null}
+
+      {riapri ? (
+        <Foglio onChiudi={() => setRiapri(false)}>
+          <h2 className="font-display text-2xl">{t("Riaprire il registro chiuso alle {ora}?", { ora: oraDi(giornata.chiusaDopo) })}</h2>
+          <p className="text-sm text-mist">{t("Resta scritto quando era stato chiuso e chi lo ha riaperto.")}</p>
           <button
             type="button"
+            disabled={busy}
             className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium"
             onClick={() => {
-              setRientri((current) => ({ ...current, [rigaPersona.id]: rientroDaComune(bozza) }));
-              setDiversi((current) => (current.includes(rigaPersona.id) ? current : [...current, rigaPersona.id]));
-              setPersona(null);
+              setBusy(true);
+              setError(null);
+              void riapriRegistro({ data: { id } })
+                .then((next) => {
+                  setRiapri(false);
+                  load(next);
+                  const su = Object.fromEntries(next.righe.map((row) => [row.id, row.orarioFine || oraAdesso()]));
+                  setAppello(su);
+                })
+                .catch((reason: unknown) => setError(messaggioErrore(reason, "Registro non riaperto.")))
+                .finally(() => setBusy(false));
             }}
           >
-            {t("Salva")}
+            {busy ? t("Riapro…") : t("Sì, riapri")}
           </button>
-          {diversi.includes(rigaPersona.id) ? (
-            <button
-              type="button"
-              className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
-              onClick={() => {
-                setDiversi((current) => current.filter((item) => item !== rigaPersona.id));
-                setPersona(null);
-              }}
-            >
-              {t("Come gli altri")}
-            </button>
-          ) : (
-            <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => setPersona(null)}>
-              {t("Annulla")}
-            </button>
-          )}
+          <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setRiapri(false)}>
+            {t("Annulla")}
+          </button>
         </Foglio>
       ) : null}
 
