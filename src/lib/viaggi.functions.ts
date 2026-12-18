@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
-import { isStaff, campiMancanti, formByKey, type Role } from "@/lib/forms";
+import { isStaff, campiMancanti, chiaveSanitaria, formByKey, type Role } from "@/lib/forms";
 import { pushUsers } from "@/lib/push.server";
 import { mesiCompiuti, oggiRoma } from "@/lib/format";
 import { scriviPdfBlocchi, scriviPdfModulo, type LogoPdf, type PezzoModulo } from "@/lib/foglio-pdf";
@@ -33,6 +33,8 @@ export type PersonaViaggio = {
   email: string;
   origine: string;
   consenso: boolean;
+  /** «attesa» = aggiunta da un diving di cui non è socio: deve accettare prima che si vedano i suoi dati. */
+  adesione: "si" | "attesa";
   moduli: { chiave: string; fatto: boolean; origine: string }[];
 };
 export type GruppoViaggio = {
@@ -331,6 +333,50 @@ async function possoVedere(sql: Sql, userId: string, viaggioId: number): Promise
   };
 }
 
+/** Socio (anno in corso o dopo) o persona del diving: si può aggiungere a un viaggio senza chiederle prima. */
+async function delClub(sql: Sql, clubId: number, userId: string): Promise<boolean> {
+  const anno = Number(oggiRoma().slice(0, 4));
+  const righe = await sql<{ n: number }>`
+    select (
+      (select count(*) from soci where club_id = ${clubId} and user_id = ${userId} and stato = 'accettato' and rimosso_il is null and anno >= ${anno})
+      + (select count(*) from profiles where user_id = ${userId} and club_id = ${clubId})
+    )::int as n
+  `;
+  return Number(righe[0]?.n ?? 0) > 0;
+}
+
+/** Dopo l'invio al diving ospite, ogni cambio di persone o gruppi gli arriva come avviso. */
+async function avvisaOspite(sql: Sql, viaggioId: number, testoAvviso: string) {
+  const righe = await sql<{ ospite_club_id: number | null; stato: string; titolo: string }>`
+    select ospite_club_id, stato, titolo from viaggi where id = ${viaggioId} limit 1
+  `;
+  const viaggio = righe[0];
+  if (!viaggio?.ospite_club_id || viaggio.stato === "bozza") return;
+  try {
+    await sql`
+      insert into notifications (submission_id, title, body, audience, club_id)
+      values (null, ${"Viaggio cambiato"}, ${`${viaggio.titolo}: ${testoAvviso}`}, 'staff', ${Number(viaggio.ospite_club_id)})
+    `;
+  } catch {
+    /* il cambio resta valido anche se l'avviso non parte */
+  }
+}
+
+/** I registri già chiusi dal diving ospite non si toccano dal viaggio. */
+async function registroChiuso(sql: Sql, viaggioId: number, userId: string, nome: string, cognome: string, giorno?: string): Promise<boolean> {
+  const righe = await sql<{ n: number }>`
+    select count(*)::int as n
+    from uscita_righe r join uscite u on u.id = r.uscita_id
+    where u.viaggio_id = ${viaggioId}
+      and (u.chiusa_prima is not null or u.chiusa_dopo is not null)
+      and (${giorno ?? ""} = '' or u.data = ${giorno ?? "1970-01-01"})
+      and (case when ${userId} <> '' then r.user_id = ${userId} else (r.user_id is null and r.cognome = ${cognome} and r.nome = ${nome}) end)
+  `;
+  return Number(righe[0]?.n ?? 0) > 0;
+}
+
+const MSG_REGISTRO_CHIUSO = "Il registro di quel giorno è già chiuso dal diving ospite: chiedi a loro di riaprirlo.";
+
 async function pagina(sql: Sql, userId: string, viaggioId: number): Promise<ViaggioPagina> {
   const accesso = await possoVedere(sql, userId, viaggioId);
   const righe = await sql<{
@@ -355,8 +401,9 @@ async function pagina(sql: Sql, userId: string, viaggioId: number): Promise<Viag
     email: string;
     origine: string;
     consenso: boolean | string;
+    adesione: string;
   }>`
-    select id, user_id, nome, cognome, email, origine, consenso
+    select id, user_id, nome, cognome, email, origine, consenso, adesione
     from viaggio_persone where viaggio_id = ${viaggioId}
     order by cognome, nome, id
   `;
@@ -427,6 +474,7 @@ async function pagina(sql: Sql, userId: string, viaggioId: number): Promise<Viag
     email: persona.email,
     origine: persona.origine,
     consenso: persona.consenso === true || persona.consenso === "t" || persona.consenso === "true",
+    adesione: (persona.adesione === "attesa" ? "attesa" : "si") as "si" | "attesa",
     moduli: MODULI.map((chiave) => perPersona.get(Number(persona.id))?.find((item) => item.chiave === chiave) ?? { chiave, fatto: false, origine: "" }),
   }));
   const nelGruppoGuida = new Set<number>();
@@ -605,26 +653,33 @@ export const aggiungiPersonaViaggio = createServerFn({ method: "POST" })
       `;
       if (utenti[0]) {
         userId = utenti[0].id;
-        nome = nome || utenti[0].nome || "";
-        cognome = cognome || utenti[0].cognome || "";
         origine = "invito";
       } else {
         origine = "invito";
       }
     }
+    // Chi non è del diving che organizza deve accettare: fino ad allora l'organizzatore vede solo
+    // il nome che ha scritto lui, niente dati dal profilo (sua scelta del 18/12/2026).
+    const adesione = userId && !(await delClub(sql, accesso.clubId, userId)) ? "attesa" : "si";
     if (userId) {
-      const profilo = await sql<{ nome: string | null; cognome: string | null }>`select nome, cognome from profiles where user_id = ${userId} limit 1`;
-      nome = nome || profilo[0]?.nome || "";
-      cognome = cognome || profilo[0]?.cognome || "";
+      if (adesione === "si") {
+        const profilo = await sql<{ nome: string | null; cognome: string | null }>`select nome, cognome from profiles where user_id = ${userId} limit 1`;
+        nome = nome || profilo[0]?.nome || "";
+        cognome = cognome || profilo[0]?.cognome || "";
+      } else {
+        nome = data.nome;
+        cognome = data.cognome;
+      }
       const gia = await sql<{ id: number }>`select id from viaggio_persone where viaggio_id = ${data.viaggioId} and user_id = ${userId} limit 1`;
       if (gia[0]) return { id: Number(gia[0].id) };
     }
     if (!nome && !cognome && !data.email) throw new Error("Scrivi nome e cognome.");
     const creati = await sql<{ id: number }>`
-      insert into viaggio_persone (viaggio_id, user_id, nome, cognome, email, origine)
-      values (${data.viaggioId}, ${userId || null}, ${nome}, ${cognome}, ${data.email}, ${origine})
+      insert into viaggio_persone (viaggio_id, user_id, nome, cognome, email, origine, adesione)
+      values (${data.viaggioId}, ${userId || null}, ${nome}, ${cognome}, ${data.email}, ${origine}, ${adesione})
       returning id
     `;
+    await avvisaOspite(sql, data.viaggioId, `aggiunta una persona (${`${cognome} ${nome}`.trim() || data.email})`);
     const idPersona = Number(creati[0]?.id);
     if (userId && idPersona) {
       const viaggio = await sql<{ titolo: string; club_id: number }>`select titolo, club_id from viaggi where id = ${data.viaggioId} limit 1`;
@@ -634,12 +689,47 @@ export const aggiungiPersonaViaggio = createServerFn({ method: "POST" })
           insert into notifications (submission_id, title, body, audience, club_id, user_id)
           values (null, ${"Invia moduli viaggio"}, ${`${data.viaggioId}\n${titolo}`}, ${"sub"}, ${viaggio[0] ? Number(viaggio[0].club_id) : null}, ${userId})
         `;
-        await pushUsers(sql, [userId], "Invia moduli viaggio", titolo, `/attivita-soci?viaggio=${data.viaggioId}&invio=1`);
+        await pushUsers(sql, [userId], adesione === "attesa" ? "Ti hanno aggiunto a un viaggio" : "Invia moduli viaggio", titolo, `/attivita-soci?viaggio=${data.viaggioId}&invio=1`);
       } catch {
         /* la persona resta nel viaggio anche se l'avviso non parte */
       }
     }
     return { id: idPersona };
+  });
+
+/** Chi è stato aggiunto da un diving di cui non è socio risponde: partecipa o no. */
+export const rispondiViaggio = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const personaId = Number(raw.personaId);
+    if (!Number.isInteger(personaId) || personaId <= 0) throw new Error("Persona non trovata.");
+    return { personaId, si: raw.si === true };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const righe = await sql<{ viaggio_id: number; nome: string; cognome: string }>`
+      select viaggio_id, nome, cognome from viaggio_persone where id = ${data.personaId} and user_id = ${context.userId} limit 1
+    `;
+    const persona = righe[0];
+    if (!persona) throw new Error("Questo viaggio non è tuo.");
+    const viaggioId = Number(persona.viaggio_id);
+    if (data.si) {
+      const profilo = await sql<{ nome: string | null; cognome: string | null }>`select nome, cognome from profiles where user_id = ${context.userId} limit 1`;
+      await sql`
+        update viaggio_persone
+        set adesione = 'si',
+            nome = case when nome = '' then ${profilo[0]?.nome ?? ""} else nome end,
+            cognome = case when cognome = '' then ${profilo[0]?.cognome ?? ""} else cognome end
+        where id = ${data.personaId}
+      `;
+      return { ok: true };
+    }
+    if (await registroChiuso(sql, viaggioId, context.userId, persona.nome, persona.cognome)) throw new Error(MSG_REGISTRO_CHIUSO);
+    await togliDalRegistro(sql, viaggioId, context.userId, persona.nome, persona.cognome);
+    await sql`delete from viaggio_persone where id = ${data.personaId}`;
+    await avvisaOspite(sql, viaggioId, `${`${persona.cognome} ${persona.nome}`.trim()} non partecipa`);
+    return { ok: true };
   });
 
 export const togliPersonaViaggio = createServerFn({ method: "POST" })
@@ -658,8 +748,11 @@ export const togliPersonaViaggio = createServerFn({ method: "POST" })
     const chi = await sql<{ user_id: string | null; nome: string; cognome: string }>`
       select user_id, nome, cognome from viaggio_persone where id = ${data.id} limit 1
     `;
-    if (chi[0]) await togliDalRegistro(sql, Number(righe[0].viaggio_id), chi[0].user_id ?? "", chi[0].nome, chi[0].cognome);
+    const viaggioId = Number(righe[0].viaggio_id);
+    if (chi[0] && (await registroChiuso(sql, viaggioId, chi[0].user_id ?? "", chi[0].nome, chi[0].cognome))) throw new Error(MSG_REGISTRO_CHIUSO);
+    if (chi[0]) await togliDalRegistro(sql, viaggioId, chi[0].user_id ?? "", chi[0].nome, chi[0].cognome);
     await sql`delete from viaggio_persone where id = ${data.id}`;
+    if (chi[0]) await avvisaOspite(sql, viaggioId, `tolta una persona (${`${chi[0].cognome} ${chi[0].nome}`.trim()})`);
     return { ok: true };
   });
 
@@ -745,12 +838,16 @@ export const salvaModuloViaggio = createServerFn({ method: "POST" })
     const fotoOk = foto.startsWith("{") && foto.length < 2_000_000 ? foto : "";
     if (!Number.isInteger(personaId) || personaId <= 0) throw new Error("Persona non trovata.");
     if (!MODULI.includes(chiave as ChiaveModulo)) throw new Error("Modulo non valido.");
+    // Il questionario medico arriva solo chiuso sul telefono: risposte e firma in chiaro non si accettano.
+    if (chiave === "questionario-medico" && Object.entries(campi).some(([key, value]) => value && chiaveSanitaria(key))) {
+      throw new Error("Le risposte del questionario medico vanno chiuse sul telefono. Aggiorna l'app e riprova.");
+    }
     return { personaId, chiave: chiave as ChiaveModulo, origine: origine as "utente" | "club" | "scansione", campi, foto: fotoOk, bozza: raw.bozza === true };
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
-    const persone = await sql<{ viaggio_id: number; user_id: string | null; origine: string }>`
-      select viaggio_id, user_id, origine from viaggio_persone where id = ${data.personaId} limit 1
+    const persone = await sql<{ viaggio_id: number; user_id: string | null; origine: string; adesione: string }>`
+      select viaggio_id, user_id, origine, adesione from viaggio_persone where id = ${data.personaId} limit 1
     `;
     const persona = persone[0];
     if (!persona) throw new Error("Persona non trovata.");
@@ -760,6 +857,7 @@ export const salvaModuloViaggio = createServerFn({ method: "POST" })
     if (!mia && !accesso.gestisco) throw new Error("Non puoi compilare questo modulo.");
     if (mia && data.origine !== "utente") throw new Error("Compila il modulo dal tuo account.");
     if (!mia && persona.user_id && data.origine === "club") throw new Error("Questo subacqueo compila i moduli da solo.");
+    if (!mia && persona.adesione === "attesa") throw new Error("Aspetta che accetti il viaggio.");
     if (!mia && data.origine === "scansione" && !data.foto) throw new Error("Allega la foto del modulo firmato.");
     const fatto = moduloCompleto(data.chiave, data.campi, data.origine);
     if (data.origine === "utente" && !data.bozza && !fatto) throw new Error("Il modulo non è completo.");
@@ -772,6 +870,7 @@ export const salvaModuloViaggio = createServerFn({ method: "POST" })
       set payload = ${json}, origine = ${data.origine}, confermato = ${confermato},
           foto = case when ${data.foto} <> '' then ${data.foto} else viaggio_moduli.foto end
     `;
+    if (mia) await sql`update viaggio_persone set adesione = 'si' where id = ${data.personaId} and adesione <> 'si'`;
     if (data.chiave === "informativa-consenso") {
       await sql`update viaggio_persone set consenso = ${confermato} where id = ${data.personaId}`;
     }
@@ -790,14 +889,15 @@ export const leggiModuloViaggio = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
-    const persone = await sql<{ viaggio_id: number; user_id: string | null }>`
-      select viaggio_id, user_id from viaggio_persone where id = ${data.personaId} limit 1
+    const persone = await sql<{ viaggio_id: number; user_id: string | null; adesione: string }>`
+      select viaggio_id, user_id, adesione from viaggio_persone where id = ${data.personaId} limit 1
     `;
     const persona = persone[0];
     if (!persona) throw new Error("Modulo non trovato.");
     const accesso = await possoVedere(sql, context.userId, Number(persona.viaggio_id));
     const mia = persona.user_id === context.userId;
     if (!mia && !accesso.gestisco && !(accesso.ospite && accesso.stato !== "bozza")) throw new Error("Questo modulo non è tuo.");
+    if (!mia && persona.adesione === "attesa") throw new Error("Aspetta che accetti il viaggio.");
     const righe = await sql<{ payload: string; origine: string; confermato: boolean | string; foto: string }>`
       select payload, origine, confermato, foto from viaggio_moduli where persona_id = ${data.personaId} and form_key = ${data.chiave} limit 1
     `;
@@ -882,6 +982,7 @@ export const creaGruppoViaggio = createServerFn({ method: "POST" })
     `;
     const id = Number(creati[0]?.id);
     await assicuratiUscita(sql, data.viaggioId, data.giorno, data.guidaUserId, nome);
+    await avvisaOspite(sql, data.viaggioId, `nuovo gruppo il ${data.giorno} con ${nome}`);
     return { id };
   });
 
@@ -935,11 +1036,16 @@ export const mettiNelGruppo = createServerFn({ method: "POST" })
     const aperto = gruppi[0].aperto === true || gruppi[0].aperto === "t" || gruppi[0].aperto === "true";
     if (!accesso.gestisco) throw new Error("Solo chi organizza può aggiornare il gruppo.");
     if (firmato) throw new Error("Questo gruppo è già firmato dalla guida.");
-    const persone = await sql<{ viaggio_id: number }>`select viaggio_id from viaggio_persone where id = ${data.personaId} limit 1`;
+    const persone = await sql<{ viaggio_id: number; user_id: string | null; nome: string; cognome: string }>`select viaggio_id, user_id, nome, cognome from viaggio_persone where id = ${data.personaId} limit 1`;
     if (!persone[0] || Number(persone[0].viaggio_id) !== Number(gruppi[0].viaggio_id)) throw new Error("Questa persona non è nel viaggio.");
+    const viaggioId = Number(gruppi[0].viaggio_id);
+    const giornoGruppo = gruppi[0].giorno.slice(0, 10);
+    const chi = `${persone[0].cognome} ${persone[0].nome}`.trim();
     if (data.togli) {
+      if (await registroChiuso(sql, viaggioId, persone[0].user_id ?? "", persone[0].nome, persone[0].cognome, giornoGruppo)) throw new Error(MSG_REGISTRO_CHIUSO);
       await sql`delete from viaggio_gruppo_persone where gruppo_id = ${data.gruppoId} and persona_id = ${data.personaId}`;
       await togliRigaDelGruppo(sql, data.gruppoId, data.personaId);
+      await avvisaOspite(sql, viaggioId, `${chi} tolto dal gruppo del ${giornoGruppo}`);
       return { ok: true };
     }
     const conta = await sql<{ n: number }>`select count(*)::int as n from viaggio_gruppo_persone where gruppo_id = ${data.gruppoId}`;
@@ -959,6 +1065,7 @@ export const mettiNelGruppo = createServerFn({ method: "POST" })
       on conflict do nothing
     `;
     await scriviSulRegistro(sql, data.personaId);
+    await avvisaOspite(sql, viaggioId, `${chi} messo nel gruppo del ${giornoGruppo}`);
     return { ok: true };
   });
 
@@ -1144,6 +1251,8 @@ async function scriviSulRegistro(sql: Sql, personaId: number) {
     `;
     const uscitaId = Number(uscita[0]?.id);
     if (!uscitaId) continue;
+    const chiusa = await sql<{ n: number }>`select count(*)::int as n from uscite where id = ${uscitaId} and (chiusa_prima is not null or chiusa_dopo is not null)`;
+    if (Number(chiusa[0]?.n ?? 0) > 0) continue;
     const gia = userId
       ? await sql<{ id: number }>`select id from uscita_righe where uscita_id = ${uscitaId} and user_id = ${userId} limit 1`
       : await sql<{ id: number }>`select id from uscita_righe where uscita_id = ${uscitaId} and user_id is null and cognome = ${persona.cognome} and nome = ${persona.nome} limit 1`;
@@ -1307,7 +1416,7 @@ export const chiudiGruppoViaggio = createServerFn({ method: "POST" })
       select p.user_id, p.nome, p.cognome
       from viaggio_gruppo_persone gp
       join viaggio_persone p on p.id = gp.persona_id
-      where gp.gruppo_id = ${data.gruppoId} and p.user_id is not null
+      where gp.gruppo_id = ${data.gruppoId} and p.user_id is not null and p.adesione = 'si'
     `;
     const centro = viaggio[0]?.ospite_nome ?? "";
     const giorno = gruppo.giorno.slice(0, 10);

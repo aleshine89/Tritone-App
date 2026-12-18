@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { FotoPiena } from "@/components/foto-vista";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
-import { decifraFile } from "@/lib/cifrario";
+import { apriConChiaviDelTelefono, assicuratiChiaveMia, cifraPerChiavi, decifraFile } from "@/lib/cifrario";
 import {
   getDocumentoFile,
   listDocumenti,
   listaDocumentiSocio,
   salvaDocumentoSocio,
   scaricaDocumentoSocio,
+  chiaveCentroScheda,
   togliDocumentoSocio,
   type Documento,
   type DocumentoSocioVoce,
@@ -125,13 +126,18 @@ function Blocco({
   const stato = voce?.scadenza ? scadenzaStato(voce.scadenza, oggi) : "mancante";
 
   async function salva(file: { name: string; type: string; data: string }, meta: { titolo: string; scadenza: string }) {
+    // Chiuso sul telefono per il diving (chiave del centro) e per il socio (chiave personale).
+    const { pubblica } = await chiaveCentroScheda({ data: { submissionId } });
+    if (!pubblica) throw new Error("Il diving non ha ancora creato la chiave del centro: chiedi al titolare di crearla, poi carica il documento.");
+    const mia = await assicuratiChiaveMia();
+    const chiuso = await cifraPerChiavi([pubblica, mia.pubblica], file.data);
     await salvaDocumentoSocio({
       data: {
         submissionId,
         kind,
         titolo: meta.titolo,
         scadenza: meta.scadenza,
-        file,
+        file: { ...file, data: chiuso },
       },
     });
     onSalvato();
@@ -181,7 +187,8 @@ function Blocco({
 
   async function contenuto() {
     if (!voce) throw new Error("Documento non disponibile.");
-    return scaricaDocumentoSocio({ data: { id: voce.id } });
+    const file = await scaricaDocumentoSocio({ data: { id: voce.id } });
+    return { ...file, data: await apriConChiaviDelTelefono(file.data) };
   }
 
   return (

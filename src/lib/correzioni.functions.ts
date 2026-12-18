@@ -25,6 +25,13 @@ function binomioPulito(value: unknown): string {
   return nome.length >= 3 ? nome.toLowerCase() : "";
 }
 
+/** Impronta dell'account (non si risale all'account): serve solo a contare una volta ogni persona. */
+async function improntaDi(userId: string): Promise<string> {
+  const dati = new TextEncoder().encode(`tritone-correzioni:${userId}`);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", dati));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /** Dopo «È questa»: le specie scartate prima di quella giusta diventano correzioni anonime. */
 export const segnalaCorrezione = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -40,7 +47,19 @@ export const segnalaCorrezione = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
+    // Solo nomi del catalogo, e una segnalazione per persona per coppia (sua scelta del 18/12/2026):
+    // così una persona sola non può cambiare il riconoscimento per tutti.
+    const { schedaCatalogo } = await import("@/lib/scubadex-catalogo");
+    if (!schedaCatalogo(data.giusto)) return { ok: true };
+    const impronta = await improntaDi(context.userId);
     for (const sbagliato of data.sbagliate) {
+      if (!schedaCatalogo(sbagliato)) continue;
+      const nuovo = await sql<{ chi: string }>`
+        insert into correzioni_voti (sbagliato, giusto, chi) values (${sbagliato}, ${data.giusto}, ${impronta})
+        on conflict do nothing
+        returning chi
+      `;
+      if (!nuovo[0]) continue;
       await sql`
         insert into correzioni_specie (sbagliato, giusto, segnalazioni)
         values (${sbagliato}, ${data.giusto}, 1)

@@ -17,6 +17,7 @@ import {
   pdfLibrettiMano,
   pdfModuliVuoti,
   proponiScansioneViaggio,
+  rispondiViaggio,
   salvaModuloViaggio,
   togliPersonaViaggio,
   type GruppoViaggio,
@@ -557,7 +558,38 @@ function PercorsoModuli({
   const voce = persona.moduli[Math.min(indice, persona.moduli.length - 1)];
   const fatti = persona.moduli.filter((item) => item.fatto).length;
   const largo = Math.round((fatti / Math.max(1, persona.moduli.length)) * 100);
+  const [rispondo, setRispondo] = useState(false);
+  const [erroreRisposta, setErroreRisposta] = useState<string | null>(null);
   if (!voce) return null;
+  if (persona.adesione === "attesa") {
+    const rispondi = (si: boolean) => {
+      if (rispondo) return;
+      if (!si && !window.confirm(t("Non partecipi a questo viaggio? Esci dall'elenco."))) return;
+      setRispondo(true);
+      setErroreRisposta(null);
+      void rispondiViaggio({ data: { personaId: persona.id, si } })
+        .then(() => (si ? onSalvato() : onChiudi()))
+        .catch((reason: unknown) => setErroreRisposta(messaggioErrore(reason, "Risposta non salvata.")))
+        .finally(() => setRispondo(false));
+    };
+    return (
+      <div>
+        <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{etichettaChiudi}</button>
+        <div className="mt-2 rounded-3xl border border-brass bg-deep px-4 py-5">
+          <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio")}</p>
+          <h1 className="mt-1 text-3xl leading-none">{pagina.titolo}</h1>
+          <p className="mt-2 text-sm text-mist">{formatDay(pagina.dal)} – {formatDay(pagina.al)}</p>
+          <p className="mt-3 text-sm">{t("{club} ti ha aggiunto a questo viaggio. Partecipi?", { club: pagina.clubNome })}</p>
+          <p className="mt-1 text-sm text-mist">{t("Finché non rispondi non vedono i tuoi dati e non scrivono niente nel tuo logbook.")}</p>
+          {erroreRisposta ?? errore ? <p className="mt-3 text-sm text-brass">{erroreRisposta ?? errore}</p> : null}
+          <div className="mt-4 grid gap-2">
+            <button type="button" disabled={rispondo} className="min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => rispondi(true)}>{t("Sì, partecipo")}</button>
+            <button type="button" disabled={rispondo} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => rispondi(false)}>{t("No, non partecipo")}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div>
       <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{etichettaChiudi}</button>
@@ -643,6 +675,7 @@ function RigaPersona({ persona, busy, onApri, onTogli }: { persona: PersonaViagg
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brass text-sm font-medium text-ink">{lettere}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{nome}</span>
+          {persona.adesione === "attesa" ? <span className="block text-xs text-brass">{t("Aspetta che accetti")}</span> : null}
         </span>
         <span className="flex shrink-0 gap-1" aria-hidden="true">
           {persona.moduli.map((voce) => (

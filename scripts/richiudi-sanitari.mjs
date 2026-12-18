@@ -29,6 +29,17 @@ async function cifra(pubblica, testo) {
   return JSON.stringify({ e: b64(ephPub), i: b64(iv.buffer), c: b64(chiuso) });
 }
 
+// stessa busta di src/lib/cifrario.ts → cifraPerChiavi() (file chiuso una volta, chiave chiusa per ognuno)
+async function cifraPerChiavi(pubbliche, testo) {
+  const grezza = webcrypto.getRandomValues(new Uint8Array(32));
+  const aes = await subtle.importKey("raw", grezza, "AES-GCM", false, ["encrypt"]);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const chiuso = await subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(testo));
+  const k = [];
+  for (const pubblica of pubbliche.filter(Boolean)) k.push(await cifra(pubblica, b64(grezza.buffer)));
+  return JSON.stringify({ v: 2, k, i: b64(iv.buffer), c: b64(chiuso) });
+}
+
 const DOMANDA = /^q[a-g]?\d+$/;
 const CAMPI_CHIUSI = ["codice_fiscale", "numero_documento", "tipo_documento", "emergenza_nome", "emergenza_telefono", "emergenza_rapporto", "assicurazione_numero", "numero_rc"];
 function sanitaria(key) {
@@ -52,7 +63,7 @@ function oggetto(raw) {
 
 /** `db` è un client con query(testo, parametri) → { rows } (pg o PGLite). */
 export async function richiudi(db) {
-  const conti = { schede: 0, schedeSenzaChiave: 0, moduli: 0, moduliSenzaChiave: 0, foto: 0 };
+  const conti = { schede: 0, schedeSenzaChiave: 0, moduli: 0, moduliSenzaChiave: 0, foto: 0, sociDoc: 0, sociDocSenzaChiave: 0 };
   {
     const esiste = async (tabella) => (await db.query("select to_regclass($1) as t", [tabella])).rows[0]?.t != null;
 
@@ -124,6 +135,32 @@ export async function richiudi(db) {
         ]);
       }
     }
+
+    // Documenti dei soci (certificato medico e assicurazione, 18/12/2026): chiusi con la chiave del centro.
+    // Uno alla volta, perché i file sono grandi.
+    if (await esiste("public.soci_documenti")) {
+      const ids = (await db.query(
+        `select d.id from soci_documenti d where d.file_data like 'data:%' order by d.id`,
+      )).rows;
+      for (const { id } of ids) {
+        const riga = (await db.query(
+          `select d.file_data, c.chiave_pubblica
+           from soci_documenti d
+           left join submissions s on s.id = d.submission_id
+           left join club c on c.id = s.club_id
+           where d.id = $1`,
+          [id],
+        )).rows[0];
+        if (!riga || typeof riga.file_data !== "string" || !riga.file_data.startsWith("data:")) continue;
+        if (!riga.chiave_pubblica) {
+          conti.sociDocSenzaChiave += 1;
+          continue;
+        }
+        const chiuso = await cifraPerChiavi([riga.chiave_pubblica], riga.file_data);
+        await db.query("update soci_documenti set file_data = $1 where id = $2 and file_data like 'data:%'", [chiuso, id]);
+        conti.sociDoc += 1;
+      }
+    }
   }
   return conti;
 }
@@ -138,7 +175,7 @@ async function main() {
   const db = await pool.connect();
   try {
     const conti = await richiudi(db);
-    console.log(`[richiudi] questionari chiusi: ${conti.schede} (senza chiave del centro: ${conti.schedeSenzaChiave}); moduli dei viaggi chiusi: ${conti.moduli}, foto: ${conti.foto} (senza chiave: ${conti.moduliSenzaChiave}).`);
+    console.log(`[richiudi] questionari chiusi: ${conti.schede} (senza chiave del centro: ${conti.schedeSenzaChiave}); moduli dei viaggi chiusi: ${conti.moduli}, foto: ${conti.foto} (senza chiave: ${conti.moduliSenzaChiave}); documenti dei soci chiusi: ${conti.sociDoc} (senza chiave: ${conti.sociDocSenzaChiave}).`);
   } finally {
     db.release();
     await pool.end();

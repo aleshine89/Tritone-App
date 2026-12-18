@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "@/lib/auth/server";
 import { azzeraErrorePosta, prendiErrorePosta } from "@/lib/mail.server";
 import { getSql } from "@/lib/db";
+import { ipDi, troppiTentativi } from "@/lib/tentativi.server";
 
 /** Passi dell'iscrizione nelle statistiche anonime (solo il numero, niente mail). */
 async function contaPasso(pagina: string) {
@@ -37,15 +38,42 @@ function messaggioDi(reason: unknown, fallback: string): string {
   return nested || (reason instanceof Error ? reason.message : "") || fallback;
 }
 
-/** Al massimo un codice ogni 25 secondi per la stessa mail (in più al limite di Better Auth). */
-const ultimoInvio = new Map<string, number>();
-function troppoPresto(email: string): boolean {
-  const adesso = Date.now();
-  const prima = ultimoInvio.get(email) ?? 0;
-  if (adesso - prima < 25_000) return true;
-  ultimoInvio.set(email, adesso);
-  if (ultimoInvio.size > 5000) ultimoInvio.clear();
-  return false;
+/**
+ * Limite alle mail (sua scelta del 18/12/2026): al massimo 3 all'ora per indirizzo e 20 all'ora per connessione,
+ * contate nel database così reggono anche con più server. Vale per tutte le strade che mandano una mail.
+ */
+const TROPPE_MAIL = "Ti abbiamo già mandato diverse mail. Aspetta un po' e riprova.";
+async function troppeMail(email: string, headers: Headers): Promise<boolean> {
+  const chi = email.trim().toLowerCase();
+  if (await troppiTentativi(`mail-ip:${ipDi(headers)}`, 20, 60)) return true;
+  return chi.includes("@") ? troppiTentativi(`mail:${chi}`, 3, 60) : false;
+}
+
+/** Le strade di Better Auth che mandano una mail: si contano prima di passarle. */
+const MANDANO_MAIL = new Set([
+  "/api/auth/sign-up/email",
+  "/api/auth/email-otp/send-verification-otp",
+  "/api/auth/email-otp/request-password-reset",
+  "/api/auth/forget-password/email-otp",
+  "/api/auth/request-password-reset",
+  "/api/auth/forget-password",
+  "/api/auth/send-verification-email",
+]);
+
+async function conLimite(request: Request, pathname: string): Promise<Response> {
+  if (MANDANO_MAIL.has(pathname)) {
+    let email = "";
+    try {
+      const body = (await request.clone().json()) as { email?: unknown };
+      email = typeof body.email === "string" ? body.email : "";
+    } catch {
+      email = "";
+    }
+    if (await troppeMail(email, request.headers)) {
+      return Response.json({ code: "TOO_MANY_REQUESTS", message: TROPPE_MAIL }, { status: 429 });
+    }
+  }
+  return conPasso(request, pathname);
 }
 
 async function confermaMail(request: Request): Promise<Response> {
@@ -53,7 +81,7 @@ async function confermaMail(request: Request): Promise<Response> {
     const body = (await request.json()) as { email?: string };
     const email = String(body.email ?? "").trim();
     if (!email.includes("@")) return Response.json({ ok: false, message: "Mail non valida." });
-    if (troppoPresto(email.toLowerCase())) return Response.json({ ok: false, message: "Troppe richieste. Aspetta un minuto e riprova." });
+    if (await troppeMail(email, request.headers)) return Response.json({ ok: false, message: TROPPE_MAIL });
     azzeraErrorePosta();
     await auth.api.sendVerificationOTP({
       body: { email, type: "email-verification" },
@@ -73,6 +101,7 @@ async function recuperaPassword(request: Request): Promise<Response> {
     const body = (await request.json()) as { email?: string };
     const email = String(body.email ?? "").trim();
     if (!email.includes("@")) return Response.json({ ok: false, message: "Mail non valida." });
+    if (await troppeMail(email, request.headers)) return Response.json({ ok: false, message: TROPPE_MAIL });
     azzeraErrorePosta();
     await auth.api.requestPasswordResetEmailOTP({
       body: { email },
@@ -94,7 +123,7 @@ export const Route = createFileRoute("/api/auth/$")({
         const url = new URL(request.url);
         if (url.pathname === "/api/auth/conferma-mail") return confermaMail(request);
         if (url.pathname === "/api/auth/recupera-password") return recuperaPassword(request);
-        return conPasso(request, url.pathname);
+        return conLimite(request, url.pathname);
       },
     },
   },
