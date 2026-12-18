@@ -4,6 +4,7 @@ import { getSql, type Sql } from "@/lib/db";
 import { isStaff, campiMancanti, chiaveSanitaria, formByKey, type Role } from "@/lib/forms";
 import { pushUsers } from "@/lib/push.server";
 import { mesiCompiuti, oggiRoma } from "@/lib/format";
+import { annoMinimoSocio } from "@/lib/soci-regola";
 import { scriviPdfBlocchi, scriviPdfModulo, type LogoPdf, type PezzoModulo } from "@/lib/foglio-pdf";
 import { logoPdfDaDataUrl } from "@/lib/logo-pdf.server";
 
@@ -333,9 +334,9 @@ async function possoVedere(sql: Sql, userId: string, viaggioId: number): Promise
   };
 }
 
-/** Socio (anno in corso o dopo) o persona del diving: si può aggiungere a un viaggio senza chiederle prima. */
+/** Socio (regola unica di soci-regola) o persona del diving: si può aggiungere a un viaggio senza chiederle prima. */
 async function delClub(sql: Sql, clubId: number, userId: string): Promise<boolean> {
-  const anno = Number(oggiRoma().slice(0, 4));
+  const anno = annoMinimoSocio(oggiRoma());
   const righe = await sql<{ n: number }>`
     select (
       (select count(*) from soci where club_id = ${clubId} and user_id = ${userId} and stato = 'accettato' and rimosso_il is null and anno >= ${anno})
@@ -438,13 +439,16 @@ async function pagina(sql: Sql, userId: string, viaggioId: number): Promise<Viag
     join viaggio_gruppi g on g.id = gp.gruppo_id
     where g.viaggio_id = ${viaggioId}
   `;
-  const anno = Number(oggiRoma().slice(0, 4));
+  const anno = annoMinimoSocio(oggiRoma());
   const soci = accesso.gestisco
     ? await sql<{ user_id: string; nome: string | null; cognome: string | null }>`
-        select s.user_id, p.nome, p.cognome
-        from soci s join profiles p on p.user_id = s.user_id
-        where s.club_id = ${accesso.clubId} and s.anno >= ${anno} and s.stato = 'accettato' and s.rimosso_il is null
-        order by p.cognome, p.nome
+        select * from (
+          select distinct on (s.user_id) s.user_id, p.nome, p.cognome
+          from soci s join profiles p on p.user_id = s.user_id
+          where s.club_id = ${accesso.clubId} and s.anno >= ${anno} and s.stato = 'accettato' and s.rimosso_il is null
+          order by s.user_id
+        ) x
+        order by cognome, nome
       `
     : [];
   const diving = accesso.gestisco

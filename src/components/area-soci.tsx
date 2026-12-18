@@ -12,6 +12,7 @@ import {
   listaSoci,
   mieiDiving,
   rimuoviSocio,
+  annullaSocioAnnoDopo,
   scaricaDocumentoSoci,
   statoSchedaSocio,
   tesseraScheda,
@@ -185,6 +186,21 @@ export function AreaSoci() {
             <DettaglioSocio
               row={aperto}
               corrente={aperto.anno === dato.anno}
+              annoDopo={aperto.anno > dato.anno}
+              onAnnulla={async () => {
+                if (!window.confirm(t("Annullare l'iscrizione per il {anno}? La scheda torna da decidere e il numero torna libero.", { anno: aperto.anno }))) return;
+                setBusy(true);
+                setErrore(null);
+                try {
+                  await annullaSocioAnnoDopo({ data: { id: aperto.id } });
+                  setApertoId(null);
+                  await carica();
+                } catch (reason) {
+                  setErrore(messaggioErrore(reason, "Iscrizione non annullata."));
+                } finally {
+                  setBusy(false);
+                }
+              }}
               daRinnovare={daRinnovare}
               busy={busy}
               onChiudi={() => setApertoId(null)}
@@ -335,7 +351,8 @@ function Richiesta({
 }) {
   const t = useT();
   const [nota, setNota] = useState("");
-  const [numero, setNumero] = useState<SceltaNumero>("nuovo");
+  const [sceltaNumero, setNumero] = useState<SceltaNumero | null>(null);
+  const numero: SceltaNumero = sceltaNumero ?? (row.numeroPrecedente ? "precedente" : "nuovo");
   return (
     <li className="rounded-2xl border border-line bg-deep px-4 py-3">
       <p className="text-sm font-medium">{row.cognome} {row.nome}</p>
@@ -375,7 +392,8 @@ function DettaglioRifiutato({
 }) {
   const t = useT();
   const [nota, setNota] = useState(row.nota);
-  const [numero, setNumero] = useState<SceltaNumero>("nuovo");
+  const [sceltaNumero, setNumero] = useState<SceltaNumero | null>(null);
+  const numero: SceltaNumero = sceltaNumero ?? (row.numeroPrecedente ? "precedente" : "nuovo");
   useEffect(() => setNota(row.nota), [row.nota]);
   return (
     <div className="mt-4 rounded-2xl border border-line bg-deep px-4 py-3">
@@ -414,14 +432,18 @@ function DettaglioRifiutato({
 function DettaglioSocio({
   row,
   corrente,
+  annoDopo,
   daRinnovare,
   busy,
   onChiudi,
   onNota,
   onRimuovi,
+  onAnnulla,
 }: {
   row: ListaSoci["soci"][number];
   corrente: boolean;
+  annoDopo: boolean;
+  onAnnulla: () => Promise<void>;
   daRinnovare: boolean;
   busy: boolean;
   onChiudi: () => void;
@@ -458,6 +480,11 @@ function DettaglioSocio({
         {corrente ? (
           <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onRimuovi()}>
             {t("Togli socio")}
+          </button>
+        ) : null}
+        {annoDopo ? (
+          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onAnnulla()}>
+            {t("Annulla iscrizione {anno}", { anno: row.anno })}
           </button>
         ) : null}
         <Link to="/scheda/$id" params={{ id: String(row.submissionId) }} className="inline-flex min-h-11 items-center text-sm text-lagoon">
@@ -767,9 +794,10 @@ export function DecisioneSocio({
   const t = useT();
   const [stato, setStato] = useState<StatoSchedaSocio | null>(null);
   const [nota, setNota] = useState("");
-  const [numero, setNumero] = useState<SceltaNumero>("nuovo");
+  const [sceltaNumero, setNumero] = useState<SceltaNumero | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const numero: SceltaNumero = sceltaNumero ?? (stato?.numeroPrecedente ? "precedente" : "nuovo");
 
   useEffect(() => {
     let live = true;
