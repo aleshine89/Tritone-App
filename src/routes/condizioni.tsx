@@ -6,6 +6,7 @@ import { SegnoPro } from "@/components/segno-pro";
 import { DiveMap } from "@/components/dive-map";
 import { cercaCosta, contestoMare, leggiMare, type ContestoMare, type GiornoMare, type LetturaMare, type LuogoCosta } from "@/lib/mare.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { localeFormato } from "@/lib/format";
 import { faseLuna, fraseMuta, luna, sole } from "@/lib/sole";
 
 const testo = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -33,12 +34,12 @@ function Page() {
 }
 
 function dataCorta(giorno: string): string {
-  return new Date(`${giorno}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" }).replace(".", "");
+  return new Date(`${giorno}T12:00:00`).toLocaleDateString(localeFormato(), { day: "numeric", month: "short" }).replace(".", "");
 }
 
 function etichettaGiorno(giorno: string): string {
   const data = new Date(`${giorno}T12:00:00`);
-  return data.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "");
+  return data.toLocaleDateString(localeFormato(), { weekday: "short" }).replace(".", "");
 }
 
 function direzioneDa(gradi: number): string {
@@ -328,7 +329,7 @@ function Dettaglio({ giorno, pro }: { giorno: GiornoMare; pro: boolean }) {
     : [
         t("{m} m", { m: giorno.onda }),
         giorno.periodo != null ? t("{s} s", { s: giorno.periodo }) : "",
-        giorno.direzione != null ? direzioneDa(giorno.direzione) : "",
+        giorno.direzione != null ? t(direzioneDa(giorno.direzione)) : "",
       ].filter(Boolean).join(" · ");
   const notaOnda = giorno.mare === "lunga" ? t("Onda lunga: il mare respira.") : giorno.mare === "corto" ? t("Mare corto: è più rotto.") : t("massima del giorno");
   const notaAcqua = [
@@ -337,7 +338,7 @@ function Dettaglio({ giorno, pro }: { giorno: GiornoMare; pro: boolean }) {
   ].filter(Boolean).join(" · ");
   const corrente = giorno.corrente == null
     ? "—"
-    : [t("{v} m/s", { v: giorno.corrente }), giorno.correnteVerso != null ? direzioneDa(giorno.correnteVerso) : ""].filter(Boolean).join(" · ");
+    : [t("{v} m/s", { v: giorno.corrente }), giorno.correnteVerso != null ? t(direzioneDa(giorno.correnteVerso)) : ""].filter(Boolean).join(" · ");
   return (
     <>
       <div className="mt-3 grid grid-cols-2 gap-2">

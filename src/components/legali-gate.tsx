@@ -3,6 +3,7 @@ import { FotoPiena } from "@/components/foto-vista";
 import { accettaLegali, type SessionContext } from "@/lib/fondale.functions";
 import { dichiarazioniDi, type ChiaveDichiarazione, type TipoLegale } from "@/lib/legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 
 export type SpunteLegali = Partial<Record<ChiaveDichiarazione, boolean>>;
 
@@ -42,6 +43,7 @@ export function DichiarazioniLegali({ tipo, spunte, onChange }: { tipo: TipoLega
         ))}
       </ul>
       <p className="mt-3 text-xs text-mist">{t("L'accettazione viene registrata con data, ora, indirizzo IP e versione dei documenti.")}</p>
+      <NotaTestoItaliano className="mt-1 text-mist" />
       {aperto ? <FotoPiena src={aperto.href} alt={aperto.titolo} onClose={() => setAperto(null)} /> : null}
     </>
   );
