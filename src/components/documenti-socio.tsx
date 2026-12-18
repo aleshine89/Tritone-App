@@ -190,6 +190,7 @@ function Blocco({
       {voce ? (
         <div className="mt-2">
           <p className="truncate text-sm text-mist">{voce.titolo || voce.nome}</p>
+          {voce.altroAnno ? <p className="mt-1 text-xs text-mist">{t("Caricato per il {anno}, ancora valido", { anno: voce.altroAnno })}</p> : null}
           {voce.scadenza && scadenzeChiare ? (
             <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-medium ${stato === "scaduta" ? "bg-danger/15 text-danger" : stato === "in-scadenza" ? "bg-brass/20 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
               {t("Scadenza")} {formatDay(voce.scadenza)}
@@ -231,7 +232,7 @@ function Blocco({
             >
               {t("Scarica")}
             </button>
-            {puoCaricare ? (
+            {puoCaricare && !voce.altroAnno ? (
               <button
                 type="button"
                 disabled={busy}
