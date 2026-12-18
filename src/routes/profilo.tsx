@@ -6,10 +6,13 @@ import { ClubLogo, rememberLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
 import { conferma } from "@/components/bello";
 import { ScaricoDocumento } from "@/components/scarico-doc";
-import { authEnabled, signOut } from "@/lib/auth/client";
+import { authEnabled } from "@/lib/auth/client";
+import { esci as signOut } from "@/lib/esci";
+import { apriChiavi } from "@/components/guardiano-chiavi";
+import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, contiIscritti, elencoIscritti, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, getTitolare, impostaTesseraSoci, leggiDownloadManuale, leggiUsoPagine, listImbarcazioni, listStaff, togliDalloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, salvaTitolare, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateCodiceGestore, updateProfile, type Affiliazione, type Allievo, type StaffMio, type UsoPagina } from "@/lib/fondale.functions";
-import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, codiceFilePerCopia, confermaChiaveCopiata, cifraFile, decifra, decifraFile, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono } from "@/lib/cifrario";
+import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
@@ -260,7 +263,7 @@ function ProfilePage() {
         <Pair>
           <label className="block text-sm">
             <span className="mb-1 block text-mist">{t("Data di nascita")}</span>
-            <ScadenzaField value={ana.data_nascita ?? ""} onChange={(data_nascita) => setAna((current) => ({ ...current, data_nascita }))} />
+            <ScadenzaField nascita value={ana.data_nascita ?? ""} onChange={(data_nascita) => setAna((current) => ({ ...current, data_nascita }))} />
           </label>
           <Input label="Luogo di nascita" value={ana.luogo_nascita ?? ""} onChange={(luogo_nascita) => setAna((current) => ({ ...current, luogo_nascita }))} />
         </Pair>
@@ -413,7 +416,7 @@ function ProfilePage() {
       </details>
 
       <details className="porta">
-        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice crittografia, documenti legali, scarica o elimina l'account" />
+        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice di recupero, documenti legali, scarica o elimina l'account" />
         <div className="porta-dentro">
           <CodiceCrittografia />
           <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
@@ -489,7 +492,7 @@ function ProfilePage() {
           className="mt-8 min-h-11 w-full rounded-full border border-line px-4 text-sm text-mist"
           onClick={() => {
             clearFondaleCache();
-            void signOut();
+            signOut().catch(() => undefined);
           }}
         >
           {t("Esci dall'account")}
@@ -655,6 +658,7 @@ function TitolareTrattamento() {
 
 function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () => Promise<void> }) {
   const t = useT();
+  const frame = useFondale();
   const [codice, setCodice] = useState("");
   const [nuovo, setNuovo] = useState(() => chiaveDaCopiare());
   const [copiata, setCopiata] = useState(false);
@@ -668,8 +672,10 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
     try {
       const pair = await creaCoppia();
       await salvaChiaveScuola({ data: { pubblica: pair.pubblica } });
-      salvaChiaveSulTelefono(pair.privata);
+      salvaChiaveSulTelefono(pair.privata, frame.club.id ?? undefined);
       tieniChiaveDaCopiare(pair.privata);
+      // con il codice di recupero la chiave del diving è al sicuro anche se cambi telefono, e passa da sola allo staff
+      if (!copiaLocale(frame.profile?.userId ?? "")) apriChiavi("crea");
       setNuovo(pair.privata);
       setCopiata(false);
     } catch (reason) {
@@ -703,6 +709,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
     <section className="mt-6 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Chiave del diving")}</h3>
       <p className="text-sm text-mist">{t("Serve ad aprire le risposte sanitarie. Resta su questo telefono. Copiala e tienila anche su carta.")}</p>
+      <p className="text-sm text-mist">{t("Lo staff la riceve da solo sul suo telefono, appena crea il suo codice di recupero. Copiarla a mano serve solo se qualcosa non va.")}</p>
       {presente && !nuovo ? <p className="text-sm">{t("Su questo telefono la chiave c'è.")}</p> : null}
       {nuovo ? (
         <>
@@ -913,22 +920,21 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
     setPronto(null);
     setCodiceNuovo("");
     try {
-      const vecchia = chiaveSulTelefono();
       const buste = await listaBusteScuola();
       const altreBuste = await listaBusteAltreScuola();
-      if ((buste.length > 0 || altreBuste.length > 0) && !vecchia) {
+      if ((buste.length > 0 || altreBuste.length > 0) && !chiaviCentro().length) {
         throw new Error("Su questo telefono non c'è il codice della scuola. Senza, le schede già chiuse non si possono passare.");
       }
       const pair = await creaCoppia();
       const nuove: { id: number; cifrato: string }[] = [];
       for (const busta of buste) {
-        const testo = await decifra(vecchia, busta.cifrato);
+        const testo = await decifraConCentro(busta.cifrato);
         nuove.push({ id: busta.id, cifrato: await cifra(pair.pubblica, testo) });
       }
       // anche le risposte richiuse dopo e i moduli dei viaggi passano alla chiave nuova
       const altre: { chiave: string; cifrato: string }[] = [];
       for (const busta of altreBuste) {
-        const testo = await decifra(vecchia, busta.cifrato);
+        const testo = await decifraConCentro(busta.cifrato);
         altre.push({ chiave: busta.chiave, cifrato: await cifra(pair.pubblica, testo) });
       }
       setPronto({ pubblica: pair.pubblica, buste: nuove, altre });
@@ -1075,7 +1081,7 @@ function DatiPersonali() {
         return;
       }
       clearFondaleCache();
-      await signOut();
+      await signOut("/", { senzaDomanda: true });
     } catch (reason) {
       setNote(messaggioErrore(reason, "Account non eliminato."));
       setBusy(null);
@@ -1204,18 +1210,44 @@ function PopupCuriosita() {
 
 function CodiceCrittografia() {
   const t = useT();
+  const frame = useFondale();
   const [note, setNote] = useState<string | null>(null);
-  const [visibile, setVisibile] = useState(false);
+  const [aperto, setAperto] = useState(false);
   const [presa, setPresa] = useState("");
-  const [codice, setCodice] = useState(() => codiceFilePerCopia());
+  const [stato, setStato] = useState<StatoChiavi | null>(null);
+  const [chiavi, setChiavi] = useState(() => tutteLeChiavi().length);
 
-  function salva() {
+  useEffect(() => {
+    let vivo = true;
+    const leggi = () => {
+      setChiavi(tutteLeChiavi().length);
+      void statoChiavi()
+        .then((next) => {
+          if (vivo) setStato(next);
+        })
+        .catch(() => undefined);
+    };
+    leggi();
+    window.addEventListener(EVENTO_CHIAVI, leggi);
+    return () => {
+      vivo = false;
+      window.removeEventListener(EVENTO_CHIAVI, leggi);
+    };
+  }, []);
+
+  const locale = copiaLocale(frame.profile?.userId ?? "");
+
+  function salvaVecchio() {
     try {
-      importaChiaveMia(presa.trim());
-      setCodice(codiceFilePerCopia());
+      const { diversa } = importaChiaveMia(presa.trim());
       setPresa("");
-      setVisibile(false);
-      setNote("Codice salvato su questo apparecchio. Da qui apre gli stessi file.");
+      setAperto(false);
+      setChiavi(tutteLeChiavi().length);
+      setNote(
+        diversa
+          ? "Questo codice è diverso da quello di questo telefono: li tengo tutti e due, e il telefono prova entrambi."
+          : "Codice salvato su questo apparecchio. Da qui apre gli stessi file.",
+      );
     } catch {
       setNote("Codice non valido. Incolla tutto il testo copiato, da { fino a }.");
     }
@@ -1223,55 +1255,66 @@ function CodiceCrittografia() {
 
   return (
     <section className="mt-10 space-y-3 border-t border-line pt-6">
-      <h2 className="text-2xl">{t("Codice crittografia")}</h2>
-      <p className="text-sm text-mist">
-        {t("È lo stesso codice del primo avvio. Apre brevetti, certificato e assicurazione se cambi telefono. Resta su questo apparecchio.")}
-      </p>
-      {codice ? (
+      <h2 className="text-2xl">{t("Codice di recupero")}</h2>
+      <p className="text-sm text-mist">{t("Chiude brevetti, certificato medico e assicurazione. Se cambi telefono o installi l'app, con il codice di recupero li riapri.")}</p>
+      {stato?.copia && locale ? (
         <>
-          <button
-            type="button"
-            className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
-            onClick={() => {
-              void navigator.clipboard.writeText(codice).then(
-                () => setNote("Codice copiato. Non resta scritto qui."),
-                () => {
-                  setVisibile(true);
-                  setNote("Copia non riuscita. Il codice è qui sotto: selezionalo a mano.");
-                },
-              );
-            }}
-          >
-            {t("Copia codice crittografia")}
-          </button>
-          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setVisibile((value) => !value)}>
-            {visibile ? t("Nascondi codice") : t("Mostra per trascriverlo")}
-          </button>
-          {visibile ? <textarea readOnly value={codice} className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" /> : null}
+          <p className="text-sm">{stato.copia.confermata ? t("Il tuo codice di recupero c'è ed è stato controllato.") : t("Il tuo codice di recupero c'è.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => apriChiavi("controllo")}>
+              {t("Controlla il codice")}
+            </button>
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-line px-4 text-sm"
+              onClick={() => {
+                if (window.confirm(t("Fare un codice nuovo? Quello di prima smette di funzionare."))) apriChiavi("nuovo-codice");
+              }}
+            >
+              {t("Fammi un codice nuovo")}
+            </button>
+          </div>
         </>
-      ) : (
-        <p className="text-sm text-mist">{t("Su questo apparecchio il codice non c'è ancora. Incollalo qui sotto.")}</p>
-      )}
-      <form
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          salva();
-        }}
-      >
-        <label className="block text-sm">
-          <span className="mb-1 block text-mist">{t("Incolla il codice di un altro apparecchio")}</span>
-          <textarea
-            value={presa}
-            onChange={(event) => setPresa(event.target.value)}
-            placeholder={t("Incolla qui il codice copiato")}
-            className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs"
-          />
-        </label>
-        <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
-          {t("Salva su questo apparecchio")}
-        </button>
-      </form>
+      ) : stato?.copia ? (
+        <>
+          <p className="text-sm">{t("Su questo telefono le chiavi non ci sono ancora: scrivi il tuo codice di recupero.")}</p>
+          <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("recupera")}>
+            {t("Scrivi il codice di recupero")}
+          </button>
+        </>
+      ) : chiavi ? (
+        <>
+          <p className="text-sm text-brass">{t("Non hai ancora un codice di recupero: se cambi telefono, i documenti chiusi non si riaprono.")}</p>
+          <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
+            {t("Crea il codice di recupero")}
+          </button>
+        </>
+      ) : stato ? (
+        <p className="text-sm text-mist">{t("La chiave nasce quando carichi il primo documento: in quel momento ti diamo il codice di recupero.")}</p>
+      ) : null}
+      <details className="text-sm" open={aperto} onToggle={(event) => setAperto((event.currentTarget as HTMLDetailsElement).open)}>
+        <summary className="min-h-11 cursor-pointer py-2 text-mist">{t("Ho il codice lungo di prima")}</summary>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            salvaVecchio();
+          }}
+        >
+          <label className="block text-sm">
+            <span className="mb-1 block text-mist">{t("Incolla il codice di un altro apparecchio")}</span>
+            <textarea
+              value={presa}
+              onChange={(event) => setPresa(event.target.value)}
+              placeholder={t("Incolla qui il codice copiato")}
+              className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs"
+            />
+          </label>
+          <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
+            {t("Salva su questo apparecchio")}
+          </button>
+        </form>
+      </details>
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
     </section>
   );

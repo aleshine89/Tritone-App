@@ -1,4 +1,4 @@
-import { chiaveSulTelefono, cifra, cifraFile, decifra, decifraFile } from "@/lib/cifrario";
+import { chiaviCentro, cifra, cifraFile, decifra, decifraFile } from "@/lib/cifrario";
 import { CAMPI_CHIUSI, chiaveSanitaria, formByKey, haCampiChiusi, medicalAlert } from "@/lib/forms";
 
 /**
@@ -59,8 +59,7 @@ export async function apriModuloViaggio(campi: Record<string, string>): Promise<
     base[key] = value;
   }
   if (!buste.length && !campi.cifratoMio) return { campi: base, chiuso: false };
-  const chiave = chiaveSulTelefono();
-  if (chiave) {
+  for (const chiave of chiaviCentro()) {
     for (const busta of buste) {
       try {
         return { campi: { ...base, ...(JSON.parse(await decifra(chiave, busta)) as Record<string, string>) }, chiuso: false };
@@ -100,16 +99,18 @@ export async function chiudiFotoViaggio(foto: string, chiavi: ChiaviViaggio): Pr
 export async function apriFotoViaggio(foto: string): Promise<string> {
   if (!foto) return "";
   if (foto.startsWith("data:image/")) return foto;
-  const chiave = chiaveSulTelefono();
-  if (!chiave) return "";
+  const chiavi = chiaviCentro();
+  if (!chiavi.length) return "";
   try {
     const parsed = JSON.parse(foto) as { o?: string; h?: string };
-    for (const busta of [parsed.o, parsed.h]) {
-      if (!busta) continue;
-      try {
-        return await decifra(chiave, busta);
-      } catch {
-        /* provo l'altra */
+    for (const chiave of chiavi) {
+      for (const busta of [parsed.o, parsed.h]) {
+        if (!busta) continue;
+        try {
+          return await decifra(chiave, busta);
+        } catch {
+          /* provo l'altra */
+        }
       }
     }
   } catch {

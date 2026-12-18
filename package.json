@@ -16,7 +16,7 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/planner.test.ts src/lib/soci-regola.test.ts src/lib/leggi-documento.test.ts src/lib/ritaglio-documento.test.ts src/lib/fit.test.ts src/lib/leggi-computer.test.ts src/lib/firma.test.ts src/lib/format.test.ts src/lib/appello.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/planner.test.ts src/lib/soci-regola.test.ts src/lib/leggi-documento.test.ts src/lib/ritaglio-documento.test.ts src/lib/fit.test.ts src/lib/leggi-computer.test.ts src/lib/firma.test.ts src/lib/format.test.ts src/lib/appello.test.ts src/lib/copia-chiavi.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

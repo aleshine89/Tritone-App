@@ -11,6 +11,16 @@ import { correggiMail, postaDi } from "@/lib/mail-refusi";
 
 export const Route = createFileRoute("/login")({ component: Login });
 
+/** Il logo grande si vede solo la prima volta che si apre l'accesso su questo telefono (gruppo 3, B5). */
+const LOGO_VISTO = "tritone-logo-visto";
+function logoGiaVisto(): boolean {
+  try {
+    return window.localStorage.getItem(LOGO_VISTO) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function Login() {
   const { user, isPending } = useCurrentUserState();
   const [logo, setLogo] = useState(true);
@@ -21,9 +31,24 @@ function Login() {
     if (!isPending) setCaricato(true);
   }, [isPending]);
   useEffect(() => {
-    const timer = window.setTimeout(() => setLogo(false), 1000);
+    if (logoGiaVisto()) {
+      setLogo(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setLogo(false);
+      try {
+        window.localStorage.setItem(LOGO_VISTO, "1");
+      } catch {
+        // memoria del browser non disponibile
+      }
+    }, 1000);
     return () => window.clearTimeout(timer);
   }, []);
+  // Dentro con un account (anche con Google): l'iscrizione lasciata a metà non serve più.
+  useEffect(() => {
+    if (user && !isPending) salvaAttesa(null);
+  }, [user, isPending]);
   if (logo) {
     return (
       <main className="grid min-h-dvh place-items-center bg-abyss px-4 text-foam">
@@ -75,7 +100,6 @@ function LoginCard() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [vedi, setVedi] = useState(false);
-  const [letto, setLetto] = useState(false);
   const [codice, setCodice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -84,6 +108,8 @@ function LoginCard() {
   const [busy, setBusy] = useState(false);
   const [attesa, setAttesa] = useState(0);
   const [googleNuovo, setGoogleNuovo] = useState<boolean | null>(null);
+  // La mail scritta entra con Google, non con la password (gruppo 3, C2).
+  const [conGoogle, setConGoogle] = useState(false);
   const [daLink, setDaLink] = useState(false);
   const navigate = useNavigate();
   const router = useRouter();
@@ -179,10 +205,18 @@ function LoginCard() {
     setAttesa(ATTESA_INVIO);
   }
 
+  function googleDiretto() {
+    salvaAttesa(null);
+    void signInGoogle({ callbackURL: "/" }).catch((reason: unknown) => {
+      setError(reason instanceof Error ? reason.message : "Accesso non riuscito.");
+    });
+  }
+
   async function enter() {
     setBusy(true);
     setError(null);
     setInfo(null);
+    setConGoogle(false);
     const indirizzo = email.trim();
     try {
       if (mode === "reset") {
@@ -195,7 +229,6 @@ function LoginCard() {
       }
       if (mode === "up") {
         if (password.length < 10) throw new Error("La password deve avere almeno 10 caratteri.");
-        if (!letto) throw new Error("Per creare l'account leggi e accetta l'informativa.");
         const created = await authClient.signUp.email({
           email: indirizzo,
           password,
@@ -224,6 +257,10 @@ function LoginCard() {
         if (/verif/i.test(message)) {
           apriCodice(indirizzo);
           await mandaCodice(indirizzo);
+          return;
+        }
+        if (await entraConGoogle(indirizzo)) {
+          setConGoogle(true);
           return;
         }
         if (mode === "up") throw new Error("Questa email è già registrata. Entra con la password.");
@@ -526,18 +563,11 @@ function LoginCard() {
           {authEnabled ? (
             <div className="space-y-2">
               {googleNuovo ? (
-                <BottoneGoogle
-                  onClick={() => {
-                    void signInGoogle({ callbackURL: "/" }).catch((reason: unknown) => {
-                      setError(reason instanceof Error ? reason.message : "Accesso non riuscito.");
-                    });
-                  }}
-                  testo={t("Entra con Google")}
-                />
+                <BottoneGoogle onClick={googleDiretto} testo={t("Entra con Google")} />
               ) : googleNuovo === false ? (
-                GROK_PROVIDERS.map((provider) =>
+                GROK_PROVIDERS.filter((provider) => provider.idp === "google").map((provider) =>
                   provider.idp === "google" ? (
-                    <BottoneGoogle key={provider.providerId} onClick={() => signIn(provider.providerId, { callbackURL: "/" })} testo={t("Entra con Google")} />
+                    <BottoneGoogle key={provider.providerId} onClick={() => { salvaAttesa(null); void signIn(provider.providerId, { callbackURL: "/" }); }} testo={t("Entra con Google")} />
                   ) : (
                     <button
                       key={provider.providerId}
@@ -603,21 +633,25 @@ function LoginCard() {
             ) : null}
             {mode === "reset" ? <p className="text-sm text-mist">{t("Ti mandiamo un codice per scegliere una nuova password.")}</p> : null}
             {mode === "reset" ? null : campoPassword(mode === "up" ? "Scegli una password" : "Password", mode === "up")}
-            {mode === "up" ? (
-              <div className="rounded-xl border border-line p-3">
-                <label className="flex min-h-11 items-start gap-3 text-sm">
-                  <input type="checkbox" className="mt-1" checked={letto} onChange={(event) => setLetto(event.target.checked)} />
-                  <span>{t("Ho letto l'informativa e l'accetto.")}</span>
-                </label>
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-sm text-lagoon">{t("Leggi l'informativa")}</summary>
-                  <div className="mt-3">
-                    <TestoInformativa />
-                  </div>
-                </details>
+            {fatta ? <p className="text-sm text-lagoon">{t("Password aggiornata. Ora puoi entrare.")}</p> : null}
+            {conGoogle ? (
+              <div className="rounded-xl border border-brass/60 bg-abyss p-3">
+                <p className="text-sm">{t("Questa mail entra con Google. Tocca il tasto qui sotto: la password non serve.")}</p>
+                <div className="mt-3">
+                  <BottoneGoogle
+                    onClick={() => {
+                      if (googleNuovo) googleDiretto();
+                      else {
+                        const google = GROK_PROVIDERS.find((provider) => provider.idp === "google");
+                        salvaAttesa(null);
+                        if (google) void signIn(google.providerId, { callbackURL: "/" });
+                      }
+                    }}
+                    testo={t("Entra con Google")}
+                  />
+                </div>
               </div>
             ) : null}
-            {fatta ? <p className="text-sm text-lagoon">{t("Password aggiornata. Ora puoi entrare.")}</p> : null}
             {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
             <button
               type="submit"
@@ -627,6 +661,14 @@ function LoginCard() {
               {busy ? t("Attendi…") : mode === "up" ? t("Crea l'account") : mode === "reset" ? t("Mandami il codice") : t("Entra")}
             </button>
             {mode === "up" ? <p className="text-center text-xs text-mist">{t("Ti mandiamo un codice di 6 cifre per confermare la mail.")}</p> : null}
+            {mode === "up" ? (
+              <details className="rounded-xl border border-line px-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm text-lagoon">{t("Come trattiamo i tuoi dati (informativa)")}</summary>
+                <div className="pb-3">
+                  <TestoInformativa />
+                </div>
+              </details>
+            ) : null}
             {mode === "in" ? (
               <button type="button" className="min-h-11 w-full text-sm text-mist" onClick={() => { setMode("reset"); setError(null); setFatta(false); }}>
                 {t("Password dimenticata")}
@@ -672,6 +714,21 @@ function Occhio({ aperto }: { aperto: boolean }) {
       {aperto ? null : <path d="M3 3l18 18" />}
     </svg>
   );
+}
+
+/** Dopo «Email o password non corretti»: la mail entra solo con Google? (gruppo 3, C2) */
+async function entraConGoogle(email: string): Promise<boolean> {
+  try {
+    const response = await fetch("/api/auth/metodo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const body = (await response.json().catch(() => null)) as { google?: boolean } | null;
+    return body?.google === true;
+  } catch {
+    return false;
+  }
 }
 
 function accountGiaEsiste(message: string): boolean {

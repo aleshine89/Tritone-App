@@ -1,20 +1,132 @@
+import { unisciChiavi, type ChiaveDelTelefono } from "./copia-chiavi";
+
 const CHIAVE = "diving-hub-chiave-privata";
 const MIA = "diving-hub-chiave-mia";
 const IN_ATTESA = "diving-hub-chiave-da-copiare";
 const FILE_ATTESA = "diving-hub-chiave-file-da-copiare";
 const FILE_VISTO = "tritone-codice-file-visto";
+// Tutte le chiavi che questo telefono ha avuto (gruppo 3): un codice incollato non cancella mai quello di prima.
+const PORTACHIAVI = "tritone-portachiavi";
+// La chiave della copia di sicurezza (vedi copia-chiavi.ts) e di chi è.
+const COPIA = "tritone-copia-chiavi";
+/** Evento: le chiavi del telefono sono cambiate (la copia sul server va aggiornata). */
+export const EVENTO_CHIAVI = "tritone-chiavi-cambiate";
+/** Evento: è appena nata la chiave personale (va mostrato il codice di recupero). */
+export const EVENTO_CHIAVE_NUOVA = "tritone-chiave-nuova";
+/** Evento: sul server c'è una copia ma il telefono non ha le chiavi (va chiesto il codice). */
+export const EVENTO_CHIAVE_DA_RECUPERARE = "tritone-chiave-da-recuperare";
+export const MSG_CHIAVE_DA_RECUPERARE = "Prima scrivi il tuo codice di recupero: così ritrovi le chiavi dei tuoi documenti.";
+
+function avvisa(evento: string) {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(evento));
+}
+
+export function leggiPortachiavi(): ChiaveDelTelefono[] {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PORTACHIAVI) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? (parsed as ChiaveDelTelefono[]).filter((item) => item && typeof item.privata === "string" && item.privata) : [];
+  } catch {
+    return [];
+  }
+}
+
+function scriviPortachiavi(chiavi: ChiaveDelTelefono[]) {
+  localStorage.setItem(PORTACHIAVI, JSON.stringify(chiavi));
+}
+
+function ricorda(chiave: ChiaveDelTelefono) {
+  scriviPortachiavi(unisciChiavi(leggiPortachiavi(), [{ ...chiave, quando: chiave.quando ?? Date.now() }]));
+}
+
+/** Tutte le chiavi del telefono: quelle in uso e quelle vecchie, senza doppioni. */
+export function tutteLeChiavi(): ChiaveDelTelefono[] {
+  if (typeof localStorage === "undefined") return [];
+  const inUso: ChiaveDelTelefono[] = [];
+  const mia = chiaveMia();
+  if (mia) inUso.push({ tipo: "mia", privata: normalizzaPrivata(mia.privata), pubblica: mia.pubblica });
+  const centro = localStorage.getItem(CHIAVE);
+  if (centro) inUso.push({ tipo: "centro", privata: normalizzaPrivata(centro) });
+  return unisciChiavi(inUso, leggiPortachiavi().map((item) => ({ ...item, privata: normalizzaPrivata(item.privata) })));
+}
+
+/** Le chiavi del centro (diving) che ci sono sul telefono. */
+export function chiaviCentro(): string[] {
+  return tutteLeChiavi().filter((item) => item.tipo === "centro").map((item) => item.privata);
+}
+
+/** Le chiavi personali (quella in uso per prima). */
+export function chiaviMie(): string[] {
+  return tutteLeChiavi().filter((item) => item.tipo === "mia").map((item) => item.privata);
+}
+
+/** Aggiunge chiavi arrivate dalla copia di sicurezza o dal titolare: se manca quella in uso, la prima diventa in uso. */
+export function aggiungiChiavi(chiavi: ChiaveDelTelefono[]) {
+  const prima = tutteLeChiavi().length;
+  scriviPortachiavi(unisciChiavi(leggiPortachiavi(), chiavi));
+  if (!chiaveMia()) {
+    const mia = chiavi.find((item) => item.tipo === "mia" && item.pubblica);
+    if (mia?.pubblica) localStorage.setItem(MIA, JSON.stringify({ pubblica: mia.pubblica, privata: mia.privata }));
+  }
+  if (!localStorage.getItem(CHIAVE)) {
+    const centro = chiavi.find((item) => item.tipo === "centro");
+    if (centro) localStorage.setItem(CHIAVE, centro.privata);
+  }
+  if (tutteLeChiavi().length !== prima) avvisa(EVENTO_CHIAVI);
+}
+
+export type CopiaLocale = { userId: string; kb: string; creata: number; controllata?: number; salvato?: boolean };
+
+/** La chiave della copia di sicurezza che c'è su questo telefono (solo se è della persona entrata). */
+export function copiaLocale(userId: string): CopiaLocale | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COPIA) ?? "null") as CopiaLocale | null;
+    return parsed && parsed.userId === userId && parsed.kb ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function salvaCopiaLocale(copia: CopiaLocale) {
+  localStorage.setItem(COPIA, JSON.stringify(copia));
+}
+
+// Il telefono non crea una chiave personale nuova se sul server c'è già la copia di quella vecchia:
+// prima va scritto il codice, altrimenti la copia vecchia verrebbe sostituita e i file vecchi non si aprirebbero più.
+let chiaveNuovaBloccata = false;
+export function bloccaChiaveNuova(blocca: boolean) {
+  chiaveNuovaBloccata = blocca;
+}
+
+/** Uscendo dall'account: via le chiavi e la copia da questo telefono. */
+export function togliTutteLeChiavi() {
+  if (typeof localStorage === "undefined") return;
+  for (const key of [CHIAVE, MIA, PORTACHIAVI, COPIA, FILE_VISTO]) localStorage.removeItem(key);
+  if (typeof sessionStorage !== "undefined") for (const key of [IN_ATTESA, FILE_ATTESA]) sessionStorage.removeItem(key);
+  chiaveNuovaBloccata = false;
+}
 
 export function chiaveSulTelefono(): string {
   if (typeof localStorage === "undefined") return "";
   return localStorage.getItem(CHIAVE) ?? "";
 }
 
-export function salvaChiaveSulTelefono(privata: string) {
-  localStorage.setItem(CHIAVE, privata);
+export function salvaChiaveSulTelefono(privata: string, clubId?: number) {
+  const pulita = normalizzaPrivata(privata);
+  const vecchia = localStorage.getItem(CHIAVE);
+  if (vecchia && normalizzaPrivata(vecchia) !== pulita) ricorda({ tipo: "centro", privata: normalizzaPrivata(vecchia) });
+  localStorage.setItem(CHIAVE, pulita);
+  ricorda({ tipo: "centro", privata: pulita, ...(clubId ? { clubId } : {}) });
+  avvisa(EVENTO_CHIAVI);
 }
 
+/** Il diving passa a un altro titolare: la chiave del centro esce da questo telefono (anche dal portachiavi). */
 export function togliChiaveDalTelefono() {
+  const vecchia = localStorage.getItem(CHIAVE);
   localStorage.removeItem(CHIAVE);
+  if (vecchia) scriviPortachiavi(leggiPortachiavi().filter((item) => normalizzaPrivata(item.privata) !== normalizzaPrivata(vecchia)));
+  avvisa(EVENTO_CHIAVI);
 }
 
 export function chiaveDaCopiare(): string {
@@ -150,14 +262,24 @@ export function chiaveMia(): { pubblica: string; privata: string } | null {
 }
 
 export function salvaChiaveMia(privata: string, pubblica: string) {
+  const vecchia = chiaveMia();
+  if (vecchia && vecchia.privata !== privata) ricorda({ tipo: "mia", privata: vecchia.privata, pubblica: vecchia.pubblica });
   localStorage.setItem(MIA, JSON.stringify({ pubblica, privata }));
+  ricorda({ tipo: "mia", privata, pubblica });
+  avvisa(EVENTO_CHIAVI);
 }
 
+/** La chiave personale: se non c'è la crea (la prima volta che serve chiudere un documento) e fa vedere il codice di recupero. */
 export async function assicuratiChiaveMia(): Promise<{ pubblica: string; privata: string; nuova: boolean }> {
   const presente = chiaveMia();
   if (presente) return { ...presente, nuova: false };
+  if (chiaveNuovaBloccata) {
+    avvisa(EVENTO_CHIAVE_DA_RECUPERARE);
+    throw new Error(MSG_CHIAVE_DA_RECUPERARE);
+  }
   const pair = await creaCoppia();
   salvaChiaveMia(pair.privata, pair.pubblica);
+  avvisa(EVENTO_CHIAVE_NUOVA);
   return { ...pair, nuova: true };
 }
 
@@ -170,17 +292,49 @@ export async function cifraFile(dataUrl: string): Promise<{ busta: string; nuova
   };
 }
 
-export function importaChiaveMia(codice: string) {
-  const parsed = JSON.parse(codice) as { pubblica?: string; privata?: string };
+/**
+ * Il codice vecchio (quello lungo tra graffe) incollato a mano. Non sostituisce mai la chiave che c'è:
+ * se è diversa la tiene accanto (diversa = true) e il telefono prova tutte e due.
+ */
+export function importaChiaveMia(codice: string): { diversa: boolean } {
+  const testo = codice.trim();
+  const parsed = JSON.parse(testo.slice(testo.indexOf("{"), testo.lastIndexOf("}") + 1)) as { pubblica?: string; privata?: string };
   if (!parsed.pubblica || !parsed.privata) throw new Error("Codice non valido.");
-  salvaChiaveMia(parsed.privata, parsed.pubblica);
+  const presente = chiaveMia();
+  if (!presente) {
+    salvaChiaveMia(parsed.privata, parsed.pubblica);
+    return { diversa: false };
+  }
+  if (presente.privata === parsed.privata) return { diversa: false };
+  ricorda({ tipo: "mia", privata: parsed.privata, pubblica: parsed.pubblica });
+  avvisa(EVENTO_CHIAVI);
+  return { diversa: true };
+}
+
+async function provaTutte(chiavi: string[], busta: string, messaggio: string): Promise<string> {
+  for (const privata of chiavi) {
+    try {
+      return await decifra(privata, busta);
+    } catch {
+      // non è questa: provo la prossima
+    }
+  }
+  throw new Error(messaggio);
 }
 
 export async function decifraFile(busta: string): Promise<string> {
   if (!busta.startsWith("{")) return busta;
-  const pair = chiaveMia();
-  if (!pair) throw new Error("Su questo telefono non c'è la chiave dei file.");
-  return decifra(pair.privata, busta);
+  const mie = chiaviMie();
+  if (!mie.length) throw new Error("Su questo telefono non c'è la chiave dei file.");
+  const altre = tutteLeChiavi().map((item) => item.privata).filter((item) => !mie.includes(item));
+  return provaTutte([...mie, ...altre], busta, "Su questo telefono non c'è la chiave dei file.");
+}
+
+/** Apre una busta del diving con le chiavi del centro che ci sono sul telefono (anche quelle vecchie). */
+export async function decifraConCentro(busta: string): Promise<string> {
+  const centro = chiaviCentro();
+  if (!centro.length) throw new Error("Su questo telefono non c'è la chiave del diving.");
+  return provaTutte(centro, busta, "Su questo telefono la chiave non apre la scheda.");
 }
 
 /**
@@ -202,7 +356,7 @@ export async function cifraPerChiavi(pubbliche: string[], testo: string): Promis
 /** Apre una busta (anche quella per più chiavi) con le chiavi che ci sono su questo telefono: del centro e personale. */
 export async function apriConChiaviDelTelefono(busta: string): Promise<string> {
   if (!busta.startsWith("{")) return busta;
-  const private_ = [chiaveSulTelefono(), chiaveMia()?.privata ?? ""].filter(Boolean);
+  const private_ = tutteLeChiavi().map((item) => item.privata);
   if (!private_.length) throw new Error("Su questo telefono non c'è la chiave per aprire il file.");
   const parsed = JSON.parse(busta) as { v?: number; k?: string[]; i?: string; c?: string };
   if (parsed.v === 2 && Array.isArray(parsed.k) && parsed.i && parsed.c) {
@@ -220,12 +374,5 @@ export async function apriConChiaviDelTelefono(busta: string): Promise<string> {
     }
     throw new Error("Questo file si apre solo col telefono del diving o di chi l'ha caricato.");
   }
-  for (const privata of private_) {
-    try {
-      return await decifra(privata, busta);
-    } catch {
-      // provo la prossima chiave
-    }
-  }
-  throw new Error("Su questo telefono non c'è la chiave per aprire il file.");
+  return provaTutte(private_, busta, "Su questo telefono non c'è la chiave per aprire il file.");
 }

@@ -4,7 +4,7 @@ import { useFondale } from "@/components/app-frame";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { salvaAnagraficaLocale, leggiAnagraficaLocale } from "@/lib/anagrafica";
 import { cifraFile, chiaveMia } from "@/lib/cifrario";
-import { completaWizard, listBrevetti, listDocumenti, salvaAnagrafica, saveBrevetto, saveDocumento, updateProfile } from "@/lib/fondale.functions";
+import { completaWizard, listBrevetti, listDocumenti, salvaAnagrafica, saveBrevetto, saveDocumento } from "@/lib/fondale.functions";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
@@ -16,14 +16,22 @@ const PASSI = ["Dati anagrafici", "Certificato medico", "Assicurazione", "Brevet
 const inputClass =
   "min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon";
 
+// Sul telefono, non solo per questa apertura: «Più tardi» non deve far ricomparire la procedura a ogni avvio
+// dell'app installata (gruppo 3, B4). Il riquadro «Completa i tuoi documenti» in home resta.
 export function segnaWizardVisto() {
-  if (typeof sessionStorage === "undefined") return;
-  sessionStorage.setItem(VISTO, "1");
+  try {
+    localStorage.setItem(VISTO, "1");
+  } catch {
+    // memoria del telefono non disponibile
+  }
 }
 
 export function wizardGiaVisto(): boolean {
-  if (typeof sessionStorage === "undefined") return true;
-  return sessionStorage.getItem(VISTO) === "1";
+  try {
+    return localStorage.getItem(VISTO) === "1";
+  } catch {
+    return true;
+  }
 }
 
 export function WizardSub() {
@@ -31,10 +39,10 @@ export function WizardSub() {
   const frame = useFondale();
   const navigate = useNavigate();
   const [passo, setPasso] = useState(0);
-  const [nome, setNome] = useState(frame.profile?.nome ?? "");
-  const [cognome, setCognome] = useState(frame.profile?.cognome ?? "");
+  const nome = frame.profile?.nome ?? "";
+  const cognome = frame.profile?.cognome ?? "";
   const [nascita, setNascita] = useState("");
-  const [telefono, setTelefono] = useState(frame.profile?.telefono ?? "");
+  const telefono = frame.profile?.telefono ?? "";
   const [emergenzaNome, setEmergenzaNome] = useState("");
   const [emergenzaTel, setEmergenzaTel] = useState("");
   const [scadenzaMed, setScadenzaMed] = useState("");
@@ -90,9 +98,6 @@ export function WizardSub() {
       emergenza_nome: emergenzaNome,
       emergenza_telefono: emergenzaTel,
     });
-    if (nome.trim() && cognome.trim()) {
-      await updateProfile({ data: { nome: nome.trim(), cognome: cognome.trim(), telefono: telefono.trim() } });
-    }
     if (chiaveMia()) {
       const chiusa = await cifraFile(JSON.stringify(ricordi));
       await salvaAnagrafica({ data: { busta: chiusa.busta } });
@@ -181,6 +186,13 @@ export function WizardSub() {
     if (passo === 3) await salvaBrevettoStep();
   }
 
+  /** «Salta»: si va avanti senza salvare niente di questo passo. */
+  function salta() {
+    setErrore(null);
+    setNota(null);
+    setPasso((current) => Math.min(current + 1, PASSI.length - 1));
+  }
+
   async function avanti() {
     setBusy(true);
     setErrore(null);
@@ -244,11 +256,13 @@ export function WizardSub() {
       <h1 className="mt-4 text-3xl leading-none">{t(PASSI[passo])}</h1>
       {passo === 0 ? (
         <div className="mt-4 grid gap-3">
-          <label className="text-sm">{t("Nome")}<input value={nome} onChange={(event) => setNome(event.target.value)} className={`mt-1 ${inputClass}`} /></label>
-          <label className="text-sm">{t("Cognome")}<input value={cognome} onChange={(event) => setCognome(event.target.value)} className={`mt-1 ${inputClass}`} /></label>
-          <label className="text-sm">{t("Data di nascita")}<span className="mt-1 block"><ScadenzaField value={nascita} onChange={setNascita} /></span></label>
-          <label className="text-sm">{t("Telefono")}<input value={telefono} onChange={(event) => setTelefono(event.target.value)} className={`mt-1 ${inputClass}`} /></label>
-          <label className="text-sm">{t("Email")}<input value={frame.email ?? ""} readOnly className={`mt-1 ${inputClass}`} /></label>
+          <p className="rounded-xl border border-line px-3 py-2 text-sm text-mist">
+            {[nome, cognome].filter(Boolean).join(" ")}
+            {telefono ? ` · ${telefono}` : ""}
+            {frame.email ? ` · ${frame.email}` : ""}
+            <span className="mt-1 block text-xs">{t("Li hai già scritti. Se vuoi cambiarli, vai nel Profilo.")}</span>
+          </p>
+          <div className="text-sm">{t("Data di nascita")}<span className="mt-1 block"><ScadenzaField value={nascita} onChange={setNascita} nascita /></span></div>
           <label className="text-sm">{t("Contatto di emergenza")}<input value={emergenzaNome} onChange={(event) => setEmergenzaNome(event.target.value)} className={`mt-1 ${inputClass}`} placeholder={t("Nome")} /></label>
           <label className="text-sm">{t("Telefono di emergenza")}<input value={emergenzaTel} onChange={(event) => setEmergenzaTel(event.target.value)} className={`mt-1 ${inputClass}`} /></label>
         </div>
@@ -303,8 +317,6 @@ export function WizardSub() {
               if (letti.rilascio) setRilascioBre(letti.rilascio);
               if (letti.nome) setNomeBre(letti.nome);
               if (letti.cognome) setCognomeBre(letti.cognome);
-              if (letti.nome && !nome.trim()) setNome(letti.nome);
-              if (letti.cognome && !cognome.trim()) setCognome(letti.cognome);
             })} />
           {fileBre ? <p className="text-xs text-mist">{fileBre.name}</p> : null}
           <label className="text-sm">{t("Didattica")}<input value={didattica} onChange={(event) => setDidattica(event.target.value)} className={`mt-1 ${inputClass}`} placeholder="PADI, SSI, CMAS…" /></label>
@@ -332,7 +344,7 @@ export function WizardSub() {
             <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60" onClick={() => void avanti()}>
               {busy ? t("Salvo…") : t("Avanti")}
             </button>
-            <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => void avanti()}>
+            <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={salta}>
               {t("Salta")}
             </button>
           </>

@@ -1,0 +1,71 @@
+import { signOut } from "@/lib/auth/client";
+import { copiaLocale, tutteLeChiavi, togliTutteLeChiavi } from "@/lib/cifrario";
+import { tOra } from "@/lib/i18n";
+
+/**
+ * Uscire dall'account (gruppo 3): prima di salutare il telefono si dimentica di chi è uscito.
+ * Via le chiavi dei documenti, l'anagrafica, le copie dei moduli a metà e l'elenco del logbook,
+ * così chi entra dopo sullo stesso telefono non trova niente. Le chiavi si ritrovano col codice di recupero.
+ * Restano solo le cose non ancora inviate (immersioni in coda, registro con dati da mandare).
+ */
+
+export const ESCI_ANNULLATO = "Uscita annullata.";
+
+function datiDaInviare(valore: string | null): boolean {
+  if (!valore) return false;
+  try {
+    const memoria = JSON.parse(valore) as { coda?: unknown; daInviare?: unknown[] };
+    return Boolean(memoria.coda) || (Array.isArray(memoria.daInviare) && memoria.daInviare.length > 0);
+  } catch {
+    return false;
+  }
+}
+
+/** Toglie dal telefono i dati della persona che esce. */
+export function pulisciTelefono() {
+  if (typeof localStorage === "undefined") return;
+  togliTutteLeChiavi();
+  const via: string[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (!key) continue;
+    if (key === "tritone-anagrafica" || key === "tritone-sessione-nota" || key === "tritone-utente-noto" || key.startsWith("tritone-modulo-") || key.startsWith("tritone-logbook-elenco-") || key.startsWith("tritone-chiavi-")) via.push(key);
+    else if (key.startsWith("tritone-registro-") && !datiDaInviare(localStorage.getItem(key))) via.push(key);
+  }
+  for (const key of via) localStorage.removeItem(key);
+  try {
+    sessionStorage.removeItem("tritone-pezzo-attrezzatura");
+  } catch {
+    /* niente */
+  }
+}
+
+/**
+ * Al posto di signOut. Se sul telefono ci sono chiavi e il codice di recupero non è mai stato salvato,
+ * prima avvisa: chi annulla resta dentro e gli si apre la schermata del codice.
+ */
+export async function esci(redirectTo = "/", opzioni: { senzaDomanda?: boolean; userId?: string } = {}): Promise<void> {
+  if (!opzioni.senzaDomanda && typeof window !== "undefined" && tutteLeChiavi().length) {
+    const salvato = opzioni.userId ? Boolean(copiaLocale(opzioni.userId)?.salvato) : soloCopiaSalvata();
+    if (!salvato) {
+      const ok = window.confirm(tOra(
+        "Non hai ancora salvato il codice di recupero. Uscendo, le chiavi dei tuoi documenti si cancellano da questo telefono e senza il codice non si riaprono più.\n\nOK = esci lo stesso · Annulla = resto e salvo il codice"),
+      );
+      if (!ok) {
+        window.dispatchEvent(new CustomEvent("tritone-chiavi-apri", { detail: "crea" }));
+        throw new Error(ESCI_ANNULLATO);
+      }
+    }
+  }
+  pulisciTelefono();
+  await signOut(redirectTo);
+}
+
+function soloCopiaSalvata(): boolean {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("tritone-copia-chiavi") ?? "null") as { salvato?: boolean } | null;
+    return Boolean(parsed?.salvato);
+  } catch {
+    return false;
+  }
+}

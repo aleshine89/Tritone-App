@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ImagePlus, ListChecks, MapPinned, Phone, Plus, Search, Waves } from "lucide-react";
-import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { BancoScuola } from "@/components/banco-scuola";
 import { Gestione } from "@/components/gestione";
@@ -13,7 +13,6 @@ import { isStaff } from "@/lib/forms";
 import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
 import { prepareFotoProfilo } from "@/lib/prepare-file";
 import { useT, messaggioErrore } from "@/lib/i18n";
-import { wizardGiaVisto } from "@/components/wizard-sub";
 import { SegnoPro } from "@/components/segno-pro";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { viaggiDaCompilare, type ViaggioDaCompilare } from "@/lib/viaggi.functions";
@@ -35,14 +34,9 @@ function HomeBody() {
   const [rows, setRows] = useState<SubmissionListItem[] | null>(null);
   // Ore, media e massima: di sempre. «X di 20»: solo le immersioni di quest'anno (gruppo 2, 18/12/2026).
   const [anno, setAnno] = useState<{ immersioni: number; annoImmersioni: number; minuti: number; media: number; massima: number } | null>(null);
-  const [apriWizard, setApriWizard] = useState(false);
 
   const cliente = Boolean(frame.comeCliente && (frame.owner || frame.platform || isStaff(profile?.role)));
   const soloSub = Boolean(profile && profile.role === "subacqueo" && !frame.owner && !frame.platform);
-
-  useEffect(() => {
-    if (soloSub && frame.wizardOk === false && !wizardGiaVisto()) setApriWizard(true);
-  }, [soloSub, frame.wizardOk]);
 
   useEffect(() => {
     if (!profile || ((frame.platform || isStaff(profile.role)) && !cliente)) return;
@@ -67,12 +61,13 @@ function HomeBody() {
   if (!profile) return null;
   if (!cliente && frame.platform && (frame.vista !== "club" || !frame.club.id)) return <Gestione />;
   if (!cliente && frame.desk) return <BancoScuola />;
-  if (apriWizard) return <Navigate to="/inizia" />;
   const iniziato = rows ? giornoIniziato(rows, giornoLocale(new Date().toISOString())) : null;
 
   return (
     <div className="mx-auto max-w-3xl">
       <ConvalideInAttesa />
+      {/* Dopo la prima immersione salvata l'invito a installare sale in cima, una volta sola (gruppo 3, C6). */}
+      {anno && anno.immersioni > 0 ? <InstallApp alto /> : null}
       {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-3 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
           {t("Passa a Pro — 14,90 €/anno")}
@@ -163,7 +158,7 @@ function HomeBody() {
       <DocumentiHome />
 
       <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
-      <InstallApp />
+      {anno && anno.immersioni === 0 ? <InstallApp /> : null}
     </div>
   );
 }
