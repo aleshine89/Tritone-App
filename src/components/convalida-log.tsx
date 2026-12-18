@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { TappetoFirmaDito } from "@/components/firma-dito";
+import { useEffect, useState } from "react";
 import { useFondale } from "@/components/app-frame";
 import { convalideInAttesa, firmaConvalida } from "@/lib/fondale.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -77,62 +78,5 @@ function Scheda({ riga, onFatta }: { riga: { id: number; da: string; testo: stri
 }
 
 function Tappeto({ onChange }: { onChange: (data: string, tratti: number) => void }) {
-  const t = useT();
-  const ref = useRef<HTMLCanvasElement>(null);
-  const tratti = useRef(0);
-  const attivo = useRef(false);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.floor(rect.width * 2));
-    canvas.height = Math.max(1, Math.floor(rect.height * 2));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.scale(2, 2);
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#f3efe4";
-  }, []);
-
-  function punto(event: PointerEvent<HTMLCanvasElement>) {
-    const canvas = ref.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  }
-
-  function giu(event: PointerEvent<HTMLCanvasElement>) {
-    const ctx = ref.current?.getContext("2d");
-    if (!ctx) return;
-    attivo.current = true;
-    const dove = punto(event);
-    ctx.beginPath();
-    ctx.moveTo(dove.x, dove.y);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function muovi(event: PointerEvent<HTMLCanvasElement>) {
-    if (!attivo.current) return;
-    const ctx = ref.current?.getContext("2d");
-    if (!ctx) return;
-    const dove = punto(event);
-    ctx.lineTo(dove.x, dove.y);
-    ctx.stroke();
-    tratti.current += 1;
-  }
-
-  function su() {
-    if (!attivo.current || !ref.current) return;
-    attivo.current = false;
-    onChange(ref.current.toDataURL("image/png"), tratti.current);
-  }
-
-  return (
-    <div className="mt-3">
-      <p className="mb-1 text-sm text-mist">{t("Firma col dito")}</p>
-      <canvas ref={ref} className="h-36 w-full touch-none rounded-xl border border-line bg-abyss" onPointerDown={giu} onPointerMove={muovi} onPointerUp={su} onPointerCancel={su} />
-    </div>
-  );
+  return <TappetoFirmaDito onChange={onChange} />;
 }

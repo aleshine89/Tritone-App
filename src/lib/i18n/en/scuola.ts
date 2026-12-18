@@ -948,4 +948,12 @@ export const EN_SCUOLA: Record<string, string> = {
   "Tutti su. Controlla e chiudi.": "Everyone is up. Check and close.",
   "Un foglio per barca. Tocca un giorno per vedere le sue uscite.": "One sheet per boat. Tap a day to see its outings.",
   "Un'altra guida": "Another guide",
+  "Sul server c'è un verbale più nuovo di quello salvato su questo telefono.": "The server has a newer report than the one saved on this phone.",
+  "Il verbale lo modifica solo chi l'ha scritto o il titolare.": "Only whoever wrote the report or the owner can change it.",
+  "Modifica il verbale": "Edit the report",
+  "C'è un verbale più nuovo": "There's a newer report",
+  "Mentre questo telefono era senza rete, il verbale è stato cambiato. Quale tieni?": "While this phone was offline, the report was changed. Which one do you keep?",
+  "Tieni quello sul server": "Keep the one on the server",
+  "Salva quello di questo telefono": "Save the one on this phone",
+  "Verbale non salvato.": "Report not saved.",
 };
