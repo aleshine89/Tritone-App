@@ -874,7 +874,7 @@ function Logbook() {
         <div>
           <h1 className="text-3xl leading-none">{t("Logbook")}</h1>
           <p className="mt-2 text-sm text-mist">
-            {items === null ? "…" : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes })}
+            {items === null ? "…" : totale === 1 ? t("1 immersione · {minuti} minuti", { minuti: minutes }) : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes })}
           </p>
         </div>
         <div className="no-print flex flex-wrap gap-2">

@@ -1624,10 +1624,10 @@ function leggiCopiaModulo(chiave: string): CopiaModulo | null {
 }
 
 function scriviCopiaModulo(chiave: string, copia: CopiaModulo) {
-  // le foto sono troppo grandi per la memoria del browser: restano solo nel modulo aperto
+  // le foto sono troppo grandi per la memoria del browser; le risposte mediche e la firma non restano in chiaro sul telefono
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(copia.data)) {
-    if (!value || key.startsWith("foto") || value.length > 200_000) continue;
+    if (!value || key.startsWith("foto") || chiaveSanitaria(key) || value.length > 200_000) continue;
     data[key] = value;
   }
   try {

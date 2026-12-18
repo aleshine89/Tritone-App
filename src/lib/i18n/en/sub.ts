@@ -892,6 +892,7 @@ export const EN_SUB: Record<string, string> = {
   "Non salvata. Controlla data e località, poi tocca Salva.": "Not saved. Check the date and the site, then tap Save.",
   "Non tolta. Tocca Elimina di nuovo.": "Not removed. Tap Delete again.",
   "{n} immersioni · {minuti} minuti": "{n} dives · {minuti} minutes",
+  "1 immersione · {minuti} minuti": "1 dive · {minuti} minutes",
   "Immersioni": "Dives",
   "Max metri": "Max meters",
   "Modifica immersione": "Edit dive",
