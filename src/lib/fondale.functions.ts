@@ -9552,6 +9552,8 @@ export type MioDiving = {
   hasLogo: boolean;
   mezzoNautico: boolean;
   comunicazioni: { id: number; titolo: string; corpo: string; quando: string; file: { id: number; nome: string }[] }[];
+  /** Iscrizione dell'anno dopo già accettata (rinnovo fatto), mostrata dentro la scheda dell'anno in corso. */
+  rinnovo: { submissionId: number; numero: number; anno: number; intestatario: string; verifica: string } | null;
 };
 
 export type StatoSchedaSocio = {
@@ -9848,15 +9850,32 @@ export const mieiDiving = createServerFn({ method: "POST" })
       where d.user_id = ${context.userId}
       order by c.creato_il desc, f.id
     `;
+    // Una scheda per diving (sua scelta del 18/12/2026): quella dell'anno in corso; se non c'è, la più recente.
+    // Il rinnovo per l'anno dopo, se già accettato, va dentro la scheda dell'anno in corso.
+    const annoOggi = Number(todayRome().slice(0, 4));
+    const principali = new Map<number, (typeof rows)[number]>();
+    const rinnovi = new Map<number, (typeof rows)[number]>();
+    for (const row of rows) {
+      const club = Number(row.club_id);
+      const prima = principali.get(club);
+      if (!prima) {
+        principali.set(club, row);
+        continue;
+      }
+      if (Number(row.anno) === annoOggi && Number(prima.anno) > annoOggi) {
+        if (!rinnovi.has(club)) rinnovi.set(club, prima);
+        principali.set(club, row);
+      }
+    }
+    const scelte = [...principali.values()];
     const perScheda = new Map<number, MioDiving["comunicazioni"]>();
     const visti = new Map<number, MioDiving["comunicazioni"][number]>();
     for (const row of messaggi) {
       const id = Number(row.id);
       let voce = visti.get(id);
       if (!voce) {
-        const scheda =
-          rows.find((card) => Number(card.club_id) === Number(row.club_id) && Number(card.anno) === Number(row.anno)) ??
-          rows.find((card) => Number(card.club_id) === Number(row.club_id));
+        // le comunicazioni di tutti gli anni vanno nell'unica scheda del diving
+        const scheda = principali.get(Number(row.club_id));
         if (!scheda) continue;
         voce = { id, titolo: row.titolo, corpo: row.testo, quando: row.quando, file: [] };
         visti.set(id, voce);
@@ -9866,8 +9885,10 @@ export const mieiDiving = createServerFn({ method: "POST" })
       }
       if (row.file_id != null && row.file_name) voce.file.push({ id: Number(row.file_id), nome: row.file_name });
     }
-    return Promise.all(rows.map(async (row) => {
-      const intestatario = `${row.cognome_socio ?? ""} ${row.nome_socio ?? ""}`.replace(/\s+/g, " ").trim();
+    const intestatarioDi = (row: (typeof rows)[number]) => `${row.cognome_socio ?? ""} ${row.nome_socio ?? ""}`.replace(/\s+/g, " ").trim();
+    return Promise.all(scelte.map(async (row) => {
+      const intestatario = intestatarioDi(row);
+      const dopo = rinnovi.get(Number(row.club_id));
       return {
         clubId: Number(row.club_id),
         submissionId: Number(row.submission_id),
@@ -9880,6 +9901,15 @@ export const mieiDiving = createServerFn({ method: "POST" })
         hasLogo: asBool(row.has_logo),
         mezzoNautico: row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico),
         comunicazioni: perScheda.get(Number(row.submission_id)) ?? [],
+        rinnovo: dopo
+          ? {
+              submissionId: Number(dopo.submission_id),
+              numero: Number(dopo.numero),
+              anno: Number(dopo.anno),
+              intestatario: intestatarioDi(dopo),
+              verifica: await assicuraVerifica(sql, Number(dopo.socio_id), dopo.verifica),
+            }
+          : null,
       };
     }));
   });
@@ -10712,6 +10742,8 @@ export type DocumentoSocioVoce = {
   scadenza: string;
   nome: string;
   tipo: string;
+  /** Caricato con l'iscrizione di un altro anno allo stesso diving e ancora valido. */
+  altroAnno: number | null;
 };
 
 async function accessoSchedaSocio(sql: Sql, userId: string, submissionId: number): Promise<{ mia: boolean }> {
@@ -10743,16 +10775,34 @@ export const listaDocumentiSocio = createServerFn({ method: "POST" })
       from soci_documenti
       where submission_id = ${data.submissionId}
     `;
+    // Documenti ancora validi caricati con l'iscrizione di un altro anno allo stesso diving (rinnovo).
+    const oggi = todayRome();
+    const altri = await sql<{ id: number; kind: string; titolo: string; scadenza: string; file_name: string; file_type: string; anno: number }>`
+      select d.id, d.kind, d.titolo, d.scadenza, d.file_name, d.file_type, s.anno
+      from soci_documenti d
+      join submissions sub on sub.id = d.submission_id
+      join soci s on s.submission_id = d.submission_id and s.stato = 'accettato'
+      join submissions qui on qui.id = ${data.submissionId}
+      where d.submission_id <> ${data.submissionId}
+        and d.user_id = qui.user_id
+        and sub.club_id = qui.club_id
+        and d.scadenza ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        and d.scadenza >= ${oggi}
+      order by d.scadenza desc
+    `;
     const voce = (kind: "medico" | "assicurazione"): DocumentoSocioVoce | null => {
       const row = righe.find((item) => item.kind === kind);
-      if (!row) return null;
+      const altro = row ? null : altri.find((item) => item.kind === kind);
+      const scelto = row ?? altro;
+      if (!scelto) return null;
       return {
-        id: Number(row.id),
+        id: Number(scelto.id),
         kind,
-        titolo: row.titolo,
-        scadenza: /^\d{4}-\d{2}-\d{2}$/.test(row.scadenza) ? row.scadenza : "",
-        nome: row.file_name,
-        tipo: row.file_type,
+        titolo: scelto.titolo,
+        scadenza: /^\d{4}-\d{2}-\d{2}$/.test(scelto.scadenza) ? scelto.scadenza : "",
+        nome: scelto.file_name,
+        tipo: scelto.file_type,
+        altroAnno: altro ? Number(altro.anno) : null,
       };
     };
     return { medico: voce("medico"), assicurazione: voce("assicurazione") };

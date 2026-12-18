@@ -680,6 +680,24 @@ export function IMieiDiving() {
                     {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                   </span>
                 </div>
+                {row.rinnovo ? (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-lagoon/10 px-3 py-2">
+                    <p className="min-w-0 text-sm">
+                      <span className="text-lagoon">✓</span> {t("Rinnovo {anno} fatto", { anno: row.rinnovo.anno })} · {t("N. {numero}", { numero: row.rinnovo.numero })}
+                    </p>
+                    <button
+                      type="button"
+                      className="min-h-11 shrink-0 rounded-full border border-line px-3 text-[13px]"
+                      onClick={() => {
+                        const r = row.rinnovo;
+                        if (!r) return;
+                        setSchermata({ tipo: "tessera", row: { ...row, submissionId: r.submissionId, numero: r.numero, anno: r.anno, intestatario: r.intestatario, verifica: r.verifica } });
+                      }}
+                    >
+                      {t("Tessera {anno}", { anno: row.rinnovo.anno })}
+                    </button>
+                  </div>
+                ) : null}
                 <div className="mt-3 grid grid-cols-4 gap-1.5">
                   <button type="button" className="min-h-11 rounded-full bg-lagoon px-1 text-[13px] font-medium text-ink" onClick={() => setSchermata({ tipo: "tessera", row })}>
                     {t("Tessera")}
