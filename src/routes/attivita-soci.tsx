@@ -9,15 +9,17 @@ import {
   aggiornaAttivitaSoci,
   creaAttivitaSoci,
   eliminaAttivitaSoci,
+  immagineAttivitaSoci,
   iscrivitiAttivitaSoci,
   listaAttivitaSoci,
+  riduciImmagineAttivita,
   type AttivitaSoci,
   type PaginaAttivitaSoci,
 } from "@/lib/fondale.functions";
 import { listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
-import { prepareFile } from "@/lib/prepare-file";
+import { immagineEMiniatura, immagineEMiniaturaDa } from "@/lib/prepare-file";
 
 export const Route = createFileRoute("/attivita-soci")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -60,14 +62,19 @@ function Attivita() {
   const [orario, setOrario] = useState("");
   const [descrizione, setDescrizione] = useState("");
   const [immagine, setImmagine] = useState("");
+  const [miniatura, setMiniatura] = useState("");
   const [iscrizione, setIscrizione] = useState(false);
+  // Gruppo 4: le passate arrivano solo a richiesta, a pezzi; i mesi passati del calendario uno per volta.
+  const [passate, setPassate] = useState<{ voci: AttivitaSoci[]; ancora: boolean; aperte: boolean }>({ voci: [], ancora: true, aperte: false });
+  const [mesi, setMesi] = useState<Record<string, AttivitaSoci[] | null>>({});
+  const [caricoPassate, setCaricoPassate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [vista, setVista] = useState<"calendario" | "lista">(soloSocio ? "calendario" : vistaSalvata);
   const [mese, setMese] = useState(() => oggiRoma().slice(0, 7));
   const [giornoScelto, setGiornoScelto] = useState(oggiRoma);
   const [composizione, setComposizione] = useState<"attivita" | "viaggio" | null>(null);
   const oggi = oggiRoma();
-  const elenco = (dato?.attivita ?? []).filter((voce) => !ricerca.club || voce.clubId === ricerca.club);
+  const elenco = unisci(dato?.attivita ?? [], Object.values(mesi).flatMap((voci) => voci ?? []), passate.voci).filter((voce) => !ricerca.club || voce.clubId === ricerca.club);
   const mieiViaggi = viaggiVisibili(viaggi).filter((item) => !ricerca.club || item.mio === "partecipo" || item.mio === "organizzo");
   const giorniOttone = mieiViaggi.flatMap((item) => giorniViaggio(item.dal, item.al));
   const evidenziata = elenco.find((voce) => voce.id === cercata) ?? null;
@@ -87,14 +94,77 @@ function Attivita() {
   }, [evidenziata]);
 
   function carica() {
-    return listaAttivitaSoci()
-      .then(setDato)
+    // dopo un cambio si rilegge quello che c'è sullo schermo: le prossime, i mesi visti, le passate aperte
+    setMesi({});
+    const quante = passate.aperte ? Math.max(20, passate.voci.length) : 0;
+    return Promise.all([
+      listaAttivitaSoci({ data: { id: cercata } }),
+      quante ? listaAttivitaSoci({ data: { passate: true, salta: 0, limite: quante } }) : Promise.resolve(null),
+    ])
+      .then(([prossime, vecchie]) => {
+        setDato(prossime);
+        if (vecchie) setPassate({ voci: vecchie.attivita, ancora: vecchie.ancora, aperte: true });
+      })
       .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a leggere le attività.")));
   }
 
+  function mostraPassate() {
+    if (caricoPassate) return;
+    setCaricoPassate(true);
+    listaAttivitaSoci({ data: { passate: true, salta: passate.voci.length, limite: 20 } })
+      .then((pagina) => setPassate((prima) => ({ voci: [...prima.voci, ...pagina.attivita], ancora: pagina.ancora, aperte: true })))
+      .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a leggere le attività.")))
+      .finally(() => setCaricoPassate(false));
+  }
+
+  // Calendario su un mese che ha giorni passati: si chiede solo quel mese.
+  useEffect(() => {
+    if (!dato?.passate || vista !== "calendario" || ricerca.viaggio) return;
+    if (mese > oggi.slice(0, 7) || mese in mesi) return;
+    setMesi((prima) => ({ ...prima, [mese]: null }));
+    listaAttivitaSoci({ data: { mese } })
+      .then((pagina) => setMesi((prima) => ({ ...prima, [mese]: pagina.attivita })))
+      .catch(() => setMesi((prima) => {
+        const resto = { ...prima };
+        delete resto[mese];
+        return resto;
+      }));
+  }, [dato, vista, mese, mesi, oggi, ricerca.viaggio]);
+
+  // Immagini caricate prima delle miniature: il telefono dello staff le rimpicciolisce una volta sola.
+  const senzaMiniatura = elenco.filter((voce) => voce.gestita && voce.haImmagine && !voce.miniatura).map((voce) => voce.id).join(",");
+  useEffect(() => {
+    if (!dato?.puoCreare) return;
+    const daFare = elenco.filter((voce) => voce.gestita && voce.haImmagine && !voce.miniatura).slice(0, 5);
+    if (!daFare.length) return;
+    let live = true;
+    void (async () => {
+      for (const voce of daFare) {
+        try {
+          const { immagine: intera } = await immagineAttivitaSoci({ data: { id: voce.id } });
+          if (!live || !intera.startsWith("data:image/")) continue;
+          const due = await immagineEMiniaturaDa(intera);
+          await riduciImmagineAttivita({ data: { id: voce.id, immagine: due.immagine, miniatura: due.miniatura } });
+          if (!live) return;
+          const metti = (voci: AttivitaSoci[]) => voci.map((item) => (item.id === voce.id ? { ...item, miniatura: due.miniatura } : item));
+          setDato((prima) => (prima ? { ...prima, attivita: metti(prima.attivita) } : prima));
+          setPassate((prima) => ({ ...prima, voci: metti(prima.voci) }));
+          setMesi((prima) => Object.fromEntries(Object.entries(prima).map(([chiave, voci]) => [chiave, voci ? metti(voci) : voci])));
+        } catch {
+          /* resta com'è: si riprova alla prossima apertura */
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // si riparte solo quando cambia l'elenco delle immagini da ridurre
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dato?.puoCreare, senzaMiniatura]);
+
   useEffect(() => {
     let live = true;
-    listaAttivitaSoci()
+    listaAttivitaSoci({ data: { id: cercata } })
       .then((value) => {
         if (live) setDato(value);
       })
@@ -116,6 +186,8 @@ function Attivita() {
     return () => {
       live = false;
     };
+    // una volta all'apertura (l'attività cercata, anche se passata, arriva con le prossime)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function scegliVista(next: "calendario" | "lista") {
@@ -132,12 +204,13 @@ function Attivita() {
     setBusy(true);
     setErrore(null);
     try {
-      await creaAttivitaSoci({ data: { titolo, giorno, orario, descrizione, immagine, iscrizione } });
+      await creaAttivitaSoci({ data: { titolo, giorno, orario, descrizione, immagine, miniatura, iscrizione } });
       setTitolo("");
       setGiorno("");
       setOrario("");
       setDescrizione("");
       setImmagine("");
+      setMiniatura("");
       setIscrizione(false);
       await carica();
     } catch (reason) {
@@ -163,7 +236,7 @@ function Attivita() {
 
   async function modifica(
     id: number,
-    campi: { titolo: string; giorno: string; orario: string; descrizione: string; immagine: string; iscrizione: boolean },
+    campi: { titolo: string; giorno: string; orario: string; descrizione: string; iscrizione: boolean },
   ) {
     if (busy) return;
     setBusy(true);
@@ -276,16 +349,23 @@ function Attivita() {
                   const file = event.target.files?.[0];
                   event.target.value = "";
                   if (!file) return;
-                  void prepareFile(file)
-                    .then((pronto) => setImmagine(pronto.data))
-                    .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Allega un'immagine.")));
+                  // ridotta qui sul telefono: intera per aprirla, miniatura per gli elenchi
+                  void immagineEMiniatura(file)
+                    .then((pronta) => {
+                      setImmagine(pronta.immagine);
+                      setMiniatura(pronta.miniatura);
+                    })
+                    .catch(() => setErrore(t("Questa foto non si legge. Scegline una JPG dalla galleria.")));
                 }}
               />
             </label>
             {immagine ? (
               <div className="mt-2 flex items-center gap-3">
-                <img src={immagine} alt="" className="h-16 w-16 rounded-lg object-cover" />
-                <button type="button" className="min-h-11 text-sm text-brass" onClick={() => setImmagine("")}>{t("Togli")}</button>
+                <img src={miniatura || immagine} alt="" className="h-16 w-16 rounded-lg object-cover" />
+                <button type="button" className="min-h-11 text-sm text-brass" onClick={() => {
+                  setImmagine("");
+                  setMiniatura("");
+                }}>{t("Togli")}</button>
               </div>
             ) : null}
           </div>
@@ -309,8 +389,8 @@ function Attivita() {
           <SchedaAttivita voce={evidenziata} busy={busy} solaLettura={soloSocio} onIscriviti={iscriviti} onModifica={modifica} onElimina={elimina} />
         </div>
       ) : null}
-      {dato && elenco.length === 0 && mieiViaggi.length === 0 && !ricerca.viaggio ? <p className="mt-4 text-sm text-mist">{t("Nessuna attività.")}</p> : null}
-      {dato && (elenco.length > 0 || mieiViaggi.length > 0) && !ricerca.viaggio ? (
+      {dato && elenco.length === 0 && mieiViaggi.length === 0 && !ricerca.viaggio ? <p className="mt-4 text-sm text-mist">{dato.passate ? t("Nessuna attività in programma.") : t("Nessuna attività.")}</p> : null}
+      {dato && (elenco.length > 0 || mieiViaggi.length > 0 || dato.passate) && !ricerca.viaggio ? (
         <div className="mt-4 flex rounded-full border border-line p-1" role="group" aria-label={t("Attività")}>
           <button
             type="button"
@@ -360,6 +440,11 @@ function Attivita() {
             </li>
           ))}
         </ul>
+      ) : null}
+      {dato?.passate && vista === "lista" && !ricerca.viaggio && (!passate.aperte || passate.ancora) ? (
+        <button type="button" disabled={caricoPassate} className="mt-3 min-h-11 w-full rounded-full border border-line text-sm disabled:opacity-60" onClick={mostraPassate}>
+          {caricoPassate ? t("Carico…") : passate.aperte ? t("Mostra altre passate") : t("Mostra le passate")}
+        </button>
       ) : null}
     </div>
   );
@@ -432,22 +517,48 @@ function inOrdine(voci: AttivitaSoci[], oggi: string): AttivitaSoci[] {
   });
 }
 
-function AllegatoAttivita({ src, titolo, compatta }: { src: string; titolo: string; compatta: boolean }) {
+/** Nell'elenco la miniatura; l'immagine intera si scarica solo quando la tocchi (gruppo 4). */
+function AllegatoAttivita({ voce, compatta }: { voce: AttivitaSoci; compatta: boolean }) {
   const t = useT();
-  const [aperta, setAperta] = useState(false);
+  const [intera, setIntera] = useState<string | null>(null);
+  const [carico, setCarico] = useState(false);
+  const [errore, setErrore] = useState(false);
+  function apri() {
+    if (carico) return;
+    setCarico(true);
+    setErrore(false);
+    void immagineAttivitaSoci({ data: { id: voce.id } })
+      .then((risposta) => {
+        if (risposta.immagine) setIntera(risposta.immagine);
+        else setErrore(true);
+      })
+      .catch(() => setErrore(true))
+      .finally(() => setCarico(false));
+  }
   return (
     <>
       <button
         type="button"
         className={compatta ? "mt-2 flex w-full items-center gap-3 text-left" : "mb-3 block w-full text-left"}
-        onClick={() => setAperta(true)}
+        onClick={apri}
       >
-        <img src={src} alt="" className={compatta ? "h-14 w-14 shrink-0 rounded-lg object-cover" : "max-h-48 w-full rounded-xl object-cover"} />
-        <span className={`text-sm text-lagoon ${compatta ? "" : "mt-2 inline-flex min-h-11 items-center"}`}>{t("Apri allegato")}</span>
+        {voce.miniatura ? (
+          <img src={voce.miniatura} alt="" loading="lazy" className={compatta ? "h-14 w-14 shrink-0 rounded-lg object-cover" : "max-h-48 w-full rounded-xl object-cover"} />
+        ) : null}
+        <span className={`text-sm text-lagoon ${compatta ? "" : "mt-2 inline-flex min-h-11 items-center"}`}>
+          {carico ? t("Apro…") : errore ? t("Non si apre. Riprova") : t("Apri allegato")}
+        </span>
       </button>
-      {aperta ? <FotoPiena src={src} alt={titolo} onClose={() => setAperta(false)} /> : null}
+      {intera ? <FotoPiena src={intera} alt={voce.titolo} onClose={() => setIntera(null)} /> : null}
     </>
   );
+}
+
+/** Attività caricate a pezzi (prossime, mesi del calendario, passate): una volta sola ciascuna. */
+function unisci(...gruppi: AttivitaSoci[][]): AttivitaSoci[] {
+  const viste = new Map<number, AttivitaSoci>();
+  for (const gruppo of gruppi) for (const voce of gruppo) if (!viste.has(voce.id)) viste.set(voce.id, voce);
+  return [...viste.values()].sort((a, b) => a.giorno.localeCompare(b.giorno) || a.orario.localeCompare(b.orario) || a.id - b.id);
 }
 
 function SchedaAttivita({
@@ -464,7 +575,7 @@ function SchedaAttivita({
   compatta?: boolean;
   solaLettura?: boolean;
   onIscriviti: (id: number, azione: "iscriviti" | "disiscriviti") => void;
-  onModifica: (id: number, campi: { titolo: string; giorno: string; orario: string; descrizione: string; immagine: string; iscrizione: boolean }) => Promise<void>;
+  onModifica: (id: number, campi: { titolo: string; giorno: string; orario: string; descrizione: string; iscrizione: boolean }) => Promise<void>;
   onElimina: (id: number) => void;
 }) {
   const t = useT();
@@ -473,7 +584,6 @@ function SchedaAttivita({
   const [giorno, setGiorno] = useState(voce.giorno);
   const [orario, setOrario] = useState(voce.orario);
   const [descrizione, setDescrizione] = useState(voce.descrizione);
-  const [immagine, setImmagine] = useState(voce.immagine);
   const [iscrizione, setIscrizione] = useState(voce.iscrizione);
 
   useEffect(() => {
@@ -482,17 +592,12 @@ function SchedaAttivita({
     setGiorno(voce.giorno);
     setOrario(voce.orario);
     setDescrizione(voce.descrizione);
-    setImmagine(voce.immagine);
     setIscrizione(voce.iscrizione);
-  }, [voce.id, voce.titolo, voce.giorno, voce.orario, voce.descrizione, voce.immagine, voce.iscrizione]);
+  }, [voce.id, voce.titolo, voce.giorno, voce.orario, voce.descrizione, voce.iscrizione]);
 
   return (
     <div className={compatta ? "mt-2" : "rounded-2xl border border-line bg-deep px-4 py-3"}>
-      {voce.immagine && (solaLettura || !voce.gestita) ? (
-        <AllegatoAttivita src={voce.immagine} titolo={voce.titolo} compatta={compatta} />
-      ) : compatta || !voce.immagine ? null : (
-        <img src={voce.immagine} alt="" className="mb-3 max-h-48 w-full rounded-xl object-cover" />
-      )}
+      {voce.haImmagine && (solaLettura || !voce.gestita || !compatta) ? <AllegatoAttivita voce={voce} compatta={compatta} /> : null}
       {compatta ? null : <p className="text-sm font-medium">{voce.titolo}</p>}
       {compatta ? null : (
         <p className="mt-1 text-xs text-mist">
@@ -560,7 +665,7 @@ function SchedaAttivita({
                   type="button"
                   disabled={busy || !titolo.trim() || !giorno}
                   className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
-                  onClick={() => void onModifica(voce.id, { titolo, giorno, orario, descrizione, immagine, iscrizione })}
+                  onClick={() => void onModifica(voce.id, { titolo, giorno, orario, descrizione, iscrizione })}
                 >
                   {t("Salva modifica")}
                 </button>

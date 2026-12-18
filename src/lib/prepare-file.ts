@@ -317,3 +317,50 @@ function readDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+/**
+ * Immagine delle attività dei soci (gruppo 4): una versione per aprirla (lato lungo 1600 px, circa 300 KB al massimo)
+ * e una miniatura per gli elenchi (480 px, circa 40 KB). Le trasparenze diventano bianche.
+ */
+export async function immagineEMiniatura(src: Blob): Promise<{ immagine: string; miniatura: string }> {
+  const bitmap = await createImageBitmap(src);
+  try {
+    const grande = disegna(bitmap, 1600);
+    const immagine = jpegEntro(grande, 0.8, 400_000);
+    const miniatura = miniaturaDa(disegna(bitmap, 480));
+    return { immagine, miniatura };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** Da un'immagine già salvata (data URL) alle due versioni. */
+export async function immagineEMiniaturaDa(dataUrl: string): Promise<{ immagine: string; miniatura: string }> {
+  const blob = await (await fetch(dataUrl)).blob();
+  return immagineEMiniatura(blob);
+}
+
+function disegna(bitmap: ImageBitmap, max: number): HTMLCanvasElement {
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height, 1));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("foto");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function miniaturaDa(canvas: HTMLCanvasElement): string {
+  let box = canvas;
+  let data = box.toDataURL("image/jpeg", 0.72);
+  for (let giro = 0; giro < 6 && data.length > 54_000; giro += 1) {
+    box = scala(box, 0.85);
+    data = box.toDataURL("image/jpeg", 0.68);
+  }
+  return data;
+}
