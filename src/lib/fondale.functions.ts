@@ -11,6 +11,7 @@ import { SCARICO_CHECKBOX, SCARICO_PACCHETTO, SCARICO_VERSIONE_LOG } from "@/lib
 import { calcolaAbbonamento, entroProva, FINE_PROVA, nascitaDiving, nascitaSub, type Abbonamento, type PianoDiving, type PianoSub, type RuoloAbb } from "@/lib/abbonamento";
 import { tettoStaff } from "@/lib/prezzi";
 import { giaTroppi, segnaTentativo } from "@/lib/tentativi.server";
+import { annoMinimoSocio } from "@/lib/soci-regola";
 import { chiaveQuando, scriviUddf, type PuntoProfilo, type UddfRiga } from "@/lib/uddf";
 import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnagrafica } from "@/lib/anagrafica";
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
@@ -9691,6 +9692,17 @@ export async function scadenzeSoci(sql: Sql, userId: string): Promise<ScadenzaPe
     from soci s
     join club c on c.id = s.club_id
     where s.user_id = ${userId} and s.stato = 'accettato' and s.rimosso_il is null and s.numero is not null
+      -- chi ha già rinnovato (o ha mandato il rinnovo) per l'anno dopo non riceve «in scadenza»
+      and not exists (
+        select 1 from soci r
+        where r.club_id = s.club_id and r.user_id = s.user_id and r.anno = s.anno + 1 and r.stato = 'accettato' and r.rimosso_il is null
+      )
+      and not exists (
+        select 1 from submissions x
+        where x.form_key = 'scheda-socio' and x.club_id = s.club_id and x.user_id = s.user_id and x.status = 'inviato'
+          and x.payload->>'anno_iscrizione' = (s.anno + 1)::text
+          and not exists (select 1 from soci d where d.submission_id = x.id)
+      )
   `;
   return righe.flatMap((row) => {
     const scadenza = `${row.anno}-12-31`;
@@ -9707,6 +9719,17 @@ async function assicuraScadenzeSoci(sql: Sql, userId: string) {
     from soci s
     join club c on c.id = s.club_id
     where s.user_id = ${userId} and s.stato = 'accettato' and s.rimosso_il is null and s.numero is not null
+      -- chi ha già rinnovato (o ha mandato il rinnovo) per l'anno dopo non riceve «in scadenza»
+      and not exists (
+        select 1 from soci r
+        where r.club_id = s.club_id and r.user_id = s.user_id and r.anno = s.anno + 1 and r.stato = 'accettato' and r.rimosso_il is null
+      )
+      and not exists (
+        select 1 from submissions x
+        where x.form_key = 'scheda-socio' and x.club_id = s.club_id and x.user_id = s.user_id and x.status = 'inviato'
+          and x.payload->>'anno_iscrizione' = (s.anno + 1)::text
+          and not exists (select 1 from soci d where d.submission_id = x.id)
+      )
   `;
   for (const row of righe) {
     const scadenza = `${row.anno}-12-31`;
@@ -10056,20 +10079,35 @@ export const decidiSocio = createServerFn({ method: "POST" })
     `;
     if (attivo[0]) throw new Error("Questa persona è già socio per questo anno.");
     const scelta = data.numeroScelta === "precedente" ? "precedente" : "nuovo";
-    const numero = await numeroDaAssegnare(sql, clubId, scheda.user_id, scelta);
-    if (gia[0]?.stato === "rifiutato") {
-      const aggiornato = await sql<{ id: number }>`
-        update soci
-        set numero = ${numero}, nota = ${data.nota}, anno = ${anno}, stato = 'accettato', accettato_il = now(), rimosso_il = null
-        where id = ${gia[0].id} and stato = 'rifiutato'
-        returning id
-      `;
-      if (!aggiornato[0]) throw new Error("Questa scheda è già stata decisa.");
-    } else {
-      await sql`
-        insert into soci (club_id, user_id, submission_id, numero, nota, anno, stato, accettato_il)
-        values (${clubId}, ${scheda.user_id}, ${scheda.id}, ${numero}, ${data.nota}, ${anno}, 'accettato', now())
-      `;
+    // Due staff che accettano insieme: il database non permette lo stesso numero nello stesso anno
+    // (indice soci_numero_anno_idx). Se il numero nuovo è appena stato preso, si prende il successivo.
+    let numero = 0;
+    for (let tentativo = 0; ; tentativo += 1) {
+      numero = await numeroDaAssegnare(sql, clubId, scheda.user_id, scelta);
+      try {
+        if (gia[0]?.stato === "rifiutato") {
+          const aggiornato = await sql<{ id: number }>`
+            update soci
+            set numero = ${numero}, nota = ${data.nota}, anno = ${anno}, stato = 'accettato', accettato_il = now(), rimosso_il = null
+            where id = ${gia[0].id} and stato = 'rifiutato'
+            returning id
+          `;
+          if (!aggiornato[0]) throw new Error("Questa scheda è già stata decisa.");
+        } else {
+          await sql`
+            insert into soci (club_id, user_id, submission_id, numero, nota, anno, stato, accettato_il)
+            values (${clubId}, ${scheda.user_id}, ${scheda.id}, ${numero}, ${data.nota}, ${anno}, 'accettato', now())
+          `;
+        }
+        break;
+      } catch (reason) {
+        const testo = reason instanceof Error ? reason.message : String(reason);
+        if (!/duplicate|unique|23505/i.test(testo)) throw reason;
+        if (/soci_scheda_idx/.test(testo)) throw new Error("Questa scheda è già stata decisa.");
+        if (/soci_attivo_anno_idx/.test(testo)) throw new Error("Questa persona è già socio per questo anno.");
+        if (scelta === "precedente") throw new Error("Quest'anno quel numero è già di un altro socio: scegli «Nuovo numero».");
+        if (tentativo >= 4) throw new Error("Numero socio non assegnato: riprova.");
+      }
     }
     await scriviNumeroScheda(sql, scheda.id, numero, anno);
     await avvisaSocio(
@@ -10130,6 +10168,34 @@ export const rimuoviSocio = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Iscrizione all'anno dopo accettata per sbaglio: si annulla e la scheda torna «da decidere». Il numero torna libero. */
+export const annullaSocioAnnoDopo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Socio non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const anno = Number(todayRome().slice(0, 4));
+    const tolti = await sql<{ submission_id: number; user_id: string; anno: number }>`
+      delete from soci
+      where id = ${data.id} and club_id = ${profile.clubId} and stato = 'accettato' and anno > ${anno}
+      returning submission_id, user_id, anno
+    `;
+    const tolto = tolti[0];
+    if (!tolto) throw new Error("Si annulla solo un'iscrizione all'anno prossimo.");
+    await sql`
+      update submissions set payload = coalesce(payload, '{}'::jsonb) - 'numero_tessera', updated_at = now()
+      where id = ${tolto.submission_id}
+    `;
+    const club = await loadClubById(sql, profile.clubId ?? 0);
+    await avvisaSocio(sql, tolto.user_id, profile.clubId ?? 0, Number(tolto.submission_id), "Iscrizione socio annullata", `${club?.nome ?? ""} ha annullato l'accettazione per il ${tolto.anno}: la scheda torna da decidere.`);
+    return { ok: true };
+  });
+
 export type ComunicazioneSoci = {
   id: number;
   titolo: string;
@@ -10176,11 +10242,14 @@ export const listaComunicazioniSoci = createServerFn({ method: "POST" })
     const clubId = profile.clubId ?? 0;
     const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string; numero: number; nome: string; cognome: string }>`
-      select s.user_id, s.numero, p.nome, p.cognome
-      from soci s
-      join profiles p on p.user_id = s.user_id
-      where s.club_id = ${clubId} and s.anno = ${anno} and s.stato = 'accettato' and s.rimosso_il is null
-      order by p.cognome, p.nome
+      select * from (
+        select distinct on (s.user_id) s.user_id, s.numero, p.nome, p.cognome
+        from soci s
+        join profiles p on p.user_id = s.user_id
+        where s.club_id = ${clubId} and s.anno >= ${annoMinimoSocio(todayRome())} and s.stato = 'accettato' and s.rimosso_il is null
+        order by s.user_id, s.anno desc
+      ) x
+      order by cognome, nome
     `;
     const righe = await sql<{
       id: number;
@@ -10257,8 +10326,8 @@ export const pubblicaComunicazioneSoci = createServerFn({ method: "POST" })
     if (!club) throw new Error("Questa utenza non è collegata a una scuola.");
     const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string }>`
-      select user_id from soci
-      where club_id = ${clubId} and anno = ${anno} and stato = 'accettato' and rimosso_il is null
+      select distinct user_id from soci
+      where club_id = ${clubId} and anno >= ${annoMinimoSocio(todayRome())} and stato = 'accettato' and rimosso_il is null
     `;
     const ammessi = new Set(soci.map((row) => row.user_id));
     const destinatari = data.tutti ? [...ammessi] : data.utenti.filter((id) => ammessi.has(id));
@@ -10511,10 +10580,9 @@ async function avvisaScuolaAttivita(sql: Sql, clubId: number, title: string, bod
 
 async function avvisaSociAttivita(sql: Sql, clubId: number, title: string, body: string, url: string) {
   try {
-    const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string }>`
       select distinct user_id from soci
-      where club_id = ${clubId} and anno >= ${anno} and stato = 'accettato' and rimosso_il is null
+      where club_id = ${clubId} and anno >= ${annoMinimoSocio(todayRome())} and stato = 'accettato' and rimosso_il is null
     `;
     const destinatari = soci.map((row) => row.user_id).filter(Boolean);
     if (!destinatari.length) return;
@@ -10564,7 +10632,7 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
          or exists (
            select 1 from soci s
            where s.club_id = a.club_id and s.user_id = ${context.userId}
-             and s.stato = 'accettato' and s.rimosso_il is null
+             and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimoSocio(todayRome())}
          )
       order by a.giorno asc, a.orario asc, a.id asc
     `;
@@ -10576,7 +10644,7 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
     `;
     const societa = await sql<{ club_id: number }>`
       select distinct club_id from soci
-      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null
+      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimoSocio(todayRome())}
     `;
     const iscritto = new Set(mie.map((row) => Number(row.attivita_id)));
     const membro = new Set(societa.map((row) => Number(row.club_id)));
@@ -10666,7 +10734,7 @@ export const iscrivitiAttivitaSoci = createServerFn({ method: "POST" })
     const membro = await sql<{ id: number }>`
       select id from soci
       where club_id = ${attivita.club_id} and user_id = ${context.userId}
-        and stato = 'accettato' and rimosso_il is null
+        and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimoSocio(todayRome())}
       limit 1
     `;
     if (!membro[0]) throw new Error("Non sei socio di questo diving.");

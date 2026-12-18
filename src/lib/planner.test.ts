@@ -513,3 +513,17 @@ test("grafici: il soffitto c'è in decompressione e sparisce in superficie", () 
   for (const c of campioni) assert.ok(c.soffitto <= c.depth + 0.6, `al minuto ${c.t} il soffitto ${c.soffitto} sta sotto la quota ${c.depth}`);
   assert.ok(campioni[campioni.length - 1].soffitto < 0.5);
 });
+
+test("non decompressione esatta: mai oltre il tempo in cui il soffitto lascia la superficie", () => {
+  for (const depth of [18, 24, 30, 40]) {
+    const ndl = tempoNonDeco(base({ depth, bottomMin: 20 }));
+    if (ndl.oltre) continue;
+    // Col vecchio margine di 0,5 m: primo minuto con tappa secondo planDive.
+    let vecchio = 0;
+    while (vecchio < 300 && planDive(base({ depth, bottomMin: vecchio + 1 })).firstStop <= 0) vecchio += 1;
+    assert.ok(ndl.minuti <= vecchio, `${depth} m: ${ndl.minuti} > ${vecchio}`);
+    // Un minuto dopo il limite il soffitto è già sotto la superficie.
+    assert.ok(planDive(base({ depth, bottomMin: ndl.minuti + 1, ndlEsatto: true })).firstStop > 0);
+    assert.equal(planDive(base({ depth, bottomMin: ndl.minuti, ndlEsatto: true })).firstStop, 0);
+  }
+});

@@ -92,6 +92,18 @@ async function clubDelTitolare(sql: Sql, userId: string): Promise<{ id: number; 
   return { id: Number(row.id), mezzo: si(row.mezzo_nautico) };
 }
 
+/** Attiva il piano una volta sola: chi segna per primo «applicato» lo attiva, un secondo tocco (o la conferma di Stripe insieme) non fa niente. */
+async function attivaUnaVolta(sql: Sql, row: { id: number; user_id: string; club_id: number | null; tipo: string; posti_extra?: number | null }): Promise<void> {
+  const presa = await sql<{ id: number }>`update pagamenti set applicato = true where id = ${row.id} and not applicato returning id`;
+  if (!presa[0]) return;
+  try {
+    await attiva(sql, row);
+  } catch (reason) {
+    await sql`update pagamenti set applicato = false where id = ${row.id}`;
+    throw reason;
+  }
+}
+
 async function attiva(sql: Sql, row: { id?: number; user_id: string; club_id: number | null; tipo: string; posti_extra?: number | null }): Promise<void> {
   const oggi = oggiRoma();
   if (row.tipo === "sub") {
@@ -248,10 +260,7 @@ export const confermaStripe = createServerFn({ method: "POST" })
       returning id
     `;
     if (!vinta[0]) return { ok: true };
-    if (row.tipo === "sub" || row.tipo === "posto") {
-      await attiva(sql, row);
-      await sql`update pagamenti set applicato = true where id = ${row.id}`;
-    }
+    if (row.tipo === "sub" || row.tipo === "posto") await attivaUnaVolta(sql, row);
     // Termini 4.7: conferma del contratto su supporto durevole.
     try {
       await mandaConferma(sql, Number(row.id));
@@ -426,8 +435,7 @@ export const incassaPagamento = createServerFn({ method: "POST" })
     }
     await sql`update pagamenti set stato = 'pagato' where id = ${row.id}`;
     if (!row.applicato && row.club_id && (row.tipo === "scuola" || row.tipo === "diving" || row.tipo === "posto")) {
-      await attiva(sql, row);
-      await sql`update pagamenti set applicato = true where id = ${row.id}`;
+      await attivaUnaVolta(sql, row);
     }
     return { ok: true };
   });

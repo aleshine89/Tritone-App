@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -69,8 +69,11 @@ function Condizioni() {
   const [contesto, setContesto] = useState<ContestoMare | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [attesa, setAttesa] = useState(false);
+  // Ogni lettura ha il suo numero: una risposta lenta di un punto scelto prima non prende il posto di quella nuova.
+  const ultimaLettura = useRef(0);
 
   async function leggi(puntoLat: number, puntoLon: number, etichetta: string, giornoPreferito?: string) {
+    const mia = (ultimaLettura.current += 1);
     setNome(etichetta);
     setLat(puntoLat.toFixed(5));
     setLon(puntoLon.toFixed(5));
@@ -80,14 +83,16 @@ function Condizioni() {
     setLuoghi([]);
     try {
       const esito = await leggiMare({ data: { lat: puntoLat, lon: puntoLon } });
+      if (mia !== ultimaLettura.current) return;
       setLettura(esito);
       const trovato = giornoPreferito && esito.giorni.some((voce) => voce.giorno === giornoPreferito);
       setScelto(trovato ? giornoPreferito : esito.giorni[2]?.giorno ?? esito.giorni[0]?.giorno ?? null);
     } catch (reason) {
+      if (mia !== ultimaLettura.current) return;
       setLettura(null);
       setErrore(messaggioErrore(reason, "Non riesco a leggere il mare adesso."));
     } finally {
-      setAttesa(false);
+      if (mia === ultimaLettura.current) setAttesa(false);
     }
   }
 

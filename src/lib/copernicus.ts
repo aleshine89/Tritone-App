@@ -2,6 +2,30 @@ import { Blosc } from "numcodecs";
 
 const codec = Blosc.fromConfig({ id: "blosc", cname: "lz4", clevel: 5, shuffle: 1, blocksize: 0 });
 const blocchi = new Map<string, Promise<Uint8Array>>();
+/** Tempo massimo per una richiesta a Copernicus. */
+const TEMPO_MASSIMO = 20_000;
+/** Un errore si ricorda per 10 minuti, poi si riprova (prima restava in memoria per sempre). */
+const RICORDA_ERRORE = 10 * 60_000;
+const fallitiIl = new Map<string, number>();
+
+function ricorda<T>(cache: Map<string, Promise<T>>, chiave: string, crea: () => Promise<T>): Promise<T> {
+  const fallito = fallitiIl.get(chiave);
+  if (fallito !== undefined && Date.now() - fallito > RICORDA_ERRORE) {
+    cache.delete(chiave);
+    fallitiIl.delete(chiave);
+  }
+  let attesa = cache.get(chiave);
+  if (!attesa) {
+    attesa = crea();
+    cache.set(chiave, attesa);
+    attesa.catch(() => fallitiIl.set(chiave, Date.now()));
+  }
+  return attesa;
+}
+
+function scaricaConLimite(url: string): Promise<Response> {
+  return fetch(url, { signal: AbortSignal.timeout(TEMPO_MASSIMO) });
+}
 
 type Campo = {
   chunks: number[];
@@ -27,16 +51,13 @@ const cubi = new Map<string, Promise<Cubo>>();
 export type FonteMare = { doi: string; prodotto: string };
 
 async function scarica(url: string): Promise<Uint8Array> {
-  let attesa = blocchi.get(url);
-  if (!attesa) {
-    attesa = fetch(url).then(async (res) => {
+  return ricorda(blocchi, url, () =>
+    scaricaConLimite(url).then(async (res) => {
       if (!res.ok) throw new Error("Dato non trovato.");
       const bytes = new Uint8Array(await res.arrayBuffer());
       return codec.decode(bytes);
-    });
-    blocchi.set(url, attesa);
-  }
-  return attesa;
+    }),
+  );
 }
 
 function numeri(bytes: Uint8Array, dtype: Campo["dtype"]): Int16Array | Int32Array | Float32Array {
@@ -47,7 +68,7 @@ function numeri(bytes: Uint8Array, dtype: Campo["dtype"]): Int16Array | Int32Arr
 }
 
 async function json<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await scaricaConLimite(url);
   if (!res.ok) throw new Error("Catalogo non letto.");
   return res.json() as Promise<T>;
 }
@@ -100,10 +121,7 @@ export async function cuboPerGiorno(prodotto: string, include: string, variabili
 }
 
 async function apriBase(base: string, variabili: string[]): Promise<Cubo> {
-  const chiave = base;
-  let attesa = cubi.get(chiave);
-  if (!attesa) {
-    attesa = (async () => {
+  return ricorda(cubi, base, async () => {
       const meta = await json<{ metadata: Record<string, Record<string, unknown>> }>(`${base}/.zmetadata`);
       const campi: Record<string, Campo> = {};
       for (const nome of variabili) {
@@ -144,10 +162,7 @@ async function apriBase(base: string, variabili: string[]): Promise<Cubo> {
           : Promise.resolve(null),
       ]);
       return { base, lat, lon, tempo: Float64Array.from(liste), origine, fattore, campi, elevazione };
-    })();
-    cubi.set(chiave, attesa);
-  }
-  return attesa;
+  });
 }
 
 function vicino(asse: Float32Array, valore: number): number {
