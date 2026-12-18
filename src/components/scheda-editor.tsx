@@ -1945,7 +1945,7 @@ function FieldBlock({
     return (
       <div className={`block text-sm ${span}`}>
         {common}
-        <ScadenzaField tone="paper" value={data[field.key] ?? ""} onChange={(value) => onChange(field.key, value)} />
+        <ScadenzaField tone="paper" nascita={field.key === "data_nascita"} value={data[field.key] ?? ""} onChange={(value) => onChange(field.key, value)} />
       </div>
     );
   }

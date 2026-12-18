@@ -14,13 +14,22 @@ export function ModuliPontile({ uscitaId, righe }: { uscitaId: number; righe: { 
   const [nota, setNota] = useState<string | null>(null);
   const conAccount = righe.filter((r) => r.userId).length;
 
+  // Si aggiorna da solo mentre i sub mandano i moduli: ogni 15 secondi, solo con la schermata aperta e davanti agli occhi (gruppo 3, C5).
   useEffect(() => {
     let vivo = true;
-    void moduliUscita({ data: { id: uscitaId } })
-      .then((d) => vivo && setDati(d))
-      .catch(() => undefined);
+    const leggi = () => {
+      if (document.visibilityState !== "visible") return;
+      void moduliUscita({ data: { id: uscitaId } })
+        .then((d) => vivo && setDati(d))
+        .catch(() => undefined);
+    };
+    leggi();
+    const timer = window.setInterval(leggi, 15000);
+    document.addEventListener("visibilitychange", leggi);
     return () => {
       vivo = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", leggi);
     };
   }, [uscitaId, conAccount]);
 

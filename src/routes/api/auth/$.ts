@@ -115,6 +115,34 @@ async function recuperaPassword(request: Request): Promise<Response> {
   }
 }
 
+/**
+ * Dopo un accesso fallito con mail e password: quella mail entra solo con Google? (gruppo 3, C2)
+ * Dice sì solo se l'account ha Google e nessuna password. Che la mail sia registrata lo diceva già
+ * «Questa email è già registrata» all'iscrizione; qui in più si sa solo che usa Google.
+ * Limite: 20 domande all'ora per connessione, contate nel database.
+ */
+async function metodoAccesso(request: Request): Promise<Response> {
+  try {
+    const body = (await request.json()) as { email?: unknown };
+    const email = String(body.email ?? "").trim().toLowerCase().slice(0, 200);
+    if (!email.includes("@")) return Response.json({ google: false });
+    if (await troppiTentativi(`metodo-ip:${ipDi(request.headers)}`, 20, 60)) return Response.json({ google: false });
+    const sql = await getSql();
+    const rows = await sql<{ google: boolean; password: boolean }>`
+      select
+        bool_or(a."providerId" like '%google%') as google,
+        bool_or(a."providerId" = 'credential') as password
+      from "user" u
+      join account a on a."userId" = u.id
+      where lower(u.email) = ${email}
+    `;
+    const riga = rows[0];
+    return Response.json({ google: Boolean(riga?.google) && !riga?.password });
+  } catch {
+    return Response.json({ google: false });
+  }
+}
+
 export const Route = createFileRoute("/api/auth/$")({
   server: {
     handlers: {
@@ -123,6 +151,7 @@ export const Route = createFileRoute("/api/auth/$")({
         const url = new URL(request.url);
         if (url.pathname === "/api/auth/conferma-mail") return confermaMail(request);
         if (url.pathname === "/api/auth/recupera-password") return recuperaPassword(request);
+        if (url.pathname === "/api/auth/metodo") return metodoAccesso(request);
         return conLimite(request, url.pathname);
       },
     },

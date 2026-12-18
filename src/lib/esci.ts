@@ -29,7 +29,7 @@ export function pulisciTelefono() {
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
     if (!key) continue;
-    if (key === "tritone-anagrafica" || key.startsWith("tritone-modulo-") || key.startsWith("tritone-logbook-elenco-") || key.startsWith("tritone-chiavi-")) via.push(key);
+    if (key === "tritone-anagrafica" || key === "tritone-sessione-nota" || key === "tritone-utente-noto" || key.startsWith("tritone-modulo-") || key.startsWith("tritone-logbook-elenco-") || key.startsWith("tritone-chiavi-")) via.push(key);
     else if (key.startsWith("tritone-registro-") && !datiDaInviare(localStorage.getItem(key))) via.push(key);
   }
   for (const key of via) localStorage.removeItem(key);
