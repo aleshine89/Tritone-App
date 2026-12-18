@@ -872,6 +872,9 @@ function SchedaPunto({
           </div>
         </div>
       )}
+      {mare && mare !== "attesa" && mare !== "niente" && mare.giudizio ? (
+        <p className="mt-1 px-1 text-[11px] text-mist">{t("È un'indicazione: decide la guida.")}</p>
+      ) : null}
 
       {p.specieTipiche.length ? <SpecieDelPunto ids={p.specieTipiche} /> : null}
       <VistiQui puntoId={p.id} />

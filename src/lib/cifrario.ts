@@ -182,3 +182,50 @@ export async function decifraFile(busta: string): Promise<string> {
   if (!pair) throw new Error("Su questo telefono non c'è la chiave dei file.");
   return decifra(pair.privata, busta);
 }
+
+/**
+ * Busta per più chiavi (documenti dei soci): il file si chiude una volta sola con una chiave a caso,
+ * e la chiave a caso si chiude per ognuno (diving e socio). Così il file non raddoppia.
+ * Formato: { v: 2, k: [busta della chiave per ognuno], i, c }.
+ */
+export async function cifraPerChiavi(pubbliche: string[], testo: string): Promise<string> {
+  const lista = pubbliche.filter(Boolean);
+  if (!lista.length) throw new Error("Manca la chiave per chiudere il file.");
+  const grezza = crypto.getRandomValues(new Uint8Array(32));
+  const aes = await crypto.subtle.importKey("raw", grezza, "AES-GCM", false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const chiuso = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(testo));
+  const k = await Promise.all(lista.map((pubblica) => cifra(pubblica, b64(grezza.buffer))));
+  return JSON.stringify({ v: 2, k, i: b64(iv.buffer), c: b64(chiuso) });
+}
+
+/** Apre una busta (anche quella per più chiavi) con le chiavi che ci sono su questo telefono: del centro e personale. */
+export async function apriConChiaviDelTelefono(busta: string): Promise<string> {
+  if (!busta.startsWith("{")) return busta;
+  const private_ = [chiaveSulTelefono(), chiaveMia()?.privata ?? ""].filter(Boolean);
+  if (!private_.length) throw new Error("Su questo telefono non c'è la chiave per aprire il file.");
+  const parsed = JSON.parse(busta) as { v?: number; k?: string[]; i?: string; c?: string };
+  if (parsed.v === 2 && Array.isArray(parsed.k) && parsed.i && parsed.c) {
+    for (const chiaveChiusa of parsed.k) {
+      for (const privata of private_) {
+        try {
+          const grezza = fromB64(await decifra(privata, chiaveChiusa));
+          const aes = await crypto.subtle.importKey("raw", grezza, "AES-GCM", false, ["decrypt"]);
+          const aperto = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(parsed.i) }, aes, fromB64(parsed.c));
+          return new TextDecoder().decode(aperto);
+        } catch {
+          // non è la chiave giusta: provo la prossima
+        }
+      }
+    }
+    throw new Error("Questo file si apre solo col telefono del diving o di chi l'ha caricato.");
+  }
+  for (const privata of private_) {
+    try {
+      return await decifra(privata, busta);
+    } catch {
+      // provo la prossima chiave
+    }
+  }
+  throw new Error("Su questo telefono non c'è la chiave per aprire il file.");
+}

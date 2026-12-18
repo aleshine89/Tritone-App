@@ -10,6 +10,7 @@ import { LEGALI_PACCHETTO, copreLegali, dichiarazioniDi, testoDi, versioneDi, ty
 import { SCARICO_CHECKBOX, SCARICO_PACCHETTO, SCARICO_VERSIONE_LOG } from "@/lib/scarico-pianificatore";
 import { calcolaAbbonamento, entroProva, FINE_PROVA, nascitaDiving, nascitaSub, type Abbonamento, type PianoDiving, type PianoSub, type RuoloAbb } from "@/lib/abbonamento";
 import { tettoStaff } from "@/lib/prezzi";
+import { giaTroppi, segnaTentativo } from "@/lib/tentativi.server";
 import { chiaveQuando, scriviUddf, type PuntoProfilo, type UddfRiga } from "@/lib/uddf";
 import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnagrafica } from "@/lib/anagrafica";
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
@@ -906,6 +907,18 @@ async function findByAllievi(sql: Sql, code: string): Promise<ClubRow | null> {
   return rows[0] ?? null;
 }
 
+/** Codici staff: dopo 5 sbagliati in 15 minuti si aspetta (sua scelta del 18/12/2026). */
+async function codiceStaffConLimite(sql: Sql, userId: string, code: string): Promise<ClubRow> {
+  const chiave = `codice-staff:${userId}`;
+  if (await giaTroppi(chiave, 5, 15)) throw new Error("Troppi codici sbagliati. Aspetta 15 minuti e riprova.");
+  try {
+    return await matchAccessCode(sql, code);
+  } catch (reason) {
+    if (reason instanceof Error && reason.message.startsWith("Codice staff non corretto")) await segnaTentativo(chiave);
+    throw reason;
+  }
+}
+
 async function matchAccessCode(sql: Sql, code: string): Promise<ClubRow> {
   const given = code.trim();
   if (given.length < 4) throw new Error("Inserisci il codice di accesso.");
@@ -1180,7 +1193,7 @@ export const createProfile = createServerFn({ method: "POST" })
     if (data.role === "subacqueo") {
       clubId = null;
     } else if (data.role === "istruttore") {
-      const club = await matchAccessCode(sql, data.codice);
+      const club = await codiceStaffConLimite(sql, context.userId, data.codice);
       await assertPostoStaff(sql, Number(club.id));
       clubId = Number(club.id);
     } else {
@@ -1708,6 +1721,7 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`update submissions set user_id = 'account-chiuso' where user_id = ${id}`;
   await sql`delete from brevetti where user_id = ${id}`;
   await sql`delete from documenti_personali where user_id = ${id}`;
+  await sql`delete from soci_documenti where user_id = ${id}`;
   await sql`delete from kit_personale where user_id = ${id}`;
   await sql`delete from tool_files where user_id = ${id}`;
   await sql`delete from checklist_voci where user_id = ${id}`;
@@ -1745,12 +1759,16 @@ export const becomeInstructor = createServerFn({ method: "POST" })
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (profile.role === "piattaforma") throw new Error("Apri il tuo diving da Gestione, senza cambiare ruolo.");
-    const club = await matchAccessCode(sql, data.codice);
+    const club = await codiceStaffConLimite(sql, context.userId, data.codice);
     const clubId = Number(club.id);
     const already = await sql<{ n: number }>`
       select count(*)::int as n from staff_membri where user_id = ${context.userId} and club_id = ${clubId}
     `;
     const fresh = Number(already[0]?.n ?? 0) === 0;
+    // Chi entra come staff dal Profilo occupa un posto staff come chi entra all'iscrizione.
+    if ((profile.role === "subacqueo" || profile.role === "istruttore") && !eTitolare(club, context.userId)) {
+      await assertPostoStaff(sql, clubId, context.userId);
+    }
     await sql`
       insert into staff_membri (user_id, club_id)
       values (${context.userId}, ${clubId})
@@ -1947,6 +1965,10 @@ export const updateClub = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<SessionContext> => {
     const sql = await getSql();
     const club = await requireOwner(sql, context.userId);
+    // I codici staff nuovi hanno almeno 8 caratteri; quelli già dati restano validi.
+    if (data.codiceStaff.toLowerCase() !== String(club.codice_staff ?? "").toLowerCase() && data.codiceStaff.length < 8) {
+      throw new Error("Il codice staff nuovo deve avere almeno 8 caratteri.");
+    }
     await assertCodesFree(sql, Number(club.id), {
       allievi: club.codice_allievi,
       staff: data.codiceStaff,
@@ -2091,6 +2113,9 @@ export const saveSubmission = createServerFn({ method: "POST" })
     }
     const subject = subjectOf(form, payload);
     const dive = referenceDate(form, payload);
+    // La data di invio la mette il server (18/12/2026): un modulo firmato non si può retrodatare dal telefono.
+    // Se l'ora del telefono è diversa di più di 10 minuti (per esempio compilato senza rete), resta scritta a parte.
+    if (data.quando && Math.abs(Date.parse(data.quando) - Date.now()) > 10 * 60_000) payload.ora_dispositivo = data.quando;
     const json = JSON.stringify(payload);
     let ownerId = context.userId;
     let previous: string | null = null;
@@ -2117,10 +2142,10 @@ export const saveSubmission = createServerFn({ method: "POST" })
             status = ${data.status},
             payload = ${json}::jsonb,
             club_id = ${destinationId},
-            updated_at = coalesce(${data.quando ?? null}::timestamptz, now()),
+            updated_at = now(),
             created_at = case
               when ${data.status} = 'inviato' and ${previous} is distinct from 'inviato'
-                then coalesce(${data.quando ?? null}::timestamptz, now())
+                then now()
               else created_at
             end
         where id = ${data.id}
@@ -2129,7 +2154,7 @@ export const saveSubmission = createServerFn({ method: "POST" })
       const author = `${profile.cognome} ${profile.nome}`.trim();
       const inserted = await sql<{ id: number }>`
         insert into submissions (user_id, author_name, form_key, subject_name, dive_date, status, payload, club_id, created_at, updated_at)
-        values (${context.userId}, ${author}, ${form.key}, ${subject}, ${dive}, ${data.status}, ${json}::jsonb, ${destinationId}, coalesce(${data.quando ?? null}::timestamptz, now()), coalesce(${data.quando ?? null}::timestamptz, now()))
+        values (${context.userId}, ${author}, ${form.key}, ${subject}, ${dive}, ${data.status}, ${json}::jsonb, ${destinationId}, now(), now())
         returning id
       `;
       id = Number(inserted[0]?.id);
@@ -3493,16 +3518,38 @@ export const cercaCompagni = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const q = asText((input as { q?: unknown } | null)?.q).trim().slice(0, 40);
-    if (q.length < 2) throw new Error("Scrivi almeno due lettere.");
+    if (q.length < 3) throw new Error("Scrivi almeno tre lettere.");
     return { q };
   })
   .handler(async ({ context, data }): Promise<CompagnoLogbook[]> => {
     const sql = await getSql();
     const like = `%${data.q.replace(/[%_]/g, "")}%`;
+    // Solo persone con cui c'è già un legame (sua scelta del 18/12/2026): stesso diving, soci dello stesso
+    // diving, compagni di uscite passate, immersioni condivise. Niente più elenco di tutti gli utenti.
+    const anno = Number(todayRome().slice(0, 4));
     const rows = await sql<{ user_id: string; nome: string | null; cognome: string | null; foto_data: string | null }>`
+      with mio as (select club_id from profiles where user_id = ${context.userId}),
+      vicini as (
+        select p.user_id from profiles p join mio on mio.club_id is not null and p.club_id = mio.club_id
+        union
+        select altri.user_id from soci io
+          join soci altri on altri.club_id = io.club_id and altri.stato = 'accettato' and altri.rimosso_il is null and altri.anno >= ${anno - 1}
+          where io.user_id = ${context.userId} and io.stato = 'accettato' and io.rimosso_il is null and io.anno >= ${anno - 1}
+        union
+        select altri.user_id from soci altri join mio on mio.club_id is not null and altri.club_id = mio.club_id
+          where altri.stato = 'accettato' and altri.rimosso_il is null and altri.anno >= ${anno - 1}
+        union
+        select r2.user_id from uscita_righe r1 join uscita_righe r2 on r2.uscita_id = r1.uscita_id
+          where r1.user_id = ${context.userId} and r2.user_id is not null
+        union
+        select to_user_id from logbook_condivisioni where from_user_id = ${context.userId}
+        union
+        select from_user_id from logbook_condivisioni where to_user_id = ${context.userId}
+      )
       select user_id, nome, cognome, foto_data
       from profiles
       where user_id <> ${context.userId}
+        and user_id in (select user_id from vicini)
         and (
           nome ilike ${like}
           or cognome ilike ${like}
@@ -5851,7 +5898,8 @@ const TABELLE_DATABASE = [
   "checklist_voci",
 ] as const;
 
-const NASCONDI_DATABASE = new Set(["accessToken", "refreshToken", "idToken", "token"]);
+// Le password (anche cifrate) non escono mai nel backup del gestore (18/12/2026).
+const NASCONDI_DATABASE = new Set(["accessToken", "refreshToken", "idToken", "token", "password"]);
 
 export type DatabaseGestore = {
   esportatoIl: string;
@@ -5984,9 +6032,16 @@ async function importaTabella(sql: Sql, table: string, righe: RigaDatabase[]) {
   if (!colonne.length) return 0;
   const chiave = await chiaveDatabase(sql, table);
   const note = new Set(colonne.map((col) => col.name));
+  // Gli account già presenti non si toccano mai da un backup (18/12/2026): utenti esistenti non si sovrascrivono
+  // e a chi ha già un accesso non si aggiunge un altro modo di entrare. Serve solo a rimettere chi non c'è più.
+  const soloNuovi = table === "user" || table === "account";
+  const conAccesso = table === "account"
+    ? new Set((await sql.query<{ userId: string }>(`select distinct "userId" from "account"`)).map((row) => String(row.userId)))
+    : new Set<string>();
   let scritte = 0;
   for (const row of righe) {
-    const usate = colonne.filter((col) => col.name in row && note.has(col.name));
+    if (table === "account" && conAccesso.has(testoCopia(row.userId))) continue;
+    const usate = colonne.filter((col) => col.name in row && note.has(col.name) && !(table === "account" && col.name === "password"));
     if (!usate.length) continue;
     const params = usate.map((col) => valoreDatabase(col, row[col.name] ?? null));
     const values = usate.map((col, index) => `$${index + 1}${castDatabase(col)}`).join(", ");
@@ -5994,7 +6049,7 @@ async function importaTabella(sql: Sql, table: string, righe: RigaDatabase[]) {
     const pk = chiave.filter((nome) => presenti.has(nome));
     const aggiornabili = usate.filter((col) => !pk.includes(col.name));
     const conflict = pk.length
-      ? aggiornabili.length
+      ? aggiornabili.length && !soloNuovi
         ? ` on conflict (${pk.map(citaColonna).join(", ")}) do update set ${aggiornabili.map((col) => `${citaColonna(col.name)} = excluded.${citaColonna(col.name)}`).join(", ")}`
         : ` on conflict (${pk.map(citaColonna).join(", ")}) do nothing`
       : "";
@@ -10833,7 +10888,8 @@ export const salvaDocumentoSocio = createServerFn({ method: "POST" })
     const submissionId = Number(raw.submissionId);
     const kind = raw.kind === "medico" || raw.kind === "assicurazione" ? raw.kind : "";
     if (!Number.isInteger(submissionId) || submissionId <= 0 || !kind) throw new Error("Documento non valido.");
-    const file = readStoredFile(raw.file);
+    // Certificato medico e assicurazione arrivano chiusi sul telefono (per il diving e per il socio): in chiaro non si accettano più.
+    const file = readClosedFile(raw.file);
     const titolo = asText(raw.titolo).trim().slice(0, 120) || (kind === "medico" ? "Certificato medico" : "Assicurazione");
     const scadenza = asText(raw.scadenza).trim();
     if (scadenza && !/^\d{4}-\d{2}-\d{2}$/.test(scadenza)) throw new Error("Controlla la data: scadenza.");
@@ -10858,6 +10914,23 @@ export const salvaDocumentoSocio = createServerFn({ method: "POST" })
     const id = Number(salvati[0]?.id);
     if (!id) throw new Error("Documento non salvato.");
     return { id };
+  });
+
+/** La chiave pubblica del diving di questa scheda socio, per chiudere i documenti sul telefono. */
+export const chiaveCentroScheda = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const submissionId = Number((input as { submissionId?: unknown } | null)?.submissionId);
+    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Scheda non valida.");
+    return { submissionId };
+  })
+  .handler(async ({ context, data }): Promise<{ pubblica: string }> => {
+    const sql = await getSql();
+    await accessoSchedaSocio(sql, context.userId, data.submissionId);
+    const righe = await sql<{ chiave_pubblica: string | null }>`
+      select c.chiave_pubblica from submissions s join club c on c.id = s.club_id where s.id = ${data.submissionId} limit 1
+    `;
+    return { pubblica: righe[0]?.chiave_pubblica ?? "" };
   });
 
 export const togliDocumentoSocio = createServerFn({ method: "POST" })

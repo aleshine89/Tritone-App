@@ -1533,7 +1533,7 @@ function CondividiCompagni({
 
   useEffect(() => {
     const testo = q.trim();
-    if (testo.length < 2) {
+    if (testo.length < 3) {
       setRighe(null);
       return;
     }
@@ -1589,7 +1589,7 @@ function CondividiCompagni({
           <input value={q} onChange={(event) => setQ(event.target.value)} className={`${inputClass} mt-1`} />
         </label>
         {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
-        {q.trim().length >= 2 && righe && righe.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun utente con questo nome.")}</p> : null}
+        {q.trim().length >= 3 && righe && righe.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessuno con questo nome tra chi conosci su Tritone (stesso diving o uscite fatte insieme).")}</p> : null}
         <ul className="mt-4 grid gap-3">
           {(righe ?? []).map((persona) => {
             const attivo = scelto(persona.userId);
