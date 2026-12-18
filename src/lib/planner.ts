@@ -9,6 +9,8 @@ export type TissueState = { n2: number[]; he: number[] };
 export type PlanInput = {
   algo: Algo;
   depth: number;
+  /** Solo per tempoNonDeco: senza tappa solo se il soffitto (GF alto) è proprio in superficie, non fino a 0,5 m. */
+  ndlEsatto?: boolean;
   /** Runtime a cui inizia la risalita, in minuti. La discesa è già compresa. */
   bottomMin: number;
   gfLow: number;
@@ -688,7 +690,7 @@ function planDiveOc(input: PlanInput): PlanResult {
     } else {
       const high = ceilingBuhl(work, buhl, gfHigh);
       const low = ceilingBuhl(work, buhl, gfLow);
-      first = high <= 0.5 ? 0 : snapUp(Math.max(high, low), step, last);
+      first = high <= (input.ndlEsatto ? 1e-6 : 0.5) ? 0 : snapUp(Math.max(high, low), step, last);
     }
     if (first > input.depth) first = snapUp(input.depth, step, last);
     const rows: { depth: number; minutes: number; gas: Gas; kind: "move" | "stop" }[] = [];
@@ -1132,7 +1134,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
     } else {
       const alta = ceilingBuhl(work, buhl, gfHigh);
       const bassa = ceilingBuhl(work, buhl, gfLow);
-      first = alta <= 0.5 ? 0 : snapUp(Math.max(alta, bassa), step, last);
+      first = alta <= (input.ndlEsatto ? 1e-6 : 0.5) ? 0 : snapUp(Math.max(alta, bassa), step, last);
     }
     if (first > da) first = snapUp(da, step, last);
     const rifBoyle = Math.max(primaFissa, first);
@@ -1243,7 +1245,7 @@ function planDiveEsteso(input: PlanInput, livelli: { depth: number; minutes: num
       }
       const alta = ceilingBuhl(work, buhl, gfHigh);
       const bassa = ceilingBuhl(work, buhl, gfLow);
-      let stop = alta <= 0.5 ? 0 : snapUp(Math.max(alta, bassa), step, last);
+      let stop = alta <= (input.ndlEsatto ? 1e-6 : 0.5) ? 0 : snapUp(Math.max(alta, bassa), step, last);
       if (stop > qui) stop = snapUp(qui, step, last);
       return stop;
     };
@@ -1400,7 +1402,7 @@ export function planDive(input: PlanInput): PlanResult {
 
 /** Runtime di uscita dal fondo, discesa compresa, prima che compaia una sosta. 300 con oltre=true: ancora in curva. */
 export function tempoNonDeco(input: PlanInput): { minuti: number; oltre: boolean } {
-  const obbligo = (bottomMin: number) => planDive({ ...input, bottomMin }).firstStop > 0;
+  const obbligo = (bottomMin: number) => planDive({ ...input, bottomMin, ndlEsatto: true }).firstStop > 0;
   if (!obbligo(300)) return { minuti: 300, oltre: true };
   if (obbligo(0)) return { minuti: 0, oltre: false };
   let lo = 0;

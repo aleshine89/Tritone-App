@@ -16,6 +16,7 @@ import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/via
 import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
+import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
 
 const MODULI_LETTURA = new Set([
@@ -114,6 +115,18 @@ export function SchedaEditor({
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
   const foglio = useRef<HTMLElement>(null);
   const ultimaToccata = useRef(false);
+  // Codice unico di questo invio: se «Invia» parte due volte, il server salva un modulo solo.
+  const codiceInvio = useRef<string>(nuovoCodiceInvio());
+  // Il modulo già salvato in questa schermata: un secondo «Salva» lo aggiorna, non ne crea un altro.
+  const salvatoId = useRef<number | null>(null);
+  // Copia sul telefono mentre si compila: chiudendo l'app o perdendo la rete non si perde niente.
+  const chiaveCopia =
+    soloLettura || frame.comeCliente || !frame.profile || (existing && existing.status !== "bozza")
+      ? null
+      : `tritone-modulo-${frame.profile.userId}-${formKey}-${viaggio ? `viaggio-${viaggio.personaId}` : (existing?.id ?? "nuovo")}`;
+  const copiaLetta = useRef(false);
+  const ultimaCopia = useRef("");
+  const toccato = useRef(false);
   const pezzo = useRef<Record<string, string> | null>(null);
   function pezzoScelto(): Record<string, string> {
     if (pezzo.current === null) {
@@ -248,6 +261,36 @@ export function SchedaEditor({
       live = false;
     };
   }, [viaggio?.personaId, viaggio?.clubNome, viaggio?.dal, viaggio?.al, formKey, frame.profile?.userId, frame.email, frame.oggi, soloLettura]);
+
+  // Si rimette la copia dopo i dati di partenza; se questi si ricaricano (profilo, diving), la copia torna sopra.
+  useEffect(() => {
+    if (!chiaveCopia || !pronto) return;
+    const prima = !copiaLetta.current;
+    copiaLetta.current = true;
+    const copia = leggiCopiaModulo(chiaveCopia);
+    if (!copia) return;
+    if (copia.codice) codiceInvio.current = copia.codice;
+    setData((current) => ({ ...current, ...copia.data }));
+    toccato.current = true;
+    if (!prima) return;
+    if (!viaggio && copia.scuolaId && !existing && !divingFisso) setScuolaId(copia.scuolaId);
+    if (copia.passo > 0) setPasso(copia.passo);
+    setMessage("Ho ripreso il modulo da dove l'avevi lasciato.");
+  }, [chiaveCopia, pronto, frame.desk, frame.comeCliente, frame.email]);
+
+  useEffect(() => {
+    if (!chiaveCopia || !pronto) return;
+    const timer = window.setInterval(() => {
+      // si copia solo dopo che hai scritto qualcosa: un modulo aperto e chiuso non lascia copie
+      if (!copiaLetta.current || !toccato.current) return;
+      const corrente = datiCorrenti();
+      const testo = JSON.stringify({ data: corrente, scuolaId, passo, codice: codiceInvio.current });
+      if (testo === ultimaCopia.current) return;
+      ultimaCopia.current = testo;
+      scriviCopiaModulo(chiaveCopia, { data: corrente, scuolaId: typeof scuolaId === "number" ? scuolaId : 0, passo, codice: codiceInvio.current });
+    }, 4000);
+    return () => window.clearInterval(timer);
+  });
 
   const sulCampoUltima =
     formKey === "brevetto-esperienza" &&
@@ -501,8 +544,10 @@ export function SchedaEditor({
   async function persist(status: "bozza" | "inviato", opts?: { modifica?: boolean }) {
     const corrente = datiCorrenti();
     setData(corrente);
+    // «Salva bozza» salva com'è, anche a metà e senza firma: campi obbligatori e firma servono solo per inviare.
+    const bozza = status === "bozza";
     if (viaggio) {
-      const vuotiViaggio = mancaFirmaViaggio(form!, corrente);
+      const vuotiViaggio = bozza ? [] : mancaFirmaViaggio(form!, corrente);
       if (vuotiViaggio.length) {
         setMancanti(vuotiViaggio);
         setMessage(null);
@@ -525,6 +570,7 @@ export function SchedaEditor({
             bozza: status !== "inviato",
           },
         });
+        if (chiaveCopia) cancellaCopiaModulo(chiaveCopia);
         if (status === "inviato") viaggio.onInviato();
         else setMessage("Bozza salvata.");
       } catch (reason) {
@@ -544,7 +590,7 @@ export function SchedaEditor({
           ),
         )
       : undefined;
-    const vuoti = [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form!, corrente, solo)];
+    const vuoti = [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...(bozza ? [] : campiMancanti(form!, corrente, solo))];
     if (vuoti.length) {
       setMancanti(vuoti);
       setMessage(null);
@@ -559,6 +605,10 @@ export function SchedaEditor({
         const hasAnswers = Object.entries(corrente).some(([key, value]) => chiaveSanitaria(key) && value);
         if (!hasAnswers && existing?.payload.cifrato) {
           payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "", ...(existing.payload.cifratoExtra ? { cifratoExtra: existing.payload.cifratoExtra } : {}) };
+          for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
+        } else if (bozza && !scelto?.chiavePubblica) {
+          // bozza per un diving senza chiave: le risposte sanitarie restano solo sul telefono
+          payload = { ...corrente };
           for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
         } else {
           const chiave = scelto?.chiavePubblica ?? "";
@@ -587,6 +637,10 @@ export function SchedaEditor({
         if (!Object.keys(chiusi).length && existing?.payload.cifrato) {
           payload = { ...corrente, cifrato: existing.payload.cifrato, documento: existing.payload.documento ?? "" };
           for (const key of CAMPI_CHIUSI) delete payload[key];
+        } else if (bozza && !scelto?.chiavePubblica) {
+          // bozza per un diving senza chiave: documento e firma restano solo sul telefono
+          payload = { ...corrente };
+          for (const key of Object.keys(chiusi)) delete payload[key];
         } else {
           const chiave = scelto?.chiavePubblica ?? "";
           if (!chiave) throw new Error("Il titolare non ha ancora attivato la chiave. Codice fiscale e documento non si possono inviare.");
@@ -595,24 +649,34 @@ export function SchedaEditor({
           for (const key of Object.keys(chiusi)) delete payload[key];
         }
       }
+      const id = existing?.id ?? salvatoId.current ?? undefined;
       const saved = await saveSubmission({
         data: {
-          id: existing?.id,
+          id,
           formKey: form!.key,
           status,
           payload,
           clubId: Number(scuolaId),
+          codice: id ? undefined : codiceInvio.current,
+          quando: new Date().toISOString(),
         },
       });
+      salvatoId.current = saved.id;
+      if (chiaveCopia) cancellaCopiaModulo(chiaveCopia);
+      // Il modulo è salvato: quello che segue (anagrafica, elenco) se non riesce non deve far rifare l'invio.
       const areaSub = !frame.desk || frame.comeCliente;
       if (areaSub) {
-        const ricordi = salvaAnagraficaLocale(corrente);
-        if (chiaveMia()) {
-          const chiusa = await cifraFile(JSON.stringify(ricordi));
-          void salvaAnagrafica({ data: { busta: chiusa.busta } }).catch(() => undefined);
+        try {
+          const ricordi = salvaAnagraficaLocale(corrente);
+          if (chiaveMia()) {
+            const chiusa = await cifraFile(JSON.stringify(ricordi));
+            void salvaAnagrafica({ data: { busta: chiusa.busta } }).catch(() => undefined);
+          }
+        } catch {
+          /* l'anagrafica si aggiorna la prossima volta */
         }
       }
-      await frame.refresh();
+      await frame.refresh().catch(() => undefined);
       const destinazione = {
         nome: scelto?.nome || (soloMio ? frame.club?.nome : "") || t("il diving"),
         id: typeof scuolaId === "number" ? scuolaId : null,
@@ -739,7 +803,16 @@ export function SchedaEditor({
           {t("Moduli di oggi: {n} di {totale}", { n: nelGiro.numero, totale: nelGiro.totale })}
         </p>
       ) : null}
-      <article ref={foglio} className="paper rounded-card border border-rule bg-paper text-ink shadow-lg">
+      <article
+        ref={foglio}
+        className="paper rounded-card border border-rule bg-paper text-ink shadow-lg"
+        onInput={() => {
+          toccato.current = true;
+        }}
+        onPointerUp={() => {
+          toccato.current = true;
+        }}
+      >
         <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-5">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t(form.kicker)}</p>
@@ -921,7 +994,7 @@ export function SchedaEditor({
             {t("Indietro")}
           </button>
         ) : null}
-        {!modifica ? (
+        {!modifica && existing?.status !== "inviato" ? (
         <button
           type="button"
           disabled={busy}
@@ -1351,6 +1424,10 @@ function FirmaCampo({
   const drawing = useRef(false);
   const [aperta, setAperta] = useState(() => !value.startsWith("data:image"));
   const [tracciata, setTracciata] = useState(false);
+  // Un tocco o un puntino non è una firma: si misura il tratto in pixel dello schermo.
+  const misura = useRef(misuraVuota());
+  const ultimo = useRef<{ x: number; y: number } | null>(null);
+  const [corta, setCorta] = useState(false);
   const firmata = value.startsWith("data:image") && !aperta;
 
   useEffect(() => {
@@ -1363,7 +1440,7 @@ function FirmaCampo({
   }, [aperta]);
 
   function prepara(ctx: CanvasRenderingContext2D) {
-    ctx.strokeStyle = "#000000";
+    ctx.strokeStyle = INCHIOSTRO;
     ctx.lineWidth = 3.2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -1386,9 +1463,15 @@ function FirmaCampo({
     if (!canvas || !dove || !ctx) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drawing.current = true;
+    ultimo.current = schermo(event);
     prepara(ctx);
     ctx.beginPath();
     ctx.moveTo(dove.x, dove.y);
+  }
+
+  function schermo(event: PointerEvent<HTMLCanvasElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
   function muovi(event: PointerEvent<HTMLCanvasElement>) {
@@ -1400,12 +1483,24 @@ function FirmaCampo({
     prepara(ctx);
     ctx.lineTo(dove.x, dove.y);
     ctx.stroke();
+    const qui = schermo(event);
+    if (ultimo.current) aggiungiTratto(misura.current, ultimo.current, qui);
+    ultimo.current = qui;
   }
 
   function finisci() {
     if (!drawing.current) return;
     drawing.current = false;
-    setTracciata(true);
+    ultimo.current = null;
+    const buona = firmaBasta(misura.current);
+    setTracciata(buona);
+    setCorta(!buona);
+  }
+
+  function azzeraMisura() {
+    misura.current = misuraVuota();
+    ultimo.current = null;
+    setCorta(false);
   }
 
   function conferma() {
@@ -1431,6 +1526,7 @@ function FirmaCampo({
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     drawing.current = false;
+    azzeraMisura();
     setTracciata(false);
     setAperta(true);
     onChange("");
@@ -1444,6 +1540,7 @@ function FirmaCampo({
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     drawing.current = false;
+    azzeraMisura();
     setTracciata(false);
     setAperta(true);
   }
@@ -1469,6 +1566,7 @@ function FirmaCampo({
         onPointerCancel={finisci}
       />
       {aperta ? <p className="no-print mt-2 text-xs text-ink-soft">{t("Puoi staccare il dito e continuare a scrivere.")}</p> : null}
+      {aperta && corta ? <p className="no-print mt-1 text-sm text-danger">{t("Così non è una firma: firma di nuovo.")}</p> : null}
       <div className="no-print mt-2 flex flex-wrap gap-2">
         {aperta ? (
           <button
@@ -1491,6 +1589,60 @@ function FirmaCampo({
       {hint ? <span className="mt-1 block text-xs text-ink-soft">{hint}</span> : null}
     </div>
   );
+}
+
+function nuovoCodiceInvio(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+type CopiaModulo = { data: Record<string, string>; scuolaId: number; passo: number; codice: string; quando?: number };
+
+/** Le copie sul telefono durano una settimana: un modulo lasciato a metà da più tempo riparte pulito. */
+const COPIA_VALE = 7 * 24 * 3600_000;
+
+function leggiCopiaModulo(chiave: string): CopiaModulo | null {
+  try {
+    const raw = localStorage.getItem(chiave);
+    if (!raw) return null;
+    const copia = JSON.parse(raw) as CopiaModulo;
+    if (!copia || typeof copia !== "object" || !copia.data || typeof copia.data !== "object") return null;
+    if (!copia.quando || Date.now() - copia.quando > COPIA_VALE) {
+      localStorage.removeItem(chiave);
+      return null;
+    }
+    const data: Record<string, string> = {};
+    for (const [key, value] of Object.entries(copia.data)) if (typeof value === "string" && value) data[key] = value;
+    if (!Object.keys(data).length) return null;
+    return { data, scuolaId: Number(copia.scuolaId) || 0, passo: Number(copia.passo) || 0, codice: typeof copia.codice === "string" ? copia.codice : "" };
+  } catch {
+    return null;
+  }
+}
+
+function scriviCopiaModulo(chiave: string, copia: CopiaModulo) {
+  // le foto sono troppo grandi per la memoria del browser; le risposte mediche e la firma non restano in chiaro sul telefono
+  const data: Record<string, string> = {};
+  for (const [key, value] of Object.entries(copia.data)) {
+    if (!value || key.startsWith("foto") || chiaveSanitaria(key) || value.length > 200_000) continue;
+    data[key] = value;
+  }
+  try {
+    localStorage.setItem(chiave, JSON.stringify({ ...copia, data, quando: Date.now() }));
+  } catch {
+    /* memoria piena: si compila lo stesso */
+  }
+}
+
+function cancellaCopiaModulo(chiave: string) {
+  try {
+    localStorage.removeItem(chiave);
+  } catch {
+    /* niente da fare */
+  }
 }
 
 function testoPeriodo(dati: Record<string, string>, t: Traduci): string {

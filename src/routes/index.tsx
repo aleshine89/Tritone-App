@@ -8,7 +8,7 @@ import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
 import { InvitoAnno } from "@/components/anno-sottacqua";
-import { getFotoProfilo, listLogbook, listSubmissions, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { getFotoProfilo, listSubmissions, riepilogoLogbook, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
 import { isStaff } from "@/lib/forms";
 import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
 import { prepareFotoProfilo } from "@/lib/prepare-file";
@@ -33,7 +33,8 @@ function HomeBody() {
   const frame = useFondale();
   const profile = frame.profile;
   const [rows, setRows] = useState<SubmissionListItem[] | null>(null);
-  const [anno, setAnno] = useState<{ immersioni: number; minuti: number; media: number; massima: number } | null>(null);
+  // Ore, media e massima: di sempre. «X di 20»: solo le immersioni di quest'anno (gruppo 2, 18/12/2026).
+  const [anno, setAnno] = useState<{ immersioni: number; annoImmersioni: number; minuti: number; media: number; massima: number } | null>(null);
   const [apriWizard, setApriWizard] = useState(false);
 
   const cliente = Boolean(frame.comeCliente && (frame.owner || frame.platform || isStaff(profile?.role)));
@@ -53,16 +54,9 @@ function HomeBody() {
       .catch(() => {
         if (live) setRows([]);
       });
-    listLogbook()
-      .then((entries) => {
-        if (!live) return;
-        const minuti = entries.reduce((sum, row) => sum + (Number(row.minuti) || 0), 0);
-        const conProfondita = entries.filter((row) => Number(row.profondita) > 0);
-        const media = conProfondita.length
-          ? Math.round(conProfondita.reduce((sum, row) => sum + Number(row.profondita), 0) / conProfondita.length)
-          : 0;
-        const massima = entries.reduce((max, row) => Math.max(max, Number(row.profondita) || 0), 0);
-        setAnno({ immersioni: entries.length, minuti, media, massima });
+    riepilogoLogbook({ data: { anno: Number(frame.oggi.slice(0, 4)) } })
+      .then((numeri) => {
+        if (live) setAnno(numeri);
       })
       .catch(() => undefined);
     return () => {
@@ -95,7 +89,7 @@ function HomeBody() {
         <div className="flex items-stretch gap-4">
           <FotoProfilo />
           <Link to="/logbook" search={{ nuova: anno && anno.immersioni === 0 ? 1 : undefined, condivisione: undefined }} className="flex min-w-0 flex-1 flex-col justify-center py-1">
-            <span className="text-sm text-mist">{t("Ore in acqua")}</span>
+            <span className="text-sm text-mist">{t("Ore in acqua in totale")}</span>
             <span className="mt-1 font-display leading-none">
               <span className="text-5xl">{anno ? oreNumero(anno.minuti) : "—"}</span>
               {anno ? <span className="ml-1 text-2xl">h</span> : null}
@@ -107,11 +101,11 @@ function HomeBody() {
         </div>
         <Link to="/logbook" search={{ nuova: undefined, condivisione: undefined }} className="mt-3 block px-1 pb-1">
           <span className="flex items-baseline justify-between gap-3 text-sm">
-            <span>{t("{n} di {totale} immersioni", { n: anno?.immersioni ?? 0, totale: 20 })}</span>
+            <span>{t("{n} di {totale} immersioni nel {anno}", { n: anno?.annoImmersioni ?? 0, totale: 20, anno: frame.oggi.slice(0, 4) })}</span>
             {anno?.massima ? <span className="text-brass">{t("massima {m} m", { m: anno.massima })}</span> : null}
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
-            <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.immersioni / 20) * 100))) : 0}%` }} />
+            <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
           </span>
           <span className="mt-1.5 block text-[11px] text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>

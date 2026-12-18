@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { incassaPagamento, registroPagamenti, type PagamentoRiga } from "@/lib/pagamenti.functions";
 import { euro } from "@/lib/prezzi";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -11,20 +11,30 @@ export function RegistroPagamenti() {
   const [righe, setRighe] = useState<PagamentoRiga[] | null>(null);
   const [scelto, setScelto] = useState<PagamentoRiga | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  const [inCorso, setInCorso] = useState<number | null>(null);
 
-  function carica(next = filtro) {
+  function carica(next = filtro, quale = mese) {
     setErrore(null);
-    void registroPagamenti({ data: { mese, filtro: next } })
+    void registroPagamenti({ data: { mese: quale, filtro: next } })
       .then(setRighe)
       .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Registro non aperto.")));
   }
 
+  // Il registro si ricarica da solo quando cambia il mese o il filtro.
+  useEffect(() => {
+    carica(filtro, mese);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mese, filtro]);
+
   function scarica() {
     if (!righe) return;
-    const corpo = ["data,nome,tipo,metodo,importo,fattura", ...righe.map((row) =>
-      [row.quando, row.nome, row.tipo, row.metodo, euro(row.importoCent), row.fattura ? "si" : "no"].join(","),
-    )].join("\n");
-    const url = URL.createObjectURL(new Blob([corpo], { type: "text/csv" }));
+    // Excel in italiano: punto e virgola tra le colonne, virgola nei decimali, BOM per gli accenti.
+    const cella = (valore: string) => (/[";\n]/.test(valore) ? `"${valore.replace(/"/g, '""')}"` : valore);
+    const importo = (cent: number) => (cent / 100).toFixed(2).replace(".", ",");
+    const corpo = ["data;nome;tipo;metodo;importo €;fattura", ...righe.map((row) =>
+      [row.quando, row.nome, row.tipo, row.metodo, importo(row.importoCent), row.fattura ? "si" : "no"].map((v) => cella(String(v ?? ""))).join(";"),
+    )].join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\uFEFF${corpo}\r\n`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `pagamenti-${mese}-${filtro}.csv`;
@@ -38,7 +48,7 @@ export function RegistroPagamenti() {
       <div className="mt-3 flex flex-wrap gap-2">
         <input type="month" value={mese} onChange={(event) => setMese(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3" />
         {(["fattura", "carta", "bonifico"] as const).map((voce) => (
-          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => { setFiltro(voce); carica(voce); }}>
+          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFiltro(voce)}>
             {voce === "fattura" ? t("Stripe con fattura") : voce === "carta" ? t("Stripe senza fattura") : t("Bonifico")}
           </button>
         ))}
@@ -57,15 +67,18 @@ export function RegistroPagamenti() {
               {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-brass">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
               <button
                 type="button"
-                disabled={row.tipo !== "posto" && !row.clausole}
+                disabled={(row.tipo !== "posto" && !row.clausole) || inCorso !== null}
                 className="mt-1 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-40"
                 onClick={() => {
+                  if (inCorso !== null) return;
+                  setInCorso(row.id);
                   void incassaPagamento({ data: { id: row.id } })
                     .then(() => carica())
-                    .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Piano non attivato.")));
+                    .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Piano non attivato.")))
+                    .finally(() => setInCorso(null));
                 }}
               >
-                {t("Attiva dopo il pagamento")}
+                {inCorso === row.id ? t("Attivo il piano…") : t("Attiva dopo il pagamento")}
               </button>
               </>
             ) : null}

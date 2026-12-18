@@ -11,6 +11,7 @@ import { SCARICO_CHECKBOX, SCARICO_PACCHETTO, SCARICO_VERSIONE_LOG } from "@/lib
 import { calcolaAbbonamento, entroProva, FINE_PROVA, nascitaDiving, nascitaSub, type Abbonamento, type PianoDiving, type PianoSub, type RuoloAbb } from "@/lib/abbonamento";
 import { tettoStaff } from "@/lib/prezzi";
 import { giaTroppi, segnaTentativo } from "@/lib/tentativi.server";
+import { annoMinimoSocio } from "@/lib/soci-regola";
 import { chiaveQuando, scriviUddf, type PuntoProfilo, type UddfRiga } from "@/lib/uddf";
 import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnagrafica } from "@/lib/anagrafica";
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
@@ -1997,6 +1998,8 @@ type SaveInput = {
   payload: Record<string, string>;
   clubId?: number;
   quando?: string;
+  /** codice unico di questo invio, scelto dal telefono: lo stesso invio ripetuto non crea un secondo modulo */
+  codice?: string;
 };
 
 function oraDispositivo(value: unknown): string | undefined {
@@ -2024,7 +2027,16 @@ function readSave(input: unknown): SaveInput {
     if (!Number.isInteger(n) || n <= 0) throw new Error("Diving non valido.");
     clubId = n;
   }
-  return { id, formKey, status, payload: asPayload(raw.payload), clubId, quando: oraDispositivo(raw.quando) };
+  const codice = asText(raw.codice).trim();
+  return {
+    id,
+    formKey,
+    status,
+    payload: asPayload(raw.payload),
+    clubId,
+    quando: oraDispositivo(raw.quando),
+    codice: /^[A-Za-z0-9-]{16,64}$/.test(codice) ? codice : undefined,
+  };
 }
 
 const MODULI_SOLA_LETTURA = new Set([
@@ -2048,6 +2060,24 @@ export const saveSubmission = createServerFn({ method: "POST" })
     let desk = false;
     const home = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
     desk = deskOf(profile, home);
+    // Un invio ripetuto (stesso codice): si lavora sul modulo già salvato, non se ne crea un altro.
+    if (!data.id && data.codice) {
+      const gia = await sql<{ id: number }>`
+        select id from submissions where user_id = ${context.userId} and codice_invio = ${data.codice} limit 1
+      `;
+      if (gia[0]) data.id = Number(gia[0].id);
+    }
+    // Il diving di un modulo già inviato, o di un modulo scritto da un altro, non si cambia:
+    // lo staff non può spostare un modulo a un altro diving (18/12/2026).
+    if (data.id) {
+      const salvato = await sql<{ user_id: string; status: string; club_id: number | null }>`
+        select user_id, status, club_id from submissions where id = ${data.id}
+      `;
+      const riga = salvato[0];
+      if (riga && riga.club_id != null && (riga.status === "inviato" || riga.user_id !== context.userId)) data.clubId = Number(riga.club_id);
+      // un modulo inviato non torna bozza
+      if (riga?.status === "inviato" && data.status === "bozza") throw new Error("Questo modulo è già inviato: usa «Aggiorna scheda».");
+    }
     if (!data.clubId) throw new Error("Scegli il diving a cui inviare il modulo.");
     club = await loadClubById(sql, data.clubId);
     if (!club || club.stato !== "attiva") throw new Error("Questo diving non è disponibile.");
@@ -2153,11 +2183,18 @@ export const saveSubmission = createServerFn({ method: "POST" })
     } else {
       const author = `${profile.cognome} ${profile.nome}`.trim();
       const inserted = await sql<{ id: number }>`
-        insert into submissions (user_id, author_name, form_key, subject_name, dive_date, status, payload, club_id, created_at, updated_at)
-        values (${context.userId}, ${author}, ${form.key}, ${subject}, ${dive}, ${data.status}, ${json}::jsonb, ${destinationId}, now(), now())
+        insert into submissions (user_id, author_name, form_key, subject_name, dive_date, status, payload, club_id, created_at, updated_at, codice_invio)
+        values (${context.userId}, ${author}, ${form.key}, ${subject}, ${dive}, ${data.status}, ${json}::jsonb, ${destinationId}, now(), now(), ${data.codice ?? null})
+        on conflict (user_id, codice_invio) where codice_invio is not null do nothing
         returning id
       `;
-      id = Number(inserted[0]?.id);
+      if (inserted[0]) {
+        id = Number(inserted[0].id);
+      } else {
+        // due invii uguali partiti insieme: vale il primo
+        const gia = await sql<{ id: number }>`select id from submissions where user_id = ${context.userId} and codice_invio = ${data.codice ?? ""} limit 1`;
+        return { id: Number(gia[0]?.id) };
+      }
     }
     if (data.status === "inviato" && previous !== "inviato") {
       const author = await loadProfile(sql, ownerId);
@@ -2239,8 +2276,8 @@ export const getSubmission = createServerFn({ method: "GET" })
     }>`
       select id, user_id, club_id, author_name, form_key, subject_name, dive_date::text as dive_date, status, payload,
              to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
-             to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') as updated_at,
-             to_char(letto_il, 'YYYY-MM-DD"T"HH24:MI:SS') as letto_il
+             to_char(updated_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as updated_at,
+             to_char(letto_il at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as letto_il
       from submissions where id = ${data.id}
     `;
     const row = rows[0];
@@ -2277,7 +2314,7 @@ export const getSubmission = createServerFn({ method: "GET" })
       `;
     }
     const aperture = await sql<{ nome: string; opened_at: string }>`
-      select nome, to_char(opened_at, 'YYYY-MM-DD"T"HH24:MI') as opened_at
+      select nome, to_char(opened_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as opened_at
       from scheda_aperture
       where submission_id = ${row.id}
       order by opened_at desc
@@ -2604,7 +2641,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
     }
     if (data.creato) {
       params.push(data.creato);
-      where.push(`s.created_at::date = $${params.length}::date`);
+      where.push(`(s.created_at at time zone 'Europe/Rome')::date = $${params.length}::date`);
     }
     if (data.immersione) {
       params.push(data.immersione);
@@ -2613,7 +2650,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
     const limite = data.archivio ? 5000 : 1000;
     const text = `
       select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.payload,
-             to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
+             to_char(s.created_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
              (s.letto_il is not null) as letto
       from submissions s
       left join club c on c.id = s.club_id
@@ -2738,7 +2775,7 @@ export const registroAttrezzatura = createServerFn({ method: "GET" })
     const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
     if (!club || !deskOf(profile, club)) throw new Error("Il registro attrezzatura è riservato al titolare e allo staff.");
     const rows = await sql.query<{ id: number; payload: unknown; created_at: string }>(
-      `select s.id, s.payload, to_char(s.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at
+      `select s.id, s.payload, to_char(s.created_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as created_at
        from submissions s
        where s.club_id = $1 and s.form_key = 'registro-attrezzatura' and s.status = 'inviato'
        order by s.created_at desc, s.id desc
@@ -2795,7 +2832,7 @@ export const listNotices = createServerFn({ method: "POST" })
         link: string;
       }>`
         select n.id, n.title, n.body, n.link,
-               to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
+               to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
                exists(
                  select 1 from notification_reads r
                  where r.notification_id = n.id and r.user_id = ${context.userId}
@@ -2852,7 +2889,7 @@ export const listNotices = createServerFn({ method: "POST" })
         link: string;
       }>`
         select n.id, n.title, n.body, n.link,
-               to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
+               to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
                exists(
                  select 1 from notification_reads r
                  where r.notification_id = n.id and r.user_id = ${context.userId}
@@ -2955,7 +2992,7 @@ async function avvisiConvalida(sql: Sql, userId: string): Promise<Notice[]> {
     from_name: string;
   }>`
     select n.id, n.title, n.body,
-           to_char(n.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') as created_at,
+           to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
            exists(
              select 1 from notification_reads r
              where r.notification_id = n.id and r.user_id = ${userId}
@@ -3124,6 +3161,8 @@ export type LogEntry = {
   /** Il punto d'immersione della mappa (passo 4), se collegato. */
   puntoId: number | null;
   puntoNome: string;
+  /** Numero progressivo nel logbook (1 = la prima), contato dal server su tutte le immersioni. */
+  numero?: number;
 };
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
@@ -3304,9 +3343,54 @@ export const ultimaDataLogbook = createServerFn({ method: "POST" })
     return { data: /^\d{4}-\d{2}-\d{2}$/.test(giorno) ? giorno : "" };
   });
 
+/** Quante immersioni chiede il logbook per volta: oltre, le più vecchie arrivano a pezzi. */
+export const PAGINA_LOGBOOK = 500;
+
+/**
+ * I numeri del logbook contati dal server su tutte le immersioni (anche oltre le 500 dell'elenco).
+ * La home chiede solo questi: niente più logbook intero per quattro numeri.
+ */
+export const riepilogoLogbook = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const anno = Number((input as { anno?: unknown } | null)?.anno);
+    return { anno: Number.isInteger(anno) && anno >= 1950 && anno <= 2200 ? anno : new Date().getFullYear() };
+  })
+  .handler(async ({ context, data }): Promise<{ immersioni: number; minuti: number; media: number; massima: number; annoImmersioni: number; anno: number }> => {
+    const sql = await getSql();
+    const rows = await sql<{ immersioni: number; minuti: string | null; media: string | null; massima: string | null; anno_immersioni: number }>`
+      with r as (
+        select dive_date,
+          case when replace(trim(minutes), ',', '.') ~ '^[0-9]+([.][0-9]+)?$' then replace(trim(minutes), ',', '.')::numeric end as minuti,
+          case when replace(trim(depth_m), ',', '.') ~ '^[0-9]+([.][0-9]+)?$' then replace(trim(depth_m), ',', '.')::numeric end as metri
+        from logbook_entries
+        where user_id = ${context.userId}
+      )
+      select count(*)::int as immersioni,
+        coalesce(sum(minuti), 0)::text as minuti,
+        avg(metri) filter (where metri > 0)::text as media,
+        max(metri)::text as massima,
+        (count(*) filter (where extract(year from dive_date) = ${data.anno}))::int as anno_immersioni
+      from r
+    `;
+    const riga = rows[0];
+    return {
+      immersioni: Number(riga?.immersioni ?? 0),
+      minuti: Math.round(Number(riga?.minuti ?? 0)),
+      media: Math.round(Number(riga?.media ?? 0)),
+      massima: Number(riga?.massima ?? 0) || 0,
+      annoImmersioni: Number(riga?.anno_immersioni ?? 0),
+      anno: data.anno,
+    };
+  });
+
 export const listLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<LogEntry[]> => {
+  .validator((input: unknown) => {
+    const da = Number((input as { da?: unknown } | null)?.da ?? 0);
+    return { da: Number.isInteger(da) && da > 0 ? da : 0 };
+  })
+  .handler(async ({ context, data }): Promise<LogEntry[]> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
@@ -3349,8 +3433,14 @@ export const listLogbook = createServerFn({ method: "POST" })
       convalida_guida: string | null;
       punto_id: number | null;
       punto_nome: string | null;
+      numero: number;
     }>`
-      select id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
+      with numeri as (
+        select id, row_number() over (order by dive_date asc, dive_time asc, id asc)::int as numero
+        from logbook_entries
+        where user_id = ${context.userId}
+      )
+      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
         ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
         (select pi.nome from punti_immersione pi where pi.id = logbook_entries.punto_id) as punto_nome,
         (
@@ -3366,14 +3456,20 @@ export const listLogbook = createServerFn({ method: "POST" })
       from logbook_entries
       where user_id = ${context.userId}
       order by dive_date desc, id desc
-      limit 500
+      limit ${PAGINA_LOGBOOK} offset ${data.da}
     `;
-    return rows.map(toLog);
+    return rows.map((row) => ({ ...toLog(row), numero: Number(row.numero) || undefined }));
   });
+
+/** Il codice che il telefono dà a un'immersione nuova (vedi migrations/0089). */
+function codiceClient(input: unknown): string | null {
+  const raw = asText((input as { codice?: unknown } | null)?.codice).trim();
+  return /^[A-Za-z0-9-]{8,64}$/.test(raw) ? raw : null;
+}
 
 export const saveLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((input: unknown) => readLog(input))
+  .validator((input: unknown) => ({ ...readLog(input), codice: codiceClient(input) }))
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
@@ -3432,14 +3528,15 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const inserted = await sql<{ id: number }>`
       insert into logbook_entries (
         user_id, dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, decompressione,
-        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id
+        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
       ) values (
         ${context.userId}, ${data.data}, ${data.localita}, ${data.punto}, ${data.profondita},
         ${data.minuti}, ${data.buddy}, ${data.miscela}, ${data.ossigeno}, ${data.temperatura},
         ${data.visibilita}, ${data.note}, ${data.lat}, ${data.lng}, ${data.decompressione},
         ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
-        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}
+        ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}, ${data.codice}
       )
+      on conflict (user_id, codice_client) where codice_client is not null do update set updated_at = logbook_entries.updated_at
       returning id
     `;
     return { id: Number(inserted[0]?.id) };
@@ -5456,9 +5553,10 @@ export const reportControlli = createServerFn({ method: "POST" })
           autorespiratore: string;
           miscela: string;
           percentuale_o2: string;
+          non_immerso: boolean;
         }>(
           `select id, uscita_id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo,
-                  orario_fine, profondita, autorespiratore, miscela, percentuale_o2
+                  orario_fine, profondita, autorespiratore, miscela, percentuale_o2, non_immerso
            from uscita_righe where uscita_id = any($1::int[]) order by cognome, nome, id`,
           [ids],
         )
@@ -5500,7 +5598,8 @@ export const reportControlli = createServerFn({ method: "POST" })
         numero: row.numero_brevetto,
         profonditaBrevetto: profonditaDi(row.user_id, giorno),
         autorespiratore: row.autorespiratore,
-        miscela,
+        // era a bordo ma non è entrato in acqua (gruppo 2, 18/12/2026)
+        miscela: row.non_immerso ? "Non si è immerso" : miscela,
         profondita: row.profondita,
         orarioFine: oraCorta(row.orario_fine),
       };
@@ -7688,6 +7787,8 @@ export type RigaUscita = {
   miscela: string;
   percentualeO2: string;
   metriBrevetto: number | null;
+  /** era a bordo ma non è entrato in acqua: niente rientro */
+  nonImmerso: boolean;
 };
 
 export type GruppoUscita = {
@@ -7714,6 +7815,10 @@ export type UscitaGiorno = {
   motivoRapporto: string;
   chiusaPrima: string | null;
   chiusaDopo: string | null;
+  /** la prima volta che il registro è stato chiuso (resta anche se lo riaprono) */
+  primaChiusura: string | null;
+  riapertoDa: string;
+  riapertoIl: string | null;
   viaggioId: number | null;
   gruppi: GruppoUscita[];
   righe: RigaUscita[];
@@ -7733,6 +7838,7 @@ function rigaUscita(item: {
   autorespiratore: string;
   miscela: string;
   percentuale_o2: string;
+  non_immerso?: boolean | null;
 }): RigaUscita {
   return {
     id: Number(item.id),
@@ -7749,6 +7855,7 @@ function rigaUscita(item: {
     miscela: item.miscela,
     percentualeO2: item.percentuale_o2,
     metriBrevetto: null,
+    nonImmerso: Boolean(item.non_immerso),
   };
 }
 
@@ -7768,10 +7875,16 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     chiusa_dopo: string | null;
     viaggio_id: number | null;
     responsabile: string | null;
+    prima_chiusura: string | null;
+    riaperto_da: string | null;
+    riaperto_il: string | null;
   }>`
     select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id, responsabile,
-           to_char(chiusa_prima, 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
-           to_char(chiusa_dopo, 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo
+           to_char(chiusa_prima at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
+           to_char(chiusa_dopo at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo,
+           to_char(prima_chiusura at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as prima_chiusura,
+           riaperto_da,
+           to_char(riaperto_il at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as riaperto_il
     from uscite where id = ${id} and club_id = ${clubId}
   `;
   const row = rows[0];
@@ -7801,8 +7914,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     autorespiratore: string;
     miscela: string;
     percentuale_o2: string;
+    non_immerso: boolean;
   }>`
-    select id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo, orario_fine, profondita, autorespiratore, miscela, percentuale_o2
+    select id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo, orario_fine, profondita, autorespiratore, miscela, percentuale_o2, non_immerso
     from uscita_righe where uscita_id = ${id} order by cognome, nome, id
   `;
   const gruppi: GruppoUscita[] = gruppiRows.map((gruppo) => ({
@@ -7864,6 +7978,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     motivoRapporto: row.motivo_rapporto,
     chiusaPrima: row.chiusa_prima,
     chiusaDopo: row.chiusa_dopo,
+    primaChiusura: row.prima_chiusura,
+    riapertoDa: row.riaperto_da ?? "",
+    riapertoIl: row.riaperto_il,
     viaggioId: row.viaggio_id == null ? null : Number(row.viaggio_id),
     gruppi,
     righe,
@@ -8098,7 +8215,7 @@ export const listCandidatiUscita = createServerFn({ method: "POST" })
           giorno: string | null;
         }>(
           `select user_id, id, titolo, ente, livello, numero, note,
-                  coalesce(rilascio::text, to_char(created_at, 'YYYY-MM-DD')) as giorno
+                  coalesce(rilascio::text, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD')) as giorno
            from brevetti
            where user_id = any($1::text[])`,
           [ids],
@@ -8106,7 +8223,7 @@ export const listCandidatiUscita = createServerFn({ method: "POST" })
       : [];
     const moduli = ids.length
       ? await sql.query<{ user_id: string; id: number; payload: unknown; dive_date: string | null; giorno: string | null }>(
-          `select user_id, id, payload, dive_date::text as dive_date, to_char(created_at, 'YYYY-MM-DD') as giorno
+          `select user_id, id, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
            from submissions
            where club_id = $1 and status = 'inviato' and form_key = 'brevetto-esperienza' and user_id = any($2::text[])`,
           [profile.clubId, ids],
@@ -8423,12 +8540,12 @@ export const riepilogoSettimana = createServerFn({ method: "POST" })
         )
     `;
     const moduli = await sql<{ subject_name: string; form_key: string; creato: string }>`
-      select subject_name, form_key, to_char(created_at, 'YYYY-MM-DD') as creato
+      select subject_name, form_key, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as creato
       from submissions
       where club_id = ${club.id}
         and status = 'inviato'
         and letto_il is null
-        and created_at::date between ${dal}::date and ${al}::date
+        and (created_at at time zone 'Europe/Rome')::date between ${dal}::date and ${al}::date
       order by created_at desc
     `;
     const visti = new Set<string>();
@@ -8700,12 +8817,26 @@ export const graficiScuola = createServerFn({ method: "POST" })
     };
   });
 
+/** Elenco delle uscite. Senza periodo: le ultime 40 più tutte quelle ancora aperte (la home).
+ *  Con un periodo (dal–al, al massimo un anno): tutte le uscite di quei giorni, più quelle ancora aperte. */
 export const listUscite = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; orarioInizio: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as { dal?: unknown; al?: unknown }) : {};
+    const dal = asText(raw.dal).slice(0, 10);
+    const al = asText(raw.al).slice(0, 10);
+    const iso = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+    if (!dal && !al) return { dal: "", al: "" };
+    if (!iso.test(dal) || !iso.test(al) || dal > al) throw new Error("Periodo non valido.");
+    const giorni = (Date.parse(`${al}T00:00:00Z`) - Date.parse(`${dal}T00:00:00Z`)) / 86_400_000;
+    if (giorni > 400) throw new Error("Scegli al massimo un anno.");
+    return { dal, al };
+  })
+  .handler(async ({ context, data }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; orarioInizio: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     await requireScuolaAperta(sql, profile);
+    const periodo = Boolean(data.dal);
     const rows = await sql<{
       id: number;
       data: string;
@@ -8728,8 +8859,13 @@ export const listUscite = createServerFn({ method: "POST" })
              u.chiusa_prima::text as chiusa_prima, u.chiusa_dopo::text as chiusa_dopo, u.viaggio_id
       from uscite u
       where u.club_id = ${profile.clubId}
+        and (
+          u.chiusa_dopo is null
+          or (${periodo} and u.data between ${periodo ? data.dal : "1900-01-01"}::date and ${periodo ? data.al : "1900-01-01"}::date)
+          or (not ${periodo} and u.id in (select id from uscite where club_id = ${profile.clubId} order by data desc, id desc limit 40))
+        )
       order by u.data desc, u.id desc
-      limit 40
+      limit 3000
     `;
     return rows.map((row) => ({
       id: Number(row.id),
@@ -9120,7 +9256,7 @@ export const aggiungiPartecipante = createServerFn({ method: "POST" })
           numero = scheda.numero;
         } else {
           const inviati = await sql<{ id: number; payload: unknown; dive_date: string | null; giorno: string | null }>`
-            select id, payload, dive_date::text as dive_date, to_char(created_at, 'YYYY-MM-DD') as giorno
+            select id, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
             from submissions
             where club_id = ${clubId} and user_id = ${userId} and status = 'inviato' and form_key = 'brevetto-esperienza'
           `;
@@ -9245,6 +9381,7 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
         autorespiratore: asText(row.autorespiratore).trim().slice(0, 40),
         miscela: asText(row.miscela).trim().slice(0, 40),
         percentualeO2: asText(row.percentualeO2).trim().slice(0, 8),
+        nonImmerso: row.nonImmerso === true,
       };
     });
     if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
@@ -9259,6 +9396,14 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
       select id, cognome, nome from uscita_righe where uscita_id = ${data.id}
     `;
     for (const row of data.righe) {
+      if (row.nonImmerso) {
+        await sql`
+          update uscita_righe
+          set non_immerso = true, orario_fine = '', profondita = '', autorespiratore = '', miscela = '', percentuale_o2 = ''
+          where id = ${row.id} and uscita_id = ${data.id}
+        `;
+        continue;
+      }
       const mancano: string[] = [];
       if (!/^\d{2}:\d{2}$/.test(row.orarioFine)) mancano.push("orario di fine");
       if (!row.profondita) mancano.push("profondità");
@@ -9272,13 +9417,13 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
       await sql`
         update uscita_righe
         set orario_fine = ${row.orarioFine}, profondita = ${row.profondita}, autorespiratore = ${row.autorespiratore},
-            miscela = ${row.miscela}, percentuale_o2 = ${row.percentualeO2}
+            miscela = ${row.miscela}, percentuale_o2 = ${row.percentualeO2}, non_immerso = false
         where id = ${row.id} and uscita_id = ${data.id}
       `;
     }
     const uscita = await loadUscita(sql, clubId, data.id);
     if (uscita.righe.length !== data.righe.length) throw new Error("Il registro non è completo.");
-    await sql`update uscite set chiusa_dopo = now() where id = ${data.id} and club_id = ${clubId}`;
+    await sql`update uscite set chiusa_dopo = now(), prima_chiusura = coalesce(prima_chiusura, now()) where id = ${data.id} and club_id = ${clubId}`;
     return loadUscita(sql, clubId, data.id);
   });
 
@@ -9289,7 +9434,14 @@ export type VerbaleUscita = {
   fatto: string;
   ora: string;
   firma: string;
+  /** quando è stato cambiato l'ultima volta sul server (ISO): serve per non sovrascrivere un verbale più nuovo */
+  aggiornato?: string;
+  /** lo può cambiare chi lo legge (chi l'ha scritto o il titolare) */
+  puoModificare?: boolean;
 };
+
+/** Il verbale sul server è più nuovo della copia che il telefono voleva salvare. */
+export const VERBALE_CAMBIATO = "Sul server c'è un verbale più nuovo di quello salvato su questo telefono.";
 
 const COSE_VERBALE = ["difficolta", "separazione", "ossigeno", "altro"] as const;
 const FATTI_VERBALI = ["osservato", "ossigeno", "118", "terra"] as const;
@@ -9305,13 +9457,18 @@ export const leggiVerbale = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
-    const rows = await sql<{ cosa: string; racconto: string; chi: string; fatto: string; ora: string; firma: string }>`
-      select v.cosa, v.racconto, v.chi, v.fatto, v.ora, v.firma
+    const rows = await sql<{ cosa: string; racconto: string; chi: string; fatto: string; ora: string; firma: string; aggiornato: string; creato_da: string }>`
+      select v.cosa, v.racconto, v.chi, v.fatto, v.ora, v.firma, v.creato_da,
+             to_char(v.aggiornato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as aggiornato
       from verbali_uscita v
       join uscite u on u.id = v.uscita_id
       where v.uscita_id = ${data.id} and u.club_id = ${clubId}
     `;
-    return rows[0] ?? null;
+    const riga = rows[0];
+    if (!riga) return null;
+    const club = await loadClubById(sql, clubId);
+    const { creato_da: autore, ...verbale } = riga;
+    return { ...verbale, puoModificare: autore === context.userId || Boolean(club && eTitolare(club, context.userId)) };
   });
 
 export const salvaVerbale = createServerFn({ method: "POST" })
@@ -9325,6 +9482,9 @@ export const salvaVerbale = createServerFn({ method: "POST" })
     const fatto = asText(raw.fatto).trim().slice(0, 200);
     const ora = asText(raw.ora).trim().slice(0, 8);
     const firma = asText(raw.firma).trim();
+    // «base»: la versione del verbale che il telefono aveva visto ("" = nessun verbale); «forza»: salva comunque la propria
+    const base = asText(raw.base).trim().slice(0, 40);
+    const forza = raw.forza === true;
     if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
     if (!COSE_VERBALE.includes(cosa as (typeof COSE_VERBALE)[number])) throw new Error("Manca cosa è successo.");
     if (racconto.length < 2) throw new Error("Racconta in due righe cosa è successo.");
@@ -9333,7 +9493,7 @@ export const salvaVerbale = createServerFn({ method: "POST" })
     if (!fatti.length || fatti.some((voce) => !FATTI_VERBALI.includes(voce as (typeof FATTI_VERBALI)[number]))) throw new Error("Manca cosa avete fatto.");
     if (!/^\d{2}:\d{2}$/.test(ora)) throw new Error("Manca l'ora.");
     if (!firma.startsWith("data:image/png;base64,") || firma.length > 400_000) throw new Error("Manca la firma della guida.");
-    return { id, cosa, racconto, chi, fatto, ora, firma };
+    return { id, cosa, racconto, chi, fatto, ora, firma, base, forza };
   })
   .handler(async ({ context, data }): Promise<VerbaleUscita> => {
     const sql = await getSql();
@@ -9341,19 +9501,52 @@ export const salvaVerbale = createServerFn({ method: "POST" })
     const clubId = profile.clubId ?? 0;
     const uscite = await sql<{ id: number }>`select id from uscite where id = ${data.id} and club_id = ${clubId}`;
     if (!uscite[0]) throw new Error("Uscita non trovata.");
-    await sql`
-      insert into verbali_uscita (uscita_id, club_id, creato_da, cosa, racconto, chi, fatto, ora, firma)
-      values (${data.id}, ${clubId}, ${context.userId}, ${data.cosa}, ${data.racconto}, ${data.chi}, ${data.fatto}, ${data.ora}, ${data.firma})
-      on conflict (uscita_id) do update set
-        cosa = excluded.cosa,
-        racconto = excluded.racconto,
-        chi = excluded.chi,
-        fatto = excluded.fatto,
-        ora = excluded.ora,
-        firma = excluded.firma,
-        creato_da = excluded.creato_da
+    const club = await loadClubById(sql, clubId);
+    const titolare = Boolean(club && eTitolare(club, context.userId));
+    const prima = await sql<{ creato_da: string; aggiornato: string }>`
+      select creato_da, to_char(aggiornato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as aggiornato
+      from verbali_uscita where uscita_id = ${data.id}
     `;
-    return { cosa: data.cosa, racconto: data.racconto, chi: data.chi, fatto: data.fatto, ora: data.ora, firma: data.firma };
+    const esistente = prima[0];
+    let salvato: { aggiornato: string }[];
+    if (!esistente) {
+      salvato = await sql<{ aggiornato: string }>`
+        insert into verbali_uscita (uscita_id, club_id, creato_da, cosa, racconto, chi, fatto, ora, firma, aggiornato_il)
+        values (${data.id}, ${clubId}, ${context.userId}, ${data.cosa}, ${data.racconto}, ${data.chi}, ${data.fatto}, ${data.ora}, ${data.firma}, now())
+        on conflict (uscita_id) do nothing
+        returning to_char(aggiornato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as aggiornato
+      `;
+      // un altro telefono l'ha scritto un attimo prima: lo si decide come per un verbale più nuovo
+      if (!salvato[0]) throw new Error(VERBALE_CAMBIATO);
+    } else {
+      // Dopo il primo salvataggio il verbale lo cambia solo chi l'ha scritto o il titolare (18/12/2026).
+      if (esistente.creato_da !== context.userId && !titolare) throw new Error("Il verbale lo modifica solo chi l'ha scritto o il titolare.");
+      // Una copia rimasta sul telefono senza rete non sovrascrive un verbale cambiato dopo.
+      if (!data.forza && data.base !== esistente.aggiornato) throw new Error(VERBALE_CAMBIATO);
+      // la versione di prima resta
+      await sql`
+        insert into verbali_uscita_versioni (uscita_id, club_id, creato_da, cosa, racconto, chi, fatto, ora, firma, valido_fino, sostituito_da)
+        select uscita_id, club_id, creato_da, cosa, racconto, chi, fatto, ora, firma, now(), ${context.userId}
+        from verbali_uscita where uscita_id = ${data.id}
+      `;
+      salvato = await sql<{ aggiornato: string }>`
+        update verbali_uscita set
+          cosa = ${data.cosa}, racconto = ${data.racconto}, chi = ${data.chi}, fatto = ${data.fatto}, ora = ${data.ora}, firma = ${data.firma},
+          aggiornato_il = clock_timestamp()
+        where uscita_id = ${data.id}
+        returning to_char(aggiornato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as aggiornato
+      `;
+    }
+    return {
+      cosa: data.cosa,
+      racconto: data.racconto,
+      chi: data.chi,
+      fatto: data.fatto,
+      ora: data.ora,
+      firma: data.firma,
+      aggiornato: salvato[0]?.aggiornato ?? "",
+      puoModificare: true,
+    };
   });
 
 export const riapriRegistro = createServerFn({ method: "POST" })
@@ -9372,8 +9565,137 @@ export const riapriRegistro = createServerFn({ method: "POST" })
     `;
     if (!rows[0]) throw new Error("Uscita non trovata.");
     if (!rows[0].chiusa_dopo) throw new Error("Questo registro non è chiuso.");
-    await sql`update uscite set chiusa_prima = null, chiusa_dopo = null where id = ${data.id} and club_id = ${clubId}`;
+    const chi = `${profile.nome} ${profile.cognome}`.trim().slice(0, 120);
+    await sql`
+      update uscite
+      set prima_chiusura = coalesce(prima_chiusura, chiusa_dopo), riaperto_da = ${chi}, riaperto_il = now(),
+          chiusa_prima = null, chiusa_dopo = null
+      where id = ${data.id} and club_id = ${clubId}
+    `;
     return loadUscita(sql, clubId, data.id);
+  });
+
+/* ---------- Appello condiviso tra le guide (gruppo 2, 18/12/2026) ---------- */
+
+export type RientroAppello = { orarioFine: string; profondita: string; autorespiratore: string; miscela: string; percentualeO2: string };
+export type ComuneAppello = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
+export type VoceAppello = { rigaId: number; su: string; nonImmerso: boolean; diverso: boolean; rientro: RientroAppello | null; quando: number };
+export type StatoAppello = { voci: VoceAppello[]; comune: { valore: ComuneAppello; quando: number } | null; chiusa: boolean };
+
+function testoCorto(value: unknown, max: number): string {
+  return asText(value).trim().slice(0, max);
+}
+
+function leggiRientroAppello(value: unknown): RientroAppello | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  return {
+    orarioFine: testoCorto(raw.orarioFine, 8),
+    profondita: testoCorto(raw.profondita, 10),
+    autorespiratore: testoCorto(raw.autorespiratore, 40),
+    miscela: testoCorto(raw.miscela, 40),
+    percentualeO2: testoCorto(raw.percentualeO2, 8),
+  };
+}
+
+function leggiComuneAppello(value: unknown): ComuneAppello | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  return {
+    orarioFine: testoCorto(raw.orarioFine, 8),
+    profondita: testoCorto(raw.profondita, 10),
+    autorespiratore: testoCorto(raw.autorespiratore, 40),
+    gas: testoCorto(raw.gas, 20),
+    o2: testoCorto(raw.o2, 4),
+    he: testoCorto(raw.he, 4),
+  };
+}
+
+/** Il telefono manda le persone che la guida ha toccato (con l'ora del tocco) e riceve lo stato di tutti.
+ *  Per ogni persona vince il tocco più recente: due guide non si cancellano a vicenda. */
+export const sincronizzaAppello = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = Number(raw.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    const elenco = Array.isArray(raw.voci) ? raw.voci.slice(0, 300) : [];
+    const voci = elenco.map((item) => {
+      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+      const rigaId = Number(row.rigaId);
+      const quando = Number(row.quando);
+      if (!Number.isInteger(rigaId) || rigaId <= 0 || !Number.isFinite(quando) || quando <= 0) throw new Error("Appello non valido.");
+      const su = testoCorto(row.su, 8);
+      return {
+        rigaId,
+        su: /^[0-9]{2}:[0-9]{2}$/.test(su) ? su : "",
+        nonImmerso: row.nonImmerso === true,
+        diverso: row.diverso === true,
+        rientro: row.diverso === true ? leggiRientroAppello(row.rientro) : null,
+        quando: Math.round(quando),
+      };
+    });
+    const comuneRaw = raw.comune && typeof raw.comune === "object" ? (raw.comune as Record<string, unknown>) : null;
+    const comuneValore = comuneRaw ? leggiComuneAppello(comuneRaw.valore) : null;
+    const comuneQuando = comuneRaw ? Math.round(Number(comuneRaw.quando)) : 0;
+    const comune = comuneValore && Number.isFinite(comuneQuando) && comuneQuando > 0 ? { valore: comuneValore, quando: comuneQuando } : null;
+    return { id, voci, comune };
+  })
+  .handler(async ({ context, data }): Promise<StatoAppello> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    const uscite = await sql<{ chiusa_prima: string | null; chiusa_dopo: string | null }>`
+      select chiusa_prima::text as chiusa_prima, chiusa_dopo::text as chiusa_dopo from uscite where id = ${data.id} and club_id = ${clubId}
+    `;
+    const uscita = uscite[0];
+    if (!uscita) throw new Error("Uscita non trovata.");
+    if (data.voci.length || data.comune) {
+      if (uscita.chiusa_dopo) throw new Error("Il registro è già chiuso.");
+      if (!uscita.chiusa_prima) throw new Error("Prima chiudi la verifica dei brevetti.");
+      // Un telefono con l'orologio avanti non deve vincere per sempre.
+      const limite = Date.now() + 60_000;
+      for (const voce of data.voci) {
+        const quando = Math.min(voce.quando, limite);
+        await sql`
+          insert into uscita_appello (riga_id, uscita_id, ora_su, non_immerso, diverso, rientro, quando, scritto_da, scritto_il)
+          select r.id, r.uscita_id, ${voce.su}, ${voce.nonImmerso}, ${voce.diverso}, ${voce.rientro ? JSON.stringify(voce.rientro) : null}::jsonb, ${quando}, ${context.userId}, now()
+          from uscita_righe r where r.id = ${voce.rigaId} and r.uscita_id = ${data.id}
+          on conflict (riga_id) do update set
+            ora_su = excluded.ora_su, non_immerso = excluded.non_immerso, diverso = excluded.diverso, rientro = excluded.rientro,
+            quando = excluded.quando, scritto_da = excluded.scritto_da, scritto_il = excluded.scritto_il
+          where uscita_appello.quando < excluded.quando
+        `;
+      }
+      if (data.comune) {
+        const quando = Math.min(data.comune.quando, limite);
+        await sql`
+          update uscite set rientro_comune = ${JSON.stringify(data.comune.valore)}::jsonb, rientro_comune_quando = ${quando}
+          where id = ${data.id} and club_id = ${clubId} and rientro_comune_quando < ${quando}
+        `;
+      }
+    }
+    const righe = await sql<{ riga_id: number; ora_su: string; non_immerso: boolean; diverso: boolean; rientro: unknown; quando: string | number }>`
+      select a.riga_id, a.ora_su, a.non_immerso, a.diverso, a.rientro, a.quando
+      from uscita_appello a join uscita_righe r on r.id = a.riga_id
+      where a.uscita_id = ${data.id} and r.uscita_id = ${data.id}
+    `;
+    const testa = await sql<{ rientro_comune: unknown; rientro_comune_quando: string | number }>`
+      select rientro_comune, rientro_comune_quando from uscite where id = ${data.id}
+    `;
+    const valore = leggiComuneAppello(typeof testa[0]?.rientro_comune === "string" ? JSON.parse(testa[0].rientro_comune as string) : testa[0]?.rientro_comune);
+    return {
+      voci: righe.map((row) => ({
+        rigaId: Number(row.riga_id),
+        su: row.ora_su,
+        nonImmerso: Boolean(row.non_immerso),
+        diverso: Boolean(row.diverso),
+        rientro: leggiRientroAppello(typeof row.rientro === "string" ? JSON.parse(row.rientro) : row.rientro),
+        quando: Number(row.quando),
+      })),
+      comune: valore ? { valore, quando: Number(testa[0]?.rientro_comune_quando ?? 0) } : null,
+      chiusa: Boolean(uscita.chiusa_dopo),
+    };
   });
 
 export const aggiornaIntestazioneUscita = createServerFn({ method: "POST" })
@@ -9691,6 +10013,17 @@ export async function scadenzeSoci(sql: Sql, userId: string): Promise<ScadenzaPe
     from soci s
     join club c on c.id = s.club_id
     where s.user_id = ${userId} and s.stato = 'accettato' and s.rimosso_il is null and s.numero is not null
+      -- chi ha già rinnovato (o ha mandato il rinnovo) per l'anno dopo non riceve «in scadenza»
+      and not exists (
+        select 1 from soci r
+        where r.club_id = s.club_id and r.user_id = s.user_id and r.anno = s.anno + 1 and r.stato = 'accettato' and r.rimosso_il is null
+      )
+      and not exists (
+        select 1 from submissions x
+        where x.form_key = 'scheda-socio' and x.club_id = s.club_id and x.user_id = s.user_id and x.status = 'inviato'
+          and x.payload->>'anno_iscrizione' = (s.anno + 1)::text
+          and not exists (select 1 from soci d where d.submission_id = x.id)
+      )
   `;
   return righe.flatMap((row) => {
     const scadenza = `${row.anno}-12-31`;
@@ -9707,6 +10040,17 @@ async function assicuraScadenzeSoci(sql: Sql, userId: string) {
     from soci s
     join club c on c.id = s.club_id
     where s.user_id = ${userId} and s.stato = 'accettato' and s.rimosso_il is null and s.numero is not null
+      -- chi ha già rinnovato (o ha mandato il rinnovo) per l'anno dopo non riceve «in scadenza»
+      and not exists (
+        select 1 from soci r
+        where r.club_id = s.club_id and r.user_id = s.user_id and r.anno = s.anno + 1 and r.stato = 'accettato' and r.rimosso_il is null
+      )
+      and not exists (
+        select 1 from submissions x
+        where x.form_key = 'scheda-socio' and x.club_id = s.club_id and x.user_id = s.user_id and x.status = 'inviato'
+          and x.payload->>'anno_iscrizione' = (s.anno + 1)::text
+          and not exists (select 1 from soci d where d.submission_id = x.id)
+      )
   `;
   for (const row of righe) {
     const scadenza = `${row.anno}-12-31`;
@@ -10056,20 +10400,35 @@ export const decidiSocio = createServerFn({ method: "POST" })
     `;
     if (attivo[0]) throw new Error("Questa persona è già socio per questo anno.");
     const scelta = data.numeroScelta === "precedente" ? "precedente" : "nuovo";
-    const numero = await numeroDaAssegnare(sql, clubId, scheda.user_id, scelta);
-    if (gia[0]?.stato === "rifiutato") {
-      const aggiornato = await sql<{ id: number }>`
-        update soci
-        set numero = ${numero}, nota = ${data.nota}, anno = ${anno}, stato = 'accettato', accettato_il = now(), rimosso_il = null
-        where id = ${gia[0].id} and stato = 'rifiutato'
-        returning id
-      `;
-      if (!aggiornato[0]) throw new Error("Questa scheda è già stata decisa.");
-    } else {
-      await sql`
-        insert into soci (club_id, user_id, submission_id, numero, nota, anno, stato, accettato_il)
-        values (${clubId}, ${scheda.user_id}, ${scheda.id}, ${numero}, ${data.nota}, ${anno}, 'accettato', now())
-      `;
+    // Due staff che accettano insieme: il database non permette lo stesso numero nello stesso anno
+    // (indice soci_numero_anno_idx). Se il numero nuovo è appena stato preso, si prende il successivo.
+    let numero = 0;
+    for (let tentativo = 0; ; tentativo += 1) {
+      numero = await numeroDaAssegnare(sql, clubId, scheda.user_id, scelta);
+      try {
+        if (gia[0]?.stato === "rifiutato") {
+          const aggiornato = await sql<{ id: number }>`
+            update soci
+            set numero = ${numero}, nota = ${data.nota}, anno = ${anno}, stato = 'accettato', accettato_il = now(), rimosso_il = null
+            where id = ${gia[0].id} and stato = 'rifiutato'
+            returning id
+          `;
+          if (!aggiornato[0]) throw new Error("Questa scheda è già stata decisa.");
+        } else {
+          await sql`
+            insert into soci (club_id, user_id, submission_id, numero, nota, anno, stato, accettato_il)
+            values (${clubId}, ${scheda.user_id}, ${scheda.id}, ${numero}, ${data.nota}, ${anno}, 'accettato', now())
+          `;
+        }
+        break;
+      } catch (reason) {
+        const testo = reason instanceof Error ? reason.message : String(reason);
+        if (!/duplicate|unique|23505/i.test(testo)) throw reason;
+        if (/soci_scheda_idx/.test(testo)) throw new Error("Questa scheda è già stata decisa.");
+        if (/soci_attivo_anno_idx/.test(testo)) throw new Error("Questa persona è già socio per questo anno.");
+        if (scelta === "precedente") throw new Error("Quest'anno quel numero è già di un altro socio: scegli «Nuovo numero».");
+        if (tentativo >= 4) throw new Error("Numero socio non assegnato: riprova.");
+      }
     }
     await scriviNumeroScheda(sql, scheda.id, numero, anno);
     await avvisaSocio(
@@ -10130,6 +10489,34 @@ export const rimuoviSocio = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Iscrizione all'anno dopo accettata per sbaglio: si annulla e la scheda torna «da decidere». Il numero torna libero. */
+export const annullaSocioAnnoDopo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Socio non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const anno = Number(todayRome().slice(0, 4));
+    const tolti = await sql<{ submission_id: number; user_id: string; anno: number }>`
+      delete from soci
+      where id = ${data.id} and club_id = ${profile.clubId} and stato = 'accettato' and anno > ${anno}
+      returning submission_id, user_id, anno
+    `;
+    const tolto = tolti[0];
+    if (!tolto) throw new Error("Si annulla solo un'iscrizione all'anno prossimo.");
+    await sql`
+      update submissions set payload = coalesce(payload, '{}'::jsonb) - 'numero_tessera', updated_at = now()
+      where id = ${tolto.submission_id}
+    `;
+    const club = await loadClubById(sql, profile.clubId ?? 0);
+    await avvisaSocio(sql, tolto.user_id, profile.clubId ?? 0, Number(tolto.submission_id), "Iscrizione socio annullata", `${club?.nome ?? ""} ha annullato l'accettazione per il ${tolto.anno}: la scheda torna da decidere.`);
+    return { ok: true };
+  });
+
 export type ComunicazioneSoci = {
   id: number;
   titolo: string;
@@ -10176,11 +10563,14 @@ export const listaComunicazioniSoci = createServerFn({ method: "POST" })
     const clubId = profile.clubId ?? 0;
     const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string; numero: number; nome: string; cognome: string }>`
-      select s.user_id, s.numero, p.nome, p.cognome
-      from soci s
-      join profiles p on p.user_id = s.user_id
-      where s.club_id = ${clubId} and s.anno = ${anno} and s.stato = 'accettato' and s.rimosso_il is null
-      order by p.cognome, p.nome
+      select * from (
+        select distinct on (s.user_id) s.user_id, s.numero, p.nome, p.cognome
+        from soci s
+        join profiles p on p.user_id = s.user_id
+        where s.club_id = ${clubId} and s.anno >= ${annoMinimoSocio(todayRome())} and s.stato = 'accettato' and s.rimosso_il is null
+        order by s.user_id, s.anno desc
+      ) x
+      order by cognome, nome
     `;
     const righe = await sql<{
       id: number;
@@ -10257,8 +10647,8 @@ export const pubblicaComunicazioneSoci = createServerFn({ method: "POST" })
     if (!club) throw new Error("Questa utenza non è collegata a una scuola.");
     const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string }>`
-      select user_id from soci
-      where club_id = ${clubId} and anno = ${anno} and stato = 'accettato' and rimosso_il is null
+      select distinct user_id from soci
+      where club_id = ${clubId} and anno >= ${annoMinimoSocio(todayRome())} and stato = 'accettato' and rimosso_il is null
     `;
     const ammessi = new Set(soci.map((row) => row.user_id));
     const destinatari = data.tutti ? [...ammessi] : data.utenti.filter((id) => ammessi.has(id));
@@ -10511,10 +10901,9 @@ async function avvisaScuolaAttivita(sql: Sql, clubId: number, title: string, bod
 
 async function avvisaSociAttivita(sql: Sql, clubId: number, title: string, body: string, url: string) {
   try {
-    const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string }>`
       select distinct user_id from soci
-      where club_id = ${clubId} and anno >= ${anno} and stato = 'accettato' and rimosso_il is null
+      where club_id = ${clubId} and anno >= ${annoMinimoSocio(todayRome())} and stato = 'accettato' and rimosso_il is null
     `;
     const destinatari = soci.map((row) => row.user_id).filter(Boolean);
     if (!destinatari.length) return;
@@ -10564,7 +10953,7 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
          or exists (
            select 1 from soci s
            where s.club_id = a.club_id and s.user_id = ${context.userId}
-             and s.stato = 'accettato' and s.rimosso_il is null
+             and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimoSocio(todayRome())}
          )
       order by a.giorno asc, a.orario asc, a.id asc
     `;
@@ -10576,7 +10965,7 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
     `;
     const societa = await sql<{ club_id: number }>`
       select distinct club_id from soci
-      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null
+      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimoSocio(todayRome())}
     `;
     const iscritto = new Set(mie.map((row) => Number(row.attivita_id)));
     const membro = new Set(societa.map((row) => Number(row.club_id)));
@@ -10666,7 +11055,7 @@ export const iscrivitiAttivitaSoci = createServerFn({ method: "POST" })
     const membro = await sql<{ id: number }>`
       select id from soci
       where club_id = ${attivita.club_id} and user_id = ${context.userId}
-        and stato = 'accettato' and rimosso_il is null
+        and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimoSocio(todayRome())}
       limit 1
     `;
     if (!membro[0]) throw new Error("Non sei socio di questo diving.");

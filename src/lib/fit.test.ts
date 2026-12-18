@@ -147,3 +147,18 @@ test("un UDDF passa ancora dal lettore comune", () => {
   assert.equal(esito.immersioni[0]?.profondita, "12");
   assert.equal(esito.immersioni[0]?.minuti, "30");
 });
+
+test("un .fit senza fuso orario va nell'ora italiana, anche d'inverno", () => {
+  const inverno = Date.UTC(2024, 0, 10, 23, 30, 0) / 1000 - Date.UTC(1989, 11, 31) / 1000;
+  const fit = file([
+    ...definition(2, 18, [[254, 2, 0x84], [2, 4, 0x86], [253, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [8, 4, 0x86], [3, 4, 0x85], [4, 4, 0x85], [57, 1, 0x01]]),
+    ...[2, ...u16(0), ...u32(inverno), ...u32(inverno + 40 * 60), 53, 53, ...u32(40 * 60 * 1000), ...i32(0x7fffffff), ...i32(0x7fffffff), 14],
+    ...definition(3, 20, [[253, 4, 0x86], [92, 4, 0x86]]),
+    ...[3, ...u32(inverno + 60), ...u32(12000)],
+  ]);
+  const esito = leggiFit(fit);
+  assert.equal(esito.immersioni.length, 1);
+  // 23:30 UTC del 10 gennaio = 00:30 dell'11 gennaio in Italia.
+  assert.equal(esito.immersioni[0]?.data, "2024-01-11");
+  assert.equal(esito.immersioni[0]?.ora, "00:30");
+});

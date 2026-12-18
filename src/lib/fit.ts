@@ -64,7 +64,8 @@ export function leggiFit(bytes: Uint8Array): EsitoUddf {
   const campioni: Campione[] = [];
   const gas: Gas[] = [];
   let nomeSport = "";
-  let scarto = 0;
+  // Differenza tra ora locale e UTC scritta dal computer (messaggio «activity»). null = il file non la dice.
+  let scarto: number | null = null;
   let ultimoTs = 0;
   let pos = start;
   let letti = 0;
@@ -291,7 +292,7 @@ function bloccoDi(msg: Messaggio, sito: string): Blocco {
   };
 }
 
-function esito(sessioni: Blocco[], giri: Blocco[], riepiloghi: Riepilogo[], campioni: Campione[], gas: Gas[], scarto: number): EsitoUddf {
+function esito(sessioni: Blocco[], giri: Blocco[], riepiloghi: Riepilogo[], campioni: Campione[], gas: Gas[], scarto: number | null): EsitoUddf {
   const candidati = scegliImmersioni(sessioni, giri, riepiloghi);
   const mix = mixDi(gas);
   const immersioni: UddfRiga[] = [];
@@ -470,7 +471,18 @@ function localitaDi(nome: string): string {
   return pulito.slice(0, 120);
 }
 
-function dataOra(fitSeconds: number, scarto: number): { data: string; ora: string } | null {
+/** Ora italiana (con l'ora legale) di un istante UTC: per i .fit che non dicono il fuso. */
+const ORA_ITALIANA = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+export function dataOra(fitSeconds: number, scarto: number | null): { data: string; ora: string } | null {
+  if (scarto == null) {
+    const istante = new Date(FIT_EPOCH + fitSeconds * 1000);
+    if (Number.isNaN(istante.getTime())) return null;
+    const pezzi = Object.fromEntries(ORA_ITALIANA.formatToParts(istante).map((p) => [p.type, p.value]));
+    const anno = Number(pezzi.year);
+    if (anno < 1990 || anno > 2100) return null;
+    return { data: `${pezzi.year}-${pezzi.month}-${pezzi.day}`, ora: `${pezzi.hour}:${pezzi.minute}` };
+  }
   const ms = FIT_EPOCH + (fitSeconds + scarto) * 1000;
   const data = new Date(ms);
   const year = data.getUTCFullYear();
