@@ -23,7 +23,9 @@ export function prendiErrorePosta(): string | null {
   return value;
 }
 
-async function inviaConApi(key: string, input: { to: string; subject: string; text: string }) {
+type Mail = { to: string; subject: string; text: string; html?: string };
+
+async function inviaConApi(key: string, input: Mail) {
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
@@ -32,6 +34,7 @@ async function inviaConApi(key: string, input: { to: string; subject: string; te
       to: [{ email: input.to }],
       subject: input.subject,
       textContent: input.text,
+      ...(input.html ? { htmlContent: input.html } : {}),
     }),
   });
   if (response.ok) return;
@@ -46,7 +49,7 @@ export function postaPronta(): boolean {
   return Boolean(chiaveApi());
 }
 
-export async function inviaMail(input: { to: string; subject: string; text: string }) {
+export async function inviaMail(input: Mail) {
   ultimoErrorePosta = null;
   try {
     const key = chiaveApi();

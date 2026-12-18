@@ -30,7 +30,7 @@
  * a verified id via `@/lib/auth/middleware`.
  */
 import { betterAuth, APIError } from "better-auth";
-import { bearer, genericOAuth } from "better-auth/plugins";
+import { bearer, emailOTP, genericOAuth } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { randomBytes } from "node:crypto";
@@ -38,6 +38,7 @@ import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
 import { inviaMail } from "@/lib/mail.server";
+import { mandaCodice, origineApp } from "./mail-codice.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
 import { pgliteDialect } from "./pglite-dialect";
@@ -259,7 +260,9 @@ export const auth = betterAuth({
           },
         },
         emailVerification: {
-          sendOnSignUp: true,
+          // Alla registrazione parte una sola mail, quella col codice (plugin emailOTP più sotto).
+          // Il link classico resta valido per le mail mandate prima del codice.
+          sendOnSignUp: false,
           sendOnSignIn: false,
           autoSignInAfterVerification: true,
           expiresIn: 60 * 60,
@@ -299,6 +302,31 @@ export const auth = betterAuth({
 
   plugins: [
     gateIdentitySessions(),
+
+    // Codice a 6 cifre per confermare l'account e per la nuova password: si scrive nell'app,
+    // senza uscire. La stessa mail ha un link che fa la stessa cosa. Niente accesso senza password.
+    ...(emailAndPasswordEnabled
+      ? [
+          emailOTP({
+            otpLength: 6,
+            expiresIn: 60 * 60 * 24,
+            allowedAttempts: 5,
+            storeOTP: "hashed",
+            sendVerificationOnSignUp: true,
+            disableSignUp: true,
+            rateLimit: { window: 60, max: 4 },
+            sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+              if (type === "sign-in" || type === "change-email") return;
+              try {
+                await mandaCodice({ email, otp, type, origine: origineApp(ctx?.headers ?? ctx?.request?.headers) });
+              } catch (reason) {
+                const message = reason instanceof Error ? reason.message : "La mail non è partita.";
+                throw new APIError("BAD_REQUEST", { message });
+              }
+            },
+          }),
+        ]
+      : []),
 
     // One genericOAuth provider per upstream (when auth is on), all federating
     // to the broker with the SAME client and differing only by the `idp` hint.
