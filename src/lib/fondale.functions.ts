@@ -5456,9 +5456,10 @@ export const reportControlli = createServerFn({ method: "POST" })
           autorespiratore: string;
           miscela: string;
           percentuale_o2: string;
+          non_immerso: boolean;
         }>(
           `select id, uscita_id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo,
-                  orario_fine, profondita, autorespiratore, miscela, percentuale_o2
+                  orario_fine, profondita, autorespiratore, miscela, percentuale_o2, non_immerso
            from uscita_righe where uscita_id = any($1::int[]) order by cognome, nome, id`,
           [ids],
         )
@@ -5500,7 +5501,8 @@ export const reportControlli = createServerFn({ method: "POST" })
         numero: row.numero_brevetto,
         profonditaBrevetto: profonditaDi(row.user_id, giorno),
         autorespiratore: row.autorespiratore,
-        miscela,
+        // era a bordo ma non è entrato in acqua (gruppo 2, 18/12/2026)
+        miscela: row.non_immerso ? "Non si è immerso" : miscela,
         profondita: row.profondita,
         orarioFine: oraCorta(row.orario_fine),
       };
@@ -7688,6 +7690,8 @@ export type RigaUscita = {
   miscela: string;
   percentualeO2: string;
   metriBrevetto: number | null;
+  /** era a bordo ma non è entrato in acqua: niente rientro */
+  nonImmerso: boolean;
 };
 
 export type GruppoUscita = {
@@ -7714,6 +7718,10 @@ export type UscitaGiorno = {
   motivoRapporto: string;
   chiusaPrima: string | null;
   chiusaDopo: string | null;
+  /** la prima volta che il registro è stato chiuso (resta anche se lo riaprono) */
+  primaChiusura: string | null;
+  riapertoDa: string;
+  riapertoIl: string | null;
   viaggioId: number | null;
   gruppi: GruppoUscita[];
   righe: RigaUscita[];
@@ -7733,6 +7741,7 @@ function rigaUscita(item: {
   autorespiratore: string;
   miscela: string;
   percentuale_o2: string;
+  non_immerso?: boolean | null;
 }): RigaUscita {
   return {
     id: Number(item.id),
@@ -7749,6 +7758,7 @@ function rigaUscita(item: {
     miscela: item.miscela,
     percentualeO2: item.percentuale_o2,
     metriBrevetto: null,
+    nonImmerso: Boolean(item.non_immerso),
   };
 }
 
@@ -7768,10 +7778,16 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     chiusa_dopo: string | null;
     viaggio_id: number | null;
     responsabile: string | null;
+    prima_chiusura: string | null;
+    riaperto_da: string | null;
+    riaperto_il: string | null;
   }>`
     select id, data::text as data, localita, punto, imbarcazione, imbarcazione_id, guida_user_id, guida_nome, orario_inizio, motivo_rapporto, viaggio_id, responsabile,
-           to_char(chiusa_prima, 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
-           to_char(chiusa_dopo, 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo
+           to_char(chiusa_prima at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as chiusa_prima,
+           to_char(chiusa_dopo at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as chiusa_dopo,
+           to_char(prima_chiusura at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as prima_chiusura,
+           riaperto_da,
+           to_char(riaperto_il at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI') as riaperto_il
     from uscite where id = ${id} and club_id = ${clubId}
   `;
   const row = rows[0];
@@ -7801,8 +7817,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     autorespiratore: string;
     miscela: string;
     percentuale_o2: string;
+    non_immerso: boolean;
   }>`
-    select id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo, orario_fine, profondita, autorespiratore, miscela, percentuale_o2
+    select id, gruppo_id, user_id, cognome, nome, didattica, livello, numero_brevetto, allievo, orario_fine, profondita, autorespiratore, miscela, percentuale_o2, non_immerso
     from uscita_righe where uscita_id = ${id} order by cognome, nome, id
   `;
   const gruppi: GruppoUscita[] = gruppiRows.map((gruppo) => ({
@@ -7864,6 +7881,9 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
     motivoRapporto: row.motivo_rapporto,
     chiusaPrima: row.chiusa_prima,
     chiusaDopo: row.chiusa_dopo,
+    primaChiusura: row.prima_chiusura,
+    riapertoDa: row.riaperto_da ?? "",
+    riapertoIl: row.riaperto_il,
     viaggioId: row.viaggio_id == null ? null : Number(row.viaggio_id),
     gruppi,
     righe,
@@ -8700,12 +8720,26 @@ export const graficiScuola = createServerFn({ method: "POST" })
     };
   });
 
+/** Elenco delle uscite. Senza periodo: le ultime 40 più tutte quelle ancora aperte (la home).
+ *  Con un periodo (dal–al, al massimo un anno): tutte le uscite di quei giorni, più quelle ancora aperte. */
 export const listUscite = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; orarioInizio: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as { dal?: unknown; al?: unknown }) : {};
+    const dal = asText(raw.dal).slice(0, 10);
+    const al = asText(raw.al).slice(0, 10);
+    const iso = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+    if (!dal && !al) return { dal: "", al: "" };
+    if (!iso.test(dal) || !iso.test(al) || dal > al) throw new Error("Periodo non valido.");
+    const giorni = (Date.parse(`${al}T00:00:00Z`) - Date.parse(`${dal}T00:00:00Z`)) / 86_400_000;
+    if (giorni > 400) throw new Error("Scegli al massimo un anno.");
+    return { dal, al };
+  })
+  .handler(async ({ context, data }): Promise<{ id: number; data: string; localita: string; imbarcazione: string; orarioInizio: string; guidaNome: string; persone: number; fase: "prima" | "dopo" | "chiusa"; viaggioId: number | null }[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     await requireScuolaAperta(sql, profile);
+    const periodo = Boolean(data.dal);
     const rows = await sql<{
       id: number;
       data: string;
@@ -8728,8 +8762,13 @@ export const listUscite = createServerFn({ method: "POST" })
              u.chiusa_prima::text as chiusa_prima, u.chiusa_dopo::text as chiusa_dopo, u.viaggio_id
       from uscite u
       where u.club_id = ${profile.clubId}
+        and (
+          u.chiusa_dopo is null
+          or (${periodo} and u.data between ${periodo ? data.dal : "1900-01-01"}::date and ${periodo ? data.al : "1900-01-01"}::date)
+          or (not ${periodo} and u.id in (select id from uscite where club_id = ${profile.clubId} order by data desc, id desc limit 40))
+        )
       order by u.data desc, u.id desc
-      limit 40
+      limit 3000
     `;
     return rows.map((row) => ({
       id: Number(row.id),
@@ -9245,6 +9284,7 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
         autorespiratore: asText(row.autorespiratore).trim().slice(0, 40),
         miscela: asText(row.miscela).trim().slice(0, 40),
         percentualeO2: asText(row.percentualeO2).trim().slice(0, 8),
+        nonImmerso: row.nonImmerso === true,
       };
     });
     if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
@@ -9259,6 +9299,14 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
       select id, cognome, nome from uscita_righe where uscita_id = ${data.id}
     `;
     for (const row of data.righe) {
+      if (row.nonImmerso) {
+        await sql`
+          update uscita_righe
+          set non_immerso = true, orario_fine = '', profondita = '', autorespiratore = '', miscela = '', percentuale_o2 = ''
+          where id = ${row.id} and uscita_id = ${data.id}
+        `;
+        continue;
+      }
       const mancano: string[] = [];
       if (!/^\d{2}:\d{2}$/.test(row.orarioFine)) mancano.push("orario di fine");
       if (!row.profondita) mancano.push("profondità");
@@ -9272,13 +9320,13 @@ export const chiudiRegistro = createServerFn({ method: "POST" })
       await sql`
         update uscita_righe
         set orario_fine = ${row.orarioFine}, profondita = ${row.profondita}, autorespiratore = ${row.autorespiratore},
-            miscela = ${row.miscela}, percentuale_o2 = ${row.percentualeO2}
+            miscela = ${row.miscela}, percentuale_o2 = ${row.percentualeO2}, non_immerso = false
         where id = ${row.id} and uscita_id = ${data.id}
       `;
     }
     const uscita = await loadUscita(sql, clubId, data.id);
     if (uscita.righe.length !== data.righe.length) throw new Error("Il registro non è completo.");
-    await sql`update uscite set chiusa_dopo = now() where id = ${data.id} and club_id = ${clubId}`;
+    await sql`update uscite set chiusa_dopo = now(), prima_chiusura = coalesce(prima_chiusura, now()) where id = ${data.id} and club_id = ${clubId}`;
     return loadUscita(sql, clubId, data.id);
   });
 
@@ -9372,8 +9420,137 @@ export const riapriRegistro = createServerFn({ method: "POST" })
     `;
     if (!rows[0]) throw new Error("Uscita non trovata.");
     if (!rows[0].chiusa_dopo) throw new Error("Questo registro non è chiuso.");
-    await sql`update uscite set chiusa_prima = null, chiusa_dopo = null where id = ${data.id} and club_id = ${clubId}`;
+    const chi = `${profile.nome} ${profile.cognome}`.trim().slice(0, 120);
+    await sql`
+      update uscite
+      set prima_chiusura = coalesce(prima_chiusura, chiusa_dopo), riaperto_da = ${chi}, riaperto_il = now(),
+          chiusa_prima = null, chiusa_dopo = null
+      where id = ${data.id} and club_id = ${clubId}
+    `;
     return loadUscita(sql, clubId, data.id);
+  });
+
+/* ---------- Appello condiviso tra le guide (gruppo 2, 18/12/2026) ---------- */
+
+export type RientroAppello = { orarioFine: string; profondita: string; autorespiratore: string; miscela: string; percentualeO2: string };
+export type ComuneAppello = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
+export type VoceAppello = { rigaId: number; su: string; nonImmerso: boolean; diverso: boolean; rientro: RientroAppello | null; quando: number };
+export type StatoAppello = { voci: VoceAppello[]; comune: { valore: ComuneAppello; quando: number } | null; chiusa: boolean };
+
+function testoCorto(value: unknown, max: number): string {
+  return asText(value).trim().slice(0, max);
+}
+
+function leggiRientroAppello(value: unknown): RientroAppello | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  return {
+    orarioFine: testoCorto(raw.orarioFine, 8),
+    profondita: testoCorto(raw.profondita, 10),
+    autorespiratore: testoCorto(raw.autorespiratore, 40),
+    miscela: testoCorto(raw.miscela, 40),
+    percentualeO2: testoCorto(raw.percentualeO2, 8),
+  };
+}
+
+function leggiComuneAppello(value: unknown): ComuneAppello | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  return {
+    orarioFine: testoCorto(raw.orarioFine, 8),
+    profondita: testoCorto(raw.profondita, 10),
+    autorespiratore: testoCorto(raw.autorespiratore, 40),
+    gas: testoCorto(raw.gas, 20),
+    o2: testoCorto(raw.o2, 4),
+    he: testoCorto(raw.he, 4),
+  };
+}
+
+/** Il telefono manda le persone che la guida ha toccato (con l'ora del tocco) e riceve lo stato di tutti.
+ *  Per ogni persona vince il tocco più recente: due guide non si cancellano a vicenda. */
+export const sincronizzaAppello = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = Number(raw.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Uscita non valida.");
+    const elenco = Array.isArray(raw.voci) ? raw.voci.slice(0, 300) : [];
+    const voci = elenco.map((item) => {
+      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+      const rigaId = Number(row.rigaId);
+      const quando = Number(row.quando);
+      if (!Number.isInteger(rigaId) || rigaId <= 0 || !Number.isFinite(quando) || quando <= 0) throw new Error("Appello non valido.");
+      const su = testoCorto(row.su, 8);
+      return {
+        rigaId,
+        su: /^[0-9]{2}:[0-9]{2}$/.test(su) ? su : "",
+        nonImmerso: row.nonImmerso === true,
+        diverso: row.diverso === true,
+        rientro: row.diverso === true ? leggiRientroAppello(row.rientro) : null,
+        quando: Math.round(quando),
+      };
+    });
+    const comuneRaw = raw.comune && typeof raw.comune === "object" ? (raw.comune as Record<string, unknown>) : null;
+    const comuneValore = comuneRaw ? leggiComuneAppello(comuneRaw.valore) : null;
+    const comuneQuando = comuneRaw ? Math.round(Number(comuneRaw.quando)) : 0;
+    const comune = comuneValore && Number.isFinite(comuneQuando) && comuneQuando > 0 ? { valore: comuneValore, quando: comuneQuando } : null;
+    return { id, voci, comune };
+  })
+  .handler(async ({ context, data }): Promise<StatoAppello> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    const uscite = await sql<{ chiusa_prima: string | null; chiusa_dopo: string | null }>`
+      select chiusa_prima::text as chiusa_prima, chiusa_dopo::text as chiusa_dopo from uscite where id = ${data.id} and club_id = ${clubId}
+    `;
+    const uscita = uscite[0];
+    if (!uscita) throw new Error("Uscita non trovata.");
+    if (data.voci.length || data.comune) {
+      if (uscita.chiusa_dopo) throw new Error("Il registro è già chiuso.");
+      if (!uscita.chiusa_prima) throw new Error("Prima chiudi la verifica dei brevetti.");
+      // Un telefono con l'orologio avanti non deve vincere per sempre.
+      const limite = Date.now() + 60_000;
+      for (const voce of data.voci) {
+        const quando = Math.min(voce.quando, limite);
+        await sql`
+          insert into uscita_appello (riga_id, uscita_id, ora_su, non_immerso, diverso, rientro, quando, scritto_da, scritto_il)
+          select r.id, r.uscita_id, ${voce.su}, ${voce.nonImmerso}, ${voce.diverso}, ${voce.rientro ? JSON.stringify(voce.rientro) : null}::jsonb, ${quando}, ${context.userId}, now()
+          from uscita_righe r where r.id = ${voce.rigaId} and r.uscita_id = ${data.id}
+          on conflict (riga_id) do update set
+            ora_su = excluded.ora_su, non_immerso = excluded.non_immerso, diverso = excluded.diverso, rientro = excluded.rientro,
+            quando = excluded.quando, scritto_da = excluded.scritto_da, scritto_il = excluded.scritto_il
+          where uscita_appello.quando < excluded.quando
+        `;
+      }
+      if (data.comune) {
+        const quando = Math.min(data.comune.quando, limite);
+        await sql`
+          update uscite set rientro_comune = ${JSON.stringify(data.comune.valore)}::jsonb, rientro_comune_quando = ${quando}
+          where id = ${data.id} and club_id = ${clubId} and rientro_comune_quando < ${quando}
+        `;
+      }
+    }
+    const righe = await sql<{ riga_id: number; ora_su: string; non_immerso: boolean; diverso: boolean; rientro: unknown; quando: string | number }>`
+      select a.riga_id, a.ora_su, a.non_immerso, a.diverso, a.rientro, a.quando
+      from uscita_appello a join uscita_righe r on r.id = a.riga_id
+      where a.uscita_id = ${data.id} and r.uscita_id = ${data.id}
+    `;
+    const testa = await sql<{ rientro_comune: unknown; rientro_comune_quando: string | number }>`
+      select rientro_comune, rientro_comune_quando from uscite where id = ${data.id}
+    `;
+    const valore = leggiComuneAppello(typeof testa[0]?.rientro_comune === "string" ? JSON.parse(testa[0].rientro_comune as string) : testa[0]?.rientro_comune);
+    return {
+      voci: righe.map((row) => ({
+        rigaId: Number(row.riga_id),
+        su: row.ora_su,
+        nonImmerso: Boolean(row.non_immerso),
+        diverso: Boolean(row.diverso),
+        rientro: leggiRientroAppello(typeof row.rientro === "string" ? JSON.parse(row.rientro) : row.rientro),
+        quando: Number(row.quando),
+      })),
+      comune: valore ? { valore, quando: Number(testa[0]?.rientro_comune_quando ?? 0) } : null,
+      chiusa: Boolean(uscita.chiusa_dopo),
+    };
   });
 
 export const aggiornaIntestazioneUscita = createServerFn({ method: "POST" })
