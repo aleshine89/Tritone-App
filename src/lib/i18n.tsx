@@ -134,6 +134,12 @@ function daModello(lingua: Lingua, it: string): string | null {
   if (data) return traduci(lingua, "Controlla la data: {etichetta}.", { etichetta: traduci(lingua, data[1]) });
   const gas = /^Il gas (\d+) supera il 100%\.$/.exec(it);
   if (gas) return traduci(lingua, "Il gas {n} supera il 100%.", { n: gas[1] });
+  const specieFoto = /^Questa specie ha già (\d+) foto: scegli quale sostituire\.$/.exec(it);
+  if (specieFoto) return traduci(lingua, "Questa specie ha già {n} foto: scegli quale sostituire.", { n: specieFoto[1] });
+  const riconoscimenti = /^Hai usato i (\d+) riconoscimenti di oggi: domani ripartono\. Intanto puoi cercare la specie per nome\.$/.exec(it);
+  if (riconoscimenti) return traduci(lingua, "Hai usato i {n} riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.", { n: riconoscimenti[1] });
+  const fermo = /^Caricamento fermo su ([^.]+)\. ([\s\S]*)$/.exec(it);
+  if (fermo) return traduci(lingua, "Caricamento fermo su {tabella}. {motivo}", { tabella: fermo[1], motivo: traduci(lingua, fermo[2]) });
   const numero = /^(.+): indica un numero tra (.+) e (.+)\.$/.exec(it);
   if (numero) return traduci(lingua, "{etichetta}: indica un numero tra {min} e {max}.", { etichetta: traduci(lingua, numero[1]), min: numero[2], max: numero[3] });
   const nessuno = /^A (.+) non hai assegnato nessuno\. Toglila, oppure aggiungi i subacquei\.$/.exec(it);

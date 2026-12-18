@@ -25,10 +25,12 @@ import { contaUso, nomeUso } from "@/lib/uso-pagine";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { decidiCorrezione, leggiCorrezioniComuni, type CorrezioneComune } from "@/lib/correzioni.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { localeFormato } from "@/lib/format";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 import { iscrizioniNonFinite, reinviaCodiceIscrizione, type IscrizioneNonFinita, type PassiIscrizione } from "@/lib/iscrizioni.functions";
+import { leggiUsoGemini, type UsoGemini } from "@/lib/gemini-uso.functions";
 
 export const Route = createFileRoute("/profilo")({
   validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" } => ({
@@ -459,6 +461,12 @@ function ProfilePage() {
         <details className="porta">
           <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
           <StatisticheUso />
+        </details>
+      ) : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="gemini" testo="Uso di Gemini" sotto="Richieste di oggi e del mese, con i tetti al giorno" />
+          <UsoGeminiGestore />
         </details>
       ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
@@ -2069,7 +2077,7 @@ function IscrizioniNonFinite() {
               <li key={riga.email} className="rounded-2xl border border-line p-3">
                 <p className="break-all text-sm font-medium">{riga.email}</p>
                 <p className="mt-1 text-xs text-mist">
-                  {t("Account creato il {data}", { data: creata.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) })}
+                  {t("Account creato il {data}", { data: creata.toLocaleDateString(localeFormato(), { day: "numeric", month: "short", year: "numeric" }) })}
                   {riga.codiceFino && new Date(riga.codiceFino) > new Date() ? ` · ${t("codice ancora valido")}` : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -2091,6 +2099,69 @@ function IscrizioniNonFinite() {
           })}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+const VOCI_GEMINI: { tipo: string; nome: string }[] = [
+  { tipo: "tutto", nome: "Richieste a Gemini" },
+  { tipo: "ricerche-web", nome: "Ricerche in rete dei punti" },
+  { tipo: "specie-foto", nome: "Foto di specie" },
+  { tipo: "punti", nome: "Ricerche di punti (per persona)" },
+  { tipo: "viaggi", nome: "Foto di moduli di viaggio" },
+];
+
+/** Gruppo 4: quante richieste a Gemini oggi e nel mese. I tetti stanno in gemini-limiti.ts. */
+function UsoGeminiGestore() {
+  const t = useT();
+  const [dati, setDati] = useState<UsoGemini | null>(null);
+  const [errore, setErrore] = useState(false);
+  useEffect(() => {
+    let live = true;
+    leggiUsoGemini()
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (errore) return <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p>;
+  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  const oggiTutto = dati.oggi.tutto ?? 0;
+  const quota = Math.min(100, (oggiTutto / Math.max(1, dati.tetto)) * 100);
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Oggi {n} richieste su {tetto}. Al tetto le letture automatiche si fermano fino a mezzanotte.", { n: oggiTutto, tetto: dati.tetto })}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-abyss">
+        <div className={`h-full rounded-full ${quota >= 80 ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
+      </div>
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-mist">
+            <th className="py-1 font-normal">{t("Cosa")}</th>
+            <th className="py-1 text-right font-normal">{t("Oggi")}</th>
+            <th className="py-1 text-right font-normal">{t("Questo mese")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {VOCI_GEMINI.map((voce) => (
+            <tr key={voce.tipo} className="border-t border-line">
+              <td className="py-2">
+                {t(voce.nome)}
+                {voce.tipo === "ricerche-web" ? <span className="block text-xs text-mist">{t("Tetto: {n} al giorno per tutta l'app", { n: dati.tettoRicerche })}</span> : null}
+              </td>
+              <td className="py-2 text-right tabular-nums">{dati.oggi[voce.tipo] ?? 0}</td>
+              <td className="py-2 text-right tabular-nums">{dati.mese[voce.tipo] ?? 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -2169,7 +2240,7 @@ function StatisticheUso() {
       </div>
       {errore ? <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p> : null}
       {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
-      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
+      {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString(localeFormato(), { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
       {dati ? (
         <>
           {blocco("subacqueo", "Subacquei")}
@@ -2229,7 +2300,7 @@ function MemoriaSpecie() {
                     {" → "}
                     <span className="italic">{nome(riga.giusto)}</span>
                   </p>
-                  <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString("it-IT") })}</p>
+                  <p className="mt-1 text-xs text-mist">{t("{n} segnalazioni, l'ultima il {data}", { n: riga.segnalazioni, data: new Date(`${riga.ultimo}T12:00:00`).toLocaleDateString(localeFormato()) })}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {stato !== "scartata" ? (
                       <button type="button" disabled={busy === chiave} onClick={() => void decidi(riga, "scartata")} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">

@@ -1001,13 +1001,42 @@ export const segnaPresenza = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * «C'è qualcosa di nuovo?» (gruppo 4): una sola domanda leggera al posto di rileggere tutto il profilo.
+ * Il telefono la fa ogni minuto e rilegge tutto (getSessionContext) solo se il segno cambia:
+ * avvisi nuovi o cancellati per me, per il mio diving o per il gestore; profilo e diving cambiati;
+ * documenti accettati; posti staff; moduli del diving; giorno nuovo.
+ */
+export const segnaleNovita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<string> => {
+    const sql = await getSql();
+    const rows = await sql<{ segno: string }>`
+      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(p::text) as firma from profiles p where p.user_id = ${context.userId})
+      select concat_ws('|',
+        (select firma from io),
+        (select md5(c::text) from club c where c.id = (select club_id from io)),
+        (select coalesce(max(n.id), 0)::text || '.' || count(*)::text from notifications n
+          where n.user_id = ${context.userId}
+             or (n.club_id is not null and n.club_id = (select club_id from io))
+             or (n.audience = 'piattaforma' and coalesce((select gestore from io), false))),
+        (select count(*)::text from accettazioni_legali a where a.user_id = ${context.userId}),
+        (select count(*)::text from profiles s where s.club_id is not null and s.club_id = (select club_id from io) and s.ruolo = 'staff'),
+        (select coalesce(max(m.id), 0)::text from submissions m where m.club_id is not null and m.club_id = (select club_id from io)),
+        ((now() at time zone 'Europe/Rome')::date)::text
+      ) as segno
+    `;
+    return rows[0]?.segno ?? "";
+  });
+
+/** Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), quindi conta chi si è visto negli ultimi 6. */
 export const contaCollegati = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<number> => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const rows = await sql<{ n: number }>`
-      select count(*)::int as n from presenze where visto > now() - interval '90 seconds'
+      select count(*)::int as n from presenze where visto > now() - interval '6 minutes'
     `;
     return Number(rows[0]?.n ?? 0);
   });
@@ -2588,6 +2617,59 @@ export const contaModuliDaLeggere = createServerFn({ method: "GET" })
         and letto_il is null
     `;
     return Number(rows[0]?.n ?? 0);
+  });
+
+export type ScadenzaDiving = { id: number; formKey: string; subjectName: string; scadenza: string };
+
+/**
+ * Scadenze per la home del diving (gruppo 4): le conta il database, senza scaricare i moduli.
+ * Stesse regole di prima: attrezzatura = solo l'ultimo intervento inviato di ogni pezzo (prossima_scadenza);
+ * staff = scheda istruttore inviata (scadenza del medico, se no della polizza), ma solo di chi è ancora nello staff
+ * o è titolare. Conta ciò che è scaduto o scade entro 30 giorni.
+ */
+export const scadenzeDelDiving = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<ScadenzaDiving[]> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    if (!profile?.clubId) return [];
+    const club = await loadClubById(sql, profile.clubId);
+    if (!club || !deskOf(profile, club)) return [];
+    await requireScuolaAperta(sql, profile);
+    const clubId = Number(club.id);
+    const oggi = todayRome();
+    const rows = await sql<{ id: number; form_key: string; subject_name: string; scadenza: string }>`
+      with attrezzi as (
+        select distinct on (s.subject_name) s.id, s.form_key, s.subject_name, s.payload->>'prossima_scadenza' as scadenza
+        from submissions s
+        where s.club_id = ${clubId} and s.form_key = 'registro-attrezzatura' and s.status = 'inviato'
+        order by s.subject_name,
+          coalesce(s.dive_date::text, to_char(s.created_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS')) desc,
+          s.created_at desc, s.id desc
+      ),
+      staff as (
+        select s.id, s.form_key, s.subject_name,
+          case
+            when coalesce(s.payload->>'scadenza_medico', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then s.payload->>'scadenza_medico'
+            when coalesce(s.payload->>'scadenza_polizza', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then s.payload->>'scadenza_polizza'
+          end as scadenza
+        from submissions s
+        where s.club_id = ${clubId} and s.form_key = 'scheda-istruttore' and s.status = 'inviato'
+          and (
+            exists (select 1 from staff_membri m where m.club_id = s.club_id and m.user_id = s.user_id)
+            or s.user_id = ${club.owner_user_id ?? ""} or s.user_id = ${club.co_owner_user_id ?? ""}
+          )
+      )
+      select id, form_key, subject_name, scadenza from (
+        select * from attrezzi
+        union all
+        select * from staff
+      ) tutte
+      where coalesce(scadenza, '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        and scadenza <= to_char(${oggi}::date + 30, 'YYYY-MM-DD')
+      order by scadenza, id
+    `;
+    return rows.map((row) => ({ id: Number(row.id), formKey: row.form_key, subjectName: row.subject_name, scadenza: row.scadenza }));
   });
 
 export const listSubmissions = createServerFn({ method: "GET" })
@@ -10874,7 +10956,9 @@ export type AttivitaSoci = {
   giorno: string;
   orario: string;
   descrizione: string;
-  immagine: string;
+  /** miniatura per gli elenchi (circa 40 KB); l'immagine intera con immagineAttivitaSoci */
+  miniatura: string;
+  haImmagine: boolean;
   iscrizione: boolean;
   iscritto: boolean;
   possoIscrivermi: boolean;
@@ -10885,6 +10969,10 @@ export type AttivitaSoci = {
 export type PaginaAttivitaSoci = {
   puoCreare: boolean;
   attivita: AttivitaSoci[];
+  /** ci sono attività passate da mostrare a richiesta */
+  passate: boolean;
+  /** (solo per le passate) ce ne sono altre più vecchie */
+  ancora: boolean;
 };
 
 function quandoAttivita(giorno: string, orario: string): string {
@@ -10932,14 +11020,54 @@ function immagineAttivita(value: unknown): string {
   return data;
 }
 
+function miniaturaAttivita(value: unknown): string {
+  const data = asText(value).trim();
+  if (!data) return "";
+  if (!/^data:image\/jpeg;base64,/.test(data)) throw new Error("Allega un'immagine.");
+  if (data.length > 120_000) throw new Error("Miniatura troppo grande.");
+  return data;
+}
+
+/** Gruppo 4: le attività arrivano a pezzi. Prima quelle di oggi e in arrivo; le passate solo a richiesta. */
+type ModoAttivita = { modo: "futuro"; id: number } | { modo: "passate"; salta: number; limite: number } | { modo: "mese"; mese: string };
+
+function leggiModoAttivita(input: unknown): ModoAttivita {
+  const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  if (raw.passate === true) {
+    const salta = Math.min(100_000, Math.max(0, Math.round(Number(raw.salta) || 0)));
+    const limite = Math.min(200, Math.max(1, Math.round(Number(raw.limite) || 20)));
+    return { modo: "passate", salta, limite };
+  }
+  const mese = asText(raw.mese).trim();
+  if (/^\d{4}-\d{2}$/.test(mese)) return { modo: "mese", mese };
+  const id = Number(raw.id);
+  return { modo: "futuro", id: Number.isInteger(id) && id > 0 ? id : 0 };
+}
+
+function fineMese(mese: string): string {
+  const [anno, numero] = mese.split("-").map(Number);
+  const dopo = numero === 12 ? `${anno + 1}-01` : `${anno}-${String(numero + 1).padStart(2, "0")}`;
+  return `${dopo}-01`;
+}
+
 export const listaAttivitaSoci = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<PaginaAttivitaSoci> => {
+  .validator((input: unknown) => leggiModoAttivita(input))
+  .handler(async ({ context, data }): Promise<PaginaAttivitaSoci> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     const clubId = profile.clubId ?? 0;
     const banco = clubId > 0 && (await canDesk(sql, profile, clubId));
+    const oggi = todayRome();
+    const annoMinimo = annoMinimoSocio(oggi);
+    const modo = data.modo;
+    const id = data.modo === "futuro" ? data.id : 0;
+    const salta = data.modo === "passate" ? data.salta : 0;
+    const dal = data.modo === "mese" ? `${data.mese}-01` : oggi;
+    const al = data.modo === "mese" ? fineMese(data.mese) : oggi;
+    // una in più per sapere se ce ne sono altre
+    const limite = data.modo === "passate" ? data.limite + 1 : 500;
     const righe = await sql<{
       id: number;
       club_id: number;
@@ -10948,52 +11076,83 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
       giorno: string;
       orario: string;
       descrizione: string;
-      immagine: string;
+      miniatura: string;
+      ha_immagine: boolean | string;
       iscrizione: boolean;
     }>`
-      select a.id, a.club_id, c.nome as club, a.titolo, a.giorno::text as giorno, a.orario, a.descrizione, a.immagine, a.iscrizione
+      select a.id, a.club_id, c.nome as club, a.titolo, a.giorno::text as giorno, a.orario, a.descrizione,
+             a.miniatura, (a.immagine <> '') as ha_immagine, a.iscrizione
       from soci_attivita a
       join club c on c.id = a.club_id
-      where (${banco} and a.club_id = ${clubId})
+      where ((${banco} and a.club_id = ${clubId})
          or exists (
            select 1 from soci s
            where s.club_id = a.club_id and s.user_id = ${context.userId}
-             and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimoSocio(todayRome())}
-         )
-      order by a.giorno asc, a.orario asc, a.id asc
+             and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimo}
+         ))
+        and (
+          (${modo} = 'futuro' and (a.giorno >= ${oggi}::date or a.id = ${id}))
+          or (${modo} = 'passate' and a.giorno < ${oggi}::date)
+          or (${modo} = 'mese' and a.giorno >= ${dal}::date and a.giorno < ${al}::date)
+        )
+      order by (case when ${modo} = 'passate' then a.giorno end) desc nulls last,
+               (case when ${modo} = 'passate' then a.orario end) desc nulls last,
+               a.giorno asc, a.orario asc, a.id asc
+      limit ${limite} offset ${salta}
     `;
-    const mie = await sql<{ attivita_id: number; club_id: number }>`
-      select i.attivita_id, a.club_id
-      from soci_attivita_iscrizioni i
-      join soci_attivita a on a.id = i.attivita_id
-      where i.user_id = ${context.userId}
-    `;
+    const ancora = data.modo === "passate" && righe.length > data.limite;
+    const scelte = ancora ? righe.slice(0, data.limite) : righe;
+    const ids = scelte.map((row) => Number(row.id));
+    let passate = false;
+    if (data.modo === "futuro") {
+      const vecchie = await sql<{ c: boolean | string }>`
+        select exists (
+          select 1 from soci_attivita a
+          where a.giorno < ${oggi}::date
+            and ((${banco} and a.club_id = ${clubId})
+              or exists (
+                select 1 from soci s
+                where s.club_id = a.club_id and s.user_id = ${context.userId}
+                  and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimo}
+              ))
+        ) as c
+      `;
+      passate = asFlag(vecchie[0]?.c);
+    }
+    const mie = ids.length
+      ? await sql<{ attivita_id: number }>`
+          select i.attivita_id from soci_attivita_iscrizioni i
+          where i.user_id = ${context.userId} and i.attivita_id = any(${ids}::int[])
+        `
+      : [];
     const societa = await sql<{ club_id: number }>`
       select distinct club_id from soci
-      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimoSocio(todayRome())}
+      where user_id = ${context.userId} and stato = 'accettato' and rimosso_il is null and anno >= ${annoMinimo}
     `;
     const iscritto = new Set(mie.map((row) => Number(row.attivita_id)));
     const membro = new Set(societa.map((row) => Number(row.club_id)));
     const partecipanti = new Map<number, { nome: string; cognome: string }[]>();
-    if (banco) {
+    if (banco && ids.length) {
       const persone = await sql<{ attivita_id: number; nome: string; cognome: string }>`
         select i.attivita_id, p.nome, p.cognome
         from soci_attivita_iscrizioni i
         join soci_attivita a on a.id = i.attivita_id
         join profiles p on p.user_id = i.user_id
-        where a.club_id = ${clubId}
+        where a.club_id = ${clubId} and i.attivita_id = any(${ids}::int[])
         order by p.cognome, p.nome
       `;
       for (const persona of persone) {
-        const id = Number(persona.attivita_id);
-        const lista = partecipanti.get(id) ?? [];
+        const chiave = Number(persona.attivita_id);
+        const lista = partecipanti.get(chiave) ?? [];
         lista.push({ nome: persona.nome, cognome: persona.cognome });
-        partecipanti.set(id, lista);
+        partecipanti.set(chiave, lista);
       }
     }
     return {
       puoCreare: banco,
-      attivita: righe.map((row) => ({
+      passate,
+      ancora,
+      attivita: scelte.map((row) => ({
         id: Number(row.id),
         clubId: Number(row.club_id),
         club: row.club,
@@ -11001,7 +11160,8 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
         giorno: String(row.giorno).slice(0, 10),
         orario: row.orario,
         descrizione: row.descrizione,
-        immagine: row.immagine,
+        miniatura: row.miniatura ?? "",
+        haImmagine: asFlag(row.ha_immagine),
         iscrizione: asFlag(row.iscrizione),
         iscritto: iscritto.has(Number(row.id)),
         possoIscrivermi: membro.has(Number(row.club_id)),
@@ -11009,6 +11169,62 @@ export const listaAttivitaSoci = createServerFn({ method: "POST" })
         partecipanti: banco && Number(row.club_id) === clubId ? (partecipanti.get(Number(row.id)) ?? []) : [],
       })),
     };
+  });
+
+/** L'immagine intera di un'attività: si scarica solo quando la si apre. */
+export const immagineAttivitaSoci = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Attività non trovata.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ immagine: string }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    if (!profile) throw new Error("Completa prima il profilo.");
+    const clubId = profile.clubId ?? 0;
+    const banco = clubId > 0 && (await canDesk(sql, profile, clubId));
+    const righe = await sql<{ immagine: string }>`
+      select a.immagine from soci_attivita a
+      where a.id = ${data.id}
+        and ((${banco} and a.club_id = ${clubId})
+          or exists (
+            select 1 from soci s
+            where s.club_id = a.club_id and s.user_id = ${context.userId}
+              and s.stato = 'accettato' and s.rimosso_il is null and s.anno >= ${annoMinimoSocio(todayRome())}
+          ))
+      limit 1
+    `;
+    if (!righe[0]) throw new Error("Attività non trovata.");
+    return { immagine: righe[0].immagine ?? "" };
+  });
+
+/**
+ * Immagini caricate prima della miniatura: il telefono dello staff le rimpicciolisce una volta sola e le rimanda.
+ * Si scrive solo se la miniatura manca ancora, così due telefoni insieme non fanno danni.
+ */
+export const riduciImmagineAttivita = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = Number(raw.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Attività non trovata.");
+    const immagine = immagineAttivita(raw.immagine);
+    const miniatura = miniaturaAttivita(raw.miniatura);
+    if (!immagine || !miniatura) throw new Error("Allega un'immagine.");
+    return { id, immagine, miniatura };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    const fatte = await sql<{ id: number }>`
+      update soci_attivita set immagine = ${data.immagine}, miniatura = ${data.miniatura}
+      where id = ${data.id} and club_id = ${clubId} and miniatura = '' and immagine <> ''
+      returning id
+    `;
+    return { ok: fatte.length > 0 };
   });
 
 export const creaAttivitaSoci = createServerFn({ method: "POST" })
@@ -11021,17 +11237,18 @@ export const creaAttivitaSoci = createServerFn({ method: "POST" })
     const descrizione = asText(raw.descrizione).trim().slice(0, 2000);
     const iscrizione = raw.iscrizione === true;
     const immagine = immagineAttivita(raw.immagine);
+    const miniatura = immagine ? miniaturaAttivita(raw.miniatura) : "";
     if (!titolo || !/^\d{4}-\d{2}-\d{2}$/.test(giorno)) throw new Error("Scrivi titolo e data.");
     if (orario && !/^\d{2}:\d{2}$/.test(orario)) throw new Error("Controlla l'orario.");
-    return { titolo, giorno, orario, descrizione, iscrizione, immagine };
+    return { titolo, giorno, orario, descrizione, iscrizione, immagine, miniatura };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
     const creati = await sql<{ id: number }>`
-      insert into soci_attivita (club_id, titolo, giorno, orario, descrizione, immagine, iscrizione)
-      values (${clubId}, ${data.titolo}, ${data.giorno}, ${data.orario}, ${data.descrizione}, ${data.immagine}, ${data.iscrizione})
+      insert into soci_attivita (club_id, titolo, giorno, orario, descrizione, immagine, miniatura, iscrizione)
+      values (${clubId}, ${data.titolo}, ${data.giorno}, ${data.orario}, ${data.descrizione}, ${data.immagine}, ${data.miniatura}, ${data.iscrizione})
       returning id
     `;
     const id = Number(creati[0]?.id);
@@ -11110,11 +11327,14 @@ export const aggiornaAttivitaSoci = createServerFn({ method: "POST" })
     const orario = asText(raw.orario).trim().slice(0, 5);
     const descrizione = asText(raw.descrizione).trim().slice(0, 2000);
     const iscrizione = raw.iscrizione === true;
-    const immagine = immagineAttivita(raw.immagine);
+    // senza «immagine» resta quella che c'è (gli elenchi non scaricano più l'immagine intera)
+    const tieni = raw.immagine === undefined || raw.immagine === null;
+    const immagine = tieni ? null : immagineAttivita(raw.immagine);
+    const miniatura = immagine ? miniaturaAttivita(raw.miniatura) : "";
     if (!Number.isInteger(id) || id <= 0) throw new Error("Attività non trovata.");
     if (!titolo || !/^\d{4}-\d{2}-\d{2}$/.test(giorno)) throw new Error("Scrivi titolo e data.");
     if (orario && !/^\d{2}:\d{2}$/.test(orario)) throw new Error("Controlla l'orario.");
-    return { id, titolo, giorno, orario, descrizione, iscrizione, immagine };
+    return { id, titolo, giorno, orario, descrizione, iscrizione, immagine, miniatura };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
@@ -11129,7 +11349,9 @@ export const aggiornaAttivitaSoci = createServerFn({ method: "POST" })
     await sql`
       update soci_attivita
       set titolo = ${data.titolo}, giorno = ${data.giorno}, orario = ${data.orario},
-          descrizione = ${data.descrizione}, immagine = ${data.immagine}, iscrizione = ${data.iscrizione}
+          descrizione = ${data.descrizione}, iscrizione = ${data.iscrizione},
+          immagine = coalesce(${data.immagine}, immagine),
+          miniatura = case when ${data.immagine}::text is null then miniatura else ${data.miniatura} end
       where id = ${data.id} and club_id = ${clubId}
     `;
     const giornoPrima = String(vecchia.giorno).slice(0, 10);
@@ -11139,7 +11361,7 @@ export const aggiornaAttivitaSoci = createServerFn({ method: "POST" })
       vecchia.orario !== data.orario ||
       vecchia.descrizione !== data.descrizione ||
       asFlag(vecchia.iscrizione) !== data.iscrizione ||
-      vecchia.immagine !== data.immagine;
+      (data.immagine !== null && vecchia.immagine !== data.immagine);
     if (cambiata) {
       await avvisaSociAttivita(
         sql,

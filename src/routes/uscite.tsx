@@ -42,6 +42,7 @@ import { formatDay, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
+import { useLavoroAperto } from "@/lib/lavoro-aperto";
 import { chiaveRiga, unisciAppello, type StatoAppelloTelefono } from "@/lib/appello";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 
@@ -185,6 +186,8 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aperta, setAperta] = useState(nuova);
+  // foglio «Nuova uscita» aperto: l'aggiornamento dell'app aspetta
+  useLavoroAperto("uscita-nuova", aperta);
   const [calendario, setCalendario] = useState(false);
   const [vistaMese, setVistaMese] = useState(false);
   const [mese, setMese] = useState(frame.oggi.slice(0, 7));
@@ -1143,6 +1146,8 @@ function SchedaUscita({ id }: { id: number }) {
   const [conferma, setConferma] = useState(false);
   const [online, setOnline] = useState(true);
   const [coda, setCoda] = useState<Coda | null>(null);
+  // un foglio del registro aperto (domanda, scheda, verbale): l'aggiornamento dell'app aspetta
+  useLavoroAperto("registro", passo !== null || cambiaVerbale);
   const pronta = useRef(false);
   // Lo stato più recente, letto dallo scambio col server che parte ogni pochi secondi.
   const statoRef = useRef<StatoAppelloLocale>({ appello, diversi, rientri, nonImmersi, comune, tempi, daInviare });

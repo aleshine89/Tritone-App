@@ -610,7 +610,7 @@ function CollegatiOra() {
     // Solo con la pagina in vista, così il database può spegnersi.
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") leggi();
-    }, 15000);
+    }, 60000);
     const tornata = () => {
       if (document.visibilityState === "visible") leggi();
     };

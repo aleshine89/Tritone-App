@@ -14,7 +14,7 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, segnaleNovita, type SessionContext } from "@/lib/fondale.functions";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
@@ -30,6 +30,11 @@ import {
 import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
+
+/** Ogni quanto il telefono chiede «c'è qualcosa di nuovo?», rilegge comunque tutto, dice «sono presente». */
+const OGNI_CONTROLLO = 60_000;
+const OGNI_RILETTURA = 10 * 60_000;
+const OGNI_PRESENZA = 5 * 60_000;
 
 type Frame = SessionContext & {
   email: string | null;
@@ -347,23 +352,48 @@ export function AppFrame({ children }: { children: ReactNode }) {
     void collegaPushProprietario(false).catch(() => undefined);
   }, [session?.profile?.userId]);
 
+  // Gruppo 4 (costi): prima ogni 25 secondi si rileggeva tutto il profilo (10-15 richieste) e si scriveva
+  // «sono presente». Ora ogni minuto una sola domanda leggera, «c'è qualcosa di nuovo?», e la rilettura
+  // completa solo se la risposta cambia (o comunque ogni 10 minuti); «sono presente» ogni 5 minuti.
+  // Sempre solo con la pagina davanti agli occhi: una scheda in secondo piano non tiene sveglio il database.
   useEffect(() => {
     if (!session?.profile) return;
-    const beat = () => {
+    let segno = "";
+    let ultimaLettura = Date.now();
+    let ultimaPresenza = 0;
+    let ultimoControllo = Date.now();
+    const presenza = () => {
+      if (Date.now() - ultimaPresenza < OGNI_PRESENZA) return;
+      ultimaPresenza = Date.now();
       void segnaPresenza().catch(() => undefined);
     };
-    beat();
-    // Solo con la pagina davanti agli occhi: una scheda in secondo piano non
-    // deve tenere sveglio il database (Neon si spegne dopo 5 minuti senza richieste).
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+    const rileggi = () => {
+      ultimaLettura = Date.now();
       void refresh().catch(() => undefined);
-      beat();
-    }, 25000);
+    };
+    const controlla = () => {
+      if (document.visibilityState !== "visible") return;
+      ultimoControllo = Date.now();
+      presenza();
+      if (Date.now() - ultimaLettura >= OGNI_RILETTURA) {
+        rileggi();
+        return;
+      }
+      void segnaleNovita()
+        .then((nuovo) => {
+          if (segno && nuovo !== segno) rileggi();
+          segno = nuovo;
+        })
+        .catch(() => undefined);
+    };
+    presenza();
+    void segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
+    const timer = window.setInterval(controlla, OGNI_CONTROLLO);
     const tornata = () => {
       if (document.visibilityState !== "visible") return;
-      void refresh().catch(() => undefined);
-      beat();
+      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto.
+      if (Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
+      controlla();
     };
     document.addEventListener("visibilitychange", tornata);
     return () => {
@@ -617,7 +647,7 @@ function Shell({ children }: { children: ReactNode }) {
         <AvvisoRinnovo />
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main>
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main>
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">

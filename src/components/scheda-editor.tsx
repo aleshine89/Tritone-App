@@ -1,3 +1,4 @@
+import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
@@ -18,6 +19,9 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
+import { segnaLavoro } from "@/lib/lavoro-aperto";
+
+const LAVORO_MODULO = "modulo";
 
 const MODULI_LETTURA = new Set([
   "registro-immersione",
@@ -127,6 +131,8 @@ export function SchedaEditor({
   const copiaLetta = useRef(false);
   const ultimaCopia = useRef("");
   const toccato = useRef(false);
+  // chiudendo il modulo il lavoro non è più sullo schermo: l'aggiornamento dell'app può arrivare
+  useEffect(() => () => segnaLavoro(LAVORO_MODULO, false), []);
   const pezzo = useRef<Record<string, string> | null>(null);
   function pezzoScelto(): Record<string, string> {
     if (pezzo.current === null) {
@@ -272,6 +278,7 @@ export function SchedaEditor({
     if (copia.codice) codiceInvio.current = copia.codice;
     setData((current) => ({ ...current, ...copia.data }));
     toccato.current = true;
+    segnaLavoro(LAVORO_MODULO, true);
     if (!prima) return;
     if (!viaggio && copia.scuolaId && !existing && !divingFisso) setScuolaId(copia.scuolaId);
     if (copia.passo > 0) setPasso(copia.passo);
@@ -571,6 +578,7 @@ export function SchedaEditor({
           },
         });
         if (chiaveCopia) cancellaCopiaModulo(chiaveCopia);
+        segnaLavoro(LAVORO_MODULO, false);
         if (status === "inviato") viaggio.onInviato();
         else setMessage("Bozza salvata.");
       } catch (reason) {
@@ -663,6 +671,7 @@ export function SchedaEditor({
       });
       salvatoId.current = saved.id;
       if (chiaveCopia) cancellaCopiaModulo(chiaveCopia);
+      segnaLavoro(LAVORO_MODULO, false);
       // Il modulo è salvato: quello che segue (anagrafica, elenco) se non riesce non deve far rifare l'invio.
       const areaSub = !frame.desk || frame.comeCliente;
       if (areaSub) {
@@ -808,9 +817,11 @@ export function SchedaEditor({
         className="paper rounded-card border border-rule bg-paper text-ink shadow-lg"
         onInput={() => {
           toccato.current = true;
+          if (!soloLettura) segnaLavoro(LAVORO_MODULO, true);
         }}
         onPointerUp={() => {
           toccato.current = true;
+          if (!soloLettura) segnaLavoro(LAVORO_MODULO, true);
         }}
       >
         <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-5">
@@ -924,6 +935,7 @@ export function SchedaEditor({
         ) : null}
         <footer className="border-t border-rule px-5 py-4 text-xs leading-relaxed text-ink-soft">
           <p>{t(form.legal)}</p>
+          <NotaTestoItaliano className="mt-1 text-ink-soft" />
           {existing ? (
             <p className="mt-2">
               {t("Registrata il {quando} · {chi}", { quando: formatWhen(existing.createdAt), chi: existing.authorName })}

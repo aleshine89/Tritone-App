@@ -7,6 +7,8 @@ import { mesiCompiuti, oggiRoma } from "@/lib/format";
 import { annoMinimoSocio } from "@/lib/soci-regola";
 import { scriviPdfBlocchi, scriviPdfModulo, type LogoPdf, type PezzoModulo } from "@/lib/foglio-pdf";
 import { logoPdfDaDataUrl } from "@/lib/logo-pdf.server";
+import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_VIAGGI_FINITE } from "@/lib/gemini-limiti";
+import { contaRichiestaGemini, tettoOppureFerma } from "@/lib/gemini-limiti.server";
 
 const MODULI = ["registro-immersione", "brevetto-esperienza", "questionario-medico", "informativa-consenso"] as const;
 type ChiaveModulo = (typeof MODULI)[number];
@@ -1739,12 +1741,21 @@ export const proponiScansioneViaggio = createServerFn({ method: "POST" })
     if (data.chiave === "questionario-medico") throw new Error("Il questionario medico non si legge in automatico: compilalo guardando il foglio.");
     const apiKey = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? "").replace(/\s+/g, "").replace(/^["']|["']$/g, "");
     if (apiKey.length < 20) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
+    // Tetto per diving (gruppo 4): si conta ogni foto mandata, prima di leggerla.
+    const diving = await sql<{ club_id: number }>`select club_id from viaggi where id = ${persona.viaggio_id} limit 1`;
+    await tettoOppureFerma(sql, `viaggi:${Number(diving[0]?.club_id ?? 0)}`, LIMITI_GEMINI.viaggiFotoDiving, MSG_VIAGGI_FINITE);
     const chiavi = chiaviModulo(data.chiave);
     const testoRichiesta = `Leggi questa foto di un modulo subacqueo firmato. Rispondi solo con un oggetto JSON. Chiavi ammesse: ${chiavi.join(", ")}. Per le domande q1-q10 usa solo si o no. Se non leggi un campo, metti stringa vuota. Non inventare.`;
     const corpo = data.foto.slice(data.foto.indexOf(",") + 1);
     const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
     let ultimo = "Non ho letto la foto. Tocca Riprova.";
+    // Il secondo modello solo se il primo non c'è più (404).
     for (const model of models) {
+      try {
+        await contaRichiestaGemini(sql);
+      } catch {
+        throw new Error(MSG_GEMINI_FERMO);
+      }
       const esito = await leggiModuloFoto(apiKey, model, testoRichiesta, corpo);
       if (esito.campi) {
         const puliti: Record<string, string> = {};
@@ -1801,15 +1812,15 @@ async function leggiModuloFoto(
         generationConfig: { temperature: 0, maxOutputTokens: 2048 },
       }),
     });
-    if (!chat.ok) return { errore: chat.status === 429 ? "Gemini ha finito le richieste per oggi." : "Non ho letto la foto. Tocca Riprova.", stop: chat.status === 429 };
+    if (!chat.ok) return { errore: chat.status === 429 ? "Gemini ha finito le richieste per oggi." : "Non ho letto la foto. Tocca Riprova.", stop: chat.status !== 404 };
     const payload = (await chat.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
     const raw = payload.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
     const inizio = raw.indexOf("{");
     const fine = raw.lastIndexOf("}");
-    if (inizio < 0 || fine <= inizio) return { errore: "Non ho letto i campi. Controlla la foto e riprova." };
+    if (inizio < 0 || fine <= inizio) return { errore: "Non ho letto i campi. Controlla la foto e riprova.", stop: true };
     return { campi: payloadDi(raw.slice(inizio, fine + 1)) };
   } catch {
-    return { errore: "Non ho letto la foto. Tocca Riprova." };
+    return { errore: "Non ho letto la foto. Tocca Riprova.", stop: true };
   }
 }
 

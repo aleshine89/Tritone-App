@@ -3,6 +3,8 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { requireSpeciePro } from "@/lib/fondale.functions";
 import { correzioniApprovate } from "@/lib/correzioni.functions";
+import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_SPECIE_FINITE, MSG_SPECIE_RIPROVE, testoImpronta } from "@/lib/gemini-limiti";
+import { contaRichiestaGemini, prendiGettone, tettoOppureFerma } from "@/lib/gemini-limiti.server";
 
 export type SpecieFoto = { url: string; autore: string };
 
@@ -417,13 +419,28 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     // Il riconoscimento usa l'intelligenza artificiale a pagamento: è nel Pro (staff e titolari compresi).
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
-    await contaRiconoscimento(sql, context.userId, data.scartate.length === 0);
     const apiKey = chiaveGemini();
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
+    if (Math.random() < 0.02) await pulisciVecchi(sql).catch(() => undefined);
+
+    // Stessa foto, stesse note, stessi «non è questa»: la risposta di prima, senza chiedere di nuovo.
+    const impronta = await sha256(testoImpronta(data.data, data.nota, data.scartate));
+    const gia = await sql<{ risultato: Riconoscimento }>`
+      select risultato from riconoscimenti_cache where impronta = ${impronta} and creato_il > now() - interval '7 days' limit 1
+    `;
+    if (gia[0]?.risultato) return gia[0].risultato;
+
+    // Tetti (gruppo 4): si conta ogni foto, non solo quelle riconosciute. Una foto nuova consuma uno dei
+    // riconoscimenti del giorno; i «non è questa» sulla stessa foto hanno un tetto loro, così non si aggira.
+    const foto = await sha256(data.data);
+    const volta = await prendiGettone(sql, `specie-riprova:${context.userId}:${foto}`, 1 + LIMITI_GEMINI.specieRiprovePerFoto);
+    if (volta == null) throw new Error(MSG_SPECIE_RIPROVE);
+    if (volta === 1) await tettoOppureFerma(sql, `specie-foto:${context.userId}`, LIMITI_GEMINI.specieFotoPersona, MSG_SPECIE_FINITE);
 
     const comuni = await correzioniApprovate(sql);
     let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria, comuni)).filter((item) => !escluso(item.nome, data.scartate));
-    if (!primo.length) {
+    // Seconda lettura solo se Gemini ha risposto ma senza un nome buono: dopo un errore o al tetto non si richiede.
+    if (!primo.length && !ultimoErrore) {
       primo = (await chiediAlternative(apiKey, data.data)).filter((item) => !escluso(item.nome, data.scartate));
     }
     const unici = (await risolvi(primo.slice(0, 3))).filter((item) => !escluso(item.scheda.scientifico, data.scartate));
@@ -446,32 +463,30 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
             no: unici[1].scheda.scientifico,
           }
         : undefined);
-    return {
+    const risultato: Riconoscimento = {
       marino: true,
       probabile: Boolean(unici[0]?.alta) && !domanda,
       opzioni: unici.map((item) => item.scheda),
       domanda,
     };
+    await sql`
+      insert into riconoscimenti_cache (impronta, risultato) values (${impronta}, ${JSON.stringify(risultato)}::jsonb)
+      on conflict (impronta) do update set risultato = excluded.risultato, creato_il = now()
+    `.catch(() => undefined);
+    return risultato;
   });
 
-/** Tetto giornaliero (sua scelta del 14/12/2026): 10 foto nuove al giorno per utente; i «non è questa» sulla stessa foto non contano, ma hanno un tetto largo. */
-export const RICONOSCIMENTI_AL_GIORNO = 10;
-const CHIAMATE_AL_GIORNO = 40;
+/** Tetto giornaliero di foto per persona: il numero sta in gemini-limiti.ts (LIMITI_GEMINI). */
+export const RICONOSCIMENTI_AL_GIORNO = LIMITI_GEMINI.specieFotoPersona;
 
-async function contaRiconoscimento(sql: Awaited<ReturnType<typeof getSql>>, userId: string, fotoNuova: boolean) {
-  const righe = await sql<{ foto: number; chiamate: number }>`
-    insert into riconoscimenti_giorno (user_id, giorno, foto, chiamate)
-    values (${userId}, (now() at time zone 'Europe/Rome')::date, ${fotoNuova ? 1 : 0}, 1)
-    on conflict (user_id, giorno) do update
-      set foto = riconoscimenti_giorno.foto + excluded.foto,
-          chiamate = riconoscimenti_giorno.chiamate + 1
-    returning foto, chiamate
-  `;
-  const foto = Number(righe[0]?.foto ?? 0);
-  const chiamate = Number(righe[0]?.chiamate ?? 0);
-  if (foto > RICONOSCIMENTI_AL_GIORNO || chiamate > CHIAMATE_AL_GIORNO) {
-    throw new Error(`Hai usato i ${RICONOSCIMENTI_AL_GIORNO} riconoscimenti di oggi: domani ripartono. Intanto puoi cercare la specie per nome.`);
-  }
+async function sha256(testo: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(testo));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function pulisciVecchi(sql: Awaited<ReturnType<typeof getSql>>) {
+  await sql`delete from riconoscimenti_cache where creato_il < now() - interval '7 days'`;
+  await sql`delete from gemini_uso where chiave like 'specie-riprova:%' and giorno < (now() at time zone 'Europe/Rome')::date - 2`;
 }
 
 type Candidato = { nome: string; alta: boolean; segno: string };
@@ -634,73 +649,6 @@ const COPPIE: { a: string; b: string; testo: string; si: string; no: string }[] 
   },
 ];
 
-async function affinaConFoto(
-  apiKey: string,
-  foto: string,
-  voci: { alta: boolean; scheda: SchedaSpecie }[],
-): Promise<{ probabile: boolean; opzioni: SchedaSpecie[]; domanda?: DomandaSpecie }> {
-  let lista = voci;
-  let probabile = Boolean(lista[0]?.alta);
-  let proposta: DomandaSpecie | undefined;
-  if (lista.length >= 2) {
-    const esito = await confronta(apiKey, foto, lista.slice(0, 3));
-    if (esito?.nome) {
-      lista = mettiPrimo(lista, esito.nome);
-      probabile = esito.sicuro;
-    }
-    proposta = esito?.domanda;
-  }
-  const domanda = probabile ? undefined : proposta ?? domandaNota(lista[0]?.scheda.scientifico ?? "", lista[1]?.scheda.scientifico ?? "");
-  return { probabile, opzioni: lista.map((item) => item.scheda), domanda };
-}
-
-async function confronta(
-  apiKey: string,
-  foto: string,
-  voci: { scheda: SchedaSpecie }[],
-): Promise<{ nome: string; sicuro: boolean; domanda?: DomandaSpecie } | null> {
-  const usabili = voci.filter((item) => item.scheda.foto[0]?.url?.startsWith("https://"));
-  if (usabili.length < 2) return null;
-  const elenco = usabili.map((item, index) => `${index + 1}. ${item.scheda.scientifico}`).join("\n");
-  const text =
-    "La prima immagine è la foto del sub. Le immagini dopo sono foto vere di specie diverse, in questo ordine:\n" +
-    elenco +
-    '\nScegli il numero della foto vera che ha gli stessi segni della foto del sub. Non scegliere il nome più comune se i segni non combaciano. Se non sei sicuro, sicuro=false e scrivi una sola domanda sì/no, in italiano, che distingua i due più simili. Rispondi solo JSON: {"scelta":1,"sicuro":false,"domanda":"Era su un\'anemone?","si":1,"no":2}. scelta 0 se nessuna somiglia.';
-  const raw = await leggiVisione(
-    apiKey,
-    [foto, ...usabili.map((item) => item.scheda.foto[0].url)],
-    text,
-    16000,
-  );
-  const parsed = raw ? jsonOggetto(raw) : null;
-  if (!parsed) return null;
-  const scelta = Number(parsed.scelta);
-  const nome = scelta >= 1 && scelta <= usabili.length ? usabili[scelta - 1].scheda.scientifico : "";
-  const si = Number(parsed.si);
-  const no = Number(parsed.no);
-  const testo = typeof parsed.domanda === "string" ? parsed.domanda.replace(/\s+/g, " ").trim() : "";
-  const domanda =
-    testo.length >= 8 &&
-    testo.length <= 160 &&
-    si >= 1 &&
-    no >= 1 &&
-    si !== no &&
-    si <= usabili.length &&
-    no <= usabili.length
-      ? { testo, si: usabili[si - 1].scheda.scientifico, no: usabili[no - 1].scheda.scientifico }
-      : undefined;
-  return { nome, sicuro: parsed.sicuro === true && Boolean(nome), domanda };
-}
-
-function mettiPrimo<T extends { scheda: SchedaSpecie }>(voci: T[], nome: string): T[] {
-  const index = voci.findIndex((item) => item.scheda.scientifico.toLowerCase() === nome.toLowerCase());
-  if (index <= 0) return voci;
-  const next = [...voci];
-  const [item] = next.splice(index, 1);
-  next.unshift(item);
-  return next;
-}
-
 function domandaNota(primo: string, secondo: string): DomandaSpecie | undefined {
   const a = primo.toLowerCase();
   const b = secondo.toLowerCase();
@@ -743,6 +691,7 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
     const contents = [{ parts: parts.map((part) => (part.text ? { text: part.text } : { inline_data: part.inline_data })) }];
     const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
     let ultimo = "";
+    // Il secondo modello solo se il primo non c'è più (404): niente catene di richieste.
     for (const model of models) {
       const esito = await unaLettura(apiKey, model, contents, attesa);
       if (esito.testo) return esito.testo;
@@ -752,7 +701,7 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
     ultimoErrore = ultimo || "Non ho letto la foto. Tocca Riprova.";
     return null;
   } catch (reason) {
-    ultimoErrore = motivoRete(reason);
+    ultimoErrore = reason instanceof Error && reason.message === MSG_GEMINI_FERMO ? MSG_GEMINI_FERMO : motivoRete(reason);
     return null;
   }
 }
@@ -765,6 +714,8 @@ async function unaLettura(
 ): Promise<{ testo?: string; errore?: string; stop?: boolean }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const headers = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
+  // Fuori dal try: al tetto di tutta l'app l'errore deve arrivare a chi chiama.
+  await contaRichiestaGemini();
   try {
     let chat = await fetch(url, {
       method: "POST",
@@ -776,6 +727,7 @@ async function unaLettura(
       }),
     });
     if (chat.status === 400) {
+      await contaRichiestaGemini();
       chat = await fetch(url, {
         method: "POST",
         headers,
@@ -784,7 +736,7 @@ async function unaLettura(
       });
     }
     if (!chat.ok) {
-      return { errore: await testoErrore(chat), stop: chat.status !== 404 && chat.status !== 400 };
+      return { errore: await testoErrore(chat), stop: chat.status !== 404 };
     }
     const payload = (await chat.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
     const testo = payload.candidates?.[0]?.content?.parts
@@ -792,9 +744,10 @@ async function unaLettura(
       .map((part) => part.text ?? "")
       .join("")
       .trim();
-    return testo ? { testo } : { errore: "Gemini non ha dato un nome." };
+    return testo ? { testo } : { errore: "Gemini non ha dato un nome.", stop: true };
   } catch (reason) {
-    return { errore: motivoRete(reason) };
+    if (reason instanceof Error && reason.message === MSG_GEMINI_FERMO) return { errore: MSG_GEMINI_FERMO, stop: true };
+    return { errore: motivoRete(reason), stop: true };
   }
 }
 
@@ -806,42 +759,6 @@ function motivoRete(reason: unknown): string {
   if (/header|invalid character/i.test(message)) return "La chiave ha uno spazio o un a capo. Incollala di nuovo nei segreti.";
   if (/ENOTFOUND|ECONN|fetch failed|network/i.test(message)) return "Da qui non raggiungo Gemini. Tocca Riprova tra un momento.";
   return "Non ho letto la foto. Tocca Riprova.";
-}
-
-async function leggiInterazione(
-  apiKey: string,
-  parts: { text?: string; inline_data?: { mime_type: string; data: string } }[],
-  attesa: number,
-): Promise<string | null> {
-  try {
-    const chat = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      signal: AbortSignal.timeout(attesa),
-      body: JSON.stringify({
-        model: "gemini-3.8-flash",
-        // Niente copia della richiesta (foto compresa) nei server di Google: di default la terrebbe 55 giorni.
-        store: false,
-        input: parts.map((part) => (part.text ? { type: "text", text: part.text } : { type: "image", mime_type: "image/jpeg", data: part.inline_data?.data })),
-      }),
-    });
-    if (!chat.ok) {
-      ultimoErrore = await testoErrore(chat);
-      return null;
-    }
-    const payload = (await chat.json()) as {
-      output_text?: string;
-      steps?: { content?: { type?: string; text?: string }[] }[];
-    };
-    const daiPassi = (payload.steps ?? [])
-      .flatMap((step) => step.content ?? [])
-      .map((item) => item.text ?? "")
-      .join("")
-      .trim();
-    return payload.output_text?.trim() || daiPassi || null;
-  } catch {
-    return null;
-  }
 }
 
 async function parteImmagine(url: string): Promise<{ inline_data: { mime_type: string; data: string } } | null> {

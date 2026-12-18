@@ -1,20 +1,40 @@
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { tOra, useT } from "@/lib/i18n";
+import { lavoroAperto, quandoCambiaLavoro } from "@/lib/lavoro-aperto";
 
 type InstallPrompt = Event & {
   prompt: () => Promise<void>;
 };
 
 const SW_URL = "/sw.js?v=20261113a";
+const RICARICATA = "tritone-ricaricata-aggiornamento";
 
 export function RegisterPwa() {
+  // fuori da LinguaProvider: tOra legge la lingua scelta
+  const t = tOra;
+  const [inAttesa, setInAttesa] = useState(false);
+
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let refreshing = false;
-    const onChange = () => {
+    let pronta = false;
+    const ricarica = () => {
       if (refreshing) return;
       refreshing = true;
       window.location.reload();
+    };
+    // Versione nuova pronta: si ricarica subito solo se non c'è lavoro a metà (gruppo 4).
+    const prova = () => {
+      if (!pronta || refreshing) return;
+      if (lavoroAperto()) {
+        setInAttesa(true);
+        return;
+      }
+      ricarica();
+    };
+    const onChange = () => {
+      pronta = true;
+      prova();
     };
     if (navigator.serviceWorker.controller) {
       navigator.serviceWorker.addEventListener("controllerchange", onChange);
@@ -25,14 +45,56 @@ export function RegisterPwa() {
     void navigator.serviceWorker.register(SW_URL, { updateViaCache: "none" }).catch(() => {});
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
+      // in secondo piano, senza lavoro aperto: è il momento giusto per aggiornare
+      else prova();
     };
+    // Dopo una pubblicazione i pezzi vecchi dell'app non ci sono più: si ricarica, ma non sopra un modulo a metà.
+    const onPezzoMancante = (event: Event) => {
+      let ultima = 0;
+      try {
+        ultima = Number(sessionStorage.getItem(RICARICATA) ?? 0);
+      } catch {
+        /* niente */
+      }
+      if (Date.now() - ultima < 60_000) return;
+      pronta = true;
+      if (lavoroAperto()) {
+        setInAttesa(true);
+        return;
+      }
+      event.preventDefault();
+      try {
+        sessionStorage.setItem(RICARICATA, String(Date.now()));
+      } catch {
+        /* niente */
+      }
+      ricarica();
+    };
+    const dopoUnCampo = () => window.setTimeout(prova, 300);
+    const smetti = quandoCambiaLavoro(prova);
     document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("focusout", dopoUnCampo);
+    window.addEventListener("vite:preloadError", onPezzoMancante);
     return () => {
+      smetti();
       navigator.serviceWorker.removeEventListener("controllerchange", onChange);
       document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("focusout", dopoUnCampo);
+      window.removeEventListener("vite:preloadError", onPezzoMancante);
     };
   }, []);
-  return null;
+
+  if (!inAttesa) return null;
+  return (
+    <div className="no-print fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4" role="status">
+      <div className="flex items-center gap-3 rounded-full border border-line bg-deep/95 py-1 pl-4 pr-1 text-xs text-mist shadow-lg">
+        <span>{t("Aggiornamento pronto: arriva quando salvi.")}</span>
+        <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs text-foam" onClick={() => window.location.reload()}>
+          {t("Aggiorna ora")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 type Telefono = "iphone" | "android" | null;
