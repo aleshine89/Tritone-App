@@ -383,3 +383,9 @@ html:not(.chiara) .logo-accesso {
   body.stampa-lavagnetta .lavagnetta { position: absolute; left: 0; top: 0; width: 100%; font-size: 18pt; }
   body.stampa-lavagnetta .lavagnetta td, body.stampa-lavagnetta .lavagnetta th { font-size: 16pt !important; padding: 6pt !important; }
 }
+
+/* Occhio della password: c'è già il nostro, Edge non aggiunge il suo */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

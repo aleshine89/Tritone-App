@@ -25,6 +25,7 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
+import { iscrizioniNonFinite, reinviaCodiceIscrizione, type IscrizioneNonFinita, type PassiIscrizione } from "@/lib/iscrizioni.functions";
 
 export const Route = createFileRoute("/profilo")({
   validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" } => ({
@@ -445,6 +446,12 @@ function ProfilePage() {
       </details>
 
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? <ContiIscritti /> : null}
+      {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
+        <details className="porta">
+          <Titolo uso="iscrizioni" testo="Iscrizioni non finite" sotto="Chi ha creato l'account con la mail e non l'ha mai confermato" />
+          <IscrizioniNonFinite />
+        </details>
+      ) : null}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
         <details className="porta">
           <Titolo uso="statistiche" testo="Statistiche d'uso" sotto="Le pagine più aperte da subacquei e diving" />
@@ -1953,6 +1960,98 @@ function Titolo({ testo, sotto, uso }: { testo: string; sotto: string; uso: stri
 }
 
 /** Solo per il gestore: quali pagine si aprono di più, in percentuale. Numeri anonimi, nessun nome. */
+const PASSI_ISCRIZIONE: [string, string][] = [
+  ["iscrizione:1-account", "Account creati con mail e password"],
+  ["iscrizione:3-confermata", "Confermati col codice nell'app"],
+  ["iscrizione:3-confermata-link", "Confermati col link della mail"],
+  ["iscrizione:2-codice-di-nuovo", "Codici chiesti di nuovo"],
+];
+
+function IscrizioniNonFinite() {
+  const t = useT();
+  const [dati, setDati] = useState<{ elenco: IscrizioneNonFinita[]; passi: PassiIscrizione } | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [mandate, setMandate] = useState<Record<string, "invio" | "ok" | string>>({});
+
+  useEffect(() => {
+    let live = true;
+    iscrizioniNonFinite()
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore("Elenco non disponibile.");
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  function reinvia(email: string) {
+    setMandate((prima) => ({ ...prima, [email]: "invio" }));
+    reinviaCodiceIscrizione({ data: { email } })
+      .then(() => setMandate((prima) => ({ ...prima, [email]: "ok" })))
+      .catch((reason: unknown) => setMandate((prima) => ({ ...prima, [email]: reason instanceof Error ? reason.message : "La mail non è partita." })));
+  }
+
+  const passo = (chiave: string) => dati?.passi.find((p) => p.passo === chiave)?.n ?? 0;
+
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Con «Invia di nuovo» gli arriva una mail nuova col codice. Puoi anche scrivergli tu per aiutarlo.")}
+      </p>
+      {dati ? (
+        <div className="mt-4 rounded-card border border-line bg-surface p-3">
+          <p className="text-sm text-mist">{t("Ultimi 30 giorni")}</p>
+          <ul className="mt-2 space-y-1">
+            {PASSI_ISCRIZIONE.map(([chiave, nome]) => (
+              <li key={chiave} className="flex items-baseline justify-between gap-3 text-sm">
+                <span>{t(nome)}</span>
+                <span className="tabular-nums">{passo(chiave)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {errore ? <p className="mt-3 text-sm text-brass">{t(errore)}</p> : null}
+      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {dati && dati.elenco.length === 0 ? <p className="mt-3 text-sm">{t("Nessuna iscrizione in sospeso.")}</p> : null}
+      {dati && dati.elenco.length > 0 ? (
+        <ul className="mt-4 space-y-2">
+          {dati.elenco.map((riga) => {
+            const stato = mandate[riga.email];
+            const creata = new Date(riga.creata);
+            return (
+              <li key={riga.email} className="rounded-2xl border border-line p-3">
+                <p className="break-all text-sm font-medium">{riga.email}</p>
+                <p className="mt-1 text-xs text-mist">
+                  {t("Account creato il {data}", { data: creata.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) })}
+                  {riga.codiceFino && new Date(riga.codiceFino) > new Date() ? ` · ${t("codice ancora valido")}` : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={stato === "invio" || stato === "ok"}
+                    onClick={() => reinvia(riga.email)}
+                    className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+                  >
+                    {stato === "invio" ? t("Invio…") : stato === "ok" ? t("Mail inviata") : t("Invia di nuovo")}
+                  </button>
+                  <a href={`mailto:${riga.email}`} className="min-h-11 content-center rounded-full border border-line px-4 text-sm">
+                    {t("Scrivigli")}
+                  </a>
+                </div>
+                {stato && stato !== "invio" && stato !== "ok" ? <p className="mt-2 text-sm text-brass">{t(stato)}</p> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function StatisticheUso() {
   const t = useT();
   const [giorni, setGiorni] = useState(30);
@@ -1976,7 +2075,7 @@ function StatisticheUso() {
   }, [giorni]);
 
   const blocco = (tipo: "subacqueo" | "diving", titolo: string) => {
-    const righe = (dati?.righe ?? []).filter((riga) => riga.tipo === tipo);
+    const righe = (dati?.righe ?? []).filter((riga) => riga.tipo === tipo && !riga.pagina.startsWith("iscrizione:"));
     const totale = righe.reduce((somma, riga) => somma + riga.aperture, 0);
     return (
       <section className="mt-6">
