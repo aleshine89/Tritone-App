@@ -3,8 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, ChevronRight, ClipboardList, FolderOpen, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
-import { listSubmissions, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type SubmissionListItem } from "@/lib/fondale.functions";
-import { formatDay, scadenzaStato } from "@/lib/format";
+import { scadenzeDelDiving, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
+import { formatDay } from "@/lib/format";
 import { entroUnMese } from "@/lib/prezzi";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
@@ -51,7 +51,7 @@ export function BancoScuola() {
   const t = useT();
   const navigate = useNavigate();
   const [daLeggereN, setDaLeggereN] = useState<number | null>(null);
-  const [scadenze, setScadenze] = useState<SubmissionListItem[]>([]);
+  const [scadenze, setScadenze] = useState<ScadenzaDiving[]>([]);
   const [aperte, setAperte] = useState<UscitaHome[]>([]);
   const [chiuseOggi, setChiuseOggi] = useState<UscitaHome[]>([]);
   const [arrivi, setArrivi] = useState<ViaggioBreve[]>([]);
@@ -63,26 +63,14 @@ export function BancoScuola() {
   function carica() {
     return Promise.all([
       contaModuliDaLeggere(),
-      listSubmissions({ data: { sort: "created" } }),
+      // le scadenze le conta il database (prima si scaricavano fino a 1000 moduli)
+      scadenzeDelDiving(),
       listUscite(),
       listaViaggi(),
       listaSoci(),
-    ]).then(([daLeggere, schede, uscite, viaggi, soci]) => {
-      // attrezzatura: conta solo l'ultimo intervento di ogni pezzo (quelli vecchi sono superati)
-      const pezziVisti = new Set<string>();
-      const ultimi = [...schede].sort((a, b) => (b.diveDate ?? b.createdAt).localeCompare(a.diveDate ?? a.createdAt)).filter((row) => {
-        if (row.formKey !== "registro-attrezzatura" || row.status !== "inviato") return true;
-        if (pezziVisti.has(row.subjectName)) return false;
-        pezziVisti.add(row.subjectName);
-        return true;
-      });
-      const inScadenza = ultimi.filter((row) => {
-        if (row.status !== "inviato" || !row.scadenza) return false;
-        const stato = scadenzaStato(row.scadenza, frame.oggi);
-        return stato === "scaduta" || stato === "in-scadenza";
-      });
+    ]).then(([daLeggere, inScadenza, uscite, viaggi, soci]) => {
       setDaLeggereN(daLeggere);
-      setScadenze(inScadenza.sort((a, b) => (a.scadenza ?? "").localeCompare(b.scadenza ?? "")));
+      setScadenze(inScadenza);
       setAperte(uscite.filter((item) => item.fase !== "chiusa"));
       setChiuseOggi(uscite.filter((item) => item.fase === "chiusa" && item.data.slice(0, 10) === frame.oggi));
       setArrivi(viaggi.filter((item) => item.mio === "ospito" && item.stato === "inviato"));

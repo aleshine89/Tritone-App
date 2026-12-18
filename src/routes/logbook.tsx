@@ -16,6 +16,7 @@ import { formatDay } from "@/lib/format";
 import { leggiComputer, type LetturaComputer } from "@/lib/leggi-computer";
 import { CHIAVE_PIANO_LOGBOOK } from "@/lib/planner";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { useLavoroAperto } from "@/lib/lavoro-aperto";
 import { isStaff } from "@/lib/forms";
 import { prepareFile } from "@/lib/prepare-file";
 import { SpecieLogbook } from "@/components/specie-sezione";
@@ -172,6 +173,8 @@ function Logbook() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [modifica, setModifica] = useState(false);
+  // immersione nuova o in modifica sullo schermo: l'aggiornamento dell'app aspetta il salvataggio
+  useLavoroAperto("logbook", open && (!draft.id || modifica));
   const [seen, setSeen] = useState<number | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   // «Ritocca» su una foto dell'immersione: nel logbook resta solo la foto corretta (sua scelta del 13/12/2026).
