@@ -565,7 +565,7 @@ function LoginCard() {
               {googleNuovo ? (
                 <BottoneGoogle onClick={googleDiretto} testo={t("Entra con Google")} />
               ) : googleNuovo === false ? (
-                GROK_PROVIDERS.map((provider) =>
+                GROK_PROVIDERS.filter((provider) => provider.idp === "google").map((provider) =>
                   provider.idp === "google" ? (
                     <BottoneGoogle key={provider.providerId} onClick={() => { salvaAttesa(null); void signIn(provider.providerId, { callbackURL: "/" }); }} testo={t("Entra con Google")} />
                   ) : (
