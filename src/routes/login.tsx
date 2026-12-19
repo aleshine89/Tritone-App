@@ -208,7 +208,12 @@ function LoginCard() {
 
   /** Accesso Google dentro l'app riuscito: come dopo ogni accesso. */
   async function dentroConGoogle() {
-    await dentro();
+    // L'accesso con l'id token (POST /sign-in/social) non avvisa la sessione di better-auth, che resta «fuori»:
+    // senza questo l'app tornava alla scelta dell'account finché non si ricaricava. Una ricarica dentro l'app
+    // (stesso indirizzo, quindi resta l'app installata) rilegge la sessione già aperta.
+    salvaAttesa(null);
+    clearFondaleCache();
+    window.location.replace("/");
   }
 
   function googleDiretto() {
