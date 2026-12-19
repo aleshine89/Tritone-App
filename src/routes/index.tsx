@@ -4,6 +4,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { BancoScuola } from "@/components/banco-scuola";
 import { Gestione } from "@/components/gestione";
+import { sezioneValida, type SezionePannello } from "@/lib/pannello";
 import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
@@ -17,7 +18,13 @@ import { SegnoPro } from "@/components/segno-pro";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { viaggiDaCompilare, type ViaggioDaCompilare } from "@/lib/viaggi.functions";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { sezione?: SezionePannello; cerca?: string } => ({
+    ...(sezioneValida(search.sezione) ? { sezione: sezioneValida(search.sezione) } : {}),
+    ...(typeof search.cerca === "string" && search.cerca.trim() ? { cerca: search.cerca.slice(0, 80) } : {}),
+  }),
+  component: Home,
+});
 
 function Home() {
   return (

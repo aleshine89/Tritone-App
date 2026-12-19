@@ -9,7 +9,10 @@ function ruoloVisibile(ruolo: string, t: Traduci): string {
   return ruolo;
 }
 
-export function AccountGestore() {
+/**
+ * Gli account. Nel pannello gestore la ricerca arriva dalla barra in cima (cerca) e il filtro dai bottoni Sub/Diving/Scuole.
+ */
+export function AccountGestore({ cerca, soloSub = false }: { cerca?: string; soloSub?: boolean } = {}) {
   const t = useT();
   const [account, setAccount] = useState<AccountGestore[] | null>(null);
   const [diving, setDiving] = useState<DivingPiano[] | null>(null);
@@ -42,17 +45,21 @@ export function AccountGestore() {
   }, []);
 
   const senza = (account ?? []).filter((row) => !row.ruolo);
-  const filtro = nome.trim().toLowerCase();
+  const esterna = cerca !== undefined;
+  const filtro = (esterna ? cerca : nome).trim().toLowerCase();
   const persone = (account ?? []).filter((row) => {
+    if (soloSub && !(row.ruolo === "sub" || (!row.ruolo && row.ruoloApp === "subacqueo"))) return false;
     if (!filtro) return true;
     const diretto = `${row.nome} ${row.cognome}`.toLowerCase();
     const inverso = `${row.cognome} ${row.nome}`.toLowerCase();
-    return diretto.includes(filtro) || inverso.includes(filtro);
+    // dalla barra in cima si cerca anche per email e per diving
+    const altro = esterna ? `${row.email} ${row.scuola}`.toLowerCase() : "";
+    return diretto.includes(filtro) || inverso.includes(filtro) || altro.includes(filtro);
   });
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl leading-none">{t("Account")}</h1>
+      {esterna ? null : <h1 className="text-3xl leading-none">{t("Account")}</h1>}
       <button
         type="button"
         disabled={scarico}
@@ -82,9 +89,10 @@ export function AccountGestore() {
       </p>
       {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
 
-      <section className="mt-8">
-        <h2 className="text-2xl">{t("Persone")}</h2>
-        <p className="mt-1 text-sm text-mist">{t("Subacquei, staff e titolari.")}</p>
+      <section className={esterna ? "mt-4" : "mt-8"}>
+        <h2 className="text-2xl">{soloSub ? t("Subacquei") : t("Persone")}</h2>
+        <p className="mt-1 text-sm text-mist">{soloSub ? t("{n} trovati", { n: persone.length }) : t("Subacquei, staff e titolari.")}</p>
+        {esterna ? null : (
         <label className="mt-3 block text-sm">
           <span className="mb-1 block text-mist">{t("Cerca per nome")}</span>
           <input
@@ -94,6 +102,7 @@ export function AccountGestore() {
             className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3"
           />
         </label>
+        )}
         <ul className="mt-3 space-y-3">
           {persone.map((row) => (
             <PersonaRiga
@@ -112,7 +121,7 @@ export function AccountGestore() {
             />
           ))}
         </ul>
-        {account && filtro && persone.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessun account con questo nome.")}</p> : null}
+        {account && filtro && persone.length === 0 ? <p className="mt-3 text-sm text-mist">{esterna ? t("Nessun account trovato.") : t("Nessun account con questo nome.")}</p> : null}
       </section>
     </div>
   );

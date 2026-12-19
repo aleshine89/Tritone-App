@@ -65,7 +65,7 @@ function CatalogoFoto() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/profilo" search={{ scuola: false }} className="text-sm text-mist underline underline-offset-4">‹ {t("Profilo")}</Link>
+      <Link to="/" search={{ sezione: "contenuti" }} className="text-sm text-mist underline underline-offset-4">‹ {t("Pannello gestore")}</Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Foto per il catalogo")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Le foto candidate dai sub, specie per specie. Al massimo {n} foto per specie: la prima approvata diventa la principale.", { n: FOTO_PER_SPECIE })}</p>
       {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}

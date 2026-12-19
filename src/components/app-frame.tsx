@@ -30,6 +30,7 @@ import {
 import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
+import { useDaFareGestore } from "@/lib/pannello";
 
 /** Ogni quanto il telefono chiede «c'è qualcosa di nuovo?», rilegge comunque tutto, dice «sono presente». */
 const OGNI_CONTROLLO = 60_000;
@@ -592,6 +593,9 @@ function Shell({ children }: { children: ReactNode }) {
 
   const gestoreAttivo = frame.platform && !comeCliente && frame.vista !== "club";
   const conto = gestoreAttivo ? frame.unreadGestore : staff ? frame.unread : frame.unreadSub;
+  // Pannello gestore: le cose da fare sull'icona in basso (le conta il pannello, nessuna lettura in più).
+  const daFareGestore = useDaFareGestore();
+  const segno = (to: string) => (gestoreAttivo && to === "/" && daFareGestore > 0 ? daFareGestore : 0);
 
   const links: { to: NavTo; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; exact: boolean; also?: string[] }[] =
     comeCliente
@@ -601,7 +605,7 @@ function Shell({ children }: { children: ReactNode }) {
           { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda"] },
         ]
       : frame.platform && frame.vista !== "club"
-        ? [{ to: "/", label: "Scuole", icon: Waves, exact: true }]
+        ? [{ to: "/", label: "Pannello", icon: Waves, exact: true }]
         : staff
           ? [
               { to: "/", label: "Home", icon: Waves, exact: true },
@@ -632,7 +636,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex flex-col gap-1 px-3">
             {links.map((link) => (
-              <NavLink key={link.to} {...link} />
+              <NavLink key={link.to} {...link} segno={segno(link.to)} />
             ))}
           </nav>
         </div>
@@ -663,8 +667,13 @@ function Shell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 ${active ? "text-lagoon" : "text-mist"}`}
               >
-                <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
+                <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
                   <Icon className="size-6 shrink-0" strokeWidth={active ? 2 : 1.6} />
+                  {segno(link.to) ? (
+                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
+                      {segno(link.to)}
+                    </span>
+                  ) : null}
                 </span>
                 <span className={`text-xs leading-tight ${active ? "font-semibold" : "font-medium"}`}>{t(link.label)}</span>
               </Link>
@@ -914,12 +923,14 @@ function NavLink({
   icon: Icon,
   exact,
   also = [],
+  segno = 0,
 }: {
   to: NavTo;
   label: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   exact: boolean;
   also?: string[];
+  segno?: number;
 }) {
   const t = useT();
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -931,6 +942,7 @@ function NavLink({
     >
       <Icon className="size-5 shrink-0" strokeWidth={1.75} />
       {t(label)}
+      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink">{segno}</span> : null}
     </Link>
   );
 }
