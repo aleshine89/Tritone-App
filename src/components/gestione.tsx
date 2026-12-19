@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { AccountGestore, PianoScuola } from "@/components/account-gestore";
 import { ClubLogo } from "@/components/club-logo";
@@ -11,10 +11,21 @@ import { RegistroPagamenti } from "@/components/registro-pagamenti";
 import { impostaPostiStaff } from "@/lib/pagamenti.functions";
 import { tettoStaff } from "@/lib/prezzi";
 import type { NotaAnagrafica } from "@/lib/anagrafica";
+import { CodiceGestore, ContiIscritti, DownloadManuale, IscrizioniNonFinite, MemoriaSpecie, StatisticheUso, TitolareTrattamento, UsoGeminiGestore } from "@/components/pannello-strumenti";
+import { impostaDaFareGestore, sezioneValida, type SezionePannello } from "@/lib/pannello";
+import { riepilogoPannello, type RiepilogoPannello } from "@/lib/pannello.functions";
 
+/**
+ * Pannello gestore (19/12/2026, sua scelta): una pagina sola.
+ * In cima la ricerca e quattro numeri; sotto le linguette Oggi · Persone · Soldi · Contenuti · Numeri;
+ * in fondo, a parte, «Impostazioni e sicurezza». La linguetta sta nell'indirizzo (?sezione=), così il tasto indietro ci torna.
+ */
 export function Gestione() {
   const t = useT();
   const frame = useFondale();
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { sezione?: unknown };
+  const schermo: SezionePannello = sezioneValida(search.sezione) ?? "oggi";
   const [rows, setRows] = useState<ScuolaAffiliata[] | null>(null);
   const [richieste, setRichieste] = useState<Affiliazione[] | null>(null);
   const [chiusure, setChiusure] = useState<ChiusuraScuola[] | null>(null);
@@ -24,17 +35,34 @@ export function Gestione() {
   const [nome, setNome] = useState("");
   const [sede, setSede] = useState("");
   const [opening, setOpening] = useState(false);
-  const [q, setQ] = useState("");
+  const [cerca, setCerca] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [copiando, setCopiando] = useState(false);
   const [database, setDatabase] = useState(false);
   const [carico, setCarico] = useState(false);
   const [copiaNota, setCopiaNota] = useState<string | null>(null);
-  const [schermo, setSchermo] = useState<"gestire" | "scuole" | "account" | "pagamenti" | "strumenti">("gestire");
   const [schedaId, setSchedaId] = useState<number | null>(null);
+  const [pianoId, setPianoId] = useState<number | null>(null);
   const [piani, setPiani] = useState<DivingPiano[] | null>(null);
   const [caricaAperto, setCaricaAperto] = useState(false);
   const [parolaCarica, setParolaCarica] = useState("");
+  const [riepilogo, setRiepilogo] = useState<RiepilogoPannello | null>(null);
+  const [aperta, setAperta] = useState<"affiliazioni" | "mezzo" | "chiusure" | null>(null);
+  const [apri, setApri] = useState<"iscrizioni" | "specie" | null>(null);
+  const [tipo, setTipo] = useState<"tutti" | "sub" | "diving" | "scuole">("tutti");
+
+  function vai(sezione: SezionePannello) {
+    void navigate({ to: "/", search: { sezione } });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  }
+
+  function leggiRiepilogo() {
+    return riepilogoPannello()
+      .then((value) => {
+        setRiepilogo(value);
+        impostaDaFareGestore(value.daFare.totale);
+      })
+      .catch(() => undefined);
+  }
 
   async function load() {
     const [scuole, domande, chiusureAperte, richiesteMezzo] = await Promise.all([listScuole(), listAffiliazioni(), listChiusure(), listRichiesteMezzo()]);
@@ -43,6 +71,7 @@ export function Gestione() {
     setChiusure(chiusureAperte);
     setMezzi(richiesteMezzo);
     setPiani((await elencoAbbonamenti()).diving);
+    await leggiRiepilogo();
   }
 
   useEffect(() => {
@@ -68,69 +97,149 @@ export function Gestione() {
     };
   }, []);
 
+  // I numeri si rileggono quando arriva una notifica nuova per il gestore: stesso ritmo del controllo che c'è già, nessuna lettura in più.
+  useEffect(() => {
+    void leggiRiepilogo();
+  }, [frame.unreadGestore]);
+
   const attive = (rows ?? []).filter((row) => row.stato === "attiva").length;
   const mine = frame.club.id;
   const pianoDi = (id: number) => piani?.find((item) => item.id === id) ?? null;
-  const ago = q.trim().toLowerCase();
+  const ago = cerca.trim().toLowerCase();
   const visibili = (rows ?? []).filter((row) => {
+    if (tipo === "diving" && !row.mezzoNautico) return false;
+    if (tipo === "scuole" && row.mezzoNautico) return false;
     if (!ago) return true;
     return `${row.nome} ${row.sede} ${row.email}`.toLowerCase().includes(ago);
   });
 
-  const daGestire = (richieste ?? []).length + (mezzi ?? []).length + (chiusure ?? []).length;
-  const linguetta = (chiave: typeof schermo, etichetta: string, conto?: number) => (
+  const conti = riepilogo?.daFare;
+  const nAff = richieste ? richieste.length : (conti?.affiliazioni ?? 0);
+  const nMezzi = mezzi ? mezzi.length : (conti?.mezzo ?? 0);
+  const nChiu = chiusure ? chiusure.length : (conti?.chiusure ?? 0);
+  const daFare: { chiave: string; etichetta: string; sotto: string; n: number; azione: () => void; aperta?: boolean }[] = [
+    { chiave: "affiliazioni", etichetta: t("Richieste di affiliazione"), sotto: t("Manda il codice a chi apre un diving"), n: nAff, aperta: aperta === "affiliazioni", azione: () => setAperta(aperta === "affiliazioni" ? null : "affiliazioni") },
+    { chiave: "mezzo", etichetta: t("Passaggio a mezzo nautico"), sotto: t("Sblocca barche, guide e foglio barca"), n: nMezzi, aperta: aperta === "mezzo", azione: () => setAperta(aperta === "mezzo" ? null : "mezzo") },
+    { chiave: "chiusure", etichetta: t("Richieste di chiusura"), sotto: t("Un titolare vuole chiudere la scuola"), n: nChiu, aperta: aperta === "chiusure", azione: () => setAperta(aperta === "chiusure" ? null : "chiusure") },
+    { chiave: "pagamenti", etichetta: t("Pagamenti da incassare"), sotto: t("Bonifici in attesa, nella linguetta Soldi"), n: conti?.pagamenti ?? 0, azione: () => vai("soldi") },
+    { chiave: "iscrizioni", etichetta: t("Iscrizioni non finite"), sotto: t("Chi non ha confermato l'email: puoi rimandare il codice"), n: conti?.iscrizioni ?? 0, azione: () => { setApri("iscrizioni"); vai("persone"); } },
+    { chiave: "punti", etichetta: t("Segnalazioni dei punti"), sotto: t("Punti da controllare e proposte dei diving"), n: conti?.punti ?? 0, azione: () => void navigate({ to: "/punti-gestore", search: { punto: undefined } }) },
+    { chiave: "foto", etichetta: t("Foto per il catalogo"), sotto: t("Foto candidate dai sub, da tenere o scartare"), n: conti?.foto ?? 0, azione: () => void navigate({ to: "/catalogo-foto" }) },
+    { chiave: "specie", etichetta: t("Correzioni delle specie"), sotto: t("Nomi corretti da più sub, da decidere"), n: conti?.specie ?? 0, azione: () => { setApri("specie"); vai("contenuti"); } },
+  ].filter((voce) => voce.n > 0);
+  const totaleDaFare = daFare.reduce((somma, voce) => somma + voce.n, 0);
+  const pronto = Boolean(riepilogo && richieste && mezzi && chiusure);
+  const contenutiDaFare = (conti?.punti ?? 0) + (conti?.foto ?? 0) + (conti?.specie ?? 0);
+  const gemini = riepilogo?.gemini;
+  const geminiAlto = Boolean(gemini && gemini.oggi >= gemini.avviso);
+
+  const linguetta = (chiave: SezionePannello, etichetta: string, conto?: number) => (
     <button
       type="button"
       aria-pressed={schermo === chiave}
       className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
-      onClick={() => setSchermo(chiave)}
+      onClick={() => vai(chiave)}
     >
       {etichetta}
       {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink">{conto}</span> : null}
     </button>
   );
 
+  const filtroTipo = (chiave: typeof tipo, etichetta: string) => (
+    <button
+      type="button"
+      aria-pressed={tipo === chiave}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${tipo === chiave ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "border border-line text-mist"}`}
+      onClick={() => setTipo(chiave)}
+    >
+      {etichetta}
+    </button>
+  );
+
+  const numero = (valore: ReactNode, etichetta: string, alto = false) => (
+    <div className="min-w-0 rounded-2xl border border-line bg-deep px-2.5 py-2.5">
+      <div className={`font-display text-2xl leading-none ${alto ? "text-brass" : "text-lagoon"}`}>{valore}</div>
+      <p className="mt-1 text-[11px] leading-tight text-mist">{etichetta}</p>
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl leading-none">{t("Gestore")}</h1>
+      <h1 className="text-3xl leading-none">{t("Pannello gestore")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Vedi le scuole, non i loro moduli. Ogni diving ha un titolare.")}</p>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <div className="rounded-2xl border border-line bg-deep px-3 py-2.5">
-          <p className="font-display text-3xl leading-none text-lagoon">{rows ? attive : "…"}</p>
-          <p className="mt-1 text-xs text-mist">{rows ? t("scuole attive su {n}", { n: rows.length }) : t("Carico le scuole…")}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-deep px-3 py-2.5">
+      <label className="mt-4 block">
+        <span className="sr-only">{t("Cerca una persona o un diving")}</span>
+        <input
+          type="search"
+          value={cerca}
+          onChange={(event) => {
+            setCerca(event.target.value);
+            if (event.target.value.trim() && schermo !== "persone") vai("persone");
+          }}
+          placeholder={t("Cerca nome, email o diving")}
+          className="min-h-12 w-full rounded-full border border-line bg-abyss px-5 outline-none focus-visible:border-lagoon"
+        />
+      </label>
+
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {numero(rows ? attive : "…", rows ? t("scuole attive su {n}", { n: rows.length }) : t("scuole attive"))}
+        <div className="min-w-0 rounded-2xl border border-line bg-deep px-2.5 py-2.5">
           <CollegatiOra />
-          <p className="mt-1 text-xs text-mist">{t("collegati ora")}</p>
+          <p className="mt-1 text-[11px] leading-tight text-mist">{t("collegati ora")}</p>
         </div>
-        <button type="button" onClick={() => setSchermo("gestire")} className="flex flex-col justify-start rounded-2xl border border-line bg-deep px-3 py-2.5 text-left">
-          <p className={`font-display text-3xl leading-none ${daGestire ? "text-brass" : "text-lagoon"}`}>{daGestire}</p>
-          <p className="mt-1 text-xs text-mist">{t("da gestire")}</p>
-        </button>
+        {numero(riepilogo ? riepilogo.iscritti : "…", t("iscritti"))}
+        {numero(
+          gemini ? (
+            <span aria-label={t("Gemini oggi: {n} su {tetto}", { n: gemini.oggi, tetto: gemini.tetto })}>
+              {gemini.oggi}
+              <span className="text-sm text-mist">/{gemini.tetto}</span>
+            </span>
+          ) : (
+            "…"
+          ),
+          t("Gemini oggi"),
+          geminiAlto,
+        )}
       </div>
 
       {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
 
       <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t("Sezioni")}>
-        {linguetta("gestire", t("Da gestire"), daGestire)}
-        {linguetta("scuole", t("Scuole"))}
-        {linguetta("account", t("Account"))}
-        {linguetta("pagamenti", t("Pagamenti"))}
-        <Link to="/accettazioni" className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-sm">
-          {t("Accettazioni legali")}
-        </Link>
-        {linguetta("strumenti", t("Strumenti"))}
+        {linguetta("oggi", t("Oggi"), totaleDaFare)}
+        {linguetta("persone", t("Persone"))}
+        {linguetta("soldi", t("Soldi"), conti?.pagamenti)}
+        {linguetta("contenuti", t("Contenuti"), contenutiDaFare)}
+        {linguetta("numeri", t("Numeri"))}
       </div>
 
-      {schermo === "gestire" ? (
-      <>
-      {daGestire === 0 && richieste && mezzi && chiusure ? (
-        <p className="mt-6 flex items-center gap-2.5 rounded-2xl border border-line bg-deep px-4 py-3.5 text-sm text-mist">
-          <span className="size-2.5 shrink-0 rounded-full bg-lagoon" aria-hidden />
-          {t("Niente da gestire. Tutto in ordine.")}
-        </p>
-      ) : null}
+      {schermo === "oggi" ? (
+        <div className="mt-5">
+          {pronto && daFare.length === 0 ? (
+            <p className="flex items-center gap-2.5 rounded-2xl border border-line bg-deep px-4 py-3.5 text-sm text-mist">
+              <span className="size-2.5 shrink-0 rounded-full bg-lagoon" aria-hidden />
+              {t("Tutto in ordine.")}
+            </p>
+          ) : null}
+          {!pronto && daFare.length === 0 ? <p className="text-sm text-mist">{t("Guardo cosa c'è da fare…")}</p> : null}
+          <ul className="space-y-2">
+            {daFare.map((voce) => (
+              <li key={voce.chiave}>
+                <button
+                  type="button"
+                  aria-expanded={voce.aperta === undefined ? undefined : voce.aperta}
+                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3 text-left"
+                  onClick={voce.azione}
+                >
+                  <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-full bg-brass px-2 text-sm font-semibold text-ink">{voce.n}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-medium">{voce.etichetta}</span>
+                    <span className="block text-xs text-mist">{voce.sotto}</span>
+                  </span>
+                  <span aria-hidden className={`shrink-0 text-xl text-mist transition-transform ${voce.aperta ? "rotate-90" : ""}`}>›</span>
+                </button>
+                {voce.chiave === "affiliazioni" && voce.aperta ? (
+                  <>
       {(richieste ?? []).length > 0 ? (
         <section className="mt-6">
           <h2 className="text-2xl">{t("Richieste di affiliazione")}</h2>
@@ -192,6 +301,11 @@ export function Gestione() {
         </section>
       ) : null}
 
+
+                  </>
+                ) : null}
+                {voce.chiave === "mezzo" && voce.aperta ? (
+                  <>
       {(mezzi ?? []).length > 0 ? (
         <section className="mt-6">
           <h2 className="text-2xl">{t("Passaggio a mezzo nautico")}</h2>
@@ -222,6 +336,11 @@ export function Gestione() {
         </section>
       ) : null}
 
+
+                  </>
+                ) : null}
+                {voce.chiave === "chiusure" && voce.aperta ? (
+                  <>
       {(chiusure ?? []).length > 0 ? (
         <section className="mt-6">
           <h2 className="text-2xl">{t("Richieste di chiusura")}</h2>
@@ -281,19 +400,243 @@ export function Gestione() {
           </ul>
         </section>
       ) : null}
-      </>
-      ) : null}
 
-      {schermo === "account" ? (
-        <div className="mt-6">
-          <AccountGestore />
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
-      {schermo === "pagamenti" ? <RegistroPagamenti /> : null}
+      {schermo === "persone" ? (
+        <div className="mt-5">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t("Filtra")}>
+            {filtroTipo("tutti", t("Tutti"))}
+            {filtroTipo("sub", t("Sub"))}
+            {filtroTipo("diving", t("Diving"))}
+            {filtroTipo("scuole", t("Scuole"))}
+          </div>
+          {ago ? <p className="mt-2 text-sm text-mist">{t("Risultati per «{testo}»", { testo: cerca.trim() })}</p> : null}
+          {tipo !== "sub" ? (
+            <section className="mt-4">
+              <h2 className="text-2xl">{tipo === "diving" ? t("Diving") : tipo === "scuole" ? t("Scuole e club") : t("Diving e scuole")}</h2>
+      <ul className="mt-4 space-y-2">
+        {visibili.map((row) => {
+          const aperta = schedaId === row.id;
+          return (
+          <li key={row.id} className="rounded-card border border-line bg-deep">
+            <button type="button" aria-expanded={aperta} className="flex w-full items-center gap-3 px-3 py-3 text-left" onClick={() => setSchedaId(aperta ? null : row.id)}>
+              <ClubLogo id={row.id} hasLogo={row.hasLogo} name={row.nome} className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium">{row.nome}</span>
+                <span className="block truncate text-xs text-mist">
+                  {[row.sede || t("Sede non indicata"), row.allievi === 1 ? t("{n} subacqueo", { n: row.allievi }) : t("{n} subacquei", { n: row.allievi })].join(" · ")}
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-mist">
+                <span className={`size-2.5 rounded-full ${row.stato === "attiva" ? "bg-lagoon" : "bg-brass"}`} aria-hidden="true" />
+                {row.stato === "attiva" ? t("Attiva") : t("Sospesa")}
+              </span>
+              <span className={`shrink-0 text-xl text-mist transition-transform ${aperta ? "rotate-90" : ""}`} aria-hidden>›</span>
+            </button>
+            {aperta ? (
+            <div className="border-t border-line px-4 pb-4 pt-2">
+              <p className="text-sm text-mist">
+                {[row.email, row.telefono].filter(Boolean).join(" · ")}
+              </p>
+              <p className="mt-1 text-sm text-mist">
+                {t("{n} schede inviate", { n: row.schede })}
+                {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
+              </p>
+              <button
+                type="button"
+                className="mt-3 flex min-h-11 w-full items-center justify-between rounded-2xl border border-line px-4 text-left text-sm"
+                onClick={() => {
+                  setPianoId(row.id);
+                  vai("soldi");
+                }}
+              >
+                <span>{t("Piano e posti staff")}{pianoDi(row.id)?.piano ? ` · ${pianoDi(row.id)?.piano}` : ""}</span>
+                <span aria-hidden className="text-mist">›</span>
+              </button>
+              <div className="mt-4 rounded-2xl border border-danger/50 p-3">
+                <p className="text-xs uppercase tracking-widest text-danger">{t("Zona delicata")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busyId === row.id}
+                className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+                onClick={() => {
+                  setBusyId(row.id);
+                  setError(null);
+                  void setScuolaStato({ data: { id: row.id, stato: row.stato === "attiva" ? "sospesa" : "attiva" } })
+                    .then(load)
+                    .catch((reason: unknown) => {
+                      setError(messaggioErrore(reason, "Non aggiornata."));
+                    })
+                    .finally(() => setBusyId(null));
+                }}
+              >
+                {busyId === row.id ? t("Salvo…") : row.stato === "attiva" ? t("Sospendi") : t("Riattiva")}
+              </button>
+              {row.senzaTitolare && row.staff === 0 ? (
+                <button
+                  type="button"
+                  disabled={busyId === row.id}
+                  className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60"
+                  onClick={() => {
+                    if (!window.confirm(t("Eliminare {scuola}? Si cancella solo il diving.", { scuola: row.nome }))) return;
+                    setBusyId(row.id);
+                    setError(null);
+                    void eliminaScuola({ data: { id: row.id } })
+                      .then(async () => {
+                        if (row.id === mine) {
+                          frame.setVista("gestione");
+                          await frame.refresh();
+                        }
+                        await load();
+                      })
+                      .catch((reason: unknown) => setError(messaggioErrore(reason, "Non eliminata.")))
+                      .finally(() => setBusyId(null));
+                  }}
+                >
+                  {busyId === row.id ? t("Elimino…") : t("Elimina")}
+                </button>
+              ) : null}
+                </div>
+              </div>
+            </div>
+            ) : null}
+          </li>
+          );
+        })}
+      </ul>
 
-      {schermo === "strumenti" ? (
-      <div className="mt-6 space-y-3">
+              {rows && visibili.length === 0 ? (
+                <p className="mt-3 text-sm text-mist">{rows.length === 0 ? t("Nessuna scuola ancora. Quando una scuola crea il suo account, compare qui.") : t("Nessuna scuola trovata.")}</p>
+              ) : null}
+            </section>
+          ) : null}
+          {tipo === "tutti" || tipo === "sub" ? (
+            <div className="mt-6">
+              <AccountGestore cerca={cerca} soloSub={tipo === "sub"} />
+            </div>
+          ) : null}
+          <section className="mt-8">
+            <h2 className="text-2xl">{t("Iscritti")}</h2>
+            <details className="porta" open={apri === "iscrizioni" ? true : undefined}>
+              <summary>
+                <span className="flex flex-col py-2">
+                  <span>{t("Iscrizioni non finite")}{conti?.iscrizioni ? ` · ${conti.iscrizioni}` : ""}</span>
+                  <span className="text-xs font-normal text-mist">{t("Chi non ha confermato l'email: puoi rimandare il codice")}</span>
+                </span>
+              </summary>
+              <div className="porta-dentro">
+                <IscrizioniNonFinite />
+              </div>
+            </details>
+            <ContiIscritti />
+          </section>
+        </div>
+      ) : null}
+
+      {schermo === "soldi" ? (
+        <div className="mt-5">
+          <RegistroPagamenti />
+          <section className="mt-8">
+            <h2 className="text-2xl">{t("Piani e posti staff")}</h2>
+            <p className="mt-1 text-sm text-mist">{t("Piano, prova, mezzo nautico e posti staff di ogni diving.")}</p>
+            <ul className="mt-3 space-y-2">
+              {(rows ?? []).map((row) => {
+                const aperto = pianoId === row.id;
+                const piano = pianoDi(row.id);
+                return (
+                  <li key={row.id} className="rounded-card border border-line bg-deep">
+                    <button type="button" aria-expanded={aperto} className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left" onClick={() => setPianoId(aperto ? null : row.id)}>
+                      <ClubLogo id={row.id} hasLogo={row.hasLogo} name={row.nome} className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-base font-medium">{row.nome}</span>
+                        <span className="block truncate text-xs text-mist">
+                          {[piano?.piano || "", t("Staff {n} di {totale}", { n: row.staff, totale: tettoStaff(row.mezzoNautico, row.postiLimite, row.postiExtra) })].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-xl text-mist transition-transform ${aperto ? "rotate-90" : ""}`} aria-hidden>›</span>
+                    </button>
+                    {aperto ? (
+                      <div className="border-t border-line px-4 pb-4 pt-2">
+                        <PostiStaff row={row} onSalvato={load} />
+                        {piano ? <PianoScuola key={`${piano.id}-${piano.mezzoNautico}-${piano.piano}-${piano.provaFino}`} row={piano} onSalvato={load} /> : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      ) : null}
+
+      {schermo === "contenuti" ? (
+        <div className="mt-5 space-y-2">
+          <Link to="/punti-gestore" search={{ punto: undefined }} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">{t("Punti d'immersione")}</span>
+              <span className="block text-xs text-mist">{t("Segnalazioni, proposte dei diving, storico e numeri")}</span>
+            </span>
+            {conti?.punti ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brass px-2 text-xs font-semibold text-ink">{conti.punti}</span> : null}
+            <span aria-hidden className="text-xl text-mist">›</span>
+          </Link>
+          <Link to="/catalogo-foto" className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">{t("Foto per il catalogo")}</span>
+              <span className="block text-xs text-mist">{t("Le foto candidate dai sub, da mettere nel catalogo o scartare")}</span>
+            </span>
+            {conti?.foto ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brass px-2 text-xs font-semibold text-ink">{conti.foto}</span> : null}
+            <span aria-hidden className="text-xl text-mist">›</span>
+          </Link>
+          <details className="porta" open={apri === "specie" ? true : undefined}>
+            <summary>
+              <span className="flex flex-col py-2">
+                <span>{t("Memoria delle specie")}{conti?.specie ? ` · ${conti.specie}` : ""}</span>
+                <span className="text-xs font-normal text-mist">{t("Correzioni dei nomi segnalate dai sub")}</span>
+              </span>
+            </summary>
+            <div className="porta-dentro">
+              <MemoriaSpecie />
+            </div>
+          </details>
+        </div>
+      ) : null}
+
+      {schermo === "numeri" ? (
+        <div className="mt-5 space-y-6">
+          <DownloadManuale />
+          <section>
+            <h2 className="text-2xl">{t("Statistiche d'uso")}</h2>
+            <StatisticheUso />
+          </section>
+          <section>
+            <h2 className="text-2xl">{t("Uso di Gemini")}</h2>
+            <UsoGeminiGestore />
+          </section>
+        </div>
+      ) : null}
+
+      {schermo === "impostazioni" ? (
+        <div className="mt-5 space-y-3">
+          <h2 className="text-2xl">{t("Impostazioni e sicurezza")}</h2>
+          <section className="rounded-card border border-line bg-deep p-4">
+            <CodiceGestore />
+            <TitolareTrattamento />
+          </section>
+          <Link to="/accettazioni" className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">{t("Accettazioni legali")}</span>
+              <span className="block text-xs text-mist">{t("Chi ha accettato cosa, e quando")}</span>
+            </span>
+            <span aria-hidden className="text-xl text-mist">›</span>
+          </Link>
         <section className="rounded-card border border-line bg-deep p-4">
           <h2 className="text-lg">{t("Scarica backup")}</h2>
           <p className="mt-1 text-sm text-mist">{t("Tutto il database in un file: account, moduli, logbook, foto. Tienilo al sicuro. Serve anche per ripristinare i moduli di una persona.")}</p>
@@ -411,6 +754,8 @@ export function Gestione() {
             const scelto = event.target.files?.[0];
             event.target.value = "";
             if (!scelto) return;
+            // seconda conferma (pannello gestore, 19/12/2026): dopo «CARICA», prima di scrivere davvero
+            if (!window.confirm(t("Ultima conferma: il file {nome} riscrive il database vero. Continuo?", { nome: scelto.name }))) return;
             setCarico(true);
             setCopiaNota(null);
             setError(null);
@@ -486,109 +831,21 @@ export function Gestione() {
             </button>
           )}
         </section>
-      </div>
-      ) : null}
 
-      {schermo === "scuole" ? (
-      <>
-      <label className="mt-6 block text-sm">
-        <span className="mb-1 block text-mist">{t("Cerca una scuola")}</span>
-        <input
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon"
-        />
-      </label>
-      <ul className="mt-4 space-y-2">
-        {visibili.map((row) => {
-          const aperta = schedaId === row.id;
-          return (
-          <li key={row.id} className="rounded-card border border-line bg-deep">
-            <button type="button" aria-expanded={aperta} className="flex w-full items-center gap-3 px-3 py-3 text-left" onClick={() => setSchedaId(aperta ? null : row.id)}>
-              <ClubLogo id={row.id} hasLogo={row.hasLogo} name={row.nome} className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-medium">{row.nome}</span>
-                <span className="block truncate text-xs text-mist">
-                  {[row.sede || t("Sede non indicata"), row.allievi === 1 ? t("{n} subacqueo", { n: row.allievi }) : t("{n} subacquei", { n: row.allievi })].join(" · ")}
-                </span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-mist">
-                <span className={`size-2.5 rounded-full ${row.stato === "attiva" ? "bg-lagoon" : "bg-brass"}`} aria-hidden="true" />
-                {row.stato === "attiva" ? t("Attiva") : t("Sospesa")}
-              </span>
-              <span className={`shrink-0 text-xl text-mist transition-transform ${aperta ? "rotate-90" : ""}`} aria-hidden>›</span>
-            </button>
-            {aperta ? (
-            <div className="border-t border-line px-4 pb-4 pt-2">
-              <p className="text-sm text-mist">
-                {[row.email, row.telefono].filter(Boolean).join(" · ")}
-              </p>
-              <p className="mt-1 text-sm text-mist">
-                {t("{n} schede inviate", { n: row.schede })}
-                {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
-              </p>
-              <PostiStaff row={row} onSalvato={load} />
-              {(() => {
-                const piano = pianoDi(row.id);
-                return piano ? <PianoScuola key={`${piano.id}-${piano.mezzoNautico}-${piano.piano}-${piano.provaFino}`} row={piano} onSalvato={load} /> : null;
-              })()}
-              <div className="mt-4 rounded-2xl border border-danger/50 p-3">
-                <p className="text-xs uppercase tracking-widest text-danger">{t("Zona delicata")}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busyId === row.id}
-                className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
-                onClick={() => {
-                  setBusyId(row.id);
-                  setError(null);
-                  void setScuolaStato({ data: { id: row.id, stato: row.stato === "attiva" ? "sospesa" : "attiva" } })
-                    .then(load)
-                    .catch((reason: unknown) => {
-                      setError(messaggioErrore(reason, "Non aggiornata."));
-                    })
-                    .finally(() => setBusyId(null));
-                }}
-              >
-                {busyId === row.id ? t("Salvo…") : row.stato === "attiva" ? t("Sospendi") : t("Riattiva")}
-              </button>
-              {row.senzaTitolare && row.staff === 0 ? (
-                <button
-                  type="button"
-                  disabled={busyId === row.id}
-                  className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60"
-                  onClick={() => {
-                    if (!window.confirm(t("Eliminare {scuola}? Si cancella solo il diving.", { scuola: row.nome }))) return;
-                    setBusyId(row.id);
-                    setError(null);
-                    void eliminaScuola({ data: { id: row.id } })
-                      .then(async () => {
-                        if (row.id === mine) {
-                          frame.setVista("gestione");
-                          await frame.refresh();
-                        }
-                        await load();
-                      })
-                      .catch((reason: unknown) => setError(messaggioErrore(reason, "Non eliminata.")))
-                      .finally(() => setBusyId(null));
-                  }}
-                >
-                  {busyId === row.id ? t("Elimino…") : t("Elimina")}
-                </button>
-              ) : null}
-                </div>
-              </div>
-            </div>
-            ) : null}
-          </li>
-          );
-        })}
-      </ul>
-      {rows && visibili.length === 0 ? (
-        <p className="mt-6 text-sm text-mist">{rows.length === 0 ? t("Nessuna scuola ancora. Quando una scuola crea il suo account, compare qui.") : t("Nessuna scuola con questo nome.")}</p>
-      ) : null}
-      </>
-      ) : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="mt-10 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left"
+          onClick={() => vai("impostazioni")}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium">{t("Impostazioni e sicurezza")}</span>
+            <span className="block text-xs text-mist">{t("Codice gestore, titolare del trattamento, accettazioni, backup")}</span>
+          </span>
+          <span aria-hidden className="text-xl text-mist">›</span>
+        </button>
+      )}
     </div>
   );
 }

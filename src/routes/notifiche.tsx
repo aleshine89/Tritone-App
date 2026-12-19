@@ -213,6 +213,15 @@ function Notices() {
       router.history.push("/personale");
       return;
     }
+    // Pannello gestore: le notifiche del gestore aprono la linguetta giusta (19/12/2026).
+    if (vista === "gestore" && (item.kind === "abbandono" || item.kind === "affiliazione" || item.title === "Richiesta mezzo nautico")) {
+      await navigate({ to: "/", search: { sezione: "oggi" } });
+      return;
+    }
+    if (vista === "gestore" && item.title === "Nuova iscrizione") {
+      await navigate({ to: "/", search: { sezione: "persone" } });
+      return;
+    }
     if (item.kind === "abbandono" || item.kind === "affiliazione" || item.title === "Richiesta mezzo nautico" || item.title === "Nuovo staff") {
       await navigate({ to: "/" });
       return;

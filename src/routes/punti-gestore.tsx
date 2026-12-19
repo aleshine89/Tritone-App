@@ -95,7 +95,7 @@ function Gestore() {
 
   return (
     <div className="mx-auto max-w-xl pb-10">
-      <Link to="/profilo" search={{ scuola: false }} className="text-sm text-lagoon">{t("Profilo")}</Link>
+      <Link to="/" search={{ sezione: "contenuti" }} className="text-sm text-lagoon">‹ {t("Pannello gestore")}</Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Punti d'immersione")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Cosa decidere, chi ha cambiato cosa e i numeri. Lo vedi solo tu.")}</p>
       <Link to="/punti" search={{ apri: undefined }} className="mt-4 flex min-h-11 items-center justify-center rounded-full border border-line bg-deep text-sm font-medium">
