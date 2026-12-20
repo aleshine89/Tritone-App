@@ -77,6 +77,8 @@ export type SessionContext = {
   clubReady: boolean;
   hasInstructor: boolean;
   owner: boolean;
+  /** nello staff di questo diving come «staff a terra»: non fa da guida, niente scheda istruttore/guida */
+  staffTerra: boolean;
   platform: boolean;
   sospesa: boolean;
   allievi: number;
@@ -730,12 +732,14 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
     const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubRow.id} and ruolo = 'staff'`;
     club.postiStaff = Number(conta[0]?.n ?? 0);
   }
+  const staffTerra = Boolean(clubRow && profile && staff && !owner) && (await eStaffTerra(sql, Number(clubRow!.id), userId));
   return {
     profile,
     club,
     clubReady: platform || Boolean(clubRow),
     hasInstructor: staff,
     owner,
+    staffTerra,
     platform,
     sospesa: Boolean(clubRow && clubRow.stato === "sospesa" && !platform),
     allievi: clubRow ? await countAllievi(sql, Number(clubRow.id)) : 0,
@@ -963,14 +967,20 @@ async function notifySchool(
   body: string,
   exceptUserId: string,
   submissionId: number | null = null,
+  link: string | null = null,
 ) {
   const club = await loadClubById(sql, clubId);
   if (club && eTitolare(club, exceptUserId)) return;
   await sql`
-    insert into notifications (submission_id, title, body, audience, club_id)
-    values (${submissionId}, ${title}, ${body}, 'staff', ${clubId})
+    insert into notifications (submission_id, title, body, audience, club_id, link)
+    values (${submissionId}, ${title}, ${body}, 'staff', ${clubId}, ${link})
   `;
   await pushSchoolPhone(sql, clubId, title, body);
+}
+
+/** Dalla notifica «Nuovo staff» il titolare apre la lista dello staff con quella persona in evidenza. */
+function linkNuovoStaff(userId: string): string {
+  return `/profilo?scuola=1&staff=${encodeURIComponent(userId)}`;
 }
 
 export async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
@@ -1282,8 +1292,8 @@ export const createProfile = createServerFn({ method: "POST" })
       `;
       const telefono = data.telefono.trim() || "non indicato";
       const titolo = "Nuovo staff";
-      const corpo = `${data.nome} ${data.cognome} è entrato nello staff. Telefono: ${telefono}.`;
-      await notifySchool(sql, clubId, titolo, corpo, context.userId);
+      const corpo = `${data.nome} ${data.cognome} è entrato nello staff come guida. Telefono: ${telefono}. Se non fa la guida, segnalo come staff a terra.`;
+      await notifySchool(sql, clubId, titolo, corpo, context.userId, null, linkNuovoStaff(context.userId));
     }
     return pack(sql, context.userId);
   });
@@ -1831,8 +1841,10 @@ export const becomeInstructor = createServerFn({ method: "POST" })
         sql,
         clubId,
         "Nuovo staff",
-        `${profile.nome} ${profile.cognome} è entrato nello staff. Telefono: ${telefono}.`,
+        `${profile.nome} ${profile.cognome} è entrato nello staff come guida. Telefono: ${telefono}. Se non fa la guida, segnalo come staff a terra.`,
         context.userId,
+        null,
+        linkNuovoStaff(context.userId),
       );
     }
     return pack(sql, context.userId);
@@ -3793,7 +3805,7 @@ export const guideDelDiving = createServerFn({ method: "POST" })
         and (
           p.user_id in (select owner_user_id from club where id = ${data.clubId} and owner_user_id is not null)
           or p.user_id in (select co_owner_user_id from club where id = ${data.clubId} and co_owner_user_id is not null)
-          or p.user_id in (select user_id from staff_membri where club_id = ${data.clubId})
+          or p.user_id in (select user_id from staff_membri where club_id = ${data.clubId} and ruolo <> 'terra')
         )
       order by p.cognome nulls last, p.nome nulls last
     `;
@@ -5729,7 +5741,8 @@ export const reportControlli = createServerFn({ method: "POST" })
       join club c on c.id = ${club.id}
       where p.user_id = c.owner_user_id
          or p.user_id = c.co_owner_user_id
-         or exists (select 1 from staff_membri m where m.club_id = c.id and m.user_id = p.user_id)
+         -- lo staff a terra non va in acqua: niente brevetto, medico e polizza nel report
+         or exists (select 1 from staff_membri m where m.club_id = c.id and m.user_id = p.user_id and m.ruolo <> 'terra')
       order by titolare desc, p.cognome, p.nome
     `;
     const staffIds = persone.map((person) => person.user_id).filter(Boolean);
@@ -5787,7 +5800,7 @@ export const statoDocumentiStaff = createServerFn({ method: "POST" })
       from profiles p
       where p.user_id = ${club.owner_user_id}
          or p.user_id = ${club.co_owner_user_id}
-         or exists (select 1 from staff_membri m where m.club_id = ${club.id} and m.user_id = p.user_id)
+         or exists (select 1 from staff_membri m where m.club_id = ${club.id} and m.user_id = p.user_id and m.ruolo <> 'terra')
     `;
     const ids = people.map((person) => person.user_id).filter(Boolean);
     if (!ids.length) return [];
@@ -5821,23 +5834,90 @@ export const statoDocumentiStaff = createServerFn({ method: "POST" })
 
 export const listStaff = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<Allievo[]> => {
+  .handler(async ({ context }): Promise<MembroStaff[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
     if (!profile.clubId) throw new Error("Questa utenza non è collegata a una scuola.");
-    const rows = await sql<{ user_id: string; nome: string; cognome: string; telefono: string }>`
-      select p.user_id, p.nome, p.cognome, p.telefono
+    const club = await loadClubById(sql, profile.clubId);
+    const rows = await sql<{ user_id: string; nome: string; cognome: string; telefono: string; ruolo: string | null }>`
+      select p.user_id, p.nome, p.cognome, p.telefono, m.ruolo
       from staff_membri m
       join profiles p on p.user_id = m.user_id
       where m.club_id = ${profile.clubId}
       order by p.cognome, p.nome
     `;
-    return rows.map((row) => ({
-      userId: row.user_id,
-      nome: row.nome,
-      cognome: row.cognome,
-      telefono: row.telefono,
-    }));
+    return rows.map((row) => {
+      const titolare = club ? eTitolare(club, row.user_id) : false;
+      return {
+        userId: row.user_id,
+        nome: row.nome,
+        cognome: row.cognome,
+        telefono: row.telefono,
+        // il titolare e il secondo titolare possono sempre fare da guida
+        ruolo: !titolare && row.ruolo === "terra" ? "terra" : "guida",
+        titolare,
+      };
+    });
+  });
+
+export type RuoloStaff = "guida" | "terra";
+
+export type MembroStaff = Allievo & { ruolo: RuoloStaff; titolare: boolean };
+
+/** Uscite dal giorno di oggi in poi in cui questa persona guida un gruppo. */
+async function usciteFutureDaGuida(sql: Sql, clubId: number, userId: string): Promise<number> {
+  const rows = await sql<{ n: number }>`
+    select count(distinct u.id)::int as n
+    from uscite u
+    join uscita_gruppi g on g.uscita_id = u.id
+    where u.club_id = ${clubId}
+      and g.guida_user_id = ${userId}
+      and u.data >= ${todayRome()}
+  `;
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Vero se nello staff di questo diving la persona è «staff a terra» (e non titolare). */
+async function eStaffTerra(sql: Sql, clubId: number, userId: string): Promise<boolean> {
+  const rows = await sql<{ n: number }>`
+    select count(*)::int as n
+    from staff_membri m
+    where m.club_id = ${clubId} and m.user_id = ${userId} and m.ruolo = 'terra'
+      and not exists (
+        select 1 from club c
+        where c.id = ${clubId} and (c.owner_user_id = ${userId} or c.co_owner_user_id = ${userId})
+      )
+  `;
+  return Number(rows[0]?.n ?? 0) > 0;
+}
+
+// il titolare sceglie se una persona dello staff fa la guida o è staff a terra (sua richiesta del 20/12/2026)
+export const impostaRuoloStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const userId = asText(raw.userId).trim();
+    const ruolo = asText(raw.ruolo).trim();
+    if (!userId) throw new Error("Persona non valida.");
+    if (ruolo !== "guida" && ruolo !== "terra") throw new Error("Ruolo non valido.");
+    // soloConta: prima di spostarla, il titolare vede quante uscite in programma guida
+    return { userId, ruolo: ruolo as RuoloStaff, soloConta: raw.soloConta === true };
+  })
+  .handler(async ({ context, data }): Promise<{ ruolo: RuoloStaff; usciteFuture: number }> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    if (data.ruolo === "terra" && eTitolare(club, data.userId)) throw new Error("Il titolare può sempre fare da guida.");
+    if (data.soloConta) {
+      return { ruolo: data.ruolo, usciteFuture: await usciteFutureDaGuida(sql, Number(club.id), data.userId) };
+    }
+    const fatti = await sql<{ user_id: string }>`
+      update staff_membri set ruolo = ${data.ruolo}
+      where club_id = ${club.id} and user_id = ${data.userId}
+      returning user_id
+    `;
+    if (!fatti.length) throw new Error("Questa persona non è nello staff.");
+    const usciteFuture = data.ruolo === "terra" ? await usciteFutureDaGuida(sql, Number(club.id), data.userId) : 0;
+    return { ruolo: data.ruolo, usciteFuture };
   });
 
 // il titolare toglie una guida dal suo staff (sua richiesta del 15/12/2026)
@@ -7886,6 +7966,8 @@ export type GruppoUscita = {
   passaggio: boolean;
   motivoRapporto: string;
   righe: RigaUscita[];
+  /** uscita in programma, ma la guida ora è staff a terra: il titolare deve cambiarla */
+  guidaDaCambiare?: boolean;
 };
 
 export type UscitaGiorno = {
@@ -8033,6 +8115,20 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
   }
   const righe = gruppi.flatMap((gruppo) => gruppo.righe);
   const giorno = row.data.slice(0, 10);
+  // uscite di oggi o in programma, ancora aperte: se la guida è passata allo staff a terra va cambiata
+  const guideGruppi = [...new Set(gruppi.flatMap((gruppo) => (gruppo.guidaUserId && !gruppo.passaggio ? [gruppo.guidaUserId] : [])))];
+  if (guideGruppi.length && giorno >= todayRome() && !row.chiusa_prima) {
+    const aTerra = await sql.query<{ user_id: string }>(
+      `select m.user_id from staff_membri m join club c on c.id = m.club_id
+       where m.club_id = $1 and m.ruolo = 'terra' and m.user_id = any($2::text[])
+         and m.user_id is distinct from c.owner_user_id and m.user_id is distinct from c.co_owner_user_id`,
+      [clubId, guideGruppi],
+    );
+    const terra = new Set(aTerra.map((item) => item.user_id));
+    for (const gruppo of gruppi) {
+      if (gruppo.guidaUserId && terra.has(gruppo.guidaUserId)) gruppo.guidaDaCambiare = true;
+    }
+  }
   const utenti = [...new Set(righe.flatMap((item) => (item.userId ? [item.userId] : [])))];
   if (utenti.length) {
     const schede = await sql.query<{ user_id: string; payload: unknown; dive_date: string | null }>(
@@ -8088,7 +8184,7 @@ export const listGuideUscita = createServerFn({ method: "POST" })
           union
           select co_owner_user_id from club where id = ${profile.clubId}
         )
-         or p.user_id in (select user_id from staff_membri where club_id = ${profile.clubId})
+         or p.user_id in (select user_id from staff_membri where club_id = ${profile.clubId} and ruolo <> 'terra')
       order by p.cognome, p.nome
     `;
     const ids = people.map((person) => person.user_id);
@@ -9178,6 +9274,11 @@ export const creaUscita = createServerFn({ method: "POST" })
       imbarcazioneId = Number(barca.id);
     }
     const persone = await listGuideRows(sql, clubId);
+    for (const userId of data.guideIds) {
+      if (!persone.some((person) => person.userId === userId) && (await eStaffTerra(sql, clubId, userId))) {
+        throw new Error("Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.");
+      }
+    }
     const scelte = data.guideIds.map((userId) => {
       const guida = persone.find((person) => person.userId === userId);
       if (!guida) throw new Error("Una guida non è dello staff.");
@@ -9249,7 +9350,7 @@ async function listGuideRows(sql: Sql, clubId: number): Promise<GuidaUscita[]> {
         union
         select co_owner_user_id from club where id = ${clubId}
       )
-       or p.user_id in (select user_id from staff_membri where club_id = ${clubId})
+       or p.user_id in (select user_id from staff_membri where club_id = ${clubId} and ruolo <> 'terra')
     order by p.cognome, p.nome
   `;
   const ids = people.map((person) => person.user_id);
@@ -9923,6 +10024,9 @@ export const aggiungiGruppoUscita = createServerFn({ method: "POST" })
       if (presenti.some((row) => row.guida_user_id === data.guidaUserId)) throw new Error("Questa guida è già sull'uscita.");
       const persone = await listGuideRows(sql, clubId);
       const guida = persone.find((person) => person.userId === data.guidaUserId);
+      if (!guida && (await eStaffTerra(sql, clubId, data.guidaUserId))) {
+        throw new Error("Questa persona è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.");
+      }
       if (!guida) throw new Error("Questa guida non è dello staff.");
       if (!guida.puoUscire) throw new Error(`${guida.cognome} ${guida.nome} non può uscire. ${guida.motivo}.`);
       const nome = `${guida.cognome} ${guida.nome}`.trim();

@@ -1796,6 +1796,9 @@ function SchedaUscita({ id }: { id: number }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-lg leading-tight">{nomeGruppo(gruppo)}</h2>
+                    {gruppo.guidaDaCambiare ? (
+                      <p className="text-xs font-medium text-danger">{t("Guida da cambiare: ora è staff a terra")}</p>
+                    ) : null}
                     <p className={`text-xs ${quanti > 6 && !libero ? "text-brass" : "text-mist"}`}>
                       {libero ? t("{n} a bordo · senza limite", { n: quanti }) : t("{n} di 6 posti", { n: quanti })}
                       {quanti > 6 && !libero ? ` · ${t("oltre il rapporto di sei")}` : ""}

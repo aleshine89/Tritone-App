@@ -80,7 +80,8 @@ function Catalog() {
     return true;
   });
   // chi è staff (o titolare) trova la sua scheda istruttore/guida anche nell'area subacqueo, solo per il suo diving
-  const schedaStaff = !latoScuola && frame.desk ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
+  // lo staff a terra non fa da guida: niente scheda istruttore/guida (20/12/2026)
+  const schedaStaff = !latoScuola && frame.desk && !frame.staffTerra ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
   return latoScuola ? <CatalogoScuola forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
 }
 

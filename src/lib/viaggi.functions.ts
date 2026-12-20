@@ -241,7 +241,8 @@ async function guidaIdonee(sql: Sql, clubId: number): Promise<GuidaViaggio[]> {
       union
       select co_owner_user_id from club where id = ${clubId} and co_owner_user_id is not null
       union
-      select user_id from staff_membri where club_id = ${clubId}
+      -- lo staff a terra (segreteria, skipper) non fa da guida
+      select user_id from staff_membri where club_id = ${clubId} and ruolo <> 'terra'
     )
     order by p.cognome, p.nome
   `;
