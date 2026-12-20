@@ -185,7 +185,8 @@ function Notices() {
       apriChiudi(`c${item.id}`);
       return;
     }
-    if (item.link) {
+    // «Nuovo staff» porta alla lista dello staff, che vede solo il titolare (staff a terra, 20/12/2026)
+    if (item.link && !(item.title === "Nuovo staff" && !frame.owner)) {
       router.history.push(item.link);
       return;
     }

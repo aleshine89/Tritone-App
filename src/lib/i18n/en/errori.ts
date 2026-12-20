@@ -452,4 +452,11 @@ export const EN_ERRORI: Record<string, string> = {
   "Telefono non valido.": "Invalid phone.",
   "Cassaforte di un'altra persona.": "This phone's safe belongs to someone else.",
   "Non riuscito. Controlla la connessione e riprova.": "It didn't work. Check your connection and try again.",
+  // staff a terra (20/12/2026)
+  "Persona non valida.": "Invalid person.",
+  "Ruolo non valido.": "Invalid role.",
+  "Il titolare può sempre fare da guida.": "The owner can always act as a guide.",
+  "Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.": "One of the people you chose is shore staff, not a guide. The owner can change this in Profile, Dive centre and staff.",
+  "Questa persona è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.": "This person is shore staff, not a guide. The owner can change this in Profile, Dive centre and staff.",
+  "Non sono riuscito a spostarla.": "I couldn't move them.",
 };

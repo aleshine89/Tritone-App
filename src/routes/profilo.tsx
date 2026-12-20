@@ -12,7 +12,7 @@ import { dimenticaQuestoTelefono } from "@/lib/cassaforte";
 import { apriChiavi } from "@/components/guardiano-chiavi";
 import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
 import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -30,12 +30,14 @@ import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
-  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" } => ({
+  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche"; staff?: string } => ({
     scuola: search.scuola === true || search.scuola === "1" || search.scuola === 1,
     // «Dati personali › Completa» dalla home: apre subito «I tuoi dati».
     ...(search.apri === "dati" ? { apri: "dati" as const } : {}),
     // la rotellina della pagina Avvisi: apre subito «Notifiche e aspetto»
     ...(search.apri === "notifiche" ? { apri: "notifiche" as const } : {}),
+    // dalla notifica «Nuovo staff»: la lista dello staff con quella persona in evidenza
+    ...(search.staff != null && String(search.staff).trim() ? { staff: String(search.staff).trim() } : {}),
   }),
   component: Page,
 });
@@ -181,7 +183,7 @@ function ProfilePage() {
           </div>
         </form>
         {frame.club.mezzoNautico ? <Imbarcazioni /> : null}
-        {frame.club.mezzoNautico ? <StaffScuola /> : null}
+        <StaffScuola evidenzia={search.staff} />
         {!frame.club.mezzoNautico ? <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} /> : null}
         <SecondoTitolare />
         <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
@@ -1663,14 +1665,16 @@ function campoMancante(input: { nome: string; cognome: string; mail: string; pho
   return null;
 }
 
-function StaffScuola() {
+function StaffScuola({ evidenzia }: { evidenzia?: string }) {
   const t = useT();
-  const [people, setPeople] = useState<Allievo[] | null>(null);
+  const [people, setPeople] = useState<MembroStaff[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [daTogliere, setDaTogliere] = useState<string | null>(null);
+  // chi stiamo spostando nello staff a terra, e quante uscite in programma guida (per l'avviso)
+  const [aTerra, setATerra] = useState<{ userId: string; uscite: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function togli(person: Allievo) {
+  function togli(person: MembroStaff) {
     setBusy(true);
     setNote(null);
     void togliDalloStaff({ data: { userId: person.userId } })
@@ -1680,6 +1684,30 @@ function StaffScuola() {
         setNote(t("{nome} non è più nello staff.", { nome: `${person.cognome} ${person.nome}`.trim() }));
       })
       .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a toglierla.")))
+      .finally(() => setBusy(false));
+  }
+
+  function chiediTerra(person: MembroStaff) {
+    setBusy(true);
+    setNote(null);
+    setDaTogliere(null);
+    void impostaRuoloStaff({ data: { userId: person.userId, ruolo: "terra", soloConta: true } })
+      .then((esito) => setATerra({ userId: person.userId, uscite: esito.usciteFuture }))
+      .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a spostarla.")))
+      .finally(() => setBusy(false));
+  }
+
+  function sposta(person: MembroStaff, ruolo: "guida" | "terra") {
+    setBusy(true);
+    setNote(null);
+    void impostaRuoloStaff({ data: { userId: person.userId, ruolo } })
+      .then(() => {
+        setPeople((current) => (current ?? []).map((item) => (item.userId === person.userId ? { ...item, ruolo } : item)));
+        setATerra(null);
+        const nome = `${person.cognome} ${person.nome}`.trim();
+        setNote(ruolo === "terra" ? t("{nome} ora è staff a terra.", { nome }) : t("{nome} ora è tra le guide.", { nome }));
+      })
+      .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a spostarla.")))
       .finally(() => setBusy(false));
   }
 
@@ -1697,42 +1725,96 @@ function StaffScuola() {
     };
   }, []);
 
+  const guide = (people ?? []).filter((person) => person.ruolo !== "terra");
+  const terra = (people ?? []).filter((person) => person.ruolo === "terra");
+
+  const riga = (person: MembroStaff) => {
+    const inEvidenza = evidenzia != null && evidenzia === person.userId;
+    return (
+      <li
+        key={person.userId}
+        ref={(el) => {
+          if (el && inEvidenza && !el.dataset.visto) {
+            el.dataset.visto = "1";
+            setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+          }
+        }}
+        className={`rounded-card border px-4 py-3 ${inEvidenza ? "border-brass" : "border-line"}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm">
+              {person.cognome} {person.nome}
+            </p>
+            <p className="mt-1 text-xs text-mist">
+              {person.titolare ? t("Titolare") : person.telefono || t("Telefono non indicato")}
+            </p>
+          </div>
+          {daTogliere === person.userId || person.titolare ? null : (
+            <button type="button" className="shrink-0 text-xs text-mist underline" onClick={() => setDaTogliere(person.userId)}>
+              {t("Togli dallo staff")}
+            </button>
+          )}
+        </div>
+        {person.titolare ? null : aTerra?.userId === person.userId ? (
+          <div className="mt-3 rounded-xl border border-brass/40 p-3">
+            <p className="text-sm">
+              {t("{nome} non comparirà più tra le guide del registro e dei viaggi. Potrà usare registro, appello, moduli e soci.", { nome: person.nome || person.cognome })}
+            </p>
+            {aTerra.uscite > 0 ? (
+              <p className="mt-2 text-sm text-brass">
+                {aTerra.uscite === 1
+                  ? t("Guida già 1 uscita in programma: lì comparirà «Guida da cambiare».")
+                  : t("Guida già {n} uscite in programma: lì comparirà «Guida da cambiare».", { n: aTerra.uscite })}
+              </p>
+            ) : null}
+            <div className="mt-3 flex gap-2">
+              <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60" onClick={() => sposta(person, "terra")}>
+                {busy ? t("Sposto…") : t("Sì, sposta")}
+              </button>
+              <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setATerra(null)}>
+                {t("Annulla")}
+              </button>
+            </div>
+          </div>
+        ) : daTogliere === person.userId ? null : (
+          <button
+            type="button"
+            disabled={busy}
+            className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+            onClick={() => (person.ruolo === "terra" ? sposta(person, "guida") : chiediTerra(person))}
+          >
+            {person.ruolo === "terra" ? t("Sposta tra le guide") : t("Sposta nello staff a terra")}
+          </button>
+        )}
+        {daTogliere === person.userId ? (
+          <div className="mt-3 rounded-xl border border-brass/40 p-3">
+            <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. Le schede e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" disabled={busy} className="min-h-11 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => togli(person)}>
+                {busy ? t("Tolgo…") : t("Sì, togli")}
+              </button>
+              <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setDaTogliere(null)}>
+                {t("Annulla")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </li>
+    );
+  };
+
   return (
     <section className="mt-6">
-      <h2 className="text-2xl">{t("Guide")}</h2>
-      <ul className="mt-3 space-y-2">
-        {(people ?? []).map((person) => (
-          <li key={person.userId} className="rounded-card border border-line px-4 py-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm">
-                  {person.cognome} {person.nome}
-                </p>
-                <p className="mt-1 text-xs text-mist">{person.telefono || t("Telefono non indicato")}</p>
-              </div>
-              {daTogliere === person.userId ? null : (
-                <button type="button" className="shrink-0 text-xs text-mist underline" onClick={() => setDaTogliere(person.userId)}>
-                  {t("Togli dallo staff")}
-                </button>
-              )}
-            </div>
-            {daTogliere === person.userId ? (
-              <div className="mt-3 rounded-xl border border-brass/40 p-3">
-                <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. Le schede e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
-                <div className="mt-3 flex gap-2">
-                  <button type="button" disabled={busy} className="min-h-11 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => togli(person)}>
-                    {busy ? t("Tolgo…") : t("Sì, togli")}
-                  </button>
-                  <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setDaTogliere(null)}>
-                    {t("Annulla")}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {people && people.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessuna guida ancora. Dai il codice staff e registra la scheda.")}</p> : null}
+      <h2 className="text-2xl">{t("Staff")}</h2>
+      <h3 className="mt-4 text-lg">{t("Guide e istruttori")}</h3>
+      <p className="text-xs text-mist">{t("Compaiono tra le guide del registro e dei viaggi.")}</p>
+      <ul className="mt-2 space-y-2">{guide.map(riga)}</ul>
+      {people && guide.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida ancora. Dai il codice staff e registra la scheda.")}</p> : null}
+      <h3 className="mt-5 text-lg">{t("Staff a terra")}</h3>
+      <p className="text-xs text-mist">{t("Segreteria, skipper, aiuto in banchina: usano registro, appello, moduli e soci, ma non fanno da guida.")}</p>
+      <ul className="mt-2 space-y-2">{terra.map(riga)}</ul>
+      {people && terra.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuno. Chi entra con il codice staff arriva tra le guide: se non fa la guida, spostalo qui.")}</p> : null}
       {note ? <p className="mt-2 text-sm text-mist">{t(note)}</p> : null}
     </section>
   );
