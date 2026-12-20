@@ -1077,4 +1077,13 @@ export const EN_SCUOLA: Record<string, string> = {
   "Segreteria, skipper, aiuto in banchina: usano registro, appello, moduli e soci, ma non fanno da guida.": "Office, skipper, dock help: they use the log, roll call, forms and members, but don't act as guides.",
   "Nessuno. Chi entra con il codice staff arriva tra le guide: se non fa la guida, spostalo qui.": "Nobody yet. Whoever joins with the staff code starts among the guides: if they don't guide, move them here.",
   "Guida da cambiare: ora è staff a terra": "Guide to change: now shore staff",
+  // cambia guida (20/12/2026)
+  "Cambia guida": "Change guide",
+  "I subacquei di {guida} restano nel gruppo: cambia solo la guida.": "{guida}'s divers stay in the group: only the guide changes.",
+  "Non ci sono altre guide libere su questa uscita.": "There are no other free guides on this trip.",
+  "Le guide che hanno già un gruppo su questa uscita non compaiono: sposta i subacquei nel loro gruppo.": "Guides who already have a group on this trip aren't shown: move the divers to their group.",
+  "Guida cambiata": "Guide changed",
+  "Guida non cambiata.": "Guide not changed.",
+  "Sei nello staff a terra: questa scheda non ti serve.": "You're shore staff: you don't need this form.",
+  "Se fai anche la guida, chiedi al titolare di spostarti tra le guide.": "If you also guide, ask the owner to move you to the guides.",
 };

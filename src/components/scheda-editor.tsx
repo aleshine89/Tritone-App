@@ -391,6 +391,16 @@ export function SchedaEditor({
   if (form.key === "scheda-istruttore" && !frame.owner && !frame.desk) {
     return <p className="text-mist">{t("Solo il titolare del diving registra le schede di istruttori e guide.")}</p>;
   }
+  // lo staff a terra non fa la guida: la scheda non gli serve (20/12/2026)
+  if (form.key === "scheda-istruttore" && frame.staffTerra && !frame.owner) {
+    return (
+      <div className="mx-auto max-w-3xl rounded-card border border-line p-5">
+        <h1 className="text-2xl leading-none">{t("Scheda istruttore o guida")}</h1>
+        <p className="mt-3 text-sm">{t("Sei nello staff a terra: questa scheda non ti serve.")}</p>
+        <p className="mt-2 text-sm text-mist">{t("Se fai anche la guida, chiedi al titolare di spostarti tra le guide.")}</p>
+      </div>
+    );
+  }
   const arrivata = Boolean(existing && existing.status === "inviato" && MODULI_LETTURA.has(form.key));
   const latoScuola = frame.desk && !frame.comeCliente;
   function apriModifica(dati?: Record<string, string>) {
