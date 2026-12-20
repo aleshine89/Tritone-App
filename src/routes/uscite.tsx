@@ -6,6 +6,7 @@ import { conferma as mostraConferma, FondaleVuoto, Iniziali, Sagome, ScorriPerSe
 import {
   aggiungiGruppoUscita,
   aggiungiPartecipante,
+  cambiaGuidaGruppo,
   aggiornaIntestazioneUscita,
   chiudiRegistro,
   chiudiVerifica,
@@ -1131,6 +1132,7 @@ function SchedaUscita({ id }: { id: number }) {
   const [bozza, setBozza] = useState<Comune>(COMUNE_VUOTO);
   const [guide, setGuide] = useState<GuidaUscita[]>([]);
   const [altraGuida, setAltraGuida] = useState(false);
+  const [cambioGuida, setCambioGuida] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [foglio, setFoglio] = useState<FoglioBarca | null>(null);
@@ -1406,6 +1408,10 @@ function SchedaUscita({ id }: { id: number }) {
         .slice(0, 8);
   const giaGuide = new Set(giornata.gruppi.map((gruppo) => gruppo.guidaUserId).filter((value): value is string => Boolean(value)));
   const haPassaggio = giornata.gruppi.some((gruppo) => gruppo.passaggio);
+  const gruppoCambio = cambioGuida != null && fase === "prima" ? (giornata.gruppi.find((gruppo) => gruppo.id === cambioGuida && !gruppo.passaggio) ?? null) : null;
+  // una guida che ha già un gruppo su questa uscita non si sceglie: i gruppi non si uniscono da soli
+  const guideCambio = guide.filter((item) => !giaGuide.has(item.userId));
+  const giaSuAltri = giornata.gruppi.some((gruppo) => gruppo.id !== cambioGuida && !gruppo.passaggio && gruppo.guidaUserId);
   const nomeGruppo = (gruppo: GruppoUscita) => (gruppo.passaggio && riva ? (giornata.gruppi.length > 1 ? t("Senza guida") : t("Uscita da riva")) : t(gruppo.guidaNome));
   // In barca il gruppo senza guida (Supporto Logistico) non ha il limite di sei.
   const senzaLimite = (gruppo: GruppoUscita) => gruppo.passaggio && giornata.imbarcazioneId != null;
@@ -1799,6 +1805,18 @@ function SchedaUscita({ id }: { id: number }) {
                     {gruppo.guidaDaCambiare ? (
                       <p className="text-xs font-medium text-danger">{t("Guida da cambiare: ora è staff a terra")}</p>
                     ) : null}
+                    {gruppo.passaggio || gruppo.guidaDaCambiare ? null : (
+                      <button
+                        type="button"
+                        className="text-xs text-lagoon underline underline-offset-2"
+                        onClick={() => {
+                          setError(null);
+                          setCambioGuida(gruppo.id);
+                        }}
+                      >
+                        {t("Cambia guida")}
+                      </button>
+                    )}
                     <p className={`text-xs ${quanti > 6 && !libero ? "text-brass" : "text-mist"}`}>
                       {libero ? t("{n} a bordo · senza limite", { n: quanti }) : t("{n} di 6 posti", { n: quanti })}
                       {quanti > 6 && !libero ? ` · ${t("oltre il rapporto di sei")}` : ""}
@@ -1820,6 +1838,18 @@ function SchedaUscita({ id }: { id: number }) {
                     </button>
                   ) : null}
                 </div>
+                {gruppo.guidaDaCambiare ? (
+                  <button
+                    type="button"
+                    className="min-h-11 w-full rounded-full border border-danger bg-danger/15 px-4 text-sm font-medium text-danger"
+                    onClick={() => {
+                      setError(null);
+                      setCambioGuida(gruppo.id);
+                    }}
+                  >
+                    {t("Cambia guida")}
+                  </button>
+                ) : null}
                 {(riva && gruppo.passaggio) || libero ? null : (
                   <div className="grid grid-cols-6 gap-1.5">
                     {Array.from({ length: posti }, (_, i) => {
@@ -2410,6 +2440,38 @@ function SchedaUscita({ id }: { id: number }) {
         </Foglio>
       ) : null}
 
+      {gruppoCambio ? (
+        <Foglio onChiudi={() => setCambioGuida(null)}>
+          <div>
+            <h2 className="font-display text-2xl">{t("Cambia guida")}</h2>
+            <p className="mt-1 text-sm text-mist">{t("I subacquei di {guida} restano nel gruppo: cambia solo la guida.", { guida: gruppoCambio.guidaNome })}</p>
+          </div>
+          {guideCambio.length ? (
+            <div className="flex flex-wrap gap-2">
+              {guideCambio.map((item) =>
+                item.puoUscire ? (
+                  <button key={item.userId} type="button" className={chipClass(false)} disabled={busy} onClick={() => cambiaGuida(gruppoCambio.id, item.userId)}>
+                    {item.cognome} {item.nome}
+                  </button>
+                ) : (
+                  <span key={item.userId} className="inline-flex min-h-11 flex-col justify-center rounded-2xl border border-danger/50 px-4 py-1.5 text-sm opacity-80">
+                    <span className="line-through decoration-danger/60">{item.cognome} {item.nome}</span>
+                    <span className="text-xs text-danger">{item.motivo.split(". ").map((piece) => t(piece)).join(". ")}</span>
+                  </span>
+                ),
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-mist">{t("Non ci sono altre guide libere su questa uscita.")}</p>
+          )}
+          {giaSuAltri ? <p className="text-xs text-mist">{t("Le guide che hanno già un gruppo su questa uscita non compaiono: sposta i subacquei nel loro gruppo.")}</p> : null}
+          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setCambioGuida(null)}>
+            {t("Annulla")}
+          </button>
+        </Foglio>
+      ) : null}
+
       {rigaPersona ? (
         <Foglio onChiudi={() => setPersona(null)}>
           <div>
@@ -2575,6 +2637,19 @@ function SchedaUscita({ id }: { id: number }) {
       ) : null}
     </div>
   );
+
+  function cambiaGuida(gruppoId: number, guidaUserId: string) {
+    setBusy(true);
+    setError(null);
+    void cambiaGuidaGruppo({ data: { id, gruppoId, guidaUserId } })
+      .then((next) => {
+        setCambioGuida(null);
+        load(next);
+        mostraConferma(t("Guida cambiata"));
+      })
+      .catch((reason: unknown) => setError(messaggioErrore(reason, "Guida non cambiata.")))
+      .finally(() => setBusy(false));
+  }
 
   function aggiungiGuida(guidaUserId: string) {
     setBusy(true);

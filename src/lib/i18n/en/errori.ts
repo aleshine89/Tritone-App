@@ -456,7 +456,12 @@ export const EN_ERRORI: Record<string, string> = {
   "Persona non valida.": "Invalid person.",
   "Ruolo non valido.": "Invalid role.",
   "Il titolare può sempre fare da guida.": "The owner can always act as a guide.",
-  "Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.": "One of the people you chose is shore staff, not a guide. The owner can change this in Profile, Dive centre and staff.",
-  "Questa persona è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.": "This person is shore staff, not a guide. The owner can change this in Profile, Dive centre and staff.",
+  "Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo nel Profilo, nella lista dello staff.": "One of the people you chose is shore staff, not a guide. The owner can change this in Profile, in the staff list.",
+  "Questa persona è staff a terra, non guida. Il titolare può cambiarlo nel Profilo, nella lista dello staff.": "This person is shore staff, not a guide. The owner can change this in Profile, in the staff list.",
   "Non sono riuscito a spostarla.": "I couldn't move them.",
+  // cambia guida e scheda staff (20/12/2026)
+  "Il Supporto Logistico non ha una guida da cambiare.": "Logistic Support has no guide to change.",
+  "È già la guida di questo gruppo.": "They are already the guide of this group.",
+  "Questa guida ha già un gruppo su questa uscita. Sposta i subacquei nel suo gruppo, poi togli questo.": "This guide already has a group on this trip. Move the divers to their group, then remove this one.",
+  "Lo staff a terra non compila la scheda istruttore o guida.": "Shore staff don't fill in the instructor or guide form.",
 };

@@ -2138,6 +2138,8 @@ export const saveSubmission = createServerFn({ method: "POST" })
     if (form.key === "scheda-istruttore" && !eTitolare(club, context.userId)) {
       // chi è staff manda la propria scheda, e solo al diving di cui fa parte
       if (!interno) throw new Error("La scheda istruttore o guida la mandi solo al diving di cui sei staff.");
+      // lo staff a terra non fa la guida: niente scheda istruttore/guida (20/12/2026)
+      if (await eStaffTerra(sql, Number(club.id), context.userId)) throw new Error("Lo staff a terra non compila la scheda istruttore o guida.");
       if (data.id) {
         const autore = await sql<{ user_id: string }>`select user_id from submissions where id = ${data.id}`;
         if (autore[0] && autore[0].user_id !== context.userId) throw new Error("Le schede degli altri istruttori e guide le modifica il titolare.");
@@ -9276,7 +9278,7 @@ export const creaUscita = createServerFn({ method: "POST" })
     const persone = await listGuideRows(sql, clubId);
     for (const userId of data.guideIds) {
       if (!persone.some((person) => person.userId === userId) && (await eStaffTerra(sql, clubId, userId))) {
-        throw new Error("Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.");
+        throw new Error("Una persona scelta è staff a terra, non guida. Il titolare può cambiarlo nel Profilo, nella lista dello staff.");
       }
     }
     const scelte = data.guideIds.map((userId) => {
@@ -10025,7 +10027,7 @@ export const aggiungiGruppoUscita = createServerFn({ method: "POST" })
       const persone = await listGuideRows(sql, clubId);
       const guida = persone.find((person) => person.userId === data.guidaUserId);
       if (!guida && (await eStaffTerra(sql, clubId, data.guidaUserId))) {
-        throw new Error("Questa persona è staff a terra, non guida. Il titolare può cambiarlo in Profilo, Diving e staff.");
+        throw new Error("Questa persona è staff a terra, non guida. Il titolare può cambiarlo nel Profilo, nella lista dello staff.");
       }
       if (!guida) throw new Error("Questa guida non è dello staff.");
       if (!guida.puoUscire) throw new Error(`${guida.cognome} ${guida.nome} non può uscire. ${guida.motivo}.`);
@@ -10063,6 +10065,50 @@ export const togliGruppoUscita = createServerFn({ method: "POST" })
     `;
     if (Number(righe[0]?.n ?? 0) > 0) throw new Error("Prima togli i subacquei di questa guida.");
     await sql`delete from uscita_gruppi where id = ${data.gruppoId} and uscita_id = ${data.id}`;
+    const uscita = await loadUscita(sql, clubId, data.id);
+    await sql`update uscite set guida_nome = ${uscita.guidaNome} where id = ${data.id} and club_id = ${clubId}`;
+    return uscita;
+  });
+
+// cambia la guida di un gruppo: i subacquei restano nel gruppo (sua richiesta del 20/12/2026)
+export const cambiaGuidaGruppo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = Number(raw.id);
+    const gruppoId = Number(raw.gruppoId);
+    const guidaUserId = asText(raw.guidaUserId).trim();
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(gruppoId) || gruppoId <= 0) throw new Error("Guida non valida.");
+    if (!guidaUserId) throw new Error("Scegli la guida.");
+    return { id, gruppoId, guidaUserId };
+  })
+  .handler(async ({ context, data }): Promise<UscitaGiorno> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    await uscitaAperta(sql, clubId, data.id, "prima");
+    const gruppi = await sql<{ id: number; guida_user_id: string | null; passaggio: boolean }>`
+      select id, guida_user_id, passaggio from uscita_gruppi where uscita_id = ${data.id}
+    `;
+    const gruppo = gruppi.find((row) => Number(row.id) === data.gruppoId);
+    if (!gruppo) throw new Error("Gruppo non trovato.");
+    if (gruppo.passaggio) throw new Error("Il Supporto Logistico non ha una guida da cambiare.");
+    if (gruppo.guida_user_id === data.guidaUserId) throw new Error("È già la guida di questo gruppo.");
+    if (gruppi.some((row) => Number(row.id) !== data.gruppoId && row.guida_user_id === data.guidaUserId)) {
+      throw new Error("Questa guida ha già un gruppo su questa uscita. Sposta i subacquei nel suo gruppo, poi togli questo.");
+    }
+    const persone = await listGuideRows(sql, clubId);
+    const guida = persone.find((person) => person.userId === data.guidaUserId);
+    if (!guida && (await eStaffTerra(sql, clubId, data.guidaUserId))) {
+      throw new Error("Questa persona è staff a terra, non guida. Il titolare può cambiarlo nel Profilo, nella lista dello staff.");
+    }
+    if (!guida) throw new Error("Questa guida non è dello staff.");
+    if (!guida.puoUscire) throw new Error(`${guida.cognome} ${guida.nome} non può uscire. ${guida.motivo}.`);
+    const nome = `${guida.cognome} ${guida.nome}`.trim();
+    await sql`
+      update uscita_gruppi set guida_user_id = ${guida.userId}, guida_nome = ${nome}
+      where id = ${data.gruppoId} and uscita_id = ${data.id}
+    `;
     const uscita = await loadUscita(sql, clubId, data.id);
     await sql`update uscite set guida_nome = ${uscita.guidaNome} where id = ${data.id} and club_id = ${clubId}`;
     return uscita;
