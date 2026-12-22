@@ -274,7 +274,7 @@ async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise
   if (!club) throw new Error("Scuola non trovata.");
   const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubId} and ruolo = 'staff'`;
   const tetto = tettoClub(club, todayRome());
-  if (Number(conta[0]?.n ?? 0) >= tetto) throw new Error("Posti Pro staff esauriti. Il titolare può aggiungerne uno a 8 €.");
+  if (Number(conta[0]?.n ?? 0) >= tetto) throw new Error("Posti Pro staff esauriti. Il titolare può aggiungerne uno a 10 €.");
 }
 
 async function loadClubById(sql: Sql, clubId: number): Promise<ClubRow | null> {

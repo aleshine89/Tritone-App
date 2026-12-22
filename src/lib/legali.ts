@@ -1,17 +1,17 @@
-// Termini 3.14 e Privacy 1.9 (16/12/2026: notifiche sul telefono, Giornata perfetta, Ritocca una foto), Condizioni Economiche 1.5: dichiarazioni separate, non preselezionate.
+// Termini 3.14 e Privacy 1.9 (16/12/2026: notifiche sul telefono, Giornata perfetta, Ritocca una foto), Condizioni Economiche 1.6 (22/12/2026: Scuola 99, Diving 239, posto staff 10; prezzi accettati all'acquisto, quindi niente riaccettazione): dichiarazioni separate, non preselezionate.
 // Se cambia un documento, cambia LEGALI_PACCHETTO e tutti riaccettano.
 export const LEGALI_PACCHETTO = "2026-12-16";
 
 export const VERSIONE_TERMINI = "3.14";
 export const VERSIONE_PRIVACY = "1.9";
-export const VERSIONE_CONDIZIONI = "1.5";
+export const VERSIONE_CONDIZIONI = "1.6";
 export const VERSIONE_ACCORDO = "1.6";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
   "/legali/termini-condizioni.pdf": "e5c09746a02ea730e25afdc4c9bea783d253294345f57202c34f82dee3f60eb9",
   "/legali/informativa-privacy.pdf": "38ff696e907d13f15535ae6202be3043dc6c9008c0bc38a58a86496d5ed08377",
-  "/legali/condizioni-economiche.pdf": "ea77f36895182b8e7f591b1f796e40006175a8878b44cab28ee4b933961b3f06",
+  "/legali/condizioni-economiche.pdf": "0cc545b3e2487da7a8df8714ec3f5d7bd603b73c5978b33f05e5a370fb5f78dc",
   "/legali/accordo-trattamento.pdf": "32fca714377b4233de6d19e8192a66ba869ea3a7b8d8ad5d9406a4bcf57425b5",
 };
 
@@ -36,7 +36,7 @@ const PRIVACY: Dichiarazione = {
 const CONDIZIONI: Dichiarazione = {
   chiave: "condizioni",
   titolo: "Condizioni Economiche",
-  testo: `Dichiaro di aver letto e di accettare le Condizioni Economiche v${VERSIONE_CONDIZIONI} dell'11 dicembre 2026.`,
+  testo: `Dichiaro di aver letto e di accettare le Condizioni Economiche v${VERSIONE_CONDIZIONI} del 22 dicembre 2026.`,
   href: "/legali/condizioni-economiche.pdf",
 };
 const ACCORDO: Dichiarazione = {
@@ -85,7 +85,7 @@ export function copreLegali(accettati: string[], richiesto: TipoLegale): boolean
 }
 
 // Al momento dell'acquisto (Termini 4.3, 4.5, 17.4).
-export const ACQUISTO_CONDIZIONI = `Dichiaro di aver letto e di accettare le Condizioni Economiche v${VERSIONE_CONDIZIONI} dell'11 dicembre 2026 relative al Piano selezionato, comprese le informazioni sul prezzo totale e sulla durata presentate prima dell'ordine.`;
+export const ACQUISTO_CONDIZIONI = `Dichiaro di aver letto e di accettare le Condizioni Economiche v${VERSIONE_CONDIZIONI} del 22 dicembre 2026 relative al Piano selezionato, comprese le informazioni sul prezzo totale e sulla durata presentate prima dell'ordine.`;
 export const ACQUISTO_AVVIO = "Chiedo espressamente l'inizio del Servizio durante il periodo di recesso e prendo atto delle conseguenze comunicate secondo la legge, incluso l'eventuale importo proporzionale per il Servizio già prestato. Questa richiesta non comporta automaticamente la perdita del diritto di recesso.";
 
 // Approvazione specifica delle clausole per i diving (Termini 18.3, art. 1341 c.c.): va firmata, la spunta non basta.

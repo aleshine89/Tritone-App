@@ -27,6 +27,7 @@ import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
+import { PREZZO_DIVING_CENT, PREZZO_POSTO_CENT, PREZZO_SCUOLA_CENT, euro } from "@/lib/prezzi";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
@@ -159,7 +160,7 @@ function ProfilePage() {
               <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
               {frame.club.attivoFino && frame.club.attivoFino >= frame.oggi ? (
                 <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
-                  {t("Aggiungi posto Pro — 8 €, fino al {data}", { data: frame.club.attivoFino.split("-").reverse().join("/") })}
+                  {t("Aggiungi posto Pro — {prezzo}, fino al {data}", { prezzo: euro(PREZZO_POSTO_CENT), data: frame.club.attivoFino.split("-").reverse().join("/") })}
                 </Link>
               ) : null}
             </>
@@ -1049,7 +1050,7 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const voci = [
     { titolo: "Termini e Condizioni d'Uso", versione: "3.14", data: "16 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
     { titolo: "Informativa Privacy", versione: "1.9", data: "16 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
-    { titolo: "Condizioni Economiche", versione: "1.5", data: "11 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
+    { titolo: "Condizioni Economiche", versione: "1.6", data: "22 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
       ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.6", data: "11 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]
       : []),
@@ -1592,16 +1593,16 @@ function AffiliaDiving({
             <div className="rounded-card border border-line bg-surface p-4 text-sm">
               {mezzo ? (
                 <>
-                  <p className="font-medium">{t("Piano Diving – 190,00 € / anno")}</p>
-                  <p className="mt-2">{t("Per attivare il tuo centro con mezzo nautico, effettua un bonifico di 190,00 € a:")}</p>
+                  <p className="font-medium">{t("Piano Diving – {prezzo} / anno", { prezzo: euro(PREZZO_DIVING_CENT) })}</p>
+                  <p className="mt-2">{t("Per attivare il tuo centro con mezzo nautico, effettua un bonifico di {prezzo} a:", { prezzo: euro(PREZZO_DIVING_CENT) })}</p>
                   <p className="mt-2">{t("IBAN: IT87H0366901600428871577626")}</p>
                   <p>{t("Intestatario: Mogliani Alessandro")}</p>
                   <p>{t("Causale: Tritone – Piano Diving – [Nome del tuo centro]")}</p>
                 </>
               ) : (
                 <>
-                  <p className="font-medium">{t("Piano Club / Scuola – 80,00 € / anno")}</p>
-                  <p className="mt-2">{t("Per attivare la tua attività senza mezzo nautico, effettua un bonifico di 80,00 € a:")}</p>
+                  <p className="font-medium">{t("Piano Club / Scuola – {prezzo} / anno", { prezzo: euro(PREZZO_SCUOLA_CENT) })}</p>
+                  <p className="mt-2">{t("Per attivare la tua attività senza mezzo nautico, effettua un bonifico di {prezzo} a:", { prezzo: euro(PREZZO_SCUOLA_CENT) })}</p>
                   <p className="mt-2">{t("IBAN: IT87H0366901600428871577626")}</p>
                   <p>{t("Intestatario: Mogliani Alessandro")}</p>
                   <p>{t("Causale: Tritone – Piano Club – [Nome del tuo centro]")}</p>
