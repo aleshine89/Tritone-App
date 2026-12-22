@@ -1,7 +1,7 @@
 export const PREZZO_SUB_CENT = 1490;
-export const PREZZO_SCUOLA_CENT = 8000;
-export const PREZZO_DIVING_CENT = 19000;
-export const PREZZO_POSTO_CENT = 800;
+export const PREZZO_SCUOLA_CENT = 9900;
+export const PREZZO_DIVING_CENT = 23900;
+export const PREZZO_POSTO_CENT = 1000;
 
 export const POSTI_SCUOLA = 5;
 export const POSTI_DIVING = 10;
