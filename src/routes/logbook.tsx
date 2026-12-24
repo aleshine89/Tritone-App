@@ -10,9 +10,9 @@ import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoL
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatWhen } from "@/lib/format";
 import { leggiComputer, type LetturaComputer } from "@/lib/leggi-computer";
 import { CHIAVE_PIANO_LOGBOOK } from "@/lib/planner";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -102,6 +102,9 @@ const empty = {
   pesi: "",
   viaggioGruppoId: null as number | null,
   convalidaGuida: "",
+  firmaTipo: "" as LogEntry["firmaTipo"],
+  firmaIl: "",
+  correttaIl: "",
   puntoId: null as number | null,
   puntoNome: "",
 };
@@ -828,6 +831,26 @@ function Logbook() {
     }
   }
 
+  const firmataDallaGuida = Boolean(draft.id && draft.guidaFirma);
+
+  /** «Correggi»: la firma della guida si toglie (resta nel registro come superata) e i dati del libretto si sbloccano. */
+  async function correggiFirmata() {
+    if (!draft.id || !window.confirm(t("Togliere la firma della guida per correggere? Poi serve una firma nuova."))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await correggiImmersioneFirmata({ data: { id: draft.id } });
+      const tolta = { guidaNome: "", guidaFirma: "", firmaTipo: "" as const, firmaIl: "", correttaIl: new Date().toISOString(), convalidaGuida: "" };
+      setDraft((current) => ({ ...current, ...tolta }));
+      setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, ...tolta } : row)) ?? null);
+      conferma(t("Firma tolta: ora puoi correggere. Poi falla firmare di nuovo."));
+    } catch (reason) {
+      setError(messaggioErrore(reason, "Non riuscito. Tocca Correggi di nuovo."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove() {
     if (!draft.id) return;
     setBusy(true);
@@ -942,8 +965,9 @@ function Logbook() {
               onCondividi={() => setCondividi(draft)}
               onChiudi={close}
               onValidata={(nome, firma) => {
-                setDraft((current) => ({ ...current, guidaNome: nome, guidaFirma: firma, convalidaGuida: "" }));
-                setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, guidaNome: nome, guidaFirma: firma, convalidaGuida: "" } : row)) ?? null);
+                const firmata = { guidaNome: nome, guidaFirma: firma, convalidaGuida: "", firmaTipo: "sul_posto" as const, firmaIl: new Date().toISOString() };
+                setDraft((current) => ({ ...current, ...firmata }));
+                setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, ...firmata } : row)) ?? null);
                 setSaved(t("Immersione validata"));
               }}
               onRichiesta={(nome) => {
@@ -1006,6 +1030,16 @@ function Logbook() {
             ) : null}
             <h3 className="mt-5 text-sm font-medium uppercase tracking-wide text-lagoon">{t("Obbligatori")}</h3>
             <p className="mt-1 text-xs text-mist">{t("Quelli del libretto.")}</p>
+            {firmataDallaGuida ? (
+              <div className="mt-3 rounded-xl border border-line p-3">
+                <p className="text-sm">{t("Firmati dalla guida: non si cambiano.")}</p>
+                <p className="mt-1 text-xs text-mist">{t("Per correggerli tocca «Correggi»: la firma si toglie, resta traccia della correzione e poi la guida firma di nuovo.")}</p>
+                <button type="button" disabled={busy} className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => void correggiFirmata()}>
+                  {t("Correggi")}
+                </button>
+              </div>
+            ) : null}
+            <fieldset disabled={firmataDallaGuida} className="min-w-0 disabled:opacity-60">
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label={t("Data")}>
                 <ScadenzaField value={draft.data} onChange={(data) => setDraft({ ...draft, data })} />
@@ -1050,6 +1084,7 @@ function Logbook() {
                 <input value={draft.centro} onChange={(event) => setDraft({ ...draft, centro: event.target.value })} className={inputClass} />
               </Field>
             </div>
+            </fieldset>
             <h3 className="mt-5 text-sm font-medium uppercase tracking-wide text-lagoon">{t("Facoltativi")}</h3>
             <p className="mt-1 text-xs text-mist">{t("Il resto. La foto del computer non li inventa.")}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1352,7 +1387,7 @@ function Logbook() {
                         {row.profiloFoto ? <img src={row.profiloFoto} alt="" className="pointer-events-none absolute inset-y-1 right-16 w-24 object-contain" /> : row.profilo.length > 1 ? <CurvaProfilo punti={row.profilo} /> : null}
                         <span className="relative truncate text-sm font-medium">{row.punto || nomeSito(row.localita, t)}</span>
                         <span className="relative text-sm text-mist">{formatDay(row.data)}{row.ora ? ` ${row.ora}` : ""}</span>
-                        {row.guidaFirma ? <span className="relative text-xs text-lagoon">{t("Validata")}</span> : null}
+                        {row.guidaFirma ? <span className="relative text-xs text-lagoon">{row.firmaTipo === "verificata" ? t("Firma verificata") : t("Firma sul posto")}</span> : null}
                       </span>
                       <span className="flex shrink-0 flex-col items-end justify-center px-3 text-sm">
                         <span>{row.profondita ? `${row.profondita} m` : "—"}</span>
@@ -1797,6 +1832,9 @@ function VistaImmersione({
     foto: number;
     voce: number;
     convalidaGuida: string;
+    firmaTipo: LogEntry["firmaTipo"];
+    firmaIl: string;
+    correttaIl: string;
     puntoId: number | null;
     puntoNome: string;
   };
@@ -1876,7 +1914,13 @@ function VistaImmersione({
       {draft.profiloFoto || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
       {draft.guidaFirma ? (
         <div className="mt-4">
-          <p className="mb-1 text-xs text-lagoon">{t("Validata da {nome}", { nome: draft.guidaNome || t("la guida") })}</p>
+          <p className="text-xs text-lagoon">
+            {draft.firmaTipo === "verificata" ? t("Firma verificata · {nome}", { nome: draft.guidaNome || t("la guida") }) : t("Firma sul posto · {nome}", { nome: draft.guidaNome || t("la guida") })}
+          </p>
+          <p className="mb-1 text-xs text-mist">
+            {draft.firmaTipo === "verificata" ? t("La guida ha firmato dal suo account Tritone.") : t("La guida ha firmato col dito sul telefono del sub.")}
+            {draft.firmaIl ? ` ${t("Firmata il {quando}.", { quando: formatWhen(draft.firmaIl) })}` : ""}
+          </p>
           <FirmaImmagine src={draft.guidaFirma} alt={t("Firma della guida")} className="h-24 rounded-xl border border-line" />
         </div>
       ) : !draft.viaggioGruppoId ? (
@@ -1884,6 +1928,7 @@ function VistaImmersione({
           <ValidaImmersione entry={{ ...draft, condivisaDa: "" }} onFatta={onValidata} onRichiesta={onRichiesta} />
         </div>
       ) : null}
+      {draft.correttaIl ? <p className="mt-2 text-xs text-mist">{t("Corretta dopo una firma il {quando}.", { quando: formatWhen(draft.correttaIl) })}</p> : null}
       {draft.lat && draft.lng ? (
         <div className="mt-4">
           <p className="mb-1 text-xs text-mist">{t("Punto GPS")}</p>

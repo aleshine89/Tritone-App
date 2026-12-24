@@ -15,6 +15,8 @@ import { annoMinimoSocio } from "@/lib/soci-regola";
 import { chiaveQuando, scriviUddf, type PuntoProfilo, type UddfRiga } from "@/lib/uddf";
 import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnagrafica } from "@/lib/anagrafica";
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
+import { campiCambiati, datiFirmati } from "@/lib/firme-logbook";
+import { datiDaRiga, leggiRigaFirmata, registraFirma, togliFirmaPerCorrezione } from "@/lib/firme-logbook.server";
 
 export type Profile = {
   userId: string;
@@ -1775,6 +1777,7 @@ async function cancellaUtente(sql: Sql, id: string) {
   await sql`delete from scubadex_viste where user_id = ${id}`;
   await sql`delete from scubadex_proprie where user_id = ${id}`;
   await sql`delete from logbook_voice where user_id = ${id}`;
+  await sql`delete from logbook_firme where sub_user_id = ${id}`;
   await sql`delete from logbook_entries where user_id = ${id}`;
   await sql`delete from push_devices where user_id = ${id}`;
   await sql`delete from avvisi_push where user_id = ${id}`;
@@ -3259,6 +3262,12 @@ export type LogEntry = {
   pesi: string;
   viaggioGruppoId: number | null;
   convalidaGuida: string;
+  /** Com'è firmata (vedi firme-logbook.ts): «verificata» dal suo account, «sul_posto» sul telefono del sub, "" non firmata. */
+  firmaTipo: "" | "verificata" | "sul_posto";
+  /** Quando ha firmato la guida (ISO), se la firma è nel registro. */
+  firmaIl: string;
+  /** Se la firma è stata tolta per una correzione: quando (ISO) l'ultima volta. */
+  correttaIl: string;
   /** Il punto d'immersione della mappa (passo 4), se collegato. */
   puntoId: number | null;
   puntoNome: string;
@@ -3268,7 +3277,7 @@ export type LogEntry = {
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
 
-function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condivisaDa" | "viaggioGruppoId" | "convalidaGuida"> & { id: number | null } {
+function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condivisaDa" | "viaggioGruppoId" | "convalidaGuida" | "firmaTipo" | "firmaIl" | "correttaIl"> & { id: number | null } {
   const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const id = Number(raw.id);
   const data = asText(raw.data).slice(0, 10);
@@ -3383,6 +3392,9 @@ function toLog(row: {
   convalida_guida: string | null;
   punto_id?: number | null;
   punto_nome?: string | null;
+  firma_tipo?: string | null;
+  firma_il?: string | null;
+  corretta_il?: string | null;
 }): LogEntry {
   const pacchetto = pacchettoProfilo(row.dive_profile);
   const profilo = profiloDi(pacchetto.punti);
@@ -3424,6 +3436,9 @@ function toLog(row: {
     convalidaGuida: row.convalida_guida ?? "",
     puntoId: row.punto_id == null ? null : Number(row.punto_id),
     puntoNome: row.punto_nome ?? "",
+    firmaTipo: !row.guida_firma ? "" : row.firma_tipo === "verificata" ? "verificata" : "sul_posto",
+    firmaIl: row.firma_il ?? "",
+    correttaIl: row.corretta_il ?? "",
   };
 }
 
@@ -3534,6 +3549,9 @@ export const listLogbook = createServerFn({ method: "POST" })
       convalida_guida: string | null;
       punto_id: number | null;
       punto_nome: string | null;
+      firma_tipo: string;
+      firma_il: string | null;
+      corretta_il: string | null;
       numero: number;
     }>`
       with numeri as (
@@ -3543,6 +3561,9 @@ export const listLogbook = createServerFn({ method: "POST" })
       )
       select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
         ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+        firma_tipo,
+        (select to_char(f.firmato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.id = logbook_entries.firma_id) as firma_il,
+        (select to_char(max(f.superata_il) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.entry_id = logbook_entries.id and f.motivo like 'correzione%') as corretta_il,
         (select pi.nome from punti_immersione pi where pi.id = logbook_entries.punto_id) as punto_nome,
         (
           select trim(coalesce(p.cognome, '') || ' ' || coalesce(p.nome, ''))
@@ -3586,6 +3607,15 @@ export const saveLogbook = createServerFn({ method: "POST" })
         select id from logbook_entries where id = ${data.id} and user_id = ${context.userId}
       `;
       if (!owned[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+      // Dopo la firma della guida i dati del libretto non si cambiano: si passa da «Correggi», che lascia traccia.
+      const prima = await leggiRigaFirmata(sql, data.id);
+      const giaFirmata = Boolean(prima?.guida_firma);
+      if (giaFirmata && prima) {
+        if (data.guidaFirma && data.guidaFirma !== prima.guida_firma) throw new Error("Questa immersione è già firmata.");
+        if (campiCambiati(datiDaRiga(prima), datiFirmati(data)).length) {
+          throw new Error("Immersione firmata dalla guida: per cambiare data, località, orari, profondità, miscela, brevetto o centro tocca «Correggi».");
+        }
+      }
       await sql`
         update logbook_entries
         set dive_date = ${data.data},
@@ -3620,9 +3650,11 @@ export const saveLogbook = createServerFn({ method: "POST" })
             updated_at = now()
         where id = ${data.id} and user_id = ${context.userId}
       `;
-      if (data.guidaFirma) {
+      if (data.guidaFirma && !giaFirmata) {
         await assicuraConvalide(sql);
         await sql`update logbook_convalide set stato = 'sostituita' where entry_id = ${data.id} and stato = 'inviata'`;
+        // Firma col dito sul telefono del sub: nessun account della guida, quindi «Firma sul posto».
+        await registraFirma(sql, { entryId: data.id, tipo: "sul_posto", guidaUserId: null });
       }
       return { id: data.id };
     }
@@ -3640,7 +3672,9 @@ export const saveLogbook = createServerFn({ method: "POST" })
       on conflict (user_id, codice_client) where codice_client is not null do update set updated_at = logbook_entries.updated_at
       returning id
     `;
-    return { id: Number(inserted[0]?.id) };
+    const nuovoId = Number(inserted[0]?.id);
+    if (data.guidaFirma && nuovoId) await registraFirma(sql, { entryId: nuovoId, tipo: "sul_posto", guidaUserId: null });
+    return { id: nuovoId };
   });
 
 export type CompagnoLogbook = { userId: string; nome: string; cognome: string; foto: string };
@@ -4011,6 +4045,8 @@ export const firmaConvalida = createServerFn({ method: "POST" })
     `;
     if (!updated[0]) throw new Error("Questa immersione è già validata.");
     await sql`update logbook_convalide set stato = 'firmata' where id = ${data.id}`;
+    // Firmata dalla guida dal suo account: «Firma verificata», con ora, browser e impronta nel registro.
+    await registraFirma(sql, { entryId: richiesta.entry_id, tipo: "verificata", guidaUserId: context.userId, convalidaId: data.id });
     await sql`
       insert into notification_reads (notification_id, user_id)
       select notification_id, ${context.userId}
@@ -4024,6 +4060,24 @@ export const firmaConvalida = createServerFn({ method: "POST" })
       values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id}, ${`/logbook?apri=${richiesta.entry_id}`})
     `;
     await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, `/logbook?apri=${richiesta.entry_id}`);
+    return { ok: true };
+  });
+
+/** «Correggi» un'immersione firmata: la firma si toglie (resta nel registro come «superata») e i dati tornano modificabili. */
+export const correggiImmersioneFirmata = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Richiesta non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    if (!profile) throw new Error("Completa prima il profilo.");
+    await assicuraConvalide(sql);
+    const tolta = await togliFirmaPerCorrezione(sql, data.id, context.userId);
+    if (!tolta) throw new Error("Questa immersione non è firmata.");
     return { ok: true };
   });
 
@@ -4349,6 +4403,8 @@ export const deleteLogbook = createServerFn({ method: "POST" })
     if (!profile) throw new Error("Completa prima il profilo.");
     await sql`delete from logbook_photos where entry_id = ${data.id} and user_id = ${context.userId}`;
     await sql`delete from logbook_voice where entry_id = ${data.id} and user_id = ${context.userId}`;
+    // Le firme della guida restano finché resta l'immersione (informativa privacy): con l'immersione se ne vanno.
+    await sql`delete from logbook_firme where entry_id = ${data.id} and sub_user_id = ${context.userId}`;
     const gone = await sql<{ id: number }>`
       delete from logbook_entries where id = ${data.id} and user_id = ${context.userId} returning id
     `;
