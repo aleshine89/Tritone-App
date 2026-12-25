@@ -28,6 +28,12 @@ export const CHIAVI_ANAGRAFICA = [
   "profondita_massima",
   "specialita",
   "specialita_altra",
+  // scheda istruttore o guida (25/12/2026): scritte una volta, poi si ricordano
+  "cittadinanza",
+  "compagnia_rc",
+  "numero_rc",
+  "massimale_rc",
+  "scadenza_polizza",
 ] as const;
 
 const CHIAVI_PERSONALI = [
@@ -212,6 +218,8 @@ export function applicaAnagrafica(base: Record<string, string>, extra: Record<st
     const value = (extra[key] ?? "").trim();
     if (value) out[key] = value;
   }
+  // la scheda guida chiama «data_brevetto» la data di rilascio del brevetto
+  if ("data_brevetto" in out && !(out.data_brevetto ?? "").trim() && (extra.data_rilascio ?? "").trim()) out.data_brevetto = extra.data_rilascio.trim();
   return out;
 }
 
@@ -221,5 +229,6 @@ function soloAnagrafica(data: Record<string, unknown>): Record<string, string> {
     const value = data[key];
     if (typeof value === "string" && value.trim()) out[key] = value.trim().slice(0, 200);
   }
+  if (!out.data_rilascio && typeof data.data_brevetto === "string" && data.data_brevetto.trim()) out.data_rilascio = data.data_brevetto.trim().slice(0, 200);
   return out;
 }

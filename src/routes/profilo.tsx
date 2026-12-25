@@ -12,8 +12,8 @@ import { dimenticaQuestoTelefono } from "@/lib/cassaforte";
 import { apriChiavi } from "@/components/guardiano-chiavi";
 import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, scaricaMieiDati, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
-import { creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
+import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
@@ -25,6 +25,9 @@ import { VideoTutorial } from "@/components/video-tutorial";
 import { contaUso } from "@/lib/uso-pagine";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { copiaMieiDati, fileCopiaDati } from "@/lib/copia-dati.functions";
+import { preparaCopia, scaricaZip } from "@/lib/copia-dati";
+import { ScaricaDatiCentro } from "@/components/scarica-dati-centro";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { PREZZO_DIVING_CENT, PREZZO_POSTO_CENT, PREZZO_SCUOLA_CENT, euro } from "@/lib/prezzi";
@@ -382,6 +385,7 @@ function ProfilePage() {
           />
           {sezioneScuola}
           <ClausoleFirmate />
+          <ScaricaDatiCentro />
         </details>
       ) : null}
 
@@ -953,22 +957,26 @@ function DatiPersonali() {
   const [note, setNote] = useState<string | null>(null);
   const titolare = frame.owner && Boolean(frame.club.id);
 
+  const [avanti, setAvanti] = useState<{ fatti: number; totale: number } | null>(null);
+
   async function scarica() {
     setBusy("scarica");
     setNote(null);
     try {
-      const data = await scaricaMieiDati();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "tritone-dati.json";
-      link.click();
-      URL.revokeObjectURL(url);
+      const copia = await copiaMieiDati();
+      const { zip, mancanti } = await preparaCopia(
+        copia,
+        async (f) => (await fileCopiaDati({ data: { tabella: f.tabella, id: f.id, campo: f.campo } })).dato,
+        apriConChiaviDelTelefono,
+        (fatti, totale) => setAvanti({ fatti, totale }),
+      );
+      scaricaZip(zip, `tritone-dati-${frame.oggi}.zip`);
+      if (mancanti.length) setNote(t("Copia scaricata. {n} file chiusi con la tua chiave non sono inclusi: su questo telefono la chiave non c'è. L'elenco è nella pagina Leggimi.", { n: mancanti.length }));
     } catch (reason) {
       setNote(messaggioErrore(reason, "Download non riuscito."));
     } finally {
       setBusy(null);
+      setAvanti(null);
     }
   }
 
@@ -1005,7 +1013,7 @@ function DatiPersonali() {
       </details>
       <div className="mt-3 flex flex-col gap-2">
         <button type="button" disabled={busy !== null} onClick={() => void scarica()} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
-          {busy === "scarica" ? t("Preparo il file…") : t("Scarica i miei dati")}
+          {busy === "scarica" ? (avanti && avanti.totale ? t("Preparo la copia… {fatti} di {totale} file", { fatti: avanti.fatti, totale: avanti.totale }) : t("Preparo la copia…")) : t("Scarica i miei dati")}
         </button>
         <button type="button" disabled={busy !== null} onClick={() => void chiudi()} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60">
           {busy === "chiudi" ? t("Chiudo…") : <><span aria-hidden="true" className="inline-block align-middle text-3xl leading-none text-[#FFCC00]">⚠</span> {t("Elimina account")} <span aria-hidden="true" className="inline-block align-middle text-3xl leading-none text-[#FFCC00]">⚠</span></>}
