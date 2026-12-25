@@ -23,6 +23,7 @@ export function paragrafiInformativa(titolare: TitolareTesto): string[] {
     "Se attivi le notifiche sul telefono, Tritone tiene l'indirizzo tecnico che il browser dà per consegnarle. Gli avvisi passano dal servizio di notifica del telefono (Google, Apple, Microsoft o Mozilla, secondo il browser) già chiusi: li legge solo il tuo telefono. Scegli tu quali ricevere e le ore di silenzio.",
     "Giornata perfetta (Pro): una volta a settimana Tritone guarda le previsioni del mare nei tuoi punti preferiti e, se il weekend arriva al voto che hai scelto, ti avvisa. Usa solo i preferiti, non la posizione del telefono.",
     "«Ritocca una foto» lavora solo sul telefono: la foto non viene mandata da nessuna parte.",
-    "Questa informativa è il testo dell'app, versione del 16 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
+    "Se una guida firma un'immersione nel tuo logbook, Tritone tiene con la firma il giorno e l'ora, l'account della guida se firma dal suo, il tipo di browser e di telefono (senza indirizzo IP) e un'impronta dei dati firmati. Serve a provare chi ha firmato, quando e che cosa. Se correggi un'immersione firmata, la firma vecchia resta segnata come superata. Tutto si cancella con l'immersione o con l'account.",
+    "Questa informativa è il testo dell'app, versione del 25 dicembre 2026. Non sostituisce il parere di chi segue la privacy, né il contratto con il diving.",
   ];
 }

@@ -1,16 +1,16 @@
-// Termini 3.14 e Privacy 1.9 (16/12/2026: notifiche sul telefono, Giornata perfetta, Ritocca una foto), Condizioni Economiche 1.6 (22/12/2026: Scuola 99, Diving 239, posto staff 10; prezzi accettati all'acquisto, quindi niente riaccettazione): dichiarazioni separate, non preselezionate.
+// Termini 3.14 e Privacy 2.0 (25/12/2026: firma della guida sul logbook; 1.9 del 16/12: notifiche, Giornata perfetta, Ritocca una foto; senza riaccettazione), Condizioni Economiche 1.6 (22/12/2026: Scuola 99, Diving 239, posto staff 10; prezzi accettati all'acquisto, quindi niente riaccettazione): dichiarazioni separate, non preselezionate.
 // Se cambia un documento, cambia LEGALI_PACCHETTO e tutti riaccettano.
 export const LEGALI_PACCHETTO = "2026-12-16";
 
 export const VERSIONE_TERMINI = "3.14";
-export const VERSIONE_PRIVACY = "1.9";
+export const VERSIONE_PRIVACY = "2.0";
 export const VERSIONE_CONDIZIONI = "1.6";
 export const VERSIONE_ACCORDO = "1.6";
 
 /** Impronta SHA-256 dei PDF pubblicati in public/legali: dice quale testo è stato accettato (Termini 18.2). */
 export const IMPRONTE: Record<string, string> = {
   "/legali/termini-condizioni.pdf": "e5c09746a02ea730e25afdc4c9bea783d253294345f57202c34f82dee3f60eb9",
-  "/legali/informativa-privacy.pdf": "38ff696e907d13f15535ae6202be3043dc6c9008c0bc38a58a86496d5ed08377",
+  "/legali/informativa-privacy.pdf": "691f2ae4eaa84dc988fd20d55502b52299c33ca4270669aa5c217dd526c94f48",
   "/legali/condizioni-economiche.pdf": "0cc545b3e2487da7a8df8714ec3f5d7bd603b73c5978b33f05e5a370fb5f78dc",
   "/legali/accordo-trattamento.pdf": "32fca714377b4233de6d19e8192a66ba869ea3a7b8d8ad5d9406a4bcf57425b5",
 };
@@ -30,7 +30,7 @@ const TERMINI: Dichiarazione = {
 const PRIVACY: Dichiarazione = {
   chiave: "privacy",
   titolo: "Presa visione Privacy",
-  testo: `Dichiaro di aver ricevuto e potuto consultare l'Informativa Privacy v${VERSIONE_PRIVACY} del 16 dicembre 2026. Questa dichiarazione non costituisce consenso al trattamento.`,
+  testo: `Dichiaro di aver ricevuto e potuto consultare l'Informativa Privacy v${VERSIONE_PRIVACY} del 25 dicembre 2026. Questa dichiarazione non costituisce consenso al trattamento.`,
   href: "/legali/informativa-privacy.pdf",
 };
 const CONDIZIONI: Dichiarazione = {
