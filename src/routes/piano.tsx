@@ -82,7 +82,8 @@ function Piano() {
   return (
     <div className="mx-auto max-w-xl">
       <Link to="/profilo" search={{ scuola: false }} className="text-sm text-lagoon">{t("Profilo")}</Link>
-      <h1 className="mt-2 text-3xl leading-none">{t("Pagamento")}</h1>
+      <h1 className="mt-2 text-3xl leading-none">{struttura2 ? t(frame.club.piano === "active" ? "Rinnova il piano" : "Attiva il tuo diving") : t("Pagamento")}</h1>
+      {struttura2 && frame.club.piano !== "active" ? <p className="mt-2 text-sm">{t("Paga il piano annuale con carta o bonifico. Dopo il pagamento il diving resta aperto finché il gestore lo attiva.")}</p> : null}
       <p className="mt-3 text-sm text-mist">
         {tipo === "sub"
           ? t("Subacqueo Pro, solo annuale: {prezzo}", { prezzo: euro(prezzo) })

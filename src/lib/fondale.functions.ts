@@ -8,7 +8,7 @@ import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
 import { LEGALI_PACCHETTO, copreLegali, dichiarazioniDi, testoDi, versioneDi, type TipoLegale } from "@/lib/legali";
 import { SCARICO_CHECKBOX, SCARICO_PACCHETTO, SCARICO_VERSIONE_LOG } from "@/lib/scarico-pianificatore";
-import { calcolaAbbonamento, entroProva, FINE_PROVA, nascitaDiving, nascitaSub, type Abbonamento, type PianoDiving, type PianoSub, type RuoloAbb } from "@/lib/abbonamento";
+import { calcolaAbbonamento, entroProva, FINE_PROVA, fineScuola, GIORNI_TOLLERANZA, piuGiorni, nascitaDiving, nascitaSub, type Abbonamento, type PianoDiving, type PianoSub, type RuoloAbb } from "@/lib/abbonamento";
 import { tettoStaff } from "@/lib/prezzi";
 import { giaTroppi, segnaTentativo } from "@/lib/tentativi.server";
 import { annoMinimoSocio } from "@/lib/soci-regola";
@@ -264,9 +264,11 @@ type ClubRow = {
   posti_extra: number | null;
   posti_rinnovo?: number | null;
   posti_limite: number | null;
+  /** Pagamento del piano fatto (carta) o bonifico dichiarato da meno di 30 giorni, non ancora attivato dal gestore. */
+  pagamento_in_corso?: boolean | string | null;
 };
 
-const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= coalesce(club.attivo_fino, current_date)) as posti_rinnovo, posti_limite`;
+const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= coalesce(club.attivo_fino, current_date)) as posti_rinnovo, posti_limite, exists (select 1 from pagamenti pg where pg.club_id = club.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days'))) as pagamento_in_corso`;
 
 async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise<void> {
   if (gia) {
@@ -442,10 +444,26 @@ function abbonamentoDi(profile: Profile | null, club: ClubRow | null, oggi: stri
   });
   const proScaduto = profile?.pianoAbb === "pro" && Boolean(profile.proFino) && profile.proFino < oggi;
   const scuolaScaduta = Boolean(club?.piano === "active" && club.attivo_fino && club.attivo_fino.slice(0, 10) < oggi);
-  if (!proScaduto && !scuolaScaduta) return stato;
-  const scuolaAperta = scuolaScaduta ? false : stato.scuolaAperta;
-  const proAperto = proScaduto && stato.ruolo === "sub" ? false : scuolaScaduta && stato.ruolo !== "sub" ? false : stato.proAperto;
-  return { ...stato, scuolaAperta, proAperto };
+  let scuolaAperta = scuolaScaduta ? false : stato.scuolaAperta;
+  let proAperto = proScaduto && stato.ruolo === "sub" ? false : scuolaScaduta && stato.ruolo !== "sub" ? false : stato.proAperto;
+  const scadenzaScuola = club ? fineScuola(club.piano, club.prova_fino, club.attivo_fino) : "";
+  let tolleranzaFino = "";
+  let pagamentoInCorso = false;
+  // 25/12/2026: chi ha pagato resta aperto finché il gestore attiva; dopo la scadenza 14 giorni di tolleranza.
+  if (club && profile?.role !== "piattaforma" && !scuolaAperta && club.piano !== "sospeso") {
+    if (asBool(club.pagamento_in_corso ?? false)) {
+      scuolaAperta = true;
+      pagamentoInCorso = true;
+    } else if (scadenzaScuola) {
+      const fino = piuGiorni(scadenzaScuola, GIORNI_TOLLERANZA);
+      if (oggi <= fino) {
+        scuolaAperta = true;
+        tolleranzaFino = fino;
+      }
+    }
+    if (scuolaAperta && stato.ruolo !== "sub") proAperto = true;
+  }
+  return { ...stato, scuolaAperta, proAperto, scadenzaScuola, tolleranzaFino, pagamentoInCorso };
 }
 
 export async function requirePro(sql: Sql, userId: string) {
@@ -479,6 +497,14 @@ async function requireScuolaAperta(sql: Sql, profile: Profile) {
   if (!stato.scuolaAperta) throw new Error("Il diving non è in prova valida né attivo.");
 }
 
+/** Uscite nuove: chiuse nei giorni di tolleranza dopo la scadenza (25/12/2026). */
+async function requireScuolaPiena(sql: Sql, profile: Profile) {
+  const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
+  const stato = abbonamentoDi(profile, club, todayRome());
+  if (!stato.scuolaAperta) throw new Error("Il diving non è in prova valida né attivo.");
+  if (stato.tolleranzaFino) throw new Error("Il piano del diving è scaduto: vedi tutto e ricevi le schede, ma per creare uscite nuove il titolare deve rinnovarlo dal Profilo.");
+}
+
 async function destinatarioAperto(sql: Sql, club: ClubRow, oggi: string): Promise<boolean> {
   if (club.stato !== "attiva") return false;
   if (club.accetta_moduli != null && !asBool(club.accetta_moduli)) return false;
@@ -490,8 +516,11 @@ async function destinatarioAperto(sql: Sql, club: ClubRow, oggi: string): Promis
     );
     if (Number(gestori[0]?.n ?? 0) > 0) return true;
   }
-  if (club.piano === "active") return true;
-  return oggi <= FINE_PROVA && club.piano === "trial" && entroProva(oggi, club.prova_fino ?? "");
+  if (asBool(club.pagamento_in_corso ?? false)) return true;
+  if (club.piano === "active" && !club.attivo_fino) return true;
+  // Nei 14 giorni di tolleranza il diving riceve ancora le schede.
+  const fine = fineScuola(club.piano, club.prova_fino, club.attivo_fino);
+  return Boolean(fine) && oggi <= piuGiorni(fine, GIORNI_TOLLERANZA);
 }
 
 type RigaAvviso = {
@@ -5461,11 +5490,12 @@ export const listDivingScelte = createServerFn({ method: "POST" })
              where g.role = 'piattaforma'
                and (g.user_id = c.owner_user_id or g.user_id = c.co_owner_user_id)
            )
-           or c.piano = 'active'
-           or ($1::date <= $2::date and c.piano = 'trial' and c.prova_fino is not null and c.prova_fino >= $1::date)
+           or (c.piano = 'active' and (c.attivo_fino is null or c.attivo_fino + $3::int >= $1::date))
+           or (c.piano = 'trial' and c.prova_fino is not null and least(c.prova_fino, $2::date) + $3::int >= $1::date)
+           or exists (select 1 from pagamenti pg where pg.club_id = c.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days')))
          )
        order by c.nome, c.id`,
-      [oggi, FINE_PROVA],
+      [oggi, FINE_PROVA, GIORNI_TOLLERANZA],
     );
     return rows.map((row) => ({
       id: Number(row.id),
@@ -5519,11 +5549,12 @@ export const listaDivingNautici = createServerFn({ method: "POST" })
              where g.role = 'piattaforma'
                and (g.user_id = c.owner_user_id or g.user_id = c.co_owner_user_id)
            )
-           or c.piano = 'active'
-           or ($1::date <= $2::date and c.piano = 'trial' and c.prova_fino is not null and c.prova_fino >= $1::date)
+           or (c.piano = 'active' and (c.attivo_fino is null or c.attivo_fino + $3::int >= $1::date))
+           or (c.piano = 'trial' and c.prova_fino is not null and least(c.prova_fino, $2::date) + $3::int >= $1::date)
+           or exists (select 1 from pagamenti pg where pg.club_id = c.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days')))
          )
        order by c.nome, c.id`,
-      [oggi, FINE_PROVA],
+      [oggi, FINE_PROVA, GIORNI_TOLLERANZA],
     );
     return rows.map((row) => ({
       id: Number(row.id),
@@ -6690,6 +6721,7 @@ export type DivingPiano = {
   mezzoNautico: boolean;
   /** Data in cui il diving ha caricato il PDF firmato delle clausole, vuota se manca. */
   clausoleFirmate: string;
+  attivoFino: string;
 };
 
 export const elencoAbbonamenti = createServerFn({ method: "POST" })
@@ -6716,8 +6748,8 @@ export const elencoAbbonamenti = createServerFn({ method: "POST" })
       left join club c on c.id = p.club_id
       order by (p.ruolo is null) desc, p.cognome nulls last, u.email
     `;
-    const diving = await sql<{ id: number; nome: string; piano: string | null; prova_fino: string | null; stato: string; mezzo_nautico: boolean | string | null; clausole: string | null }>`
-      select id, nome, piano, prova_fino::text as prova_fino, stato, mezzo_nautico,
+    const diving = await sql<{ id: number; nome: string; piano: string | null; prova_fino: string | null; attivo_fino: string | null; stato: string; mezzo_nautico: boolean | string | null; clausole: string | null }>`
+      select id, nome, piano, prova_fino::text as prova_fino, attivo_fino::text as attivo_fino, stato, mezzo_nautico,
              (select to_char(max(a.caricato_il) at time zone 'Europe/Rome', 'DD/MM/YYYY') from approvazioni_clausole a where a.club_id = club.id) as clausole
       from club
       order by nome, id
@@ -6744,6 +6776,7 @@ export const elencoAbbonamenti = createServerFn({ method: "POST" })
         stato: row.stato,
         mezzoNautico: row.mezzo_nautico == null ? true : asBool(row.mezzo_nautico),
         clausoleFirmate: row.clausole ?? "",
+        attivoFino: (row.attivo_fino ?? "").slice(0, 10),
       })),
     };
   });
@@ -6907,10 +6940,13 @@ export const impostaPianoDiving = createServerFn({ method: "POST" })
     const id = Number(raw.id);
     const piano = asText(raw.piano);
     const provaFino = asText(raw.provaFino).slice(0, 10);
+    const attivoFino = asText(raw.attivoFino).slice(0, 10);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     if (piano !== "trial" && piano !== "active" && piano !== "sospeso") throw new Error("Scegli trial, active o sospeso.");
     if (provaFino && !/^\d{4}-\d{2}-\d{2}$/.test(provaFino)) throw new Error("Data non valida.");
-    return { id, piano, provaFino };
+    // 25/12/2026: un piano attivo senza data non scadrebbe mai.
+    if (piano === "active" && !/^\d{4}-\d{2}-\d{2}$/.test(attivoFino)) throw new Error("Per il piano attivo scrivi fino a quando vale.");
+    return { id, piano, provaFino, attivoFino };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
@@ -6925,7 +6961,8 @@ export const impostaPianoDiving = createServerFn({ method: "POST" })
     }
     const rows = await sql<{ id: number }>`
       update club
-      set piano = ${data.piano}, prova_fino = ${data.provaFino || null}
+      set piano = ${data.piano}, prova_fino = ${data.provaFino || null},
+          attivo_fino = case when ${data.piano} = 'active' then ${data.attivoFino || null}::date else attivo_fino end
       where id = ${data.id}
       returning id
     `;
@@ -9340,7 +9377,7 @@ export const creaUscita = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
-    await requireScuolaAperta(sql, profile);
+    await requireScuolaPiena(sql, profile);
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
     const nautico = club ? (club.mezzo_nautico == null ? true : asBool(club.mezzo_nautico)) : true;

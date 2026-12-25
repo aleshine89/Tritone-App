@@ -197,6 +197,7 @@ export const avviaPagamento = createServerFn({ method: "POST" })
       const row = inserted[0];
       if (!row) throw new Error("Pagamento non registrato.");
       await registraAcquisto(sql, context.userId, Number(row.id), data.tipo, data.posti, importo);
+      await avvisaGestorePagamento(sql, Number(row.id));
       return { ok: true, iban: IBAN, intestatario: INTESTATARIO };
     }
     const key = process.env.STRIPE_SECRET_KEY ?? "";
@@ -246,29 +247,84 @@ export const confermaStripe = createServerFn({ method: "POST" })
     const payload = (await response.json()) as { payment_status?: string; metadata?: { pagamento?: string; user?: string } };
     if (!response.ok || payload.payment_status !== "paid") throw new Error("Il pagamento non risulta ancora riuscito.");
     if (payload.metadata?.user !== context.userId) throw new Error("Questo pagamento non è il tuo.");
-    const id = Number(payload.metadata?.pagamento);
-    const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; stato: string; posti_extra: number | null }>`
-      select id, user_id, club_id, tipo, stato, posti_extra from pagamenti where id = ${id} and user_id = ${context.userId}
-    `;
-    const row = rows[0];
-    if (!row) throw new Error("Pagamento non trovato.");
-    if (row.stato === "pagato") return { ok: true };
-    // Una sola chiamata «vince»: se la pagina conferma due volte insieme, il piano si estende e la mail parte una volta sola.
-    const vinta = await sql<{ id: number }>`
-      update pagamenti set stato = 'pagato', stripe_id = ${data.session}, mese = ${oggiRoma().slice(0, 7)}
-      where id = ${row.id} and stato <> 'pagato'
-      returning id
-    `;
-    if (!vinta[0]) return { ok: true };
-    if (row.tipo === "sub" || row.tipo === "posto") await attivaUnaVolta(sql, row);
-    // Termini 4.7: conferma del contratto su supporto durevole.
-    try {
-      await mandaConferma(sql, Number(row.id));
-    } catch (reason) {
-      console.error("[pagamenti] conferma non inviata", reason instanceof Error ? reason.message : reason);
-    }
+    await chiudiPagamentoStripe(sql, data.session, Number(payload.metadata?.pagamento), context.userId);
     return { ok: true };
   });
+
+/**
+ * Pagamento con carta riuscito: lo segna, attiva quello che si attiva da solo, manda la conferma e avvisa il gestore.
+ * Lo chiamano il ritorno da Stripe nella pagina e la conferma diretta di Stripe al server (webhook): vince la prima, l'altra non fa niente.
+ */
+export async function chiudiPagamentoStripe(sql: Sql, session: string, id: number, userId: string): Promise<void> {
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Pagamento non trovato.");
+  const rows = await sql<{ id: number; user_id: string; club_id: number | null; tipo: string; stato: string; posti_extra: number | null }>`
+    select id, user_id, club_id, tipo, stato, posti_extra from pagamenti where id = ${id} and user_id = ${userId}
+  `;
+  const row = rows[0];
+  if (!row) throw new Error("Pagamento non trovato.");
+  if (row.stato === "pagato") return;
+  // Una sola chiamata «vince»: se la pagina e Stripe confermano insieme, il piano si estende e la mail parte una volta sola.
+  const vinta = await sql<{ id: number }>`
+    update pagamenti set stato = 'pagato', stripe_id = ${session}, mese = ${oggiRoma().slice(0, 7)}
+    where id = ${row.id} and stato <> 'pagato'
+    returning id
+  `;
+  if (!vinta[0]) return;
+  if (row.tipo === "sub" || row.tipo === "posto") await attivaUnaVolta(sql, row);
+  // Termini 4.7: conferma del contratto su supporto durevole.
+  try {
+    await mandaConferma(sql, Number(row.id));
+  } catch (reason) {
+    console.error("[pagamenti] conferma non inviata", reason instanceof Error ? reason.message : reason);
+  }
+  await avvisaGestorePagamento(sql, Number(row.id));
+}
+
+/** Ogni pagamento nuovo (carta riuscita o bonifico dichiarato): notifica, push e mail al gestore (25/12/2026). Non blocca mai il pagamento. */
+async function avvisaGestorePagamento(sql: Sql, pagamentoId: number): Promise<void> {
+  try {
+    const rows = await sql<{ tipo: string; metodo: string; importo_cent: number; posti_extra: number | null; nome: string; diving: string | null }>`
+      select g.tipo, g.metodo, g.importo_cent, g.posti_extra,
+             trim(coalesce(p.nome, '') || ' ' || coalesce(p.cognome, '')) as nome,
+             (select c.nome from club c where c.id = g.club_id) as diving
+      from pagamenti g left join profiles p on p.user_id = g.user_id
+      where g.id = ${pagamentoId}
+    `;
+    const row = rows[0];
+    if (!row) return;
+    const tipo = (TIPI as readonly string[]).includes(row.tipo) ? (row.tipo as Tipo) : "sub";
+    const chi = [row.nome, row.diving].filter(Boolean).join(" · ") || "Un utente";
+    const bonifico = row.metodo === "bonifico";
+    const titolo = bonifico ? "Bonifico da controllare" : "Pagamento con carta riuscito";
+    const daFare = tipo === "sub" ? "Il Pro è già attivo." : bonifico ? "Controlla che sia arrivato, poi attiva il piano in Soldi." : tipo === "posto" ? "Il posto è già attivo." : "Attiva il piano in Soldi, dopo le clausole firmate.";
+    const corpo = `${chi}: ${nomeOrdine(tipo, Number(row.posti_extra ?? 0))}, ${euro(Number(row.importo_cent))}. ${daFare}`;
+    const link = "/?sezione=soldi";
+    await sql`
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, ${titolo}, ${corpo}, 'piattaforma', null, null, ${link})
+    `;
+    const gestori = await sql<{ user_id: string; email: string | null }>`
+      select p.user_id, u.email from profiles p left join "user" u on u.id = p.user_id where p.role = 'piattaforma'
+    `;
+    try {
+      const { pushUsers } = await import("@/lib/push.server");
+      await pushUsers(sql, gestori.map((g) => g.user_id), titolo, corpo, link);
+    } catch (reason) {
+      console.error("[pagamenti] push al gestore non partito", reason instanceof Error ? reason.message : reason);
+    }
+    const { inviaMail } = await import("@/lib/mail.server");
+    for (const gestore of gestori) {
+      if (!gestore.email) continue;
+      try {
+        await inviaMail({ to: gestore.email, subject: `Tritone · ${titolo.toLowerCase()} (ordine n. ${pagamentoId})`, text: `${corpo}\n\nApri Tritone: https://tritoneapp.it${link}` });
+      } catch (reason) {
+        console.error("[pagamenti] mail al gestore non partita", reason instanceof Error ? reason.message : reason);
+      }
+    }
+  } catch (reason) {
+    console.error("[pagamenti] avviso al gestore non riuscito", reason instanceof Error ? reason.message : reason);
+  }
+}
 
 /** Registro dell'ordine: cosa ha spuntato, con quale versione dei documenti (Termini 18.2). */
 async function registraAcquisto(sql: Sql, userId: string, pagamentoId: number, tipo: Tipo, posti: number, importo: number): Promise<void> {

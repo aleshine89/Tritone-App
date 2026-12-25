@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, ChevronRight, ClipboardList, FolderOpen, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
-import { useFondale } from "@/components/app-frame";
+import { daRinnovare, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { scadenzeDelDiving, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
 import { formatDay } from "@/lib/format";
-import { entroUnMese } from "@/lib/prezzi";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
@@ -324,11 +323,11 @@ export function BancoScuola() {
         <section className="mt-4">
           <button type="button" className="flex min-h-14 w-full items-center rounded-2xl border border-line px-4 text-left text-base font-medium" onClick={() => setScuolaAperta((value) => !value)}>
             <span className="flex-1">{t("Amministrazione")}</span>
-            {!frame.club.hasChiave || entroUnMese(frame.oggi, frame.club.attivoFino) ? <span className="text-sm text-brass">{t("Da vedere")}</span> : null}
+            {!frame.club.hasChiave || daRinnovare(frame) ? <span className="text-sm text-brass">{t("Da vedere")}</span> : null}
           </button>
           {scuolaAperta ? (
             <div className="mt-3 grid gap-3">
-              {entroUnMese(frame.oggi, frame.club.attivoFino) ? (
+              {daRinnovare(frame) ? (
                 <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
                   <span className="block">{t("Rinnova piano")}</span>
                   <span className="mt-1 block text-xs font-normal">{rigaPiano(frame.club, frame.oggi, t)}</span>

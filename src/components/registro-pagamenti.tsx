@@ -71,6 +71,8 @@ export function RegistroPagamenti() {
                 className="mt-1 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-40"
                 onClick={() => {
                   if (inCorso !== null) return;
+                  // 25/12/2026: attivare è un passo che non si annulla, si chiede prima.
+                  if (!window.confirm(t("Hai ricevuto {importo} da {nome}? Se confermi, lo attivo adesso.", { importo: euro(row.importoCent), nome: row.nome }))) return;
                   setInCorso(row.id);
                   void incassaPagamento({ data: { id: row.id } })
                     .then(() => carica())
