@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnteprimaFile } from "@/components/foto-vista";
+import { annunciaCestino } from "@/components/cestino";
 import {
   clearChecklist,
   deleteChecklist,
@@ -71,8 +72,9 @@ export function ToolsPanel({ onCount }: { onCount: (count: number) => void }) {
     setBusy(true);
     setError(null);
     try {
-      await deleteTool({ data: { id } });
+      const via = await deleteTool({ data: { id } });
       await load();
+      annunciaCestino(via.cestino, t("Il file"), () => void load());
     } catch (reason) {
       setError(messaggioErrore(reason, "Non riesco a togliere il file."));
     } finally {

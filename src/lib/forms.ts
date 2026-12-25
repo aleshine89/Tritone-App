@@ -832,10 +832,18 @@ export function campiMancanti(form: FormDef, data: Record<string, string>, solo?
     }
     if (!sectionVisible) continue;
     if ("showWhen" in field && field.showWhen && (data[field.showWhen.key] ?? "") !== field.showWhen.equals) continue;
-    if (field.type === "note" || !("required" in field) || !field.required || !("key" in field)) continue;
+    if (field.type === "note" || !("key" in field)) continue;
     if (solo && !solo.has(field.key)) continue;
     const value = (data[field.key] ?? "").trim();
-    const nome = (labelCount.get(field.label) ?? 0) > 1 && section ? `${field.label} · ${section}` : field.label;
+    const doppia = "label" in field && (labelCount.get(field.label) ?? 0) > 1 && section;
+    // formato di telefono, email e codice fiscale, anche quando il campo non è obbligatorio (25/12/2026)
+    const formato = value ? formatoNonValido(field.type, field.key, value) : "";
+    if (formato) {
+      missing.push(doppia ? `${formato} · ${section}` : formato);
+      continue;
+    }
+    if (!("required" in field) || !field.required) continue;
+    const nome = doppia ? `${field.label} · ${section}` : field.label;
     if (field.type === "yesno") {
       if (value !== "si" && value !== "no") missing.push(nome);
     } else if (field.type === "check") {
@@ -858,6 +866,22 @@ export function campiMancanti(form: FormDef, data: Record<string, string>, solo?
     }
   }
   return missing;
+}
+
+/** Telefono di almeno 8 cifre, email con @ e dominio, codice fiscale di 16 caratteri (o 11 cifre). Vuoto = va bene. */
+export function formatoNonValido(tipo: string, chiave: string, valore: string): string {
+  const v = valore.trim();
+  if (!v) return "";
+  if (tipo === "tel") {
+    const cifre = v.replace(/\D/g, "");
+    if (cifre.length < 8 || cifre.length > 15 || /[^\d\s+().\/-]/.test(v)) return "Telefono non valido";
+  }
+  if (tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return "Email non valida";
+  if (chiave === "codice_fiscale") {
+    const cf = v.replace(/\s/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{16}$/.test(cf) && !/^\d{11}$/.test(cf)) return "Codice fiscale non valido";
+  }
+  return "";
 }
 
 const MAX_DECOMPRESSIVE = 8;

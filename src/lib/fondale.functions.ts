@@ -17,6 +17,7 @@ import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnag
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
 import { campiCambiati, datiFirmati } from "@/lib/firme-logbook";
 import { datiDaRiga, leggiRigaFirmata, registraFirma, togliFirmaPerCorrezione } from "@/lib/firme-logbook.server";
+import { mettiNelCestino } from "@/lib/cestino.server";
 
 export type Profile = {
   userId: string;
@@ -813,6 +814,9 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
     // risposte richiuse dal passaggio sul server: restano finché il titolare non risalva la scheda con tutto dentro
     const extra = typeof source.cifratoExtra === "string" ? source.cifratoExtra.trim() : "";
     if (extra.startsWith("{") && source.ricomposto !== "si") data.cifratoExtra = extra.slice(0, 400000);
+    // bozza per un diving senza chiave: risposte chiuse con la chiave personale di chi compila (25/12/2026)
+    const mio = typeof source.cifratoMio === "string" ? source.cifratoMio.trim() : "";
+    if (mio.startsWith("{") && !cifrato) data.cifratoMio = mio.slice(0, 400000);
     if (source.sintesi === "positiva" || source.sintesi === "nessuna" || source.sintesi === "approvato" || source.sintesi === "non-approvato") {
       data.sintesi = source.sintesi;
     }
@@ -2311,6 +2315,7 @@ export const getSubmission = createServerFn({ method: "GET" })
     const apreChiusi = ownerView || (sulBanco && !mine);
     const riservato = row.form_key === "questionario-medico" && !mine && !apreChiusi;
     const positiva = payload.sintesi === "positiva" || medicalAlert(payload);
+    if (!mine) delete payload.cifratoMio;
     if ((payload.cifrato || payload.cifratoExtra) && !apreChiusi) {
       delete payload.cifrato;
       delete payload.cifratoExtra;
@@ -2512,21 +2517,39 @@ export const deleteSubmission = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    const rows = await sql<{ user_id: string; club_id: number | null }>`select user_id, club_id from submissions where id = ${data.id}`;
+    const rows = await sql<{ user_id: string; club_id: number | null; form_key: string; subject_name: string | null; author_name: string | null }>`
+      select user_id, club_id, form_key, subject_name, author_name from submissions where id = ${data.id}
+    `;
     const row = rows[0];
     if (!row) throw new Error("Scheda non trovata.");
-    if (row.user_id !== context.userId && !(await canDesk(sql, profile, row.club_id))) {
-      throw new Error("Non puoi eliminare questa scheda.");
+    const mia = row.user_id === context.userId;
+    if (!mia) {
+      // Le schede ricevute le toglie solo il titolare (o il co-titolare), e finiscono nel cestino (25/12/2026).
+      const club = row.club_id ? await loadClubById(sql, row.club_id) : null;
+      if (!club || (club.owner_user_id !== context.userId && club.co_owner_user_id !== context.userId)) {
+        throw new Error("Solo il titolare può eliminare una scheda ricevuta.");
+      }
+      await requireScuolaAperta(sql, profile);
     }
-    if (row.user_id !== context.userId) await requireScuolaAperta(sql, profile);
+    const titolo = [formByKey(row.form_key)?.title ?? row.form_key, row.subject_name || row.author_name || ""].filter(Boolean).join(" · ");
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      clubId: row.club_id,
+      tipo: "scheda",
+      titolo,
+      eliminatoDa: [profile.nome, profile.cognome].filter(Boolean).join(" "),
+      parti: [
+        { tabella: "scheda_modifiche", dove: (p) => `submission_id = ${p(data.id)}` },
+        { tabella: "scheda_aperture", dove: (p) => `submission_id = ${p(data.id)}` },
+        { tabella: "submissions", dove: (p) => `id = ${p(data.id)}` },
+      ],
+    });
     await sql`delete from notifications where submission_id = ${data.id}`;
-    await sql`delete from scheda_modifiche where submission_id = ${data.id}`;
-    await sql`delete from submissions where id = ${data.id}`;
-    return { ok: true };
+    return { ok: true, cestino: voce.id };
   });
 
 type ListInput = {
@@ -3210,11 +3233,22 @@ function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condi
   const localita = asText(raw.localita).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error("Indica la data dell'immersione.");
   if (!localita) throw new Error("Indica la località.");
+  // l'errore dice quale numero non va (25/12/2026)
+  const ERRORI_NUMERO: Record<string, string> = {
+    profondita: "Controlla la profondità massima: al massimo 400 m.",
+    minuti: "Controlla i minuti: al massimo 600.",
+    ossigeno: "Controlla la percentuale di ossigeno: al massimo 100.",
+    temperatura: "Controlla la temperatura dell'acqua: al massimo 45 °C.",
+    visibilita: "Controlla la visibilità: al massimo 80 m.",
+    profonditaPrevista: "Controlla la profondità prevista: al massimo 400 m.",
+    media: "Controlla la profondità media: al massimo 400 m.",
+    pesi: "Controlla i pesi: al massimo 40 kg.",
+  };
   const num = (key: string, max: number) => {
     const value = asText(raw[key]).trim().replace(",", ".");
     if (!value) return "";
     if (!/^\d{1,4}(\.\d{1,2})?$/.test(value) || Number(value) > max) {
-      throw new Error("Controlla profondità, tempo e gli altri numeri.");
+      throw new Error(ERRORI_NUMERO[key] ?? "Controlla profondità, tempo e gli altri numeri.");
     }
     return value;
   };
@@ -4323,19 +4357,30 @@ export const deleteLogbook = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    await sql`delete from logbook_photos where entry_id = ${data.id} and user_id = ${context.userId}`;
-    await sql`delete from logbook_voice where entry_id = ${data.id} and user_id = ${context.userId}`;
-    // Le firme della guida restano finché resta l'immersione (informativa privacy): con l'immersione se ne vanno.
-    await sql`delete from logbook_firme where entry_id = ${data.id} and sub_user_id = ${context.userId}`;
-    const gone = await sql<{ id: number }>`
-      delete from logbook_entries where id = ${data.id} and user_id = ${context.userId} returning id
+    const righe = await sql<{ dive_date: unknown; site: string | null; point: string | null }>`
+      select dive_date, site, point from logbook_entries where id = ${data.id} and user_id = ${context.userId}
     `;
-    if (!gone[0]) throw new Error("Questa immersione non è nel tuo logbook.");
-    return { ok: true };
+    if (!righe[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+    const quando = righe[0].dive_date instanceof Date ? righe[0].dive_date.toISOString().slice(0, 10) : String(righe[0].dive_date ?? "").slice(0, 10);
+    // Le firme della guida restano finché resta l'immersione (informativa privacy): con l'immersione vanno nel cestino
+    // per 30 giorni e poi se ne vanno (25/12/2026).
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      tipo: "immersione",
+      titolo: [quando.split("-").reverse().join("/"), righe[0].site, righe[0].point].filter(Boolean).join(" · "),
+      eliminatoDa: [profile.nome, profile.cognome].filter(Boolean).join(" "),
+      parti: [
+        { tabella: "logbook_photos", dove: (p) => `entry_id = ${p(data.id)} and user_id = ${p(context.userId)}` },
+        { tabella: "logbook_voice", dove: (p) => `entry_id = ${p(data.id)} and user_id = ${p(context.userId)}` },
+        { tabella: "logbook_firme", dove: (p) => `entry_id = ${p(data.id)} and sub_user_id = ${p(context.userId)}` },
+        { tabella: "logbook_entries", dove: (p) => `id = ${p(data.id)} and user_id = ${p(context.userId)}` },
+      ],
+    });
+    return { ok: true, cestino: voce.id };
   });
 
 export type LogPhoto = {
@@ -4582,8 +4627,7 @@ function readBrevetto(input: unknown): {
     ente: asText(raw.ente).trim().slice(0, 80),
     livello: asText(raw.livello).trim().slice(0, 80),
     numero: asText(raw.numero).trim().slice(0, 80),
-    rilascio: readDay(raw.rilascio, "rilascio"),
-    scadenza: readDay(raw.scadenza, "scadenza"),
+    ...dateDiBuonSenso(readDay(raw.rilascio, "rilascio"), readDay(raw.scadenza, "scadenza")),
     note: asText(raw.note).trim().slice(0, 1000),
     profondita: metriBrevetto(raw.profondita),
     fileAction,
@@ -4734,13 +4778,20 @@ export const deleteBrevetto = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("Brevetto non valido.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
-    const rows = await sql<{ id: number }>`
-      delete from brevetti where id = ${data.id} and user_id = ${context.userId} returning id
+    const righe = await sql<{ titolo: string | null }>`
+      select concat_ws(' · ', nullif(titolo, ''), nullif(numero, '')) as titolo from brevetti where id = ${data.id} and user_id = ${context.userId}
     `;
-    if (!rows[0]) throw new Error("Questo brevetto non è tuo.");
-    return { ok: true };
+    if (!righe[0]) throw new Error("Questo brevetto non è tuo.");
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      tipo: "brevetto",
+      titolo: righe[0].titolo ?? "",
+      eliminatoDa: "",
+      parti: [{ tabella: "brevetti", dove: (p) => `id = ${p(data.id)} and user_id = ${p(context.userId)}` }],
+    });
+    return { ok: true, cestino: voce.id };
   });
 
 export const listKit = createServerFn({ method: "POST" })
@@ -4812,13 +4863,20 @@ export const deleteKit = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("Pezzo non valido.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
-    const rows = await sql<{ id: number }>`
-      delete from kit_personale where id = ${data.id} and user_id = ${context.userId} returning id
+    const righe = await sql<{ titolo: string | null }>`
+      select concat_ws(' · ', nullif(nome, ''), nullif(marca, '')) as titolo from kit_personale where id = ${data.id} and user_id = ${context.userId}
     `;
-    if (!rows[0]) throw new Error("Questo pezzo non è tuo.");
-    return { ok: true };
+    if (!righe[0]) throw new Error("Questo pezzo non è tuo.");
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      tipo: "pezzo",
+      titolo: righe[0].titolo ?? "",
+      eliminatoDa: "",
+      parti: [{ tabella: "kit_personale", dove: (p) => `id = ${p(data.id)} and user_id = ${p(context.userId)}` }],
+    });
+    return { ok: true, cestino: voce.id };
   });
 
 export type DocumentoKind = "medico" | "assicurazione";
@@ -4862,12 +4920,18 @@ function readDocumento(input: unknown): {
     titolo: titolo.slice(0, 120),
     soggetto: asText(raw.soggetto).trim().slice(0, 120),
     numero: asText(raw.numero).trim().slice(0, 80),
-    rilascio: readDay(raw.rilascio, "rilascio"),
-    scadenza: readDay(raw.scadenza, "scadenza"),
+    ...dateDiBuonSenso(readDay(raw.rilascio, "rilascio"), readDay(raw.scadenza, "scadenza")),
     note: asText(raw.note).trim().slice(0, 1000),
     fileAction,
     file: fileAction === "replace" ? readClosedFile(raw.file) : null,
   };
+}
+
+/** Rilascio e scadenza di brevetti e documenti (25/12/2026): niente rilascio nel futuro né scadenza prima del rilascio. */
+function dateDiBuonSenso(rilascio: string, scadenza: string): { rilascio: string; scadenza: string } {
+  if (rilascio && rilascio.slice(0, 10) > todayRome()) throw new Error("La data di rilascio è nel futuro: controlla l'anno.");
+  if (rilascio && scadenza && scadenza.slice(0, 10) < rilascio.slice(0, 10)) throw new Error("La scadenza viene prima del rilascio: controlla le date.");
+  return { rilascio, scadenza };
 }
 
 export const listDocumenti = createServerFn({ method: "POST" })
@@ -4984,13 +5048,20 @@ export const deleteDocumento = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("Documento non valido.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
-    const rows = await sql<{ id: number }>`
-      delete from documenti_personali where id = ${data.id} and user_id = ${context.userId} returning id
+    const righe = await sql<{ titolo: string | null }>`
+      select concat_ws(' · ', nullif(titolo, ''), nullif(soggetto, '')) as titolo from documenti_personali where id = ${data.id} and user_id = ${context.userId}
     `;
-    if (!rows[0]) throw new Error("Questo documento non è tuo.");
-    return { ok: true };
+    if (!righe[0]) throw new Error("Questo documento non è tuo.");
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      tipo: "documento",
+      titolo: righe[0].titolo ?? "",
+      eliminatoDa: "",
+      parti: [{ tabella: "documenti_personali", dove: (p) => `id = ${p(data.id)} and user_id = ${p(context.userId)}` }],
+    });
+    return { ok: true, cestino: voce.id };
   });
 
 export type ToolFile = {
@@ -5130,13 +5201,20 @@ export const deleteTool = createServerFn({ method: "POST" })
     if (!Number.isInteger(id) || id <= 0) throw new Error("File non valido.");
     return { id };
   })
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+  .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
     const sql = await getSql();
-    const rows = await sql<{ id: number }>`
-      delete from tool_files where id = ${data.id} and user_id = ${context.userId} returning id
+    const righe = await sql<{ titolo: string | null }>`
+      select coalesce(nullif(titolo, ''), file_name) as titolo from tool_files where id = ${data.id} and user_id = ${context.userId}
     `;
-    if (!rows[0]) throw new Error("Questo file non è tuo.");
-    return { ok: true };
+    if (!righe[0]) throw new Error("Questo file non è tuo.");
+    const voce = await mettiNelCestino(sql, {
+      userId: context.userId,
+      tipo: "file",
+      titolo: righe[0].titolo ?? "",
+      eliminatoDa: "",
+      parti: [{ tabella: "tool_files", dove: (p) => `id = ${p(data.id)} and user_id = ${p(context.userId)}` }],
+    });
+    return { ok: true, cestino: voce.id };
   });
 
 export const listChecklist = createServerFn({ method: "POST" })
@@ -6976,33 +7054,55 @@ export const eliminaScuola = createServerFn({ method: "POST" })
       select id from chiusure_scuola where club_id = ${data.id} and stato = 'in-attesa' limit 1
     `;
     if (!richieste[0] && !orfana) throw new Error("Nessuna richiesta di chiusura da questa scuola.");
-    await sql`delete from notification_reads where notification_id in (select id from notifications where club_id = ${data.id})`;
-    await sql`delete from notifications where club_id = ${data.id}`;
-    await sql`delete from scheda_aperture where submission_id in (select id from submissions where club_id = ${data.id})`;
-    await sql`delete from scheda_modifiche where submission_id in (select id from submissions where club_id = ${data.id})`;
-    await sql`delete from submissions where club_id = ${data.id}`;
-    await sql`delete from uscite where club_id = ${data.id}`;
-    await sql`delete from imbarcazioni where club_id = ${data.id}`;
-    await sql`delete from staff_membri where club_id = ${data.id}`;
-    await sql`
-      update profiles p
-      set role = case
-            when p.role = 'piattaforma' then 'piattaforma'
-            when exists (select 1 from staff_membri m where m.user_id = p.user_id) then 'istruttore'
-            else 'subacqueo'
-          end,
-          club_id = (
-            select m.club_id from staff_membri m
-            where m.user_id = p.user_id
-            order by m.club_id
-            limit 1
-          )
-      where p.club_id = ${data.id}
-         or p.user_id = ${club.owner_user_id}
-         or p.user_id = ${club.co_owner_user_id}
-    `;
-    await sql`delete from club where id = ${data.id}`;
-    await sql`delete from chiusure_scuola where club_id = ${data.id}`;
+    // Tutto in una sola istruzione e nel cestino per 30 giorni (25/12/2026): o si toglie tutto o niente,
+    // e il gestore può rimettere il diving com'era. I profili tornano subacquei come prima.
+    const c = data.id;
+    const io = await loadProfile(sql, context.userId);
+    const uscite = (p: (v: unknown) => string) => `uscita_id in (select id from uscite where club_id = ${p(c)})`;
+    const schede = (p: (v: unknown) => string) => `submission_id in (select id from submissions where club_id = ${p(c)})`;
+    const chi = (p: (v: unknown) => string) =>
+      `p.club_id = ${p(c)} or p.user_id = ${p(club.owner_user_id ?? "")} or p.user_id = ${p(club.co_owner_user_id ?? "")}`;
+    await mettiNelCestino(sql, {
+      userId: context.userId,
+      clubId: c,
+      tipo: "diving",
+      titolo: club.nome ?? "",
+      eliminatoDa: [io?.nome, io?.cognome].filter(Boolean).join(" "),
+      parti: [
+        { tabella: "notification_reads", dove: (p) => `notification_id in (select id from notifications where club_id = ${p(c)})` },
+        { tabella: "notifications", dove: (p) => `club_id = ${p(c)}` },
+        { tabella: "scheda_aperture", dove: schede },
+        { tabella: "scheda_modifiche", dove: schede },
+        { tabella: "submissions", dove: (p) => `club_id = ${p(c)}` },
+        { tabella: "uscita_appello", dove: uscite },
+        { tabella: "uscita_righe", dove: uscite },
+        { tabella: "uscita_gruppi", dove: uscite },
+        { tabella: "verbali_uscita_versioni", dove: uscite },
+        { tabella: "verbali_uscita", dove: uscite },
+        { tabella: "uscite", dove: (p) => `club_id = ${p(c)}` },
+        { tabella: "imbarcazioni", dove: (p) => `club_id = ${p(c)}` },
+        { tabella: "staff_membri", dove: (p) => `club_id = ${p(c)}` },
+        { tabella: "club", dove: (p) => `id = ${p(c)}` },
+        { tabella: "chiusure_scuola", dove: (p) => `club_id = ${p(c)}` },
+      ],
+      foto: [{ chiave: "_profili", select: (p) => `select p.user_id, p.role, p.club_id from profiles p where ${chi(p)}` }],
+      extra: [
+        (p) => `update profiles p
+          set role = case
+                when p.role = 'piattaforma' then 'piattaforma'
+                when exists (select 1 from staff_membri m where m.user_id = p.user_id and m.club_id <> ${p(c)}) then 'istruttore'
+                else 'subacqueo'
+              end,
+              club_id = (
+                select m.club_id from staff_membri m
+                where m.user_id = p.user_id and m.club_id <> ${p(c)}
+                order by m.club_id
+                limit 1
+              )
+          where ${chi(p)}
+          returning 1`,
+      ],
+    });
     return { ok: true };
   });
 

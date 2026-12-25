@@ -1891,6 +1891,7 @@ function SchedaUscita({ id }: { id: number }) {
                           className="grid size-10 shrink-0 place-items-center rounded-full text-lg text-mist"
                           aria-label={t("Togli {nome}", { nome: `${row.cognome} ${row.nome}` })}
                           onClick={() => {
+                            if (!window.confirm(t("Togliere {nome} da questa uscita?", { nome: `${row.cognome} ${row.nome}` }))) return;
                             setBusy(true);
                             void togliPartecipante({ data: { id, rigaId: row.id } })
                               .then(load)

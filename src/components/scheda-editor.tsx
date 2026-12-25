@@ -20,6 +20,7 @@ import { formatDay, formatWhen } from "@/lib/format";
 import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
 import { segnaLavoro } from "@/lib/lavoro-aperto";
+import { annunciaCestino } from "@/components/cestino";
 
 const LAVORO_MODULO = "modulo";
 
@@ -164,7 +165,21 @@ export function SchedaEditor({
       if (!payload.data_immersione && payload.data_attivita) payload.data_immersione = payload.data_attivita;
       if (!payload.note && payload.note_attivita) payload.note = payload.note_attivita;
       if (payload.miscela === "Aria" && !payload.percentuale_o2) payload.percentuale_o2 = "21";
+      // bozza del questionario medico per un diving senza chiave: le risposte sono chiuse con la chiave personale (25/12/2026)
+      const mie = payload.cifratoMio;
+      delete payload.cifratoMio;
       setData(payload);
+      if (mie && existing.status === "bozza") {
+        let vivo = true;
+        void decifraFile(mie)
+          .then((testo) => {
+            if (vivo) setData((current) => ({ ...current, ...(JSON.parse(testo) as Record<string, string>) }));
+          })
+          .catch(() => undefined);
+        return () => {
+          vivo = false;
+        };
+      }
       return;
     }
     if (!form || !frame.profile) return;
@@ -292,7 +307,8 @@ export function SchedaEditor({
     if (!prima) return;
     if (!viaggio && copia.scuolaId && !existing && !divingFisso) setScuolaId(copia.scuolaId);
     if (copia.passo > 0) setPasso(copia.passo);
-    setMessage("Ho ripreso il modulo da dove l'avevi lasciato.");
+    // firma e foto non si tengono sul telefono: lo si dice subito (25/12/2026)
+    setMessage(form?.fields.some((field) => field.type === "sign" || field.type === "photo") ? "Ho ripreso il modulo da dove l'avevi lasciato. Firma e foto vanno rifatte." : "Ho ripreso il modulo da dove l'avevi lasciato.");
   }, [chiaveCopia, pronto, frame.desk, frame.comeCliente, frame.email]);
 
   useEffect(() => {
@@ -635,9 +651,16 @@ export function SchedaEditor({
           payload = { ...corrente, cifrato: existing.payload.cifrato, sintesi: existing.payload.sintesi ?? "", ...(existing.payload.cifratoExtra ? { cifratoExtra: existing.payload.cifratoExtra } : {}) };
           for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
         } else if (bozza && !scelto?.chiavePubblica) {
-          // bozza per un diving senza chiave: le risposte sanitarie restano solo sul telefono
+          // bozza per un diving senza chiave: le risposte sanitarie si chiudono con la chiave personale di chi compila,
+          // così riaprendo la bozza ci sono ancora; il diving non le vede (25/12/2026).
           payload = { ...corrente };
-          for (const key of Object.keys(payload)) if (chiaveSanitaria(key)) delete payload[key];
+          const mie: Record<string, string> = {};
+          for (const key of Object.keys(payload)) {
+            if (!chiaveSanitaria(key)) continue;
+            if (payload[key]) mie[key] = payload[key];
+            delete payload[key];
+          }
+          if (Object.keys(mie).length) payload.cifratoMio = (await cifraFile(JSON.stringify(mie))).busta;
         } else {
           const chiave = scelto?.chiavePubblica ?? "";
           if (!chiave) throw new Error("Il titolare non ha ancora attivato la chiave sul suo telefono.");
@@ -655,6 +678,7 @@ export function SchedaEditor({
           // tutte le risposte stanno nella busta nuova: quella richiusa dopo (cifratoExtra) non serve più
           payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi, ricomposto: "si" };
           delete payload.cifratoExtra;
+          delete payload.cifratoMio;
           for (const key of Object.keys(chiusi)) delete payload[key];
         }
       } else if (haCampiChiusi(form!)) {
@@ -697,7 +721,8 @@ export function SchedaEditor({
       if (areaSub) {
         try {
           const ricordi = salvaAnagraficaLocale(corrente);
-          if (chiaveMia()) {
+          // Sempre anche nel proprio account, chiusi (25/12/2026): se la chiave personale non c'è ancora si crea ora.
+          {
             const chiusa = await cifraFile(JSON.stringify(ricordi));
             void salvaAnagrafica({ data: { busta: chiusa.busta } }).catch(() => undefined);
           }
@@ -1056,10 +1081,11 @@ export function SchedaEditor({
             disabled={busy}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm text-brass"
             onClick={() => {
-              if (!window.confirm(t("Eliminare questa scheda dal registro?"))) return;
+              if (!window.confirm(t("Eliminare questa scheda? Resta nel cestino del Profilo per 30 giorni."))) return;
               setBusy(true);
               void deleteSubmission({ data: { id: existing.id } })
-                .then(async () => {
+                .then(async (via) => {
+                  annunciaCestino(via.cestino, t("La scheda"), () => void frame.refresh());
                   await frame.refresh();
                   await navigate({ to: frame.desk && !frame.comeCliente ? "/archivio" : "/moduli" });
                 })
@@ -1105,13 +1131,25 @@ export function SchedaEditor({
         <div className="no-print fixed inset-0 z-50 grid place-items-end bg-ink/70 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:place-items-center" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-card border border-line bg-abyss p-5">
             <h2 className="text-2xl">{t("Manca qualcosa")}</h2>
-            <p className="mt-2 text-sm text-mist">{t("Compila questi dati prima di continuare.")}</p>
+            <p className="mt-2 text-sm text-mist">{t("Compila o correggi questi dati prima di continuare.")}</p>
             <ul className="mt-3 space-y-1 text-sm">
               {mancanti.map((item) => (
                 <li key={item}>{etichettaMancante(item, t)}</li>
               ))}
             </ul>
-            <button type="button" className="mt-4 min-h-11 w-full rounded-full bg-lagoon text-sm font-medium" onClick={() => setMancanti(null)}>
+            <button
+              type="button"
+              className="mt-4 min-h-11 w-full rounded-full bg-lagoon text-sm font-medium"
+              onClick={() => {
+                // porta al passo del primo dato che manca (25/12/2026)
+                const dove = passoDelMancante(mancanti, sezioni);
+                setMancanti(null);
+                if (dove > 0 && dove !== passo && !modifica) {
+                  setPasso(dove);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            >
               {t("Ho capito")}
             </button>
           </div>
@@ -1157,6 +1195,24 @@ function valoreGrezzo(value: string, t: Traduci): string {
   if (value === "approvato") return t("Approvato");
   if (value === "non-approvato") return t("Non approvato");
   return value;
+}
+
+/** Il passo (1, 2, …) in cui sta il primo dato che manca o che non va; 0 se non si trova. */
+function passoDelMancante(mancanti: string[], sezioni: Array<{ fields: FormDef["fields"] }>): number {
+  const FORMATI: Record<string, (field: FormDef["fields"][number]) => boolean> = {
+    "Telefono non valido": (field) => field.type === "tel",
+    "Email non valida": (field) => field.type === "email",
+    "Codice fiscale non valido": (field) => "key" in field && field.key === "codice_fiscale",
+  };
+  let migliore = 0;
+  for (const item of mancanti) {
+    const [nome] = item.split(" · ");
+    const indice = sezioni.findIndex((sezione) =>
+      sezione.fields.some((field) => (FORMATI[nome] ? FORMATI[nome](field) : "label" in field && field.label === nome)),
+    );
+    if (indice >= 0 && (migliore === 0 || indice + 1 < migliore)) migliore = indice + 1;
+  }
+  return migliore;
 }
 
 function etichettaMancante(item: string, t: Traduci): string {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { conferma, Sagome } from "@/components/bello";
+import { annunciaCestino } from "@/components/cestino";
 import { ArrowLeft } from "lucide-react";
 import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -257,8 +258,9 @@ function Area() {
     setBusy(true);
     setError(null);
     try {
-      await deleteBrevetto({ data: { id: card.id } });
+      const via = await deleteBrevetto({ data: { id: card.id } });
       await load();
+      annunciaCestino(via.cestino, card.titolo.trim() || t("Il brevetto"), () => void load());
       setCard(emptyCard);
       setCardOpen(false);
     } catch (reason) {
@@ -293,8 +295,9 @@ function Area() {
     setBusy(true);
     setError(null);
     try {
-      await deleteKit({ data: { id: piece.id } });
+      const via = await deleteKit({ data: { id: piece.id } });
       await load();
+      annunciaCestino(via.cestino, piece.nome.trim() || t("Il pezzo"), () => void load());
       setPiece(emptyPiece);
       setPieceOpen(false);
     } catch (reason) {
@@ -305,6 +308,16 @@ function Area() {
   }
 
   async function saveDoc(draft: DocDraft) {
+    // certificato medico che scade tra più di 2 anni: di solito vale un anno, forse l'anno è sbagliato (25/12/2026)
+    if (draft.kind === "medico" && /^\d{4}-\d{2}-\d{2}/.test(draft.scadenza)) {
+      const limite = new Date(`${frame.oggi}T12:00:00Z`);
+      limite.setUTCFullYear(limite.getUTCFullYear() + 2);
+      if (draft.scadenza.slice(0, 10) > limite.toISOString().slice(0, 10)
+        && !window.confirm(t("Il certificato scade il {giorno}, tra più di due anni. Di solito vale un anno: l'anno è giusto?", { giorno: draft.scadenza.slice(0, 10).split("-").reverse().join("/") }))) {
+        setError(t("Controlla l'anno della scadenza."));
+        throw new Error(t("Controlla l'anno della scadenza."));
+      }
+    }
     setBusy(true);
     setError(null);
     try {
@@ -333,8 +346,9 @@ function Area() {
     setBusy(true);
     setError(null);
     try {
-      await deleteDocumento({ data: { id } });
+      const via = await deleteDocumento({ data: { id } });
       await load();
+      annunciaCestino(via.cestino, t("Il documento"), () => void load());
     } catch (reason) {
       setError(messaggioErrore(reason, "Non riesco a togliere il documento."));
       throw reason;

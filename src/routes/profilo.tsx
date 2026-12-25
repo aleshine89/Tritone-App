@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { PannelloCestino } from "@/components/cestino";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
 import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
@@ -58,6 +59,7 @@ function ProfilePage() {
   const t = useT();
   const frame = useFondale();
   const search = Route.useSearch();
+  const [cestinoAperto, setCestinoAperto] = useState(false);
   const profile = frame.profile;
   const [nome, setNome] = useState(profile?.nome ?? "");
   const [cognome, setCognome] = useState(profile?.cognome ?? "");
@@ -252,7 +254,8 @@ function ProfilePage() {
               telefono,
               email: frame.email ?? ana.email ?? "",
             });
-            if (chiaveMia()) {
+            // Sempre anche nel proprio account, chiusi (25/12/2026): se la chiave personale non c'è ancora si crea ora.
+            {
               const chiusa = await cifraFile(JSON.stringify(ricordi));
               await salvaAnagrafica({ data: { busta: chiusa.busta } });
             }
@@ -426,6 +429,13 @@ function ProfilePage() {
           <CodiceCrittografia />
           <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
           <DatiPersonali />
+        </div>
+      </details>
+
+      <details className="porta" onToggle={(event) => setCestinoAperto((event.currentTarget as HTMLDetailsElement).open)}>
+        <Titolo uso="cestino" testo="Cestino" sotto="Quello che hai eliminato negli ultimi 30 giorni" />
+        <div className="porta-dentro">
+          <PannelloCestino aperto={cestinoAperto} />
         </div>
       </details>
 
@@ -1057,7 +1067,7 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
   const [testo, setTesto] = useState(false);
   const voci = [
     { titolo: "Termini e Condizioni d'Uso", versione: "3.14", data: "16 dicembre 2026", href: "/legali/termini-condizioni.pdf" },
-    { titolo: "Informativa Privacy", versione: "2.0", data: "25 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
+    { titolo: "Informativa Privacy", versione: "2.1", data: "25 dicembre 2026", href: "/legali/informativa-privacy.pdf" },
     { titolo: "Condizioni Economiche", versione: "1.6", data: "22 dicembre 2026", href: "/legali/condizioni-economiche.pdf" },
     ...(diving
       ? [{ titolo: "Accordo sul Trattamento dei Dati", versione: "1.6", data: "11 dicembre 2026", href: "/legali/accordo-trattamento.pdf" }]

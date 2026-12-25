@@ -361,7 +361,7 @@ export function Gestione() {
                     disabled={busyId === row.clubId}
                     className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60"
                     onClick={() => {
-                      if (!window.confirm(t("Eliminare {scuola}? Si cancella solo il diving. {nome} resta subacqueo.", { scuola: row.scuola, nome: `${row.nome} ${row.cognome}` }))) return;
+                      if (!confermaEliminaDiving(t, row.scuola, `${row.nome} ${row.cognome}`)) return;
                       setBusyId(row.clubId);
                       setError(null);
                       void eliminaScuola({ data: { id: row.clubId } })
@@ -486,7 +486,7 @@ export function Gestione() {
                   disabled={busyId === row.id}
                   className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60"
                   onClick={() => {
-                    if (!window.confirm(t("Eliminare {scuola}? Si cancella solo il diving.", { scuola: row.nome }))) return;
+                    if (!confermaEliminaDiving(t, row.nome, "")) return;
                     setBusyId(row.id);
                     setError(null);
                     void eliminaScuola({ data: { id: row.id } })
@@ -1184,4 +1184,22 @@ export function NotaRichiesta({ nota }: { nota: NotaAnagrafica | null }) {
       ) : null}
     </p>
   );
+}
+
+/** «Elimina diving» (25/12/2026): dice cosa si cancella davvero e chiede di scrivere il nome del diving. */
+function confermaEliminaDiving(t: Traduci, scuola: string, titolare: string): boolean {
+  const testo = [
+    t("Eliminare {scuola}?", { scuola }),
+    t("Si cancellano anche le schede ricevute, le uscite, le barche, lo staff e gli avvisi del diving."),
+    titolare ? t("{nome} resta subacqueo.", { nome: titolare }) : "",
+    t("Tutto resta nel cestino del gestore per 30 giorni e si può ripristinare."),
+    t("Per confermare scrivi il nome del diving:"),
+  ].filter(Boolean).join("\n\n");
+  const scritto = window.prompt(testo, "");
+  if (scritto == null) return false;
+  if (scritto.trim().toLowerCase() !== scuola.trim().toLowerCase()) {
+    window.alert(t("Il nome non corrisponde: non ho eliminato niente."));
+    return false;
+  }
+  return true;
 }

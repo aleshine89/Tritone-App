@@ -184,8 +184,29 @@ export function tScelta(label: string, t: Traduci = tOra): string {
 }
 
 export function messaggioErrore(reason: unknown, fallback: string): string {
-  const raw = reason instanceof Error && reason.message ? reason.message : fallback;
-  return tOra(raw);
+  const raw = reason instanceof Error && reason.message ? reason.message : typeof reason === "string" && reason ? reason : fallback;
+  return tOra(erroreChiaro(raw, fallback));
+}
+
+/**
+ * Gli errori tecnici del browser o del server (spesso in inglese) diventano frasi chiare (25/12/2026).
+ * I messaggi scritti da noi passano così come sono.
+ */
+export function erroreChiaro(raw: string, fallback: string): string {
+  const testo = raw.trim();
+  if (/failed to fetch|load failed|networkerror|network request failed|fetch failed|network error|err_internet|err_network|timed? ?out|the internet connection appears to be offline|offline/i.test(testo)) {
+    return "Niente rete o rete lenta: riprova quando c'è segnale. Quello che hai scritto resta qui.";
+  }
+  if (/^unauthori[sz]ed$|^unauthenticated$|\b401\b|not authenticated|session (expired|not found)/i.test(testo)) {
+    return "La sessione è scaduta: esci e rientra. Quello che hai scritto non si perde.";
+  }
+  if (/internal server error|bad gateway|service unavailable|gateway time|\b50[0-4]\b|unexpected token|is not valid json|json\.parse|function_invocation|econnreset/i.test(testo)) {
+    return "Qualcosa non va da parte nostra. Riprova tra poco.";
+  }
+  if (/\b(cannot|can't|undefined|null|is not|unexpected|denied|forbidden|invalid|error|failed|exception)\b/i.test(testo) && !/[àèéìòù]/.test(testo)) {
+    return fallback;
+  }
+  return testo;
 }
 
 const LinguaContext = createContext<{ lingua: Lingua; setLingua: (next: Lingua) => void }>({
