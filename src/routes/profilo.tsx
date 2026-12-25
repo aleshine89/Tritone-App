@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PannelloCestino } from "@/components/cestino";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
-import { AppFrame, clearFondaleCache, useFondale } from "@/components/app-frame";
+import { AppFrame, clearFondaleCache, daRinnovare, useFondale } from "@/components/app-frame";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
 import { conferma } from "@/components/bello";
@@ -239,6 +239,12 @@ function ProfilePage() {
         </Link>
       ) : null}
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
+      {/* 25/12/2026: il titolare rinnova dal Profilo quando la scadenza è vicina o passata. */}
+      {frame.owner && !frame.comeCliente && frame.club.piano !== "sospeso" && (daRinnovare(frame) || !frame.abbonamento.scuolaAperta) ? (
+        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
+          {t(frame.club.piano === "active" ? "Rinnova il piano" : "Attiva il diving")}
+        </Link>
+      ) : null}
       <details className="porta" open={search.apri === "dati" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "dati" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
         <Titolo uso="dati" testo="I tuoi dati" sotto="Nome, documento, contatto di emergenza" />
       <form
@@ -1500,7 +1506,7 @@ function AffiliaDiving({
   const [phone, setPhone] = useState(telefono);
   const [codice, setCodice] = useState("");
   const [mezzo, setMezzo] = useState<boolean | null>(null);
-  const [bonifico, setBonifico] = useState(false);
+  const navigate = useNavigate();
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1588,14 +1594,14 @@ function AffiliaDiving({
             <button
               type="button"
               className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === true ? "bg-lagoon font-medium" : "border border-line"}`}
-              onClick={() => { setMezzo(true); setBonifico(false); }}
+              onClick={() => setMezzo(true)}
             >
               {t("Attività con mezzo nautico (Diving)")}
             </button>
             <button
               type="button"
               className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === false ? "bg-lagoon font-medium" : "border border-line"}`}
-              onClick={() => { setMezzo(false); setBonifico(false); }}
+              onClick={() => setMezzo(false)}
             >
               {t("Attività senza mezzo nautico (Club / Scuola)")}
             </button>
@@ -1608,33 +1614,10 @@ function AffiliaDiving({
               <p className="mt-2">{t("Puoi procedere con l'apertura.")}</p>
             </div>
           ) : (
+            // 25/12/2026: niente IBAN qui. Dopo il codice del gestore si paga da una pagina sola, con carta o bonifico.
             <div className="rounded-card border border-line bg-surface p-4 text-sm">
-              {mezzo ? (
-                <>
-                  <p className="font-medium">{t("Piano Diving – {prezzo} / anno", { prezzo: euro(PREZZO_DIVING_CENT) })}</p>
-                  <p className="mt-2">{t("Per attivare il tuo centro con mezzo nautico, effettua un bonifico di {prezzo} a:", { prezzo: euro(PREZZO_DIVING_CENT) })}</p>
-                  <p className="mt-2">{t("IBAN: IT87H0366901600428871577626")}</p>
-                  <p>{t("Intestatario: Mogliani Alessandro")}</p>
-                  <p>{t("Causale: Tritone – Piano Diving – [Nome del tuo centro]")}</p>
-                </>
-              ) : (
-                <>
-                  <p className="font-medium">{t("Piano Club / Scuola – {prezzo} / anno", { prezzo: euro(PREZZO_SCUOLA_CENT) })}</p>
-                  <p className="mt-2">{t("Per attivare la tua attività senza mezzo nautico, effettua un bonifico di {prezzo} a:", { prezzo: euro(PREZZO_SCUOLA_CENT) })}</p>
-                  <p className="mt-2">{t("IBAN: IT87H0366901600428871577626")}</p>
-                  <p>{t("Intestatario: Mogliani Alessandro")}</p>
-                  <p>{t("Causale: Tritone – Piano Club – [Nome del tuo centro]")}</p>
-                </>
-              )}
-              <p className="mt-2">{t("Una volta ricevuto il pagamento, il piano verrà attivato entro 24 ore.")}</p>
-              <button
-                type="button"
-                className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm"
-                onClick={() => setBonifico(true)}
-              >
-                {t("Ho effettuato il bonifico")}
-              </button>
-              {bonifico ? <p className="mt-3">{t("Grazie! Verificheremo il pagamento e attiveremo il piano il prima possibile.")}</p> : null}
+              <p className="font-medium">{mezzo ? t("Piano Diving – {prezzo} / anno", { prezzo: euro(PREZZO_DIVING_CENT) }) : t("Piano Club / Scuola – {prezzo} / anno", { prezzo: euro(PREZZO_SCUOLA_CENT) })}</p>
+              <p className="mt-2">{t("Manda la richiesta: il gestore ti manda un codice. Con il codice diventi titolare e paghi dalla pagina «Attiva il tuo diving», con carta o bonifico.")}</p>
             </div>
           )}
           <Input label="Nome" value={first} onChange={setFirst} />
@@ -1656,7 +1639,11 @@ function AffiliaDiving({
           setBusy(true);
           setNote(null);
           void riscattaAffiliazione({ data: { codice } })
-            .then(() => onDone())
+            .then(async () => {
+              await onDone();
+              // Dopo la prova gratuita il diving nasce senza piano: si va dritti a «Attiva il tuo diving» (25/12/2026).
+              if (new Date().toISOString().slice(0, 10) > FINE_PROVA) void navigate({ to: "/piano", search: { esito: undefined, session_id: undefined, tipo: "struttura" } });
+            })
             .catch((reason: unknown) => {
               setNote(messaggioErrore(reason, "Codice non valido."));
               setBusy(false);

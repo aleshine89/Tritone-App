@@ -34,6 +34,8 @@ import { Route as SmileRouteImport } from './routes/smile'
 import { Route as SociRouteImport } from './routes/soci'
 import { Route as UsciteRouteImport } from './routes/uscite'
 import { Route as ApiGiornataPerfettaRouteImport } from './routes/api/giornata-perfetta'
+import { Route as ApiOgniMattinaRouteImport } from './routes/api/ogni-mattina'
+import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
 import { Route as NuovaFormKeyRouteImport } from './routes/nuova.$formKey'
 import { Route as SchedaIdRouteImport } from './routes/scheda.$id'
 import { Route as TesseraTokenRouteImport } from './routes/tessera.$token'
@@ -164,6 +166,16 @@ const ApiGiornataPerfettaRoute = ApiGiornataPerfettaRouteImport.update({
   path: '/api/giornata-perfetta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOgniMattinaRoute = ApiOgniMattinaRouteImport.update({
+  id: '/api/ogni-mattina',
+  path: '/api/ogni-mattina',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
+  id: '/api/stripe-webhook',
+  path: '/api/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NuovaFormKeyRoute = NuovaFormKeyRouteImport.update({
   id: '/nuova/$formKey',
   path: '/nuova/$formKey',
@@ -211,6 +223,8 @@ export interface FileRoutesByFullPath {
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
+  '/api/ogni-mattina': typeof ApiOgniMattinaRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -242,6 +256,8 @@ export interface FileRoutesByTo {
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
+  '/api/ogni-mattina': typeof ApiOgniMattinaRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -274,6 +290,8 @@ export interface FileRoutesById {
   '/soci': typeof SociRoute
   '/uscite': typeof UsciteRoute
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
+  '/api/ogni-mattina': typeof ApiOgniMattinaRoute
+  '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -307,6 +325,8 @@ export interface FileRouteTypes {
     | '/soci'
     | '/uscite'
     | '/api/giornata-perfetta'
+    | '/api/ogni-mattina'
+    | '/api/stripe-webhook'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -338,6 +358,8 @@ export interface FileRouteTypes {
     | '/soci'
     | '/uscite'
     | '/api/giornata-perfetta'
+    | '/api/ogni-mattina'
+    | '/api/stripe-webhook'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -369,6 +391,8 @@ export interface FileRouteTypes {
     | '/soci'
     | '/uscite'
     | '/api/giornata-perfetta'
+    | '/api/ogni-mattina'
+    | '/api/stripe-webhook'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -401,6 +425,8 @@ export interface RootRouteChildren {
   SociRoute: typeof SociRoute
   UsciteRoute: typeof UsciteRoute
   ApiGiornataPerfettaRoute: typeof ApiGiornataPerfettaRoute
+  ApiOgniMattinaRoute: typeof ApiOgniMattinaRoute
+  ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   NuovaFormKeyRoute: typeof NuovaFormKeyRoute
   SchedaIdRoute: typeof SchedaIdRoute
   TesseraTokenRoute: typeof TesseraTokenRoute
@@ -584,6 +610,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGiornataPerfettaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ogni-mattina': {
+      id: '/api/ogni-mattina'
+      path: '/api/ogni-mattina'
+      fullPath: '/api/ogni-mattina'
+      preLoaderRoute: typeof ApiOgniMattinaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/stripe-webhook': {
+      id: '/api/stripe-webhook'
+      path: '/api/stripe-webhook'
+      fullPath: '/api/stripe-webhook'
+      preLoaderRoute: typeof ApiStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nuova/$formKey': {
       id: '/nuova/$formKey'
       path: '/nuova/$formKey'
@@ -641,6 +681,8 @@ const rootRouteChildren: RootRouteChildren = {
   SociRoute: SociRoute,
   UsciteRoute: UsciteRoute,
   ApiGiornataPerfettaRoute: ApiGiornataPerfettaRoute,
+  ApiOgniMattinaRoute: ApiOgniMattinaRoute,
+  ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   NuovaFormKeyRoute: NuovaFormKeyRoute,
   SchedaIdRoute: SchedaIdRoute,
   TesseraTokenRoute: TesseraTokenRoute,

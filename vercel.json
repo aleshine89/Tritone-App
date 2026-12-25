@@ -1,4 +1,7 @@
 {
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
-  "crons": [{ "path": "/api/giornata-perfetta", "schedule": "0 17 * * 4" }]
+  "crons": [
+    { "path": "/api/giornata-perfetta", "schedule": "0 17 * * 4" },
+    { "path": "/api/ogni-mattina", "schedule": "0 6 * * *" }
+  ]
 }

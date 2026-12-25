@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AvvisoCestino } from "@/components/cestino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
@@ -38,7 +38,7 @@ const OGNI_CONTROLLO = 60_000;
 const OGNI_RILETTURA = 10 * 60_000;
 const OGNI_PRESENZA = 5 * 60_000;
 
-type Frame = SessionContext & {
+export type Frame = SessionContext & {
   email: string | null;
   refresh: () => Promise<void>;
   vista: "gestione" | "club";
@@ -650,6 +650,7 @@ function Shell({ children }: { children: ReactNode }) {
         <RigaNome conto={conto} path={path} />
         <Conferme />
         <AvvisoRinnovo />
+        {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
         <ScaricoAggiornamento />
         <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main><AvvisoCestino />
@@ -805,24 +806,59 @@ function BarraTipi() {
   );
 }
 
+/** Il titolare deve pensare al piano: mancano 30 giorni o meno alla fine della prova o del piano, oppure è nei giorni di tolleranza. */
+export function daRinnovare(frame: Frame): boolean {
+  if (!frame.owner || frame.abbonamento.pagamentoInCorso) return false;
+  return Boolean(frame.abbonamento.tolleranzaFino) || entroUnMese(frame.oggi, frame.abbonamento.scadenzaScuola ?? "");
+}
+
+/** Riquadro fisso in Home per il titolare (25/12/2026): scadenza vicina, tolleranza o pagamento in attesa. */
+function RiquadroPiano() {
+  const t = useT();
+  const frame = useFondale();
+  if (!frame.owner || frame.comeCliente) return null;
+  const abb = frame.abbonamento;
+  const prova = frame.club.piano === "trial";
+  if (abb.pagamentoInCorso) {
+    return (
+      <div className="mx-4 mt-3 rounded-2xl border border-line bg-surface p-4 text-sm md:mx-8">
+        <p>{t("Pagamento del piano registrato: il gestore lo controlla e attiva il piano entro 2 giorni lavorativi. Intanto il diving resta aperto.")}</p>
+      </div>
+    );
+  }
+  if (!daRinnovare(frame)) return null;
+  const testo = abb.tolleranzaFino
+    ? t(prova ? "La prova gratuita è finita il {data}. Fino al {fino} vedete tutto e ricevete le schede, ma non potete creare uscite nuove." : "Il piano è scaduto il {data}. Fino al {fino} vedete tutto e ricevete le schede, ma non potete creare uscite nuove.", { data: formatDay(abb.scadenzaScuola ?? ""), fino: formatDay(abb.tolleranzaFino) })
+    : t(prova ? "La prova gratuita del diving finisce il {data}. Attiva il piano per continuare senza fermarti." : "Il piano del diving scade il {data}. Rinnovalo per continuare senza fermarti.", { data: formatDay(abb.scadenzaScuola ?? "") });
+  return (
+    <div className="mx-4 mt-3 rounded-2xl border border-brass bg-brass/10 p-4 text-sm md:mx-8">
+      <p>{testo}</p>
+      <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
+        {t(prova ? "Attiva il piano" : "Rinnova il piano")}
+      </Link>
+    </div>
+  );
+}
+
 function AvvisoRinnovo() {
   const t = useT();
   const frame = useFondale();
   const [aperto, setAperto] = useState(false);
-  const mostra = frame.owner && !frame.comeCliente && entroUnMese(frame.oggi, frame.club.attivoFino);
+  const scadenza = frame.abbonamento.scadenzaScuola ?? "";
+  const mostra = !frame.comeCliente && daRinnovare(frame) && !frame.abbonamento.tolleranzaFino;
   useEffect(() => {
     if (!mostra) return;
-    const chiave = `tritone-rinnovo-${frame.club.attivoFino}`;
+    const chiave = `tritone-rinnovo-${scadenza}`;
     if (sessionStorage.getItem(chiave)) return;
     sessionStorage.setItem(chiave, "1");
     setAperto(true);
-  }, [mostra, frame.club.attivoFino]);
+  }, [mostra, scadenza]);
   if (!aperto) return null;
   return (
     <div className="fixed inset-0 z-40 grid place-items-end bg-ink/70 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:place-items-center">
       <div className="w-full max-w-md rounded-2xl border border-brass bg-deep p-4">
         <h2 className="text-2xl">{t("Rinnova piano")}</h2>
-        <p className="mt-2 text-sm text-mist">{t("Il piano annuale scade il {data}.", { data: formatDay(frame.club.attivoFino) })}</p>
+        <p className="mt-2 text-sm text-mist">{t(frame.club.piano === "trial" ? "La prova gratuita del diving finisce il {data}." : "Il piano annuale scade il {data}.", { data: formatDay(scadenza) })}</p>
         <div className="mt-4 flex gap-2">
           <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
             {t("Rinnova piano")}

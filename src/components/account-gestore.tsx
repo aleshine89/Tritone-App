@@ -138,6 +138,7 @@ export function PianoScuola({ row, onSalvato }: { row: DivingPiano; onSalvato: (
   const t = useT();
   const [piano, setPiano] = useState(row.piano || "trial");
   const [provaFino, setProvaFino] = useState(row.provaFino);
+  const [attivoFino, setAttivoFino] = useState(row.attivoFino);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   function esegui(lavoro: () => Promise<unknown>) {
@@ -170,9 +171,31 @@ export function PianoScuola({ row, onSalvato }: { row: DivingPiano; onSalvato: (
             <option value="active">{t("active")}</option>
             <option value="sospeso">{t("sospeso")}</option>
           </select>
-          <input type="date" value={provaFino} onChange={(event) => setProvaFino(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3" aria-label={t("Prova fino al")} />
+          {piano === "active" ? (
+            <label className="text-xs text-mist">
+              {t("Attivo fino al")}
+              <input type="date" value={attivoFino} onChange={(event) => setAttivoFino(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-line bg-abyss px-3 text-base text-foam" />
+            </label>
+          ) : (
+            <label className="text-xs text-mist">
+              {t("Prova fino al")}
+              <input type="date" value={provaFino} onChange={(event) => setProvaFino(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-line bg-abyss px-3 text-base text-foam" />
+            </label>
+          )}
         </div>
-        <button type="button" disabled={busy} className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => esegui(() => impostaPianoDiving({ data: { id: row.id, piano, provaFino } }))}>
+        <button
+          type="button"
+          disabled={busy}
+          className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+          onClick={() => {
+            if (piano === "active" && !attivoFino) {
+              setErrore(t("Per il piano attivo scrivi fino a quando vale."));
+              return;
+            }
+            if (piano !== row.piano && !window.confirm(t("Cambiare il piano di {nome} in «{piano}»?", { nome: row.nome, piano: t(piano) }))) return;
+            esegui(() => impostaPianoDiving({ data: { id: row.id, piano, provaFino, attivoFino } }));
+          }}
+        >
           {busy ? t("Salvo…") : t("Salva piano")}
         </button>
       </div>
