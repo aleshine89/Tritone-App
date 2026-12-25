@@ -199,6 +199,16 @@ export function SchedaEditor({
         setData((current) => applicaAnagrafica(current, extra));
       })
       .catch(() => undefined);
+    // scheda istruttore o guida dall'area subacqueo: il certificato medico valido dei Documenti riempie medico e date (25/12/2026)
+    if (form.key === "scheda-istruttore") {
+      void listDocumenti()
+        .then((items) => {
+          if (!live) return;
+          const medico = medicoValido(items, frame.oggi);
+          if (medico) setData((current) => applicaMedico(medico, current));
+        })
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };
@@ -902,6 +912,12 @@ export function SchedaEditor({
                   <SceltaBrevetti
                     data={data}
                     onPick={(card) => setData((current) => applicaBrevetto(card, current))}
+                  />
+                ) : null}
+                {"key" in field && field.key === "didattica" && form.key === "scheda-istruttore" && !soloLettura && (!frame.desk || frame.comeCliente) ? (
+                  <SceltaBrevetti
+                    data={data}
+                    onPick={(card) => setData((current) => applicaBrevettoStaff(card, current))}
                   />
                 ) : null}
                 {"key" in field && field.key === "foto_certificato" ? null : (
@@ -2257,6 +2273,36 @@ function applicaBrevetto(card: Brevetto, current: Record<string, string>): Recor
   if (card.numero.trim()) next.numero_brevetto = card.numero.trim();
   next.brevetto_id = String(card.id);
   next.profondita_massima = card.profondita.trim();
+  return next;
+}
+
+/** Scheda istruttore o guida: la didattica è testo libero e la data di rilascio si chiama «data_brevetto». */
+function applicaBrevettoStaff(card: Brevetto, current: Record<string, string>): Record<string, string> {
+  const next = { ...current };
+  if (card.ente.trim()) next.didattica = card.ente.trim();
+  const livello = card.livello.trim() || card.titolo.trim();
+  if (livello) next.livello = livello;
+  if (card.numero.trim()) next.numero_brevetto = card.numero.trim();
+  if (card.rilascio.trim()) next.data_brevetto = card.rilascio.trim().slice(0, 10);
+  return next;
+}
+
+/** Il certificato medico ancora valido che scade più tardi. */
+function medicoValido(items: Documento[], oggi: string): Documento | null {
+  const validi = items.filter((item) => item.kind === "medico" && /^\d{4}-\d{2}-\d{2}/.test(item.scadenza) && item.scadenza.slice(0, 10) >= oggi);
+  validi.sort((a, b) => (a.scadenza < b.scadenza ? 1 : a.scadenza > b.scadenza ? -1 : b.id - a.id));
+  return validi[0] ?? null;
+}
+
+/** Riempie solo i campi del medico ancora vuoti. */
+function applicaMedico(doc: Documento, current: Record<string, string>): Record<string, string> {
+  const next = { ...current };
+  const metti = (chiave: string, valore: string) => {
+    if (chiave in next && !(next[chiave] ?? "").trim() && valore.trim()) next[chiave] = valore.trim();
+  };
+  metti("medico", doc.soggetto);
+  metti("rilascio_medico", doc.rilascio.slice(0, 10));
+  metti("scadenza_medico", doc.scadenza.slice(0, 10));
   return next;
 }
 
