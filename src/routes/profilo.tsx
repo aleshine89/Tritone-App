@@ -13,6 +13,8 @@ import { dimenticaQuestoTelefono } from "@/lib/cassaforte";
 import { apriChiavi } from "@/components/guardiano-chiavi";
 import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
+import { chiudiDiving, miaChiusura, nomeDaCodiceStaff } from "@/lib/fondale.functions";
+import { dimenticaInvito, invitoSalvato, linkInvito } from "@/lib/invito-staff";
 import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, chiaveDiChiRiceve, cambiaChiaveScuola, ricominciaChiaveScuola, richiesteStaff, rispondiRichiestaStaff, mieRichiesteStaff, type RichiestaStaff, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
 import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
@@ -35,12 +37,14 @@ import { PREZZO_DIVING_CENT, PREZZO_POSTO_CENT, PREZZO_SCUOLA_CENT, euro } from 
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
 export const Route = createFileRoute("/profilo")({
-  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche"; staff?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { scuola: boolean; apri?: "dati" | "notifiche" | "diving"; staff?: string } => ({
     scuola: search.scuola === true || search.scuola === "1" || search.scuola === 1,
     // «Dati personali › Completa» dalla home: apre subito «I tuoi dati».
     ...(search.apri === "dati" ? { apri: "dati" as const } : {}),
     // la rotellina della pagina Avvisi: apre subito «Notifiche e aspetto»
     ...(search.apri === "notifiche" ? { apri: "notifiche" as const } : {}),
+    // «Hai un codice?» dalla Home e il link d'invito dello staff: apre subito «Diving e staff» (25/12/2026)
+    ...(search.apri === "diving" ? { apri: "diving" as const } : {}),
     // dalla notifica «Nuovo staff»: la lista dello staff con quella persona in evidenza
     ...(search.staff != null && String(search.staff).trim() ? { staff: String(search.staff).trim() } : {}),
   }),
@@ -157,7 +161,7 @@ function ProfilePage() {
             <Input label="Telefono" value={telClub} onChange={setTelClub} />
           </Pair>
           <Input label="Email" value={email} onChange={setEmail} />
-          <Input label="Codice staff" value={codice} onChange={setCodice} hint="L'unico codice da dare a istruttori e guide." />
+          <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
           {frame.club.inProva ? (
             <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
           ) : (
@@ -185,6 +189,24 @@ function ProfilePage() {
               }}
             >
               {t("Copia codice")}
+            </button>
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-lagoon px-4 text-sm text-lagoon"
+              onClick={() => {
+                const text = codice.trim();
+                if (!text) return;
+                const link = linkInvito(text);
+                const testo = t("Entra nello staff di {diving} su Tritone: {link}", { diving: clubNome || frame.club.nome, link });
+                if (typeof navigator.share === "function") {
+                  void navigator.share({ text: testo }).catch(() => undefined);
+                } else {
+                  void navigator.clipboard.writeText(testo);
+                  setNote("Link d'invito copiato: mandalo a chi deve entrare nello staff.");
+                }
+              }}
+            >
+              {t("Manda il link d'invito")}
             </button>
           </div>
         </form>
@@ -335,10 +357,10 @@ function ProfilePage() {
       {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
 
       {frame.platform ? null : (
-        <details className="porta">
+        <details className="porta" open={search.apri === "diving" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "diving" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
           <Titolo uso="staff"
             testo="Diving e staff"
-            sotto={owner ? "Il tuo diving, abbandona il diving" : "Entra nello staff, apri un'attività, abbandona il diving"}
+            sotto={owner ? "Il tuo diving, lascialo o chiudilo" : "Entra nello staff, apri un'attività, abbandona il diving"}
           />
           <div className="porta-dentro">
             {owner ? null : <CodiceStaff onDone={() => frame.refresh()} />}
@@ -363,25 +385,15 @@ function ProfilePage() {
                 type="button"
                 className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
                 onClick={() => {
-                  if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
-                  void run(() => esciDalloStaff(), "Sei uscito dal diving.");
+                  const diving = frame.club.nome || t("questo diving");
+                  if (!window.confirm(t("Lasciare lo staff di {diving}? Non potrai più aprire il registro e i moduli di {diving}. Il tuo account resta attivo.", { diving }))) return;
+                  void run(() => esciDalloStaff(), t("Sei uscito dallo staff di {diving}.", { diving }));
                 }}
               >
-                {t("Abbandona Diving")}
+                {frame.club.nome ? t("Lascia lo staff di {diving}", { diving: frame.club.nome }) : t("Abbandona Diving")}
               </button>
             ) : null}
-            {frame.owner ? (
-              <button
-                type="button"
-                className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
-                onClick={() => {
-                  if (!window.confirm(t("Sei sicuro? Perderai l'accesso al registro e ai moduli di questo diving. Il tuo account resterà attivo come subacqueo."))) return;
-                  void run(() => esciDalTitolare(), "Sei uscito dal diving.");
-                }}
-              >
-                {t("Abbandona Diving")}
-              </button>
-            ) : null}
+            {frame.owner ? <UscitaTitolare onDone={() => frame.refresh()} /> : null}
             {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
           </div>
         </details>
@@ -749,6 +761,91 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   );
 }
 
+/** 25/12/2026: il titolare lascia il diving all'altro titolare, oppure (se è solo) chiede di chiuderlo scrivendo CHIUDI. */
+function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
+  const t = useT();
+  const frame = useFondale();
+  const [stato, setStato] = useState<{ inAttesa: boolean; primo: boolean; conSecondo: boolean } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const diving = frame.club.nome || t("il diving");
+
+  useEffect(() => {
+    let live = true;
+    miaChiusura()
+      .then((value) => {
+        if (live) setStato(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function lascia() {
+    if (!window.confirm(t("Lasciare {diving}? Resta all'altro titolare e tu torni subacqueo, con logbook e documenti. Da qui non si annulla.", { diving }))) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      await esciDalTitolare();
+      await onDone();
+    } catch (reason) {
+      setNote(messaggioErrore(reason, "Non sono riuscito a farti uscire."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chiudi() {
+    const scritto = window.prompt(t("Chiudere {diving}? Il gestore cancella il diving con schede, uscite e avvisi; per 30 giorni può ancora rimetterlo com'era. Il piano del diving finisce con la chiusura. Tu resti subacqueo, con logbook e documenti. Per confermare scrivi CHIUDI.", { diving }));
+    if (scritto == null) return;
+    if (scritto.trim().toUpperCase() !== "CHIUDI") {
+      setNote("Non hai scritto CHIUDI: non ho chiesto niente.");
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      await chiudiDiving({ data: { conferma: "CHIUDI" } });
+      setStato((current) => (current ? { ...current, inAttesa: true } : current));
+    } catch (reason) {
+      setNote(messaggioErrore(reason, "Richiesta non inviata."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!stato) return null;
+  return (
+    <section className="mt-10 space-y-3 border-t border-line pt-6">
+      {stato.conSecondo ? (
+        <>
+          <h3 className="text-xl">{t("Lascia il diving")}</h3>
+          <p className="text-sm text-mist">{t("{diving} resta all'altro titolare. Tu torni subacqueo.", { diving })}</p>
+          <button type="button" disabled={busy} onClick={() => void lascia()} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
+            {t("Lascia {diving}", { diving })}
+          </button>
+        </>
+      ) : stato.primo ? (
+        <>
+          <h3 className="text-xl">{t("Chiudi il diving")}</h3>
+          {stato.inAttesa ? (
+            <p className="rounded-card border border-brass px-4 py-3 text-sm">{t("Richiesta di chiusura inviata. Il gestore chiude {diving}: fino ad allora tutto resta com'è.", { diving })}</p>
+          ) : (
+            <>
+              <p className="text-sm text-mist">{t("Prima togli tutte le persone dallo staff. Se invece vuoi che il diving continui, passalo a qualcuno dello staff da «Dati del diving».")}</p>
+              <button type="button" disabled={busy} onClick={() => void chiudi()} className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60">
+                {busy ? t("Invio…") : t("Chiudi {diving}", { diving })}
+              </button>
+            </>
+          )}
+        </>
+      ) : null}
+      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+    </section>
+  );
+}
+
 function SecondoTitolare() {
   const t = useT();
   const [people, setPeople] = useState<Allievo[] | null>(null);
@@ -1012,19 +1109,20 @@ function DatiPersonali() {
   }
 
   async function chiudi() {
-    const domanda = titolare
-      ? t("Chiedere al gestore di chiudere questo diving? Si può solo se non hai staff. Si cancella solo il diving. Tu resti subacqueo e, se lo sei, staff degli altri diving.")
-      : t("Eliminare l'account? Logbook e documenti personali si cancellano. Le schede già inviate restano al diving, senza più il tuo accesso.");
-    if (!window.confirm(domanda)) return;
+    if (titolare) {
+      setNote("Sei titolare di un diving: prima chiudilo o passalo a qualcuno dello staff (Profilo, Diving e staff). Poi puoi eliminare l'account.");
+      return;
+    }
+    const scritto = window.prompt(t("Eliminare l'account per sempre? Logbook, documenti e foto si cancellano e non si recuperano. Le schede già inviate restano ai diving, senza più il tuo accesso. Scarica prima i tuoi dati se ti servono. Per confermare scrivi ELIMINA."));
+    if (scritto == null) return;
+    if (scritto.trim().toUpperCase() !== "ELIMINA") {
+      setNote("Non hai scritto ELIMINA: l'account resta.");
+      return;
+    }
     setBusy("chiudi");
     setNote(null);
     try {
-      const result = await eliminaAccount();
-      if (result.richiesta) {
-        setNote("Richiesta inviata. Il gestore chiude solo il diving. Tu resti subacqueo.");
-        setBusy(null);
-        return;
-      }
+      await eliminaAccount({ data: { conferma: "ELIMINA" } });
       clearFondaleCache();
       await signOut("/", { senzaDomanda: true, senzaCassaforte: true });
     } catch (reason) {
@@ -1298,6 +1396,17 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
   const [elenco, setElenco] = useState<StaffMio[] | null>(null);
   // richieste in attesa del titolare (25/12/2026)
   const [inAttesa, setInAttesa] = useState<{ clubId: number; nome: string }[]>([]);
+  // link d'invito: codice già messo e nome del diving
+  const [invitoDi, setInvitoDi] = useState("");
+
+  useEffect(() => {
+    const salvato = invitoSalvato();
+    if (!salvato) return;
+    setCodice(salvato);
+    void nomeDaCodiceStaff({ data: { codice: salvato } })
+      .then((esito) => setInvitoDi(esito.nome))
+      .catch(() => dimenticaInvito());
+  }, []);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1335,6 +1444,9 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
           {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva una notifica.", { nome: item.nome })}
         </p>
       ))}
+      {invitoDi ? (
+        <p className="rounded-card border border-lagoon px-4 py-3 text-sm">{t("Invito per lo staff di {diving}: il codice è già messo. Tocca «Chiedi di entrare nello staff».", { diving: invitoDi })}</p>
+      ) : null}
       <p className="text-sm text-mist">{t("Inserisci il codice che ti dà il titolare. Puoi entrare nello staff di più diving.")}</p>
       <ul className="space-y-2">
         {(elenco ?? []).map((item) => (
@@ -1375,6 +1487,8 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
           void becomeInstructor({ data: { codice } })
             .then(async () => {
               setCodice("");
+              setInvitoDi("");
+              dimenticaInvito();
               await load();
               await onDone();
               setBusy(false);
@@ -1534,6 +1648,7 @@ function AffiliaDiving({
   const [mail, setMail] = useState(email);
   const [phone, setPhone] = useState(telefono);
   const [codice, setCodice] = useState("");
+  const [conCodice, setConCodice] = useState(false);
   const [mezzo, setMezzo] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const [note, setNote] = useState<string | null>(null);
@@ -1679,10 +1794,18 @@ function AffiliaDiving({
             });
         }}
       >
-        <Input label="Codice del gestore" value={codice} onChange={setCodice} hint="Te lo manda il gestore dopo aver letto la richiesta." />
-        <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
-          {t("Diventa titolare")}
-        </button>
+        {giaTitolare ? null : richiesta || conCodice ? (
+          <>
+            <Input label="Codice del gestore" value={codice} onChange={setCodice} hint="Te lo manda il gestore dopo aver letto la richiesta. Non è il codice staff." />
+            <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
+              {t("Diventa titolare")}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="min-h-11 text-sm text-mist underline" onClick={() => setConCodice(true)}>
+            {t("Il gestore ti ha già mandato un codice?")}
+          </button>
+        )}
       </form>
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
     </section>

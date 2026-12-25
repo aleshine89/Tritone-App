@@ -635,7 +635,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
         where n2.audience = 'piattaforma'
           and (
             (a2.id is not null and a2.stato <> 'accettata')
-            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -649,7 +649,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
     where n.audience = 'piattaforma'
       and (
         (a.id is not null and a.stato <> 'accettata')
-        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
       )
       and not exists (
         select 1 from notification_reads r
@@ -1777,58 +1777,117 @@ export const accettaGuida = createServerFn({ method: "POST" })
     return pack(sql, context.userId);
   });
 
+// 25/12/2026: «Elimina account» elimina davvero l'account. Un titolare prima chiude o cede il diving.
 export const eliminaAccount = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ ok: true; richiesta: boolean }> => {
+  .validator((input: unknown) => {
+    const conferma = asText((input as { conferma?: unknown } | null)?.conferma).trim().toUpperCase();
+    if (conferma !== "ELIMINA") throw new Error("Per confermare scrivi ELIMINA.");
+    return { conferma };
+  })
+  .handler(async ({ context }): Promise<{ ok: true }> => {
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (profile.role === "piattaforma") throw new Error("Il gestore non può chiudere l'account da qui.");
-    const owned = await sql<{ id: number; nome: string; owner_user_id: string | null; co_owner_user_id: string | null }>`
-      select id, nome, owner_user_id, co_owner_user_id
-      from club
+    const owned = await sql<{ id: number; nome: string }>`
+      select id, nome from club
       where owner_user_id = ${context.userId} or co_owner_user_id = ${context.userId}
       limit 1
     `;
-    const club = owned[0];
-    if (club) {
-      const staff = await sql<{ n: number }>`
-        select count(*)::int as n from staff_membri
-        where club_id = ${club.id}
-          and user_id is distinct from ${club.owner_user_id}
-          and user_id is distinct from ${club.co_owner_user_id}
+    if (owned[0]) {
+      const attesa = await sql<{ n: number }>`
+        select count(*)::int as n from chiusure_scuola where club_id = ${owned[0].id} and stato = 'in-attesa'
       `;
-      if (Number(staff[0]?.n ?? 0) > 0) {
-        throw new Error("Hai dello staff. Togli prima le guide, poi puoi chiedere la chiusura.");
-      }
-      const aperte = await sql<{ id: number }>`
-        select id from chiusure_scuola where club_id = ${club.id} and stato = 'in-attesa' limit 1
-      `;
-      if (!aperte[0]) {
-        const mail = await sql<{ email: string }>`select email from "user" where id = ${context.userId} limit 1`;
-        await sql`
-          insert into chiusure_scuola (club_id, user_id, nome, cognome, telefono, email, scuola)
-          values (
-            ${club.id}, ${context.userId}, ${profile.nome}, ${profile.cognome}, ${profile.telefono},
-            ${mail[0]?.email ?? ""}, ${club.nome}
-          )
-        `;
-        const gestori = await sql<{ user_id: string }>`select user_id from profiles where role = 'piattaforma'`;
-        await pushUsers(
-          sql,
-          gestori.map((row) => row.user_id),
-          "Richiesta di chiusura",
-          `${profile.nome} ${profile.cognome} vuole chiudere ${club.nome}. Non ha staff.`,
-          "/",
-        );
-      }
-      return { ok: true, richiesta: true };
+      throw new Error(
+        Number(attesa[0]?.n ?? 0) > 0
+          ? `Il gestore deve ancora chiudere ${owned[0].nome}. Appena è chiuso puoi eliminare l'account.`
+          : `Sei titolare di ${owned[0].nome}: prima chiudi il diving o passalo a qualcuno dello staff. Poi puoi eliminare l'account.`,
+      );
     }
     await cancellaUtente(sql, context.userId);
-    return { ok: true, richiesta: false };
+    return { ok: true };
+  });
+
+/** 25/12/2026: un percorso solo per chiudere il diving. Si chiede al gestore, il titolare resta finché il gestore non chiude. */
+export const chiudiDiving = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const conferma = asText((input as { conferma?: unknown } | null)?.conferma).trim().toUpperCase();
+    if (conferma !== "CHIUDI") throw new Error("Per confermare scrivi CHIUDI.");
+    return { conferma };
+  })
+  .handler(async ({ context }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!profile || !club || club.owner_user_id !== context.userId) throw new Error("Solo il titolare può chiudere il diving.");
+    if (club.co_owner_user_id && club.co_owner_user_id !== context.userId) {
+      throw new Error("C'è un secondo titolare: toglilo prima, oppure lascia a lui il diving.");
+    }
+    const staff = await sql<{ n: number }>`
+      select count(*)::int as n from staff_membri
+      where club_id = ${club.id} and user_id is distinct from ${club.owner_user_id}
+    `;
+    if (Number(staff[0]?.n ?? 0) > 0) throw new Error("Hai ancora dello staff: togli prima tutte le persone dallo staff, poi puoi chiudere il diving.");
+    const mail = await sql<{ email: string }>`select email from "user" where id = ${context.userId} limit 1`;
+    const nuova = await sql<{ id: number }>`
+      insert into chiusure_scuola (club_id, user_id, nome, cognome, telefono, email, scuola)
+      select ${club.id}, ${context.userId}, ${profile.nome}, ${profile.cognome}, ${profile.telefono}, ${mail[0]?.email ?? ""}, ${club.nome}
+      where not exists (select 1 from chiusure_scuola where club_id = ${club.id} and stato = 'in-attesa')
+      returning id
+    `;
+    if (nuova[0]) {
+      const titolo = "Richiesta di chiusura";
+      const corpo = `${profile.nome} ${profile.cognome} vuole chiudere ${club.nome}. Non ha staff.`.replace(/\s+/g, " ").trim();
+      try {
+        await sql`
+          insert into notifications (submission_id, title, body, audience, club_id, user_id, affiliazione_id)
+          values (null, ${titolo}, ${corpo}, 'piattaforma', null, ${context.userId}, null)
+        `;
+        const gestori = await sql<{ user_id: string }>`select user_id from profiles where role = 'piattaforma'`;
+        await pushUsers(sql, gestori.map((row) => row.user_id), titolo, corpo, "/notifiche");
+      } catch {
+        /* la richiesta resta valida anche se l'avviso non parte */
+      }
+    }
+    return { ok: true };
+  });
+
+/** Il titolare vede se la richiesta di chiusura è già partita. */
+export const miaChiusura = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ inAttesa: boolean; primo: boolean; conSecondo: boolean }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!club || !eTitolare(club, context.userId)) return { inAttesa: false, primo: false, conSecondo: false };
+    const rows = await sql<{ n: number }>`
+      select count(*)::int as n from chiusure_scuola where club_id = ${club.id} and stato = 'in-attesa'
+    `;
+    return {
+      inAttesa: Number(rows[0]?.n ?? 0) > 0,
+      primo: club.owner_user_id === context.userId,
+      conSecondo: Boolean(club.owner_user_id && club.co_owner_user_id && club.owner_user_id !== club.co_owner_user_id),
+    };
+  });
+
+/** Il link d'invito dello staff: il nome del diving, per scrivere «Entra nello staff di …». */
+export const nomeDaCodiceStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const codice = asText((input as { codice?: unknown } | null)?.codice).trim().slice(0, 40);
+    if (codice.length < 4) throw new Error("Codice non valido.");
+    return { codice };
+  })
+  .handler(async ({ context, data }): Promise<{ nome: string }> => {
+    const sql = await getSql();
+    const club = await codiceStaffConLimite(sql, context.userId, data.codice);
+    return { nome: club.nome ?? "" };
   });
 
 async function cancellaUtente(sql: Sql, id: string) {
+  await sql`delete from staff_richieste where user_id = ${id}`;
   await sql`delete from submissions where user_id = ${id} and status = 'bozza'`;
   await sql`update submissions set user_id = 'account-chiuso' where user_id = ${id}`;
   await sql`delete from brevetti where user_id = ${id}`;
@@ -1956,6 +2015,14 @@ export const esciDalloStaff = createServerFn({ method: "POST" })
     const clubId = profile.clubId;
     await sql`delete from staff_membri where user_id = ${context.userId} and club_id = ${clubId}`;
     await sql`delete from chiavi_centro_staff where user_id = ${context.userId} and club_id = ${clubId}`;
+    // 25/12/2026: se è staff anche di un altro diving, si riapre quello.
+    const altro = await sql<{ club_id: number }>`
+      select club_id from staff_membri where user_id = ${context.userId} order by club_id limit 1
+    `;
+    if (altro[0]) {
+      await sql`update profiles set club_id = ${altro[0].club_id} where user_id = ${context.userId}`;
+      return pack(sql, context.userId);
+    }
     const sub = nascitaSub(todayRome());
     await sql`
       update profiles
@@ -1974,26 +2041,8 @@ export const esciDalTitolare = createServerFn({ method: "POST" })
     if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo un titolare può uscire da qui.");
     const altro = Boolean(club.owner_user_id && club.co_owner_user_id && club.owner_user_id !== club.co_owner_user_id);
     if (!altro) {
-      const staff = await sql<{ n: number }>`
-        select count(*)::int as n from staff_membri
-        where club_id = ${club.id}
-          and user_id is distinct from ${club.owner_user_id}
-          and user_id is distinct from ${club.co_owner_user_id}
-      `;
-      if (Number(staff[0]?.n ?? 0) > 0) throw new Error("Devi prima aggiungere un altro titolare.");
-      await sql`
-        update club
-        set owner_user_id = null, co_owner_user_id = null
-        where id = ${club.id}
-      `;
-      const mail = await sql<{ email: string }>`select email from "user" where id = ${context.userId} limit 1`;
-      await sql`
-        insert into chiusure_scuola (club_id, user_id, nome, cognome, telefono, email, scuola)
-        select ${club.id}, ${context.userId}, ${profile.nome}, ${profile.cognome}, ${profile.telefono}, ${mail[0]?.email ?? ""}, ${club.nome}
-        where not exists (
-          select 1 from chiusure_scuola where club_id = ${club.id} and stato = 'in-attesa'
-        )
-      `;
+      // 25/12/2026: l'unico titolare non lascia un diving senza nessuno. Lo chiude o lo passa.
+      throw new Error("Sei l'unico titolare: per lasciare il diving usa «Chiudi il diving», oppure passalo a qualcuno dello staff.");
     } else if (context.userId === club.owner_user_id) {
       // 25/12/2026: chi resta deve poter aprire le schede mediche.
       if (club.chiave_pubblica) {
@@ -3018,7 +3067,7 @@ export const listNotices = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
@@ -3028,7 +3077,7 @@ export const listNotices = createServerFn({ method: "POST" })
         allowed: true,
         items: rows.map((row) => {
           const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare" || row.title === "Foto candidata per il catalogo";
-          const abbandono = row.title === "Titolare ha abbandonato";
+          const abbandono = row.title === "Titolare ha abbandonato" || row.title === "Richiesta di chiusura";
           return {
             id: Number(row.id),
             submissionId: 0,
@@ -3254,7 +3303,7 @@ export const markAllNoticesRead = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
           )
           and not exists (
             select 1 from notification_reads r
