@@ -20,6 +20,37 @@ function Page() {
   );
 }
 
+/** 25/12/2026: gli avvisi dell'altra area non si perdono: «Hai 2 avvisi in Staff. Passa a Staff per aprirli?» */
+function AltraArea() {
+  const t = useT();
+  const frame = useFondale();
+  const vista = vistaDi(frame);
+  const lato = frame.owner ? t("Titolare") : t("Staff");
+  const altre: { n: number; nome: string; vai: () => void }[] = [];
+  if (vista !== "scuola" && (frame.owner || isStaff(frame.profile?.role)) && frame.unread > 0) {
+    altre.push({ n: frame.unread, nome: lato, vai: () => { frame.setComeCliente(false); frame.setVista("club"); } });
+  }
+  if (vista !== "sub" && (frame.owner || isStaff(frame.profile?.role) || frame.platform) && frame.unreadSub > 0) {
+    altre.push({ n: frame.unreadSub, nome: t("Subacqueo"), vai: () => frame.setComeCliente(true) });
+  }
+  if (vista !== "gestore" && frame.platform && frame.unreadGestore > 0) {
+    altre.push({ n: frame.unreadGestore, nome: t("Gestore"), vai: () => { frame.setComeCliente(false); frame.setVista("gestione"); } });
+  }
+  if (!altre.length) return null;
+  return (
+    <div className="mt-3 space-y-2">
+      {altre.map((area) => (
+        <div key={area.nome} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-brass/60 px-4 py-3 text-sm">
+          <span>{area.n === 1 ? t("Hai 1 avviso in «{area}».", { area: area.nome }) : t("Hai {n} avvisi in «{area}».", { n: area.n, area: area.nome })}</span>
+          <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium" onClick={area.vai}>
+            {t("Passa a {area}", { area: area.nome })}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function vistaDi(frame: ReturnType<typeof useFondale>): "gestore" | "scuola" | "sub" {
   const comeCliente = (frame.owner || isStaff(frame.profile?.role) || frame.platform) && frame.comeCliente;
   const gestore = frame.platform && !comeCliente && frame.vista !== "club";
@@ -405,6 +436,7 @@ function Notices() {
           <p className="mt-2 text-sm text-mist">{t(intro)}</p>
         </div>
       </div>
+      <AltraArea />
       {/* in cima, così non si perdono in fondo alla lista (sua scelta del 15/12/2026) */}
       <div className="mt-3 flex items-center gap-2">
         {items && items.length ? (

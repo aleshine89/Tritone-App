@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AvvisoCestino } from "@/components/cestino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
+import { Anchor, Bell, BookOpen, ChevronDown, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
+import { attivaStaff, mieiStaff, type StaffMio } from "@/lib/fondale.functions";
+import { prendiInvitoDallIndirizzo } from "@/lib/invito-staff";
 import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 // uscendo si puliscono anche chiavi e dati dal telefono (gruppo 3)
@@ -267,6 +269,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
     }
   }
 
+  // Link d'invito dello staff (25/12/2026): il codice resta da parte anche se prima serve accedere.
+  const [invito] = useState(() => prendiInvitoDallIndirizzo());
+  const vaiA = useNavigate();
+  useEffect(() => {
+    if (!invito || !session?.profile || session.owner || session.platform) return;
+    void vaiA({ to: "/profilo", search: { scuola: false, apri: "diving" } });
+  }, [invito, Boolean(session?.profile)]);
+
   useEffect(() => {
     try {
       if (localStorage.getItem("diving-hub-vista") === "club") setVistaState("club");
@@ -525,15 +535,24 @@ type NavTo = "/" | "/moduli" | "/archivio" | "/attrezzatura" | "/logbook" | "/pe
 
 function Curiosita({ oggi }: { oggi: string }) {
   const t = useT();
+  const frame = useFondale();
   const note = curiositaDelGiorno(oggi);
   const [vista, setVista] = useState<number | null>(null);
   const [aperta, setAperta] = useState(false);
+  // 25/12/2026: solo a chi è nell'area Subacqueo, e mai alla primissima apertura dell'app.
+  const daSub = frame.comeCliente || (frame.profile?.role === "subacqueo" && !frame.owner && !frame.platform);
 
   useEffect(() => {
+    if (!daSub) return;
+    try {
+      if (localStorage.getItem("diving-hub-prima") !== "1") return;
+    } catch {
+      return;
+    }
     if (!curiositaDiAvvio()) return;
     setVista(letteOggi(oggi));
     setAperta(true);
-  }, [oggi]);
+  }, [oggi, daSub]);
 
   if (vista === null || !aperta || vista >= note.length) return null;
   const nota = note[vista];
@@ -712,6 +731,7 @@ function ConnessioneLenta() {
 
 function PrimaVolta() {
   const t = useT();
+  const frame = useFondale();
   const [aperta, setAperta] = useState(false);
 
   useEffect(() => {
@@ -735,8 +755,24 @@ function PrimaVolta() {
 
   return (
     <div className="no-print border-b border-line bg-deep px-4 py-4">
-      <p className="text-sm leading-relaxed text-foam">{t("Sei un subacqueo. Compili i moduli e scegli la scuola.")}</p>
-      <p className="mt-1 text-sm leading-relaxed text-foam">{t("Se ti danno un codice, dal Profilo diventi staff o titolare.")}</p>
+      {frame.platform ? (
+        <p className="text-sm leading-relaxed text-foam">{t("Sei il gestore. In alto passi da Gestore a Diving e Subacqueo.")}</p>
+      ) : frame.owner ? (
+        <>
+          <p className="text-sm leading-relaxed text-foam">{t("Sei titolare di {diving}.", { diving: frame.club.nome || t("un diving") })}</p>
+          <p className="mt-1 text-sm leading-relaxed text-foam">{t("In alto scegli: «Titolare» per registro, moduli e staff, «Subacqueo» per il tuo logbook e i tuoi documenti.")}</p>
+        </>
+      ) : isStaff(frame.profile?.role) ? (
+        <>
+          <p className="text-sm leading-relaxed text-foam">{t("Sei nello staff di {diving}.", { diving: frame.club.nome || t("un diving") })}</p>
+          <p className="mt-1 text-sm leading-relaxed text-foam">{t("In alto scegli: «Staff» per registro e moduli del diving, «Subacqueo» per il tuo logbook e i tuoi documenti.")}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm leading-relaxed text-foam">{t("Sei un subacqueo. Compili i moduli e scegli la scuola.")}</p>
+          <p className="mt-1 text-sm leading-relaxed text-foam">{t("Se ti danno un codice, dal Profilo diventi staff o titolare.")}</p>
+        </>
+      )}
       <button type="button" className="mt-3 min-h-11 text-sm text-lagoon" onClick={chiudi}>
         {t("Ho capito")}
       </button>
@@ -754,6 +790,9 @@ function BarraTipi() {
   const gestoreAttivo = frame.platform && !comeCliente && frame.vista !== "club";
   const divingAttivo = !comeCliente && !gestoreAttivo && (frame.owner || isStaff(frame.profile?.role) || asClub);
   const latoDiving = frame.owner ? t("Titolare") : t("Staff");
+  // 25/12/2026: un pallino sulle metà non aperte che hanno avvisi da leggere.
+  const pallino = (n: number) =>
+    n > 0 ? <span aria-label={t("Avvisi da leggere")} className="ml-1.5 inline-block size-2.5 rounded-full bg-brass align-middle" /> : null;
 
   function apri(mode: "gestore" | "diving" | "sub") {
     if (mode === "gestore") {
@@ -781,6 +820,7 @@ function BarraTipi() {
             onClick={() => apri("gestore")}
           >
             {t("Gestore")}
+            {gestoreAttivo ? null : pallino(frame.unreadGestore)}
           </button>
         ) : null}
         {frame.owner || isStaff(frame.profile?.role) || frame.platform ? (
@@ -791,6 +831,7 @@ function BarraTipi() {
             onClick={() => apri("diving")}
           >
             {frame.platform && !frame.owner && !isStaff(frame.profile?.role) ? t("Diving") : latoDiving}
+            {divingAttivo || frame.platform ? null : pallino(frame.unread)}
           </button>
         ) : null}
         <button
@@ -800,6 +841,7 @@ function BarraTipi() {
           onClick={() => apri("sub")}
         >
           {t("Subacqueo")}
+          {comeCliente ? null : pallino(frame.unreadSub)}
         </button>
       </div>
     </header>
@@ -907,6 +949,62 @@ function NomeIntero({ nome, pro, argento }: { nome: string; pro?: boolean; argen
   );
 }
 
+/** 25/12/2026: chi è staff di più diving cambia diving dal nome in alto. */
+function AltriDiving() {
+  const t = useT();
+  const frame = useFondale();
+  const [elenco, setElenco] = useState<StaffMio[]>([]);
+  const [aperto, setAperto] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    mieiStaff()
+      .then((items) => {
+        if (live) setElenco(items);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [frame.club.id]);
+
+  if (elenco.length < 2) return null;
+  return (
+    <div className="relative shrink-0">
+      <button type="button" aria-label={t("Cambia diving")} aria-expanded={aperto} className="grid h-11 w-11 place-items-center text-mist" onClick={() => setAperto((v) => !v)}>
+        <ChevronDown className="size-5" strokeWidth={1.8} />
+      </button>
+      {aperto ? (
+        <ul className="absolute right-0 top-12 z-40 w-64 max-w-[80vw] rounded-card border border-line bg-deep p-1 shadow-xl">
+          {elenco.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                disabled={busy || item.attivo}
+                className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 text-left text-sm ${item.attivo ? "text-brass" : ""}`}
+                onClick={() => {
+                  setBusy(true);
+                  void attivaStaff({ data: { id: item.id } })
+                    .then(() => frame.refresh())
+                    .catch(() => undefined)
+                    .finally(() => {
+                      setBusy(false);
+                      setAperto(false);
+                    });
+                }}
+              >
+                <span>{item.nome}</span>
+                {item.sede ? <span className="text-xs text-mist">{item.sede}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function RigaNome({ conto, path }: { conto: number; path: string }) {
   const t = useT();
   const frame = useFondale();
@@ -927,6 +1025,7 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
           pro={!nelDiving && frame.abbonamento.proAperto}
           argento={frame.abbonamento.ruolo === "staff" && frame.profile?.pianoAbb !== "pro"}
         />
+        {nelDiving && !frame.owner && isStaff(frame.profile?.role) ? <AltriDiving /> : null}
       </div>
       <div className="flex shrink-0 items-center">
         <Link

@@ -9,7 +9,8 @@ import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
 import { InvitoAnno } from "@/components/anno-sottacqua";
-import { getFotoProfilo, listSubmissions, riepilogoLogbook, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { getFotoProfilo, listSubmissions, mieRichiesteStaff, riepilogoLogbook, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { invitoSalvato } from "@/lib/invito-staff";
 import { isStaff } from "@/lib/forms";
 import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
 import { prepareFotoProfilo } from "@/lib/prepare-file";
@@ -31,6 +32,41 @@ function Home() {
     <AppFrame>
       <HomeBody />
     </AppFrame>
+  );
+}
+
+/** 25/12/2026: nella Home del sub solo quando ha chiesto di entrare in uno staff, o ha aperto un link d'invito. */
+function RichiestaStaffInCorso() {
+  const t = useT();
+  const [attese, setAttese] = useState<{ clubId: number; nome: string }[]>([]);
+  const [invito] = useState(() => invitoSalvato());
+
+  useEffect(() => {
+    let live = true;
+    mieRichiesteStaff()
+      .then((items) => {
+        if (live) setAttese(items);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!attese.length && !invito) return null;
+  return (
+    <div className="mt-4 space-y-2">
+      {attese.map((item) => (
+        <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
+          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva una notifica.", { nome: item.nome })}
+        </p>
+      ))}
+      {invito && !attese.length ? (
+        <Link to="/profilo" search={{ scuola: false, apri: "diving" }} className="block rounded-card border border-lagoon px-4 py-3 text-sm">
+          {t("Hai un invito per lo staff di un diving. Tocca qui per chiedere di entrare.")}
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -123,6 +159,8 @@ function HomeBody() {
       </Link>
 
       <IMieiDiving />
+
+      {soloSub ? <RichiestaStaffInCorso /> : null}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         {(
