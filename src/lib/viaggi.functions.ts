@@ -3,6 +3,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { isStaff, campiMancanti, chiaveSanitaria, formByKey, type Role } from "@/lib/forms";
 import { pushUsers } from "@/lib/push.server";
+import { registraFirma } from "@/lib/firme-logbook.server";
 import { mesiCompiuti, oggiRoma } from "@/lib/format";
 import { annoMinimoSocio } from "@/lib/soci-regola";
 import { scriviPdfBlocchi, scriviPdfModulo, type LogoPdf, type PezzoModulo } from "@/lib/foglio-pdf";
@@ -1434,7 +1435,9 @@ export const chiudiGruppoViaggio = createServerFn({ method: "POST" })
       const esistenti = await sql<{ id: number }>`
         select id from logbook_entries where user_id = ${persona.user_id} and viaggio_gruppo_id = ${data.gruppoId} limit 1
       `;
+      let entryId = 0;
       if (esistenti[0]) {
+        entryId = Number(esistenti[0].id);
         await sql`
           update logbook_entries
           set dive_time = ${data.oraInizio}, ora_fine = ${data.oraFine}, depth_m = ${data.profondita},
@@ -1443,15 +1446,19 @@ export const chiudiGruppoViaggio = createServerFn({ method: "POST" })
           where id = ${esistenti[0].id}
         `;
       } else {
-        await sql`
+        const nuova = await sql<{ id: number }>`
           insert into logbook_entries (
             user_id, dive_date, site, dive_time, ora_fine, depth_m, minutes, profondita_prevista, mix, notes, centro, guida_nome, guida_firma, viaggio_gruppo_id, decompressione
           ) values (
             ${persona.user_id}, ${giorno}, ${centro || viaggio[0]?.titolo || "Viaggio"}, ${data.oraInizio}, ${data.oraFine},
             ${data.profondita}, ${minuti}, ${data.profonditaPrevista}, ${data.miscela || "Aria"}, ${nota}, ${centro}, ${gruppo.guida_nome}, ${data.firma}, ${data.gruppoId}, ${""}
           )
+          returning id
         `;
+        entryId = Number(nuova[0]?.id);
       }
+      // Firmato dalla guida del gruppo col suo account: «Firma verificata», nel registro delle firme.
+      if (entryId) await registraFirma(sql, { entryId, tipo: "verificata", guidaUserId: context.userId, viaggioGruppoId: data.gruppoId });
     }
     return { ok: true, pdf: "" };
   });
