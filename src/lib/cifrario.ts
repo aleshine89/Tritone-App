@@ -94,7 +94,8 @@ export function salvaCopiaLocale(copia: CopiaLocale) {
 
 // Il telefono non crea una chiave personale nuova se sul server c'è già la copia di quella vecchia:
 // prima va scritto il codice, altrimenti la copia vecchia verrebbe sostituita e i file vecchi non si aprirebbero più.
-let chiaveNuovaBloccata = false;
+// 25/12/2026: finché il telefono non ha chiesto al server se la copia c'è (null), una chiave nuova non nasce alla cieca.
+let chiaveNuovaBloccata: boolean | null = null;
 export function bloccaChiaveNuova(blocca: boolean) {
   chiaveNuovaBloccata = blocca;
 }
@@ -104,7 +105,7 @@ export function togliTutteLeChiavi() {
   if (typeof localStorage === "undefined") return;
   for (const key of [CHIAVE, MIA, PORTACHIAVI, COPIA, FILE_VISTO]) localStorage.removeItem(key);
   if (typeof sessionStorage !== "undefined") for (const key of [IN_ATTESA, FILE_ATTESA]) sessionStorage.removeItem(key);
-  chiaveNuovaBloccata = false;
+  chiaveNuovaBloccata = null;
 }
 
 export function chiaveSulTelefono(): string {
@@ -273,6 +274,15 @@ export function salvaChiaveMia(privata: string, pubblica: string) {
 export async function assicuratiChiaveMia(): Promise<{ pubblica: string; privata: string; nuova: boolean }> {
   const presente = chiaveMia();
   if (presente) return { ...presente, nuova: false };
+  if (chiaveNuovaBloccata === null) {
+    // Nessuno ha ancora guardato: lo chiedo al server. Se non risponde, meglio non creare una chiave che coprirebbe la copia vecchia.
+    try {
+      const { statoChiavi } = await import("@/lib/chiavi.functions");
+      chiaveNuovaBloccata = Boolean((await statoChiavi()).copia);
+    } catch {
+      throw new Error("Non riesco a controllare il tuo codice di recupero: riprova quando c'è rete.");
+    }
+  }
   if (chiaveNuovaBloccata) {
     avvisa(EVENTO_CHIAVE_DA_RECUPERARE);
     throw new Error(MSG_CHIAVE_DA_RECUPERARE);

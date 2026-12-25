@@ -13,7 +13,7 @@ import { dimenticaQuestoTelefono } from "@/lib/cassaforte";
 import { apriChiavi } from "@/components/guardiano-chiavi";
 import { statoChiavi, type StatoChiavi } from "@/lib/chiavi.functions";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
-import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
+import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, chiaveDiChiRiceve, cambiaChiaveScuola, ricominciaChiaveScuola, richiesteStaff, rispondiRichiestaStaff, mieRichiesteStaff, type RichiestaStaff, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
 import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -593,6 +593,12 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   const presente = Boolean(chiaveSulTelefono());
 
   async function crea() {
+    // 25/12/2026: prima il codice di recupero, poi la chiave. Senza codice, perdendo il telefono le schede non si aprono più.
+    if (!copiaLocale(frame.profile?.userId ?? "")) {
+      setNote("Prima salva il tuo codice di recupero. Poi tocca di nuovo «Crea la chiave».");
+      apriChiavi("crea");
+      return;
+    }
     setBusy(true);
     setNote(null);
     try {
@@ -621,6 +627,33 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
     await onDone();
   }
 
+  async function ricomincia() {
+    const scritto = window.prompt(t("Chiave persa davvero? Ne creo una nuova: le schede mediche ricevute finora NON si apriranno più, quelle nuove sì. Lo staff riceve la chiave nuova da solo. Per confermare scrivi RICOMINCIA."));
+    if (scritto == null) return;
+    if (scritto.trim().toUpperCase() !== "RICOMINCIA") {
+      setNote("Non hai scritto RICOMINCIA: non ho cambiato niente.");
+      return;
+    }
+    if (!copiaLocale(frame.profile?.userId ?? "")) {
+      setNote("Prima salva il tuo codice di recupero. Poi riprova.");
+      apriChiavi("crea");
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      const pair = await creaCoppia();
+      await ricominciaChiaveScuola({ data: { pubblica: pair.pubblica, conferma: "RICOMINCIA" } });
+      salvaChiaveSulTelefono(pair.privata, frame.club.id ?? undefined);
+      setNote("Chiave nuova creata. Le schede nuove si aprono con questa.");
+      await onDone();
+    } catch (reason) {
+      setNote(messaggioErrore(reason, "Chiave non creata."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function importa() {
     const text = normalizzaPrivata(codice);
     if (text.length < 40) {
@@ -637,6 +670,14 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
       <p className="text-sm text-mist">{t("Serve ad aprire le risposte sanitarie. Resta su questo telefono. Copiala e tienila anche su carta.")}</p>
       <p className="text-sm text-mist">{t("Lo staff la riceve da solo sul suo telefono, appena crea il suo codice di recupero. Copiarla a mano serve solo se qualcosa non va.")}</p>
       {presente && !nuovo ? <p className="text-sm">{t("Su questo telefono la chiave c'è.")}</p> : null}
+      {presente && !copiaLocale(frame.profile?.userId ?? "") ? (
+        <div className="rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
+          <p>{t("Non hai ancora salvato il tuo codice di recupero: se perdi questo telefono, le schede mediche non si aprono più.")}</p>
+          <button type="button" className="mt-2 min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
+            {t("Salva il codice di recupero")}
+          </button>
+        </div>
+      ) : null}
       {nuovo ? (
         <>
           <p className="text-sm text-brass">{t("La chiave resta qui finché non confermi di averla copiata.")}</p>
@@ -694,6 +735,14 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
             {t("Salva il codice su questo telefono")}
           </button>
         </form>
+      ) : null}
+      {hasChiave && !presente && !nuovo && frame.owner ? (
+        <div className="space-y-2 border-t border-line pt-3">
+          <p className="text-sm text-mist">{t("Chiave persa e nessuno dello staff ce l'ha? Solo il primo titolare può crearne una nuova.")}</p>
+          <button type="button" disabled={busy} onClick={() => void ricomincia()} className="min-h-11 rounded-full border border-danger px-4 text-sm text-danger disabled:opacity-60">
+            {t("Chiave persa, ricomincia")}
+          </button>
+        </div>
       ) : null}
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
     </section>
@@ -817,14 +866,28 @@ function TesseraSoci({ attiva, onDone }: { attiva: boolean; onDone: () => Promis
   );
 }
 
+/** Richiude tutte le schede del diving con una chiave nuova: serve la chiave vecchia su questo telefono. */
+async function preparaRichiusura(): Promise<{ pubblica: string; privata: string; buste: { id: number; cifrato: string }[]; altre: { chiave: string; cifrato: string }[] }> {
+  const buste = await listaBusteScuola();
+  const altreBuste = await listaBusteAltreScuola();
+  if ((buste.length > 0 || altreBuste.length > 0) && !chiaviCentro().length) {
+    throw new Error("Su questo telefono non c'è la chiave del diving. Senza, le schede già chiuse non si possono richiudere.");
+  }
+  const pair = await creaCoppia();
+  const nuove: { id: number; cifrato: string }[] = [];
+  for (const busta of buste) nuove.push({ id: busta.id, cifrato: await cifra(pair.pubblica, await decifraConCentro(busta.cifrato)) });
+  // anche le risposte richiuse dopo e i moduli dei viaggi passano alla chiave nuova
+  const altre: { chiave: string; cifrato: string }[] = [];
+  for (const busta of altreBuste) altre.push({ chiave: busta.chiave, cifrato: await cifra(pair.pubblica, await decifraConCentro(busta.cifrato)) });
+  return { pubblica: pair.pubblica, privata: pair.privata, buste: nuove, altre };
+}
+
 function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => Promise<void> }) {
   const t = useT();
   const [people, setPeople] = useState<Allievo[] | null>(null);
   const [userId, setUserId] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [codiceNuovo, setCodiceNuovo] = useState("");
-  const [pronto, setPronto] = useState<{ pubblica: string; buste: { id: number; cifrato: string }[]; altre: { chiave: string; cifrato: string }[] } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -840,44 +903,21 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
     };
   }, []);
 
-  async function prepara() {
-    setBusy(true);
-    setNote(null);
-    setPronto(null);
-    setCodiceNuovo("");
-    try {
-      const buste = await listaBusteScuola();
-      const altreBuste = await listaBusteAltreScuola();
-      if ((buste.length > 0 || altreBuste.length > 0) && !chiaviCentro().length) {
-        throw new Error("Su questo telefono non c'è il codice della scuola. Senza, le schede già chiuse non si possono passare.");
-      }
-      const pair = await creaCoppia();
-      const nuove: { id: number; cifrato: string }[] = [];
-      for (const busta of buste) {
-        const testo = await decifraConCentro(busta.cifrato);
-        nuove.push({ id: busta.id, cifrato: await cifra(pair.pubblica, testo) });
-      }
-      // anche le risposte richiuse dopo e i moduli dei viaggi passano alla chiave nuova
-      const altre: { chiave: string; cifrato: string }[] = [];
-      for (const busta of altreBuste) {
-        const testo = await decifraConCentro(busta.cifrato);
-        altre.push({ chiave: busta.chiave, cifrato: await cifra(pair.pubblica, testo) });
-      }
-      setPronto({ pubblica: pair.pubblica, buste: nuove, altre });
-      setCodiceNuovo(pair.privata);
-    } catch (reason) {
-      setNote(messaggioErrore(reason, "Passaggio non preparato."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function conferma() {
-    if (!pronto || !userId) return;
+  // 25/12/2026: niente più codice da copiare a mano. La chiave nuova arriva da sola al nuovo titolare, chiusa con la sua chiave personale.
+  async function passa() {
+    const scelto = (people ?? []).find((person) => person.userId === userId);
+    if (!scelto) return;
+    if (!window.confirm(t("Passare il diving a {nome}? Diventa titolare al posto tuo e tu torni subacqueo. Non si annulla da qui.", { nome: `${scelto.nome} ${scelto.cognome}`.trim() }))) return;
     setBusy(true);
     setNote(null);
     try {
-      await passaScuola({ data: { userId, pubblica: pronto.pubblica, buste: pronto.buste, altre: pronto.altre } });
+      const chi = await chiaveDiChiRiceve({ data: { userId } });
+      if (!chi.pubblica || !chi.haCodice) {
+        throw new Error("La persona scelta deve prima creare e salvare il suo codice di recupero (dal suo Profilo, Sicurezza e privacy). Poi riprova.");
+      }
+      const pronto = await preparaRichiusura();
+      const bustaNuovo = await cifra(chi.pubblica, pronto.privata);
+      await passaScuola({ data: { userId, pubblica: pronto.pubblica, pubblicaPersona: chi.pubblica, bustaNuovo, buste: pronto.buste, altre: pronto.altre } });
       togliChiaveDalTelefono();
       await onDone();
     } catch (reason) {
@@ -917,14 +957,10 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
         <span className="shrink-0 text-2xl leading-none text-mist transition-transform group-open:rotate-90">›</span>
       </summary>
       <div className="mt-2 space-y-3">
-      <p className="text-sm text-mist">{t("Una persona dello staff diventa titolare al posto tuo.")} {t("Il passaggio crea un codice nuovo. Quello vecchio non apre più le schede. Consegnalo al nuovo titolare prima di confermare.")}</p>
+      <p className="text-sm text-mist">{t("Una persona dello staff diventa titolare al posto tuo. Le schede si richiudono con una chiave nuova, che arriva da sola sul telefono del nuovo titolare. Prima deve aver salvato il suo codice di recupero.")}</p>
       <select
         value={userId}
-        onChange={(event) => {
-          setUserId(event.target.value);
-          setPronto(null);
-          setCodiceNuovo("");
-        }}
+        onChange={(event) => setUserId(event.target.value)}
         className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3"
       >
         <option value="">{t("Scegli dallo staff")}</option>
@@ -934,30 +970,9 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
           </option>
         ))}
       </select>
-      {codiceNuovo ? (
-        <>
-          <p className="break-all text-xs text-mist">{codiceNuovo}</p>
-          <button
-            type="button"
-            className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-            onClick={() => {
-              void navigator.clipboard.writeText(codiceNuovo).then(
-                () => setNote("Codice copiato. Consegnalo, poi conferma."),
-                () => setNote("Seleziona il codice e copialo a mano, poi conferma."),
-              );
-            }}
-          >
-            {t("Copia il codice nuovo")}
-          </button>
-          <button type="button" disabled={busy} onClick={() => void conferma()} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
-            {busy ? t("Passo…") : t("Ho copiato, passa il diving")}
-          </button>
-        </>
-      ) : (
-        <button type="button" disabled={busy || !userId} onClick={() => void prepara()} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
-          {busy ? t("Preparo…") : t("Prepara il codice nuovo")}
-        </button>
-      )}
+      <button type="button" disabled={busy || !userId} onClick={() => void passa()} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
+        {busy ? t("Passo…") : t("Passa il diving")}
+      </button>
       {people && people.length === 0 ? <p className="text-sm text-mist">{t("Prima qualcuno deve entrare nello staff, con il codice.")}</p> : null}
       </div>
     </details>
@@ -1281,10 +1296,13 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
   const t = useT();
   const [codice, setCodice] = useState("");
   const [elenco, setElenco] = useState<StaffMio[] | null>(null);
+  // richieste in attesa del titolare (25/12/2026)
+  const [inAttesa, setInAttesa] = useState<{ clubId: number; nome: string }[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function load() {
+    void mieRichiesteStaff().then(setInAttesa).catch(() => undefined);
     return mieiStaff()
       .then(setElenco)
       .catch(() => setElenco([]));
@@ -1299,6 +1317,11 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
       .catch(() => {
         if (live) setElenco([]);
       });
+    mieRichiesteStaff()
+      .then((items) => {
+        if (live) setInAttesa(items);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -1307,6 +1330,11 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
   return (
     <section className="mt-10 space-y-3 border-t border-line pt-6">
       <h2 className="text-2xl">{t("Staff")}</h2>
+      {inAttesa.map((item) => (
+        <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
+          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva una notifica.", { nome: item.nome })}
+        </p>
+      ))}
       <p className="text-sm text-mist">{t("Inserisci il codice che ti dà il titolare. Puoi entrare nello staff di più diving.")}</p>
       <ul className="space-y-2">
         {(elenco ?? []).map((item) => (
@@ -1349,6 +1377,7 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
               setCodice("");
               await load();
               await onDone();
+              setBusy(false);
             })
             .catch((reason: unknown) => {
               setNote(messaggioErrore(reason, "Codice non valido."));
@@ -1358,7 +1387,7 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
       >
         <Input label="Inserisci codice staff" value={codice} onChange={setCodice} hint="Ogni diving ha il suo. Puoi aggiungerne un altro quando vuoi." />
         <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium disabled:opacity-60">
-          {busy ? t("Entro…") : t("Entra nello staff")}
+          {busy ? t("Invio…") : t("Chiedi di entrare nello staff")}
         </button>
       </form>
       {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
@@ -1673,7 +1702,11 @@ function campoMancante(input: { nome: string; cognome: string; mail: string; pho
 
 function StaffScuola({ evidenzia }: { evidenzia?: string }) {
   const t = useT();
+  const frame = useFondale();
   const [people, setPeople] = useState<MembroStaff[] | null>(null);
+  const [richieste, setRichieste] = useState<RichiestaStaff[]>([]);
+  // dopo aver tolto qualcuno: proposta di cambiare la chiave del diving (25/12/2026)
+  const [cambioChiave, setCambioChiave] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [daTogliere, setDaTogliere] = useState<string | null>(null);
   // chi stiamo spostando nello staff a terra, e quante uscite in programma guida (per l'avviso)
@@ -1688,6 +1721,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
         setPeople((current) => (current ?? []).filter((item) => item.userId !== person.userId));
         setDaTogliere(null);
         setNote(t("{nome} non è più nello staff.", { nome: `${person.cognome} ${person.nome}`.trim() }));
+        if (frame.club.hasChiave && person.ruolo !== "terra") setCambioChiave(true);
       })
       .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a toglierla.")))
       .finally(() => setBusy(false));
@@ -1726,10 +1760,47 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
       .catch(() => {
         if (live) setPeople([]);
       });
+    richiesteStaff()
+      .then((items) => {
+        if (live) setRichieste(items);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
+
+  function rispondi(richiesta: RichiestaStaff, accetta: boolean) {
+    const nome = `${richiesta.nome} ${richiesta.cognome}`.trim();
+    if (!accetta && !window.confirm(t("Rifiutare la richiesta di {nome}?", { nome }))) return;
+    setBusy(true);
+    setNote(null);
+    void rispondiRichiestaStaff({ data: { userId: richiesta.userId, accetta } })
+      .then(async () => {
+        setRichieste((current) => current.filter((item) => item.userId !== richiesta.userId));
+        setNote(accetta ? t("{nome} ora è nello staff, tra le guide.", { nome }) : t("Richiesta di {nome} rifiutata.", { nome }));
+        if (accetta) setPeople(await listStaff());
+      })
+      .catch((reason: unknown) => setNote(messaggioErrore(reason, "Non sono riuscito a rispondere.")))
+      .finally(() => setBusy(false));
+  }
+
+  async function cambiaChiave() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const pronto = await preparaRichiusura();
+      await cambiaChiaveScuola({ data: { pubblica: pronto.pubblica, buste: pronto.buste, altre: pronto.altre } });
+      salvaChiaveSulTelefono(pronto.privata, frame.club.id ?? undefined);
+      setCambioChiave(false);
+      setNote(t("Chiave del diving cambiata. Lo staff che resta la riceve da solo."));
+      await frame.refresh();
+    } catch (reason) {
+      setNote(messaggioErrore(reason, "Chiave non cambiata."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const guide = (people ?? []).filter((person) => person.ruolo !== "terra");
   const terra = (people ?? []).filter((person) => person.ruolo === "terra");
@@ -1813,6 +1884,50 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
   return (
     <section className="mt-6">
       <h2 className="text-2xl">{t("Staff")}</h2>
+      {richieste.length ? (
+        <div className="mt-3 space-y-2">
+          <h3 className="text-lg">{t("Chiedono di entrare")}</h3>
+          <p className="text-xs text-mist">{t("Hanno usato il codice staff. Entrano solo se accetti.")}</p>
+          <ul className="space-y-2">
+            {richieste.map((richiesta) => (
+              <li
+                key={richiesta.userId}
+                ref={(el) => {
+                  if (el && evidenzia === richiesta.userId && !el.dataset.visto) {
+                    el.dataset.visto = "1";
+                    setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+                  }
+                }}
+                className={`rounded-card border px-4 py-3 ${evidenzia === richiesta.userId ? "border-brass" : "border-line"}`}
+              >
+                <p className="text-sm">{richiesta.cognome} {richiesta.nome}</p>
+                <p className="mt-1 text-xs text-mist">{[richiesta.telefono, richiesta.email].filter(Boolean).join(" · ") || t("Telefono non indicato")}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60" onClick={() => rispondi(richiesta, true)}>
+                    {t("Accetta")}
+                  </button>
+                  <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => rispondi(richiesta, false)}>
+                    {t("Rifiuta")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {cambioChiave ? (
+        <div className="mt-3 rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
+          <p>{t("Chi hai tolto potrebbe avere ancora la chiave del diving sul suo telefono. Se vuoi essere sicuro, cambia la chiave: le schede si richiudono con una nuova e lo staff che resta la riceve da solo.")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void cambiaChiave()}>
+              {busy ? t("Cambio…") : t("Cambia la chiave del diving")}
+            </button>
+            <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setCambioChiave(false)}>
+              {t("Non ora")}
+            </button>
+          </div>
+        </div>
+      ) : null}
       <h3 className="mt-4 text-lg">{t("Guide e istruttori")}</h3>
       <p className="text-xs text-mist">{t("Compaiono tra le guide del registro e dei viaggi.")}</p>
       <ul className="mt-2 space-y-2">{guide.map(riga)}</ul>
@@ -1820,7 +1935,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
       <h3 className="mt-5 text-lg">{t("Staff a terra")}</h3>
       <p className="text-xs text-mist">{t("Segreteria, skipper, aiuto in banchina: usano registro, appello, moduli e soci, ma non fanno da guida.")}</p>
       <ul className="mt-2 space-y-2">{terra.map(riga)}</ul>
-      {people && terra.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuno. Chi entra con il codice staff arriva tra le guide: se non fa la guida, spostalo qui.")}</p> : null}
+      {people && terra.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuno. Chi accetti dalle richieste arriva tra le guide: se non fa la guida, spostalo qui.")}</p> : null}
       {note ? <p className="mt-2 text-sm text-mist">{t(note)}</p> : null}
     </section>
   );
