@@ -206,7 +206,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
     const voceQui = (voceDi.get(id) ?? []).map((v) => aggiungiFile({ tabella: "logbook_voice", id, cifrato: false }, C.voce, base, estensione(testo(v.file_type))));
     const profiloQui = r.ha_profilo ? aggiungiFile({ tabella: "logbook_profilo", id, cifrato: false }, L("Profili immersione", "Dive profiles"), base, "json") : "";
     const disegno = r.firmata ? aggiungiFile({ tabella: "logbook_firma", id, cifrato: false }, L("Firme delle guide", "Guide signatures"), base, "png") : "";
-    const registro = (firmeDi.get(id) ?? []).map((f) => `${testo(f.stato) === "valida" ? "" : `[${testo(f.stato)}${testo(f.motivo) ? `: ${testo(f.motivo)}` : ""}] `}${testo(f.tipo)} · ${testo(f.guida_nome)} · ${quandoRoma(f.firmato_il)} · ${testo(f.user_agent)} · ${L("impronta", "fingerprint")} ${testo(f.impronta)}`);
+    const registro = (firmeDi.get(id) ?? []).map((f) => `${testo(f.stato) === "valida" ? "" : `[${testo(f.stato)}${testo(f.motivo) ? `: ${testo(f.motivo)}` : ""}] `}${testo(f.tipo) === "verificata" ? L("Firma verificata", "Verified signature") : testo(f.tipo) === "sul_posto" ? L("Firma sul posto", "On-the-spot signature") : testo(f.tipo)} · ${testo(f.guida_nome)} · ${quandoRoma(f.firmato_il)} · ${testo(f.user_agent)} · ${L("impronta", "fingerprint")} ${testo(f.impronta)}`);
     return {
       n: String(n),
       data: giorno(r.data),
@@ -374,7 +374,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
         colonne: [campo("quando", L("Quando", "When")), campo("subacqueo", L("Subacqueo", "Diver")), campo("immersione", L("Immersione", "Dive")), campo("tipo", L("Tipo", "Type")), campo("stato", L("Stato", "Status"))],
         righe: messe.map((r) => {
           const d = (r.dati && typeof r.dati === "object" ? r.dati : {}) as Record<string, unknown>;
-          return { quando: quandoRoma(r.firmato_il), subacqueo: [testo(r.nome), testo(r.cognome)].filter(Boolean).join(" "), immersione: [testo(d.data), testo(d.localita)].filter(Boolean).join(" · "), tipo: testo(r.tipo), stato: testo(r.stato) };
+          return { quando: quandoRoma(r.firmato_il), subacqueo: [testo(r.nome), testo(r.cognome)].filter(Boolean).join(" "), immersione: [testo(d.data), testo(d.localita)].filter(Boolean).join(" · "), tipo: testo(r.tipo) === "verificata" ? L("Firma verificata", "Verified signature") : testo(r.tipo) === "sul_posto" ? L("Firma sul posto", "On-the-spot signature") : testo(r.tipo), stato: testo(r.stato) === "valida" ? L("valida", "valid") : testo(r.stato) };
         }),
       }),
     );
