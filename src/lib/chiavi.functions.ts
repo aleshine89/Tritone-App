@@ -30,7 +30,7 @@ type Squadra = { clubId: number; pubblica: string; titolare: boolean };
 async function squadraDi(sql: Sql, userId: string): Promise<Squadra | null> {
   const righe = await sql<{ id: number; chiave_pubblica: string | null; owner_user_id: string | null; co_owner_user_id: string | null; staff: number }>`
     select c.id, c.chiave_pubblica, c.owner_user_id, c.co_owner_user_id,
-      (select count(*)::int from staff_membri m where m.club_id = c.id and m.user_id = ${userId}) as staff
+      (select count(*)::int from staff_membri m where m.club_id = c.id and m.user_id = ${userId} and coalesce(m.ruolo, 'guida') <> 'terra') as staff
     from profiles p join club c on c.id = p.club_id
     where p.user_id = ${userId}
     limit 1
@@ -67,7 +67,7 @@ export const statoChiavi = createServerFn({ method: "POST" })
         with squadra as (
           select owner_user_id as user_id from club where id = ${squadra.clubId} and owner_user_id is not null
           union select co_owner_user_id from club where id = ${squadra.clubId} and co_owner_user_id is not null
-          union select user_id from staff_membri where club_id = ${squadra.clubId}
+          union select user_id from staff_membri where club_id = ${squadra.clubId} and coalesce(ruolo, 'guida') <> 'terra'
         )
         select k.user_id, k.pubblica
         from squadra s join chiavi_pubbliche k on k.user_id = s.user_id
@@ -207,7 +207,7 @@ export const passaChiaveCentro = createServerFn({ method: "POST" })
         select count(*)::int as n from chiavi_pubbliche k
         where k.user_id = ${item.userId} and k.pubblica = ${item.pubblica}
           and (
-            exists (select 1 from staff_membri m where m.club_id = ${squadra.clubId} and m.user_id = k.user_id)
+            exists (select 1 from staff_membri m where m.club_id = ${squadra.clubId} and m.user_id = k.user_id and coalesce(m.ruolo, 'guida') <> 'terra')
             or exists (select 1 from club c where c.id = ${squadra.clubId} and (c.owner_user_id = k.user_id or c.co_owner_user_id = k.user_id))
           )
       `;

@@ -845,7 +845,8 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
     if (extra.startsWith("{") && source.ricomposto !== "si") data.cifratoExtra = extra.slice(0, 400000);
     // bozza per un diving senza chiave: risposte chiuse con la chiave personale di chi compila (25/12/2026)
     const mio = typeof source.cifratoMio === "string" ? source.cifratoMio.trim() : "";
-    if (mio.startsWith("{") && !cifrato) data.cifratoMio = mio.slice(0, 400000);
+    // 25/12/2026: anche dopo l'invio il sub tiene una copia chiusa con la sua chiave personale.
+    if (mio.startsWith("{")) data.cifratoMio = mio.slice(0, 400000);
     if (source.sintesi === "positiva" || source.sintesi === "nessuna" || source.sintesi === "approvato" || source.sintesi === "non-approvato") {
       data.sintesi = source.sintesi;
     }
@@ -1011,11 +1012,6 @@ async function notifySchool(
     values (${submissionId}, ${title}, ${body}, 'staff', ${clubId}, ${link})
   `;
   await pushSchoolPhone(sql, clubId, title, body);
-}
-
-/** Dalla notifica «Nuovo staff» il titolare apre la lista dello staff con quella persona in evidenza. */
-function linkNuovoStaff(userId: string): string {
-  return `/profilo?scuola=1&staff=${encodeURIComponent(userId)}`;
 }
 
 export async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
@@ -1265,12 +1261,15 @@ export const createProfile = createServerFn({ method: "POST" })
     if (existing) throw new Error("Il profilo esiste già.");
     if (data.role === "scuola") throw new Error("Il diving si chiede dal profilo del subacqueo, non in registrazione.");
     let clubId: number | null = null;
+    // 25/12/2026: chi si iscrive con il codice staff nasce subacqueo e il titolare decide se farlo entrare.
+    let clubRichiesto: number | null = null;
     if (data.role === "subacqueo") {
       clubId = null;
     } else if (data.role === "istruttore") {
       const club = await codiceStaffConLimite(sql, context.userId, data.codice);
       await assertPostoStaff(sql, Number(club.id));
-      clubId = Number(club.id);
+      clubRichiesto = Number(club.id);
+      data = { ...data, role: "subacqueo" };
     } else {
       const rows = await sql<{ codice: string; owner_user_id: string | null }>`
         select codice, owner_user_id from platform where id = 1
@@ -1319,18 +1318,130 @@ export const createProfile = createServerFn({ method: "POST" })
       `;
       await pushUsers(sql, gestori.map((row) => row.user_id), "Nuova iscrizione", corpo, "/notifiche");
     }
-    if (clubId && data.role === "istruttore") {
-      await sql`
-        insert into staff_membri (user_id, club_id)
-        values (${context.userId}, ${clubId})
-        on conflict do nothing
-      `;
-      const telefono = data.telefono.trim() || "non indicato";
-      const titolo = "Nuovo staff";
-      const corpo = `${data.nome} ${data.cognome} è entrato nello staff come guida. Telefono: ${telefono}. Se non fa la guida, segnalo come staff a terra.`;
-      await notifySchool(sql, clubId, titolo, corpo, context.userId, null, linkNuovoStaff(context.userId));
-    }
+    if (clubRichiesto) await chiediStaff(sql, clubRichiesto, context.userId);
     return pack(sql, context.userId);
+  });
+
+/** Richiesta di entrare nello staff (25/12/2026): il titolare la vede nel Profilo con «Accetta» e «Rifiuta». */
+async function chiediStaff(sql: Sql, clubId: number, userId: string): Promise<void> {
+  const nuova = await sql<{ club_id: number }>`
+    insert into staff_richieste (club_id, user_id) values (${clubId}, ${userId})
+    on conflict do nothing returning club_id
+  `;
+  if (!nuova[0]) return;
+  const profilo = await loadProfile(sql, userId);
+  const club = await loadClubById(sql, clubId);
+  if (!club) return;
+  const chi = `${profilo?.nome ?? ""} ${profilo?.cognome ?? ""}`.trim() || "Una persona";
+  const telefono = profilo?.telefono.trim() || "non indicato";
+  const titolo = "Richiesta per lo staff";
+  const corpo = `${chi} ha usato il codice staff e chiede di entrare nello staff. Telefono: ${telefono}. Accetta o rifiuta dal Profilo, Dati del diving.`;
+  const link = `/profilo?scuola=1&staff=${encodeURIComponent(userId)}`;
+  await sql`
+    insert into notifications (submission_id, title, body, audience, club_id, link)
+    values (null, ${titolo}, ${corpo}, 'owner', ${clubId}, ${link})
+  `;
+  const titolari = [club.owner_user_id, club.co_owner_user_id].filter((id): id is string => Boolean(id));
+  await pushUsers(sql, titolari, titolo, corpo, link);
+}
+
+/** Il titolare ha accettato: la persona entra nello staff come guida (com'era prima del 25/12/2026 al codice). */
+async function entraNelloStaff(sql: Sql, clubId: number, userId: string): Promise<void> {
+  const profile = await loadProfile(sql, userId);
+  if (!profile) throw new Error("Questa persona non ha più un profilo.");
+  if (profile.role === "piattaforma") throw new Error("Il gestore non entra nello staff di un diving.");
+  const club = await loadClubById(sql, clubId);
+  if (!club) throw new Error("Diving non trovato.");
+  if ((profile.role === "subacqueo" || profile.role === "istruttore") && !eTitolare(club, userId)) {
+    await assertPostoStaff(sql, clubId, userId);
+  }
+  await sql`insert into staff_membri (user_id, club_id) values (${userId}, ${clubId}) on conflict do nothing`;
+  if (profile.role === "subacqueo" || profile.role === "istruttore") {
+    await sql`
+      update profiles
+      set role = 'istruttore', club_id = ${clubId},
+          ruolo = case when ruolo = 'titolare' then ruolo else 'staff' end,
+          piano = case when ruolo = 'titolare' then piano else null end,
+          prova_fino = case when ruolo = 'titolare' then prova_fino else null end
+      where user_id = ${userId}
+    `;
+  } else if (!profile.clubId) {
+    await sql`
+      update profiles
+      set club_id = ${clubId},
+          ruolo = case when ruolo = 'titolare' then ruolo else coalesce(ruolo, 'staff') end
+      where user_id = ${userId}
+    `;
+  }
+  const titolo = `Sei nello staff di ${club.nome}`;
+  const corpo = "Il titolare ha accettato la tua richiesta. Apri Tritone e passa all'area Staff.";
+  await sql`
+    insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+    values (null, ${titolo}, ${corpo}, 'sub', null, ${userId}, '/')
+  `;
+  await pushUsers(sql, [userId], titolo, corpo, "/");
+}
+
+export type RichiestaStaff = { userId: string; nome: string; cognome: string; telefono: string; email: string; quando: string };
+
+export const richiesteStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<RichiestaStaff[]> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    const rows = await sql<{ user_id: string; nome: string | null; cognome: string | null; telefono: string | null; email: string | null; quando: string }>`
+      select r.user_id, p.nome, p.cognome, p.telefono, u.email, to_char(r.creata_il at time zone 'Europe/Rome', 'YYYY-MM-DD') as quando
+      from staff_richieste r
+      left join profiles p on p.user_id = r.user_id
+      left join "user" u on u.id = r.user_id
+      where r.club_id = ${club.id}
+      order by r.creata_il
+    `;
+    return rows.map((row) => ({ userId: row.user_id, nome: row.nome ?? "", cognome: row.cognome ?? "", telefono: row.telefono ?? "", email: row.email ?? "", quando: row.quando }));
+  });
+
+export const rispondiRichiestaStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const userId = asText(raw.userId).trim();
+    if (!userId) throw new Error("Persona non valida.");
+    return { userId, accetta: raw.accetta === true };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    const presa = await sql<{ user_id: string }>`
+      delete from staff_richieste where club_id = ${club.id} and user_id = ${data.userId} returning user_id
+    `;
+    if (!presa[0]) throw new Error("Questa richiesta non c'è più.");
+    if (data.accetta) {
+      try {
+        await entraNelloStaff(sql, Number(club.id), data.userId);
+      } catch (reason) {
+        await sql`insert into staff_richieste (club_id, user_id) values (${club.id}, ${data.userId}) on conflict do nothing`;
+        throw reason;
+      }
+      return { ok: true };
+    }
+    const titolo = `Richiesta per lo staff di ${club.nome}`;
+    const corpo = "Il titolare non ha accettato la richiesta. Se è un errore, chiedigli di nuovo il codice.";
+    await sql`
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, ${titolo}, ${corpo}, 'sub', null, ${data.userId}, '/profilo')
+    `;
+    return { ok: true };
+  });
+
+/** Le richieste di chi aspetta il titolare: per scriverlo nel suo Profilo. */
+export const mieRichiesteStaff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ clubId: number; nome: string }[]> => {
+    const sql = await getSql();
+    const rows = await sql<{ club_id: number; nome: string }>`
+      select r.club_id, c.nome from staff_richieste r join club c on c.id = r.club_id where r.user_id = ${context.userId} order by r.creata_il
+    `;
+    return rows.map((row) => ({ clubId: Number(row.club_id), nome: row.nome }));
   });
 
 export const impostaLingua = createServerFn({ method: "POST" })
@@ -1770,45 +1881,15 @@ export const becomeInstructor = createServerFn({ method: "POST" })
     const already = await sql<{ n: number }>`
       select count(*)::int as n from staff_membri where user_id = ${context.userId} and club_id = ${clubId}
     `;
-    const fresh = Number(already[0]?.n ?? 0) === 0;
-    // Chi entra come staff dal Profilo occupa un posto staff come chi entra all'iscrizione.
-    if ((profile.role === "subacqueo" || profile.role === "istruttore") && !eTitolare(club, context.userId)) {
-      await assertPostoStaff(sql, clubId, context.userId);
+    if (Number(already[0]?.n ?? 0) > 0) throw new Error(`Sei già nello staff di ${club.nome}.`);
+    // Il titolare (o il co-titolare) che mette il proprio codice entra subito: il diving è suo.
+    if (eTitolare(club, context.userId)) {
+      await entraNelloStaff(sql, clubId, context.userId);
+      return pack(sql, context.userId);
     }
-    await sql`
-      insert into staff_membri (user_id, club_id)
-      values (${context.userId}, ${clubId})
-      on conflict do nothing
-    `;
-    if (profile.role === "subacqueo" || profile.role === "istruttore") {
-      await sql`
-        update profiles
-        set role = 'istruttore', club_id = ${clubId},
-            ruolo = case when ruolo = 'titolare' then ruolo else 'staff' end,
-            piano = case when ruolo = 'titolare' then piano else null end,
-            prova_fino = case when ruolo = 'titolare' then prova_fino else null end
-        where user_id = ${context.userId}
-      `;
-    } else if (!profile.clubId) {
-      await sql`
-        update profiles
-        set club_id = ${clubId},
-            ruolo = case when ruolo = 'titolare' then ruolo else coalesce(ruolo, 'staff') end
-        where user_id = ${context.userId}
-      `;
-    }
-    if (fresh) {
-      const telefono = profile.telefono.trim() || "non indicato";
-      await notifySchool(
-        sql,
-        clubId,
-        "Nuovo staff",
-        `${profile.nome} ${profile.cognome} è entrato nello staff come guida. Telefono: ${telefono}. Se non fa la guida, segnalo come staff a terra.`,
-        context.userId,
-        null,
-        linkNuovoStaff(context.userId),
-      );
-    }
+    // 25/12/2026: il codice non basta più, decide il titolare. Il posto si controlla anche ora, per dirlo subito.
+    if (profile.role === "subacqueo" || profile.role === "istruttore") await assertPostoStaff(sql, clubId, context.userId);
+    await chiediStaff(sql, clubId, context.userId);
     return pack(sql, context.userId);
   });
 
@@ -1914,6 +1995,16 @@ export const esciDalTitolare = createServerFn({ method: "POST" })
         )
       `;
     } else if (context.userId === club.owner_user_id) {
+      // 25/12/2026: chi resta deve poter aprire le schede mediche.
+      if (club.chiave_pubblica) {
+        const suaChiave = await sql<{ n: number }>`
+          select count(*)::int as n from chiavi_centro_staff
+          where club_id = ${club.id} and user_id = ${club.co_owner_user_id} and pubblica_centro = ${club.chiave_pubblica}
+        `;
+        if (Number(suaChiave[0]?.n ?? 0) === 0) {
+          throw new Error("Il secondo titolare non ha ancora la chiave del diving: deve salvare il suo codice di recupero e aprire Tritone mentre tu hai l'app aperta. Poi riprova.");
+        }
+      }
       await sql`
         update club
         set owner_user_id = ${club.co_owner_user_id}, co_owner_user_id = null
@@ -2341,7 +2432,9 @@ export const getSubmission = createServerFn({ method: "GET" })
     const ownerView = club ? eTitolare(club, context.userId) : false;
     const mine = row.user_id === context.userId;
     let payload = asPayload(row.payload);
-    const apreChiusi = ownerView || (sulBanco && !mine);
+    // 25/12/2026: lo staff a terra non apre le risposte mediche, vede solo la sintesi.
+    const aTerra = !ownerView && sulBanco && !mine && row.club_id != null ? await eStaffTerra(sql, Number(row.club_id), context.userId) : false;
+    const apreChiusi = ownerView || (sulBanco && !mine && !aTerra);
     const riservato = row.form_key === "questionario-medico" && !mine && !apreChiusi;
     const positiva = payload.sintesi === "positiva" || medicalAlert(payload);
     if (!mine) delete payload.cifratoMio;
@@ -6009,6 +6102,8 @@ export const impostaRuoloStaff = createServerFn({ method: "POST" })
       returning user_id
     `;
     if (!fatti.length) throw new Error("Questa persona non è nello staff.");
+    // Lo staff a terra non tiene la chiave delle schede mediche (25/12/2026).
+    if (data.ruolo === "terra") await sql`delete from chiavi_centro_staff where club_id = ${club.id} and user_id = ${data.userId}`;
     const usciteFuture = data.ruolo === "terra" ? await usciteFutureDaGuida(sql, Number(club.id), data.userId) : 0;
     return { ruolo: data.ruolo, usciteFuture };
   });
@@ -7699,7 +7794,126 @@ export const salvaChiaveScuola = createServerFn({ method: "POST" })
     const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
     if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare registra la chiave.");
     if (club.chiave_pubblica) throw new Error("La chiave c'è già. Sul telefono nuovo inserisci il codice di recupero.");
+    await requireCodiceRecupero(sql, context.userId);
     await sql`update club set chiave_pubblica = ${data.pubblica} where id = ${club.id}`;
+    return pack(sql, context.userId);
+  });
+
+/** 25/12/2026: chi tiene la chiave del diving deve avere il codice di recupero, sennò perdendo il telefono le schede non si aprono più. */
+async function requireCodiceRecupero(sql: Sql, userId: string): Promise<void> {
+  const copia = await sql<{ n: number }>`select count(*)::int as n from chiavi_copia where user_id = ${userId}`;
+  if (Number(copia[0]?.n ?? 0) === 0) throw new Error("Prima salva il tuo codice di recupero (Profilo, Sicurezza e privacy). Senza, se perdi il telefono le schede mediche non si aprono più.");
+}
+
+type BustaScheda = { id: number; cifrato: string };
+
+function leggiBuste(raw: Record<string, unknown>): { buste: BustaScheda[]; altre: BustaAltra[] } {
+  const list = Array.isArray(raw.buste) ? raw.buste : [];
+  if (list.length > 500) throw new Error("Troppe schede da richiudere.");
+  const buste = list.map((item) => {
+    const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const id = Number(row.id);
+    const cifrato = asText(row.cifrato).trim();
+    if (!Number.isInteger(id) || id <= 0 || !cifrato.startsWith("{") || cifrato.length > 400000) throw new Error("Una scheda non è stata richiusa.");
+    return { id, cifrato };
+  });
+  const elenco = Array.isArray(raw.altre) ? raw.altre : [];
+  if (elenco.length > 5000) throw new Error("Troppe schede da richiudere.");
+  const altre = elenco.map((item) => {
+    const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const chiave = asText(row.chiave).trim();
+    const cifrato = asText(row.cifrato).trim();
+    if (!/^(s|v):/.test(chiave) || chiave.length > 200 || !cifrato.startsWith("{") || cifrato.length > 1_500_000) throw new Error("Una scheda non è stata richiusa.");
+    return { chiave, cifrato };
+  });
+  return { buste, altre };
+}
+
+/** Richiude tutte le schede del diving con una chiave nuova (passaggio di proprietà o cambio chiave). Le vecchie buste dello staff non valgono più. */
+async function richiudiScuola(sql: Sql, clubId: number, pubblica: string, buste: BustaScheda[], altre: BustaAltra[]): Promise<void> {
+  const attese = await sql<{ id: number; payload: unknown }>`
+    select id, payload from submissions
+    where club_id = ${clubId} and coalesce(payload->>'cifrato', '') <> ''
+  `;
+  const ids = new Set(attese.map((row) => Number(row.id)));
+  if (ids.size !== buste.length || buste.some((busta) => !ids.has(busta.id))) {
+    throw new Error("Manca una scheda da richiudere. Non ho cambiato niente.");
+  }
+  const altreAttese = new Set((await busteAltreScuola(sql, clubId)).map((busta) => busta.chiave));
+  if (altreAttese.size !== altre.length || altre.some((busta) => !altreAttese.has(busta.chiave))) {
+    throw new Error("Manca un modulo da richiudere. Non ho cambiato niente.");
+  }
+  await scriviBusteAltre(sql, altre);
+  for (const busta of buste) {
+    const row = attese.find((item) => Number(item.id) === busta.id);
+    const payload = asPayload(row?.payload);
+    payload.cifrato = busta.cifrato;
+    await sql`update submissions set payload = ${JSON.stringify(payload)}::jsonb where id = ${busta.id} and club_id = ${clubId}`;
+  }
+  await sql`update club set chiave_pubblica = ${pubblica} where id = ${clubId}`;
+  await sql`delete from chiavi_centro_staff where club_id = ${clubId}`;
+}
+
+/** Prima di passare il diving: la chiave personale della persona scelta, e se ha il codice di recupero. */
+export const chiaveDiChiRiceve = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const userId = asText((input as { userId?: unknown } | null)?.userId).trim();
+    if (!userId) throw new Error("Scegli una persona dello staff.");
+    return { userId };
+  })
+  .handler(async ({ context, data }): Promise<{ pubblica: string; haCodice: boolean }> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    const staff = await sql<{ n: number }>`select count(*)::int as n from staff_membri where club_id = ${club.id} and user_id = ${data.userId}`;
+    if (Number(staff[0]?.n ?? 0) === 0 && club.co_owner_user_id !== data.userId) throw new Error("Questa persona non è nello staff.");
+    const k = await sql<{ pubblica: string }>`select pubblica from chiavi_pubbliche where user_id = ${data.userId}`;
+    const c = await sql<{ n: number }>`select count(*)::int as n from chiavi_copia where user_id = ${data.userId}`;
+    return { pubblica: k[0]?.pubblica ?? "", haCodice: Number(c[0]?.n ?? 0) > 0 };
+  });
+
+/**
+ * Cambia la chiave del diving (25/12/2026): dopo aver tolto qualcuno dallo staff, richiude tutte le schede con una chiave nuova.
+ * La chiave nuova la ricevono da sole le persone dello staff che restano, dal telefono del titolare.
+ */
+export const cambiaChiaveScuola = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const pubblica = asText(raw.pubblica).trim();
+    if (pubblica.length < 40 || pubblica.length > 400) throw new Error("Chiave nuova non valida.");
+    return { pubblica, ...leggiBuste(raw) };
+  })
+  .handler(async ({ context, data }): Promise<SessionContext> => {
+    const sql = await getSql();
+    const club = await requireOwner(sql, context.userId);
+    if (!club.chiave_pubblica) throw new Error("Il diving non ha ancora una chiave.");
+    await requireCodiceRecupero(sql, context.userId);
+    await richiudiScuola(sql, Number(club.id), data.pubblica, data.buste, data.altre);
+    return pack(sql, context.userId);
+  });
+
+/**
+ * Chiave del diving persa davvero (25/12/2026): solo il primo titolare ne crea una nuova.
+ * Le schede chiuse con la chiave vecchia non si aprono più; quelle nuove sì.
+ */
+export const ricominciaChiaveScuola = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const pubblica = asText(raw.pubblica).trim();
+    if (pubblica.length < 40 || pubblica.length > 400) throw new Error("Chiave nuova non valida.");
+    if (asText(raw.conferma).trim().toUpperCase() !== "RICOMINCIA") throw new Error("Per confermare scrivi RICOMINCIA.");
+    return { pubblica };
+  })
+  .handler(async ({ context, data }): Promise<SessionContext> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!profile || !club || club.owner_user_id !== context.userId) throw new Error("Solo il primo titolare può ricominciare la chiave.");
+    await requireCodiceRecupero(sql, context.userId);
+    await sql`update club set chiave_pubblica = ${data.pubblica} where id = ${club.id}`;
+    await sql`delete from chiavi_centro_staff where club_id = ${club.id}`;
     return pack(sql, context.userId);
   });
 
@@ -7829,29 +8043,11 @@ export const passaScuola = createServerFn({ method: "POST" })
     const pubblica = asText(raw.pubblica).trim();
     if (!userId) throw new Error("Scegli una persona dello staff.");
     if (pubblica.length < 40 || pubblica.length > 400) throw new Error("Chiave nuova non valida.");
-    const list = Array.isArray(raw.buste) ? raw.buste : [];
-    if (list.length > 500) throw new Error("Troppe schede da richiudere.");
-    const buste = list.map((item) => {
-      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-      const id = Number(row.id);
-      const cifrato = asText(row.cifrato).trim();
-      if (!Number.isInteger(id) || id <= 0 || !cifrato.startsWith("{") || cifrato.length > 400000) {
-        throw new Error("Una scheda non è stata richiusa.");
-      }
-      return { id, cifrato };
-    });
-    const elenco = Array.isArray(raw.altre) ? raw.altre : [];
-    if (elenco.length > 5000) throw new Error("Troppe schede da richiudere.");
-    const altre = elenco.map((item) => {
-      const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-      const chiave = asText(row.chiave).trim();
-      const cifrato = asText(row.cifrato).trim();
-      if (!/^(s|v):/.test(chiave) || chiave.length > 200 || !cifrato.startsWith("{") || cifrato.length > 1_500_000) {
-        throw new Error("Una scheda non è stata richiusa.");
-      }
-      return { chiave, cifrato };
-    });
-    return { userId, pubblica, buste, altre };
+    // 25/12/2026: la chiave nuova arriva da sola al nuovo titolare, chiusa con la sua chiave personale.
+    const pubblicaPersona = asText(raw.pubblicaPersona).trim();
+    const bustaNuovo = asText(raw.bustaNuovo).trim();
+    if (pubblicaPersona.length < 40 || pubblicaPersona.length > 400 || !bustaNuovo || bustaNuovo.length > 2000) throw new Error("Manca la chiave per il nuovo titolare.");
+    return { userId, pubblica, pubblicaPersona, bustaNuovo, ...leggiBuste(raw) };
   })
   .handler(async ({ context, data }): Promise<SessionContext> => {
     const sql = await getSql();
@@ -7864,29 +8060,17 @@ export const passaScuola = createServerFn({ method: "POST" })
       select count(*)::int as n from staff_membri where club_id = ${club.id} and user_id = ${data.userId}
     `;
     if (Number(staff[0]?.n ?? 0) === 0) throw new Error("Questa persona non è nello staff.");
-    const attese = await sql<{ id: number; payload: unknown }>`
-      select id, payload from submissions
-      where club_id = ${club.id} and coalesce(payload->>'cifrato', '') <> ''
+    const suaChiave = await sql<{ pubblica: string }>`select pubblica from chiavi_pubbliche where user_id = ${data.userId}`;
+    if (suaChiave[0]?.pubblica !== data.pubblicaPersona) throw new Error("La chiave personale della persona scelta è cambiata. Riprova.");
+    const suaCopia = await sql<{ n: number }>`select count(*)::int as n from chiavi_copia where user_id = ${data.userId}`;
+    if (Number(suaCopia[0]?.n ?? 0) === 0) throw new Error("La persona scelta deve prima salvare il suo codice di recupero. Poi riprova.");
+    await richiudiScuola(sql, Number(club.id), data.pubblica, data.buste, data.altre);
+    await sql`
+      insert into chiavi_centro_staff (club_id, user_id, pubblica_centro, pubblica_persona, busta, da_user_id)
+      values (${club.id}, ${data.userId}, ${data.pubblica}, ${data.pubblicaPersona}, ${data.bustaNuovo}, ${context.userId})
+      on conflict (club_id, user_id) do update set pubblica_centro = excluded.pubblica_centro, pubblica_persona = excluded.pubblica_persona,
+        busta = excluded.busta, da_user_id = excluded.da_user_id, creata_il = now()
     `;
-    const ids = new Set(attese.map((row) => Number(row.id)));
-    if (ids.size !== data.buste.length || data.buste.some((busta) => !ids.has(busta.id))) {
-      throw new Error("Manca una scheda da richiudere. Il passaggio non è stato fatto.");
-    }
-    const altreAttese = new Set((await busteAltreScuola(sql, Number(club.id))).map((busta) => busta.chiave));
-    if (altreAttese.size !== data.altre.length || data.altre.some((busta) => !altreAttese.has(busta.chiave))) {
-      throw new Error("Manca un modulo da richiudere. Il passaggio non è stato fatto.");
-    }
-    await scriviBusteAltre(sql, data.altre);
-    for (const busta of data.buste) {
-      const row = attese.find((item) => Number(item.id) === busta.id);
-      const payload = asPayload(row?.payload);
-      payload.cifrato = busta.cifrato;
-      await sql`
-        update submissions set payload = ${JSON.stringify(payload)}::jsonb
-        where id = ${busta.id} and club_id = ${club.id}
-      `;
-    }
-    await sql`update club set chiave_pubblica = ${data.pubblica} where id = ${club.id}`;
     await sql`
       update club
       set owner_user_id = ${data.userId},

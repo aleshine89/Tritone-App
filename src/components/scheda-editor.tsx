@@ -169,7 +169,7 @@ export function SchedaEditor({
       const mie = payload.cifratoMio;
       delete payload.cifratoMio;
       setData(payload);
-      if (mie && existing.status === "bozza") {
+      if (mie) {
         let vivo = true;
         void decifraFile(mie)
           .then((testo) => {
@@ -678,7 +678,12 @@ export function SchedaEditor({
           // tutte le risposte stanno nella busta nuova: quella richiusa dopo (cifratoExtra) non serve più
           payload = { ...corrente, cifrato: await cifra(chiave, JSON.stringify(chiusi)), sintesi, ricomposto: "si" };
           delete payload.cifratoExtra;
-          delete payload.cifratoMio;
+          // 25/12/2026: il sub tiene una copia delle sue risposte, chiusa con la sua chiave personale (se il diving perde la chiave, lui le ha ancora).
+          try {
+            payload.cifratoMio = (await cifraFile(JSON.stringify(chiusi))).busta;
+          } catch {
+            delete payload.cifratoMio;
+          }
           for (const key of Object.keys(chiusi)) delete payload[key];
         }
       } else if (haCampiChiusi(form!)) {
