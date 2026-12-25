@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "@/lib/auth/server";
 import { azzeraErrorePosta, prendiErrorePosta } from "@/lib/mail.server";
 import { getSql } from "@/lib/db";
-import { ipDi, troppiTentativi } from "@/lib/tentativi.server";
+import { giaTroppi, ipDi, segnaTentativo, troppiTentativi } from "@/lib/tentativi.server";
 
 /** Passi dell'iscrizione nelle statistiche anonime (solo il numero, niente mail). */
 async function contaPasso(pagina: string) {
@@ -60,7 +60,30 @@ const MANDANO_MAIL = new Set([
   "/api/auth/send-verification-email",
 ]);
 
+/**
+ * Accesso con password (26/12/2026, punto 17 del controllo): al massimo 10 password sbagliate ogni 15 minuti
+ * per mail e per connessione, contate nel database così reggono anche con più server. Gli accessi riusciti non contano.
+ */
+const TROPPI_ACCESSI = "Troppe password sbagliate. Aspetta 15 minuti e riprova, oppure usa «Password dimenticata».";
+async function accessoConLimite(request: Request, pathname: string): Promise<Response> {
+  let email = "";
+  try {
+    const body = (await request.clone().json()) as { email?: unknown };
+    email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  } catch {
+    email = "";
+  }
+  const chiavi = [`accesso-ip:${ipDi(request.headers)}`, ...(email.includes("@") ? [`accesso:${email}`] : [])];
+  for (const chiave of chiavi) {
+    if (await giaTroppi(chiave, 10, 15)) return Response.json({ code: "TOO_MANY_REQUESTS", message: TROPPI_ACCESSI }, { status: 429 });
+  }
+  const response = await conPasso(request, pathname);
+  if (response.status === 401) for (const chiave of chiavi) await segnaTentativo(chiave);
+  return response;
+}
+
 async function conLimite(request: Request, pathname: string): Promise<Response> {
+  if (pathname === "/api/auth/sign-in/email") return accessoConLimite(request, pathname);
   if (MANDANO_MAIL.has(pathname)) {
     let email = "";
     try {

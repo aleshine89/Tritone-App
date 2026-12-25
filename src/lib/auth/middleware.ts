@@ -43,5 +43,12 @@ export const authMiddleware = createMiddleware({ type: "function" })
     // Reject scripted cross-site/sibling requests before touching per-user data.
     assertSameSiteRequest();
     const userId = await requireUserId(context.bearerToken);
-    return next({ context: { userId } });
+    try {
+      return await next({ context: { userId } });
+    } catch (reason) {
+      // 26/12/2026: gli errori tecnici arrivano al gestore (errori.server.ts); quelli per le persone no.
+      const { segnalaErrore } = await import("@/lib/errori.server");
+      await segnalaErrore(reason, "app");
+      throw reason;
+    }
   });

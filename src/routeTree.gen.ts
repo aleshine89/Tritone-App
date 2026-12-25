@@ -36,6 +36,7 @@ import { Route as UsciteRouteImport } from './routes/uscite'
 import { Route as ApiGiornataPerfettaRouteImport } from './routes/api/giornata-perfetta'
 import { Route as ApiOgniMattinaRouteImport } from './routes/api/ogni-mattina'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
+import { Route as ApiVersioneRouteImport } from './routes/api/versione'
 import { Route as NuovaFormKeyRouteImport } from './routes/nuova.$formKey'
 import { Route as SchedaIdRouteImport } from './routes/scheda.$id'
 import { Route as TesseraTokenRouteImport } from './routes/tessera.$token'
@@ -176,6 +177,11 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVersioneRoute = ApiVersioneRouteImport.update({
+  id: '/api/versione',
+  path: '/api/versione',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NuovaFormKeyRoute = NuovaFormKeyRouteImport.update({
   id: '/nuova/$formKey',
   path: '/nuova/$formKey',
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/api/ogni-mattina': typeof ApiOgniMattinaRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/versione': typeof ApiVersioneRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/api/ogni-mattina': typeof ApiOgniMattinaRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/versione': typeof ApiVersioneRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/api/giornata-perfetta': typeof ApiGiornataPerfettaRoute
   '/api/ogni-mattina': typeof ApiOgniMattinaRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
+  '/api/versione': typeof ApiVersioneRoute
   '/nuova/$formKey': typeof NuovaFormKeyRoute
   '/scheda/$id': typeof SchedaIdRoute
   '/tessera/$token': typeof TesseraTokenRoute
@@ -327,6 +336,7 @@ export interface FileRouteTypes {
     | '/api/giornata-perfetta'
     | '/api/ogni-mattina'
     | '/api/stripe-webhook'
+    | '/api/versione'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -360,6 +370,7 @@ export interface FileRouteTypes {
     | '/api/giornata-perfetta'
     | '/api/ogni-mattina'
     | '/api/stripe-webhook'
+    | '/api/versione'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/api/giornata-perfetta'
     | '/api/ogni-mattina'
     | '/api/stripe-webhook'
+    | '/api/versione'
     | '/nuova/$formKey'
     | '/scheda/$id'
     | '/tessera/$token'
@@ -427,6 +439,7 @@ export interface RootRouteChildren {
   ApiGiornataPerfettaRoute: typeof ApiGiornataPerfettaRoute
   ApiOgniMattinaRoute: typeof ApiOgniMattinaRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  ApiVersioneRoute: typeof ApiVersioneRoute
   NuovaFormKeyRoute: typeof NuovaFormKeyRoute
   SchedaIdRoute: typeof SchedaIdRoute
   TesseraTokenRoute: typeof TesseraTokenRoute
@@ -624,6 +637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/versione': {
+      id: '/api/versione'
+      path: '/api/versione'
+      fullPath: '/api/versione'
+      preLoaderRoute: typeof ApiVersioneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nuova/$formKey': {
       id: '/nuova/$formKey'
       path: '/nuova/$formKey'
@@ -683,6 +703,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGiornataPerfettaRoute: ApiGiornataPerfettaRoute,
   ApiOgniMattinaRoute: ApiOgniMattinaRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  ApiVersioneRoute: ApiVersioneRoute,
   NuovaFormKeyRoute: NuovaFormKeyRoute,
   SchedaIdRoute: SchedaIdRoute,
   TesseraTokenRoute: TesseraTokenRoute,

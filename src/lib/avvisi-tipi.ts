@@ -24,6 +24,10 @@ const GESTIONE = new Set([
   "Diving aperto",
   "Richiesta in attesa",
   "Richiesta di chiusura",
+  "Bonifico da controllare",
+  "Pagamento con carta riuscito",
+  "Errore in Tritone",
+  "Resoconto della settimana",
 ]);
 
 export function tipoAvviso(title: string, link = ""): TipoAvviso {

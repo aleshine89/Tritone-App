@@ -39,8 +39,28 @@ export function RegisterPwa() {
     if (navigator.serviceWorker.controller) {
       navigator.serviceWorker.addEventListener("controllerchange", onChange);
     }
+    // 26/12/2026: sw.js non cambia a ogni pubblicazione, quindi si guarda anche la versione del server.
+    // Se è cambiata da quando l'app si è aperta, si aggiorna appena non c'è lavoro a metà.
+    let versione = "";
+    const guardaVersione = () => {
+      void fetch("/api/versione", { cache: "no-store" })
+        .then((risposta) => (risposta.ok ? (risposta.json() as Promise<{ v?: string }>) : null))
+        .then((dato) => {
+          const v = dato?.v ?? "";
+          if (!v) return;
+          if (!versione) versione = v;
+          else if (v !== versione) {
+            pronta = true;
+            prova();
+          }
+        })
+        .catch(() => undefined);
+    };
+    guardaVersione();
+    const ogniTanto = window.setInterval(guardaVersione, 30 * 60_000);
     const refresh = () => {
       void navigator.serviceWorker.getRegistration().then((registration) => registration?.update());
+      guardaVersione();
     };
     void navigator.serviceWorker.register(SW_URL, { updateViaCache: "none" }).catch(() => {});
     const onVisible = () => {
@@ -77,6 +97,7 @@ export function RegisterPwa() {
     window.addEventListener("vite:preloadError", onPezzoMancante);
     return () => {
       smetti();
+      window.clearInterval(ogniTanto);
       navigator.serviceWorker.removeEventListener("controllerchange", onChange);
       document.removeEventListener("visibilitychange", onVisible);
       document.removeEventListener("focusout", dopoUnCampo);

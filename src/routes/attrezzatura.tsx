@@ -4,6 +4,7 @@ import { ChevronDown, Plus, Printer, Search } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { FondaleVuoto, Sagome } from "@/components/bello";
 import { registroAttrezzatura, type InterventoAttrezzatura } from "@/lib/fondale.functions";
+import { AttrezzaturaInBlocco } from "@/components/attrezzatura-in-blocco";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { scriviPdfBlocchi } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
@@ -79,6 +80,9 @@ function Registro() {
   const [errore, setErrore] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("tutti");
   const [cerca, setCerca] = useState("");
+  const [blocco, setBlocco] = useState<"serie" | "foglio" | null>(null);
+  const [fatti, setFatti] = useState<string | null>(null);
+  const [giro, setGiro] = useState(0);
 
   useEffect(() => {
     if (!staff) return;
@@ -95,7 +99,7 @@ function Registro() {
     return () => {
       live = false;
     };
-  }, [staff]);
+  }, [staff, giro]);
 
   const pezzi = useMemo<Pezzo[]>(() => {
     const gruppi = new Map<string, InterventoAttrezzatura[]>();
@@ -239,7 +243,26 @@ function Registro() {
             <Printer className="size-4" aria-hidden />
             {t("Registro in PDF")}
           </button>
+          <button type="button" onClick={() => setBlocco("serie")} className="inline-flex min-h-11 items-center justify-center rounded-full border border-lagoon px-4 text-sm text-lagoon">
+            {t("Tanti pezzi uguali")}
+          </button>
+          <button type="button" onClick={() => setBlocco("foglio")} className="inline-flex min-h-11 items-center justify-center rounded-full border border-lagoon px-4 text-sm text-lagoon">
+            {t("Carica da Excel")}
+          </button>
         </div>
+        {blocco ? (
+          <AttrezzaturaInBlocco
+            key={blocco}
+            modo={blocco}
+            onChiudi={() => setBlocco(null)}
+            onFatto={async (n) => {
+              setBlocco(null);
+              setFatti(n === 1 ? t("1 pezzo registrato.") : t("{n} pezzi registrati.", { n }));
+              setGiro((g) => g + 1);
+            }}
+          />
+        ) : null}
+        {fatti ? <p className="mt-3 text-sm text-lagoon">{fatti}</p> : null}
 
         {errore ? <p className="mt-4 text-sm text-danger">{t(errore)}</p> : null}
         {dati === null ? <Sagome righe={4} className="mt-6" /> : null}
