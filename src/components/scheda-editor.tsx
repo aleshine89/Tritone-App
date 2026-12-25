@@ -920,6 +920,14 @@ export function SchedaEditor({
                     onPick={(card) => setData((current) => applicaBrevettoStaff(card, current))}
                   />
                 ) : null}
+                {"key" in field && (field.key === "compagnia_rc" || (field.key === "infortuni_compagnia" && data.infortuni_centro === "no")) && form.key === "scheda-istruttore" && !soloLettura && (!frame.desk || frame.comeCliente) ? (
+                  <SceltaPolizze
+                    data={data}
+                    campi={field.key === "compagnia_rc" ? CAMPI_RC : CAMPI_INFORTUNI}
+                    oggi={frame.oggi}
+                    onPick={(doc, campi) => setData((current) => applicaPolizza(doc, campi, current))}
+                  />
+                ) : null}
                 {"key" in field && field.key === "foto_certificato" ? null : (
                 <FieldBlock
                   field={field}
@@ -2304,6 +2312,77 @@ function applicaMedico(doc: Documento, current: Record<string, string>): Record<
   metti("rilascio_medico", doc.rilascio.slice(0, 10));
   metti("scadenza_medico", doc.scadenza.slice(0, 10));
   return next;
+}
+
+/** Dove va la polizza scelta: la RC o la polizza infortuni della scheda istruttore o guida. */
+type CampiPolizza = { compagnia: string; numero: string; scadenza: string };
+const CAMPI_RC: CampiPolizza = { compagnia: "compagnia_rc", numero: "numero_rc", scadenza: "scadenza_polizza" };
+const CAMPI_INFORTUNI: CampiPolizza = { compagnia: "infortuni_compagnia", numero: "infortuni_numero", scadenza: "infortuni_scadenza" };
+
+/** La polizza scelta dai Documenti riempie compagnia, numero e scadenza (il massimale nei Documenti non c'è: resta a mano). */
+function applicaPolizza(doc: Documento, campi: CampiPolizza, current: Record<string, string>): Record<string, string> {
+  const next = { ...current };
+  if (doc.soggetto.trim()) next[campi.compagnia] = doc.soggetto.trim();
+  if (doc.numero.trim()) next[campi.numero] = doc.numero.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(doc.scadenza)) next[campi.scadenza] = doc.scadenza.slice(0, 10);
+  return next;
+}
+
+/** Le polizze ancora valide caricate in Documenti › Assicurazione, da scegliere; senza polizze non compare niente e si scrive a mano. */
+function SceltaPolizze({
+  data,
+  campi,
+  oggi,
+  onPick,
+}: {
+  data: Record<string, string>;
+  campi: CampiPolizza;
+  oggi: string;
+  onPick: (doc: Documento, campi: CampiPolizza) => void;
+}) {
+  const t = useT();
+  const [docs, setDocs] = useState<Documento[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    listDocumenti()
+      .then((items) => {
+        if (live) setDocs(items.filter((item) => item.kind === "assicurazione" && (item.soggetto.trim() || item.numero.trim()) && !(/^\d{4}-\d{2}-\d{2}/.test(item.scadenza) && item.scadenza.slice(0, 10) < oggi)));
+      })
+      .catch(() => {
+        if (live) setDocs([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [oggi]);
+  if (!docs || docs.length === 0) return null;
+  return (
+    <div className="mt-1 sm:col-span-2">
+      <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Polizze già caricate")}</p>
+      <ul className="mt-2 grid gap-2">
+        {docs.map((doc) => {
+          const titolo = doc.titolo.trim() || doc.soggetto.trim() || t("Polizza");
+          const dettaglio = [doc.soggetto, doc.numero, doc.scadenza ? `${t("scade il")} ${doc.scadenza.slice(0, 10).split("-").reverse().join("/")}` : ""].filter(Boolean).join(" · ");
+          const scelto = doc.numero.trim() !== "" && doc.numero.trim() === (data[campi.numero] ?? "").trim();
+          return (
+            <li key={doc.id}>
+              <button
+                type="button"
+                onClick={() => onPick(doc, campi)}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${scelto ? "border-lagoon bg-lagoon/15" : "border-rule"}`}
+              >
+                <span>
+                  <span className="block font-medium">{titolo}</span>
+                  {dettaglio ? <span className="block text-xs text-ink-soft">{dettaglio}</span> : null}
+                </span>
+                <span className="shrink-0 text-xs text-ink-soft">{scelto ? t("Selezionato") : t("Usa questo")}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 function SceltaBrevetti({

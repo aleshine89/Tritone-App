@@ -695,7 +695,11 @@ export const FORMS: FormDef[] = [
       { type: "text", key: "medico", label: "Medico o struttura", required: true, half: true },
       { type: "date", key: "rilascio_medico", label: "Rilascio", half: true },
       { type: "date", key: "scadenza_medico", label: "Scadenza", required: true, half: true },
-      { type: "section", title: "Polizza responsabilità civile" },
+      {
+        type: "section",
+        title: "Polizza responsabilità civile",
+        hint: "Deve essere una polizza RC per l'attività subacquea professionale, da istruttore o guida. La RC da subacqueo sportivo non basta.",
+      },
       { type: "text", key: "compagnia_rc", label: "Compagnia", required: true, half: true },
       { type: "text", key: "numero_rc", label: "Numero polizza", required: true, half: true },
       { type: "text", key: "massimale_rc", label: "Massimale", half: true, placeholder: "es. 1.500.000 €" },
