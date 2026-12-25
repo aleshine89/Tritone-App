@@ -52,6 +52,9 @@ export const Route = createFileRoute("/api/stripe-webhook")({
             await chiudiPagamentoStripe(sql, sessione.id, Number(sessione.metadata?.pagamento), sessione.metadata?.user ?? "");
           } catch (reason) {
             console.error("[stripe] pagamento non registrato", reason instanceof Error ? reason.message : reason);
+            // un pagamento incassato ma non registrato: il gestore lo deve sapere subito
+            const { segnalaErrore } = await import("@/lib/errori.server");
+            await segnalaErrore(reason, "pagamento con carta non registrato", true);
             return new Response("Non registrato", { status: 500 });
           }
         }

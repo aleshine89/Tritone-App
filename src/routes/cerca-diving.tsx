@@ -25,6 +25,7 @@ function Cerca() {
   const [errore, setErrore] = useState<string | null>(null);
   const [nome, setNome] = useState("");
   const [luogo, setLuogo] = useState("");
+  const [soloBarca, setSoloBarca] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -46,16 +47,17 @@ function Cerca() {
     const qNome = piega(nome);
     const qLuogo = piega(luogo);
     return (lista ?? []).filter((item) => {
+      if (soloBarca && !item.mezzoNautico) return false;
       if (qNome && !piega(item.nome).includes(qNome)) return false;
       if (!qLuogo) return true;
       return piega(`${item.provincia} ${item.citta} ${item.sede}`).includes(qLuogo);
     });
-  }, [lista, nome, luogo]);
+  }, [lista, nome, luogo, soloBarca]);
 
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Cerca Diving")}</h1>
-      <p className="mt-2 text-sm text-mist">{t("Solo i diving con mezzo nautico.")}</p>
+      <p className="mt-2 text-sm text-mist">{t("I diving, i club e le scuole che usano Tritone.")}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="mb-1 block text-mist">{t("Nome del diving")}</span>
@@ -75,10 +77,18 @@ function Cerca() {
         </label>
       </div>
 
+      <button
+        type="button"
+        aria-pressed={soloBarca}
+        className={`mt-3 min-h-11 rounded-full px-4 text-sm ${soloBarca ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+        onClick={() => setSoloBarca((v) => !v)}
+      >
+        {t("Solo con barca")}
+      </button>
       {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
       {lista == null ? <p className="mt-6 text-sm text-mist">{t("Carico i diving…")}</p> : null}
       {lista && lista.length === 0 && !errore ? (
-        <p className="mt-6 text-sm text-mist">{t("Nessun diving con mezzo nautico.")}</p>
+        <p className="mt-6 text-sm text-mist">{t("Ancora nessun diving.")}</p>
       ) : null}
       {lista && lista.length > 0 && trovati.length === 0 ? (
         <p className="mt-6 text-sm text-mist">{t("Nessun diving corrisponde.")}</p>
@@ -104,6 +114,7 @@ function Cerca() {
                 <div className="min-w-0">
                   <p className="text-lg font-medium leading-tight">{item.nome}</p>
                   {posto ? <p className="mt-1 text-sm text-mist">{posto}</p> : null}
+                  <p className="mt-1 text-xs text-mist">{item.mezzoNautico ? t("Con barca") : t("Senza barca, da riva")}</p>
                 </div>
               </div>
               {tel || mail || web ? (
@@ -143,6 +154,33 @@ function Cerca() {
           );
         })}
       </ul>
+      {lista ? <Invitalo /> : null}
+    </div>
+  );
+}
+
+/** 26/12/2026: il diving del sub non c'è ancora: glielo fa conoscere lui. */
+function Invitalo() {
+  const t = useT();
+  const [nota, setNota] = useState("");
+  return (
+    <div className="mt-8 rounded-2xl border border-line p-4">
+      <p className="text-sm">{t("Il tuo diving non c'è?")}</p>
+      <button
+        type="button"
+        className="mt-3 min-h-11 rounded-full border border-lagoon px-4 text-sm text-lagoon"
+        onClick={() => {
+          const testo = t("Usiamo Tritone per logbook, moduli e documenti delle immersioni. Lo provate anche voi? https://tritoneapp.it");
+          if (typeof navigator.share === "function") void navigator.share({ text: testo }).catch(() => undefined);
+          else {
+            void navigator.clipboard.writeText(testo);
+            setNota(t("Messaggio copiato: mandalo al tuo diving."));
+          }
+        }}
+      >
+        {t("Invitalo")}
+      </button>
+      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
     </div>
   );
 }

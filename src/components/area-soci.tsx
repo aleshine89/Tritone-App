@@ -12,6 +12,7 @@ import {
   listaSoci,
   mieiDiving,
   rimuoviSocio,
+  rigeneraTessera,
   annullaSocioAnnoDopo,
   scaricaDocumentoSoci,
   statoSchedaSocio,
@@ -580,7 +581,7 @@ function TesseraSocio({
   clubId,
   hasLogo,
   anno,
-  verifica,
+  verifica: verificaIniziale,
 }: {
   intestatario: string;
   numero: number;
@@ -592,6 +593,9 @@ function TesseraSocio({
 }) {
   const t = useT();
   const [src, setSrc] = useState("");
+  // 26/12/2026: il QR si può cambiare, se il link è finito in mano sbagliata
+  const [verifica, setVerifica] = useState(verificaIniziale);
+  const [cambio, setCambio] = useState<"no" | "chiedi" | "fatto">("no");
 
   useEffect(() => {
     if (!verifica) return;
@@ -626,6 +630,40 @@ function TesseraSocio({
         <p className="mt-4 text-2xl leading-tight">{intestatario}</p>
         <p className="mt-2 text-sm">{t("N. {numero}", { numero })} · {t("Anno {anno}", { anno })}</p>
         {src ? <img src={src} alt="" className="mx-auto mt-4 h-40 w-40 rounded-xl bg-white p-2" /> : null}
+        {verifica ? (
+          <div className="mt-3 text-center text-xs text-mist">
+            {cambio === "chiedi" ? (
+              <>
+                <p>{t("Il QR vecchio smette di funzionare. Cambiarlo?")}</p>
+                <div className="mt-2 flex justify-center gap-2">
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
+                    onClick={() => {
+                      void rigeneraTessera({ data: { verifica } })
+                        .then((esito) => {
+                          setVerifica(esito.verifica);
+                          setCambio("fatto");
+                        })
+                        .catch(() => setCambio("no"));
+                    }}
+                  >
+                    {t("Sì, cambia")}
+                  </button>
+                  <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setCambio("no")}>
+                    {t("Annulla")}
+                  </button>
+                </div>
+              </>
+            ) : cambio === "fatto" ? (
+              <p>{t("QR nuovo pronto. Quello vecchio non funziona più.")}</p>
+            ) : (
+              <button type="button" className="min-h-11 underline" onClick={() => setCambio("chiedi")}>
+                {t("Cambia il QR")}
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
     </article>
   );

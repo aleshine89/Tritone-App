@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSql } from "@/lib/db";
 import { giroAvvisiPiano } from "@/lib/avvisi-piano.server";
+import { giroAvvisiScadenze } from "@/lib/avvisi-scadenze.server";
+import { resocontoSettimana, segnalaErrore } from "@/lib/errori.server";
 
 // Lo chiama Vercel Cron ogni mattina alle 7 (vercel.json). Con CRON_SECRET impostato su Vercel serve quella chiave;
 // senza, passa solo la chiamata di Vercel Cron. Rifarlo non fa danni: ogni avviso parte una volta sola.
@@ -20,8 +22,30 @@ export const Route = createFileRoute("/api/ogni-mattina")({
       GET: async ({ request }) => {
         if (!ammesso(request)) return new Response("Non autorizzato", { status: 401 });
         const sql = await getSql();
-        const piano = await giroAvvisiPiano(sql, oggiRoma());
-        return Response.json({ piano });
+        const oggi = oggiRoma();
+        const esito: Record<string, unknown> = {};
+        // Ogni giro va da solo: se uno si rompe, gli altri partono lo stesso e il gestore viene avvisato.
+        try {
+          esito.piano = await giroAvvisiPiano(sql, oggi);
+        } catch (reason) {
+          await segnalaErrore(reason, "avvisi del piano");
+          esito.piano = "errore";
+        }
+        try {
+          esito.scadenze = await giroAvvisiScadenze(sql, oggi);
+        } catch (reason) {
+          await segnalaErrore(reason, "promemoria delle scadenze");
+          esito.scadenze = "errore";
+        }
+        if (new Date(`${oggi}T12:00:00Z`).getUTCDay() === 1) {
+          try {
+            await resocontoSettimana(sql);
+            esito.resoconto = true;
+          } catch (reason) {
+            await segnalaErrore(reason, "resoconto della settimana");
+          }
+        }
+        return Response.json(esito);
       },
     },
   },

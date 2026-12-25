@@ -635,7 +635,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
         where n2.audience = 'piattaforma'
           and (
             (a2.id is not null and a2.stato <> 'accettata')
-            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n2.affiliazione_id is null and n2.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo', 'Bonifico da controllare', 'Pagamento con carta riuscito', 'Errore in Tritone', 'Resoconto della settimana'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -649,7 +649,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
     where n.audience = 'piattaforma'
       and (
         (a.id is not null and a.stato <> 'accettata')
-        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+        or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo', 'Bonifico da controllare', 'Pagamento con carta riuscito', 'Errore in Tritone', 'Resoconto della settimana'))
       )
       and not exists (
         select 1 from notification_reads r
@@ -3032,6 +3032,48 @@ export const registroAttrezzatura = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * 26/12/2026: tanti pezzi in una volta (in serie o da Excel). Ogni pezzo diventa una scheda del registro come quella
+ * compilata a mano, con gli stessi campi obbligatori. O entrano tutti o nessuno.
+ */
+export const registraAttrezzatureInBlocco = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const pezzi = (input as { pezzi?: unknown } | null)?.pezzi;
+    if (!Array.isArray(pezzi) || pezzi.length === 0) throw new Error("Nessun pezzo da registrare.");
+    if (pezzi.length > 500) throw new Error("Al massimo 500 pezzi alla volta.");
+    return { pezzi: pezzi as unknown[] };
+  })
+  .handler(async ({ context, data }): Promise<{ registrati: number }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    if (!profile) throw new Error("Completa prima il profilo.");
+    const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
+    if (!club || !deskOf(profile, club)) throw new Error("Il registro attrezzatura è riservato al titolare e allo staff.");
+    const form = formByKey("registro-attrezzatura");
+    if (!form) throw new Error("Modulo non trovato.");
+    const righe = data.pezzi.map((raw, i) => {
+      const payload = cleanPayload(form, raw);
+      const missing = missingFields(form, payload);
+      if (missing.length) throw new Error(`Riga ${i + 1}: manca ${missing.slice(0, 3).join(", ")}.`);
+      for (const chiave of ["data_acquisto", "data_intervento", "prossima_scadenza"]) {
+        const d = payload[chiave];
+        const vera = /^\d{4}-\d{2}-\d{2}$/.test(d ?? "") && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+        if (d && !vera) throw new Error(`Riga ${i + 1}: data non valida.`);
+      }
+      return { ...payload, _subject: subjectOf(form, payload), _dive: referenceDate(form, payload) ?? "" };
+    });
+    const author = `${profile.cognome} ${profile.nome}`.trim();
+    const inseriti = await sql<{ id: number }>`
+      insert into submissions (user_id, author_name, form_key, subject_name, dive_date, status, payload, club_id)
+      select ${context.userId}, ${author}, 'registro-attrezzatura', r->>'_subject', nullif(r->>'_dive', '')::date, 'inviato',
+             r - '_subject' - '_dive', ${Number(club.id)}
+      from jsonb_array_elements(${JSON.stringify(righe)}::jsonb) as r
+      returning id
+    `;
+    return { registrati: inseriti.length };
+  });
+
 export const listNotices = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => ({ vista: vistaAvviso(input) }))
@@ -3067,7 +3109,7 @@ export const listNotices = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo', 'Bonifico da controllare', 'Pagamento con carta riuscito', 'Errore in Tritone', 'Resoconto della settimana'))
           )
           and not exists (select 1 from notification_reads h where h.notification_id = n.id and h.user_id = ${context.userId} and h.nascosto)
         order by n.created_at desc
@@ -3076,7 +3118,7 @@ export const listNotices = createServerFn({ method: "POST" })
       return {
         allowed: true,
         items: rows.map((row) => {
-          const iscrizione = row.title === "Nuova iscrizione" || row.title === "Richiesta mezzo nautico" || row.title === "Punto da controllare" || row.title === "Foto candidata per il catalogo";
+          const iscrizione = ["Nuova iscrizione", "Richiesta mezzo nautico", "Punto da controllare", "Foto candidata per il catalogo", "Bonifico da controllare", "Pagamento con carta riuscito", "Errore in Tritone", "Resoconto della settimana"].includes(row.title);
           const abbandono = row.title === "Titolare ha abbandonato" || row.title === "Richiesta di chiusura";
           return {
             id: Number(row.id),
@@ -3303,7 +3345,7 @@ export const markAllNoticesRead = createServerFn({ method: "POST" })
         where n.audience = 'piattaforma'
           and (
             (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo'))
+            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo', 'Bonifico da controllare', 'Pagamento con carta riuscito', 'Errore in Tritone', 'Resoconto della settimana'))
           )
           and not exists (
             select 1 from notification_reads r
@@ -5534,8 +5576,10 @@ export const listScadenze = createServerFn({ method: "POST" })
       const days = Math.round((end - oggi.getTime()) / 86400000);
       return days <= 30;
     });
-    if (entro.length) {
-      const chiave = entro
+    // 26/12/2026: il promemoria parte dal server ogni mattina (avvisi-scadenze.server.ts); qui resta solo per i soci.
+    const soloSoci = entro.filter((item) => item.kind === "socio");
+    if (soloSoci.length) {
+      const chiave = soloSoci
         .map((item) => `${item.kind}:${item.id}:${item.scadenza}`)
         .sort()
         .join("|");
@@ -5543,11 +5587,11 @@ export const listScadenze = createServerFn({ method: "POST" })
         select count(*)::int as n from avvisi_push where user_id = ${context.userId} and chiave = ${chiave}
       `;
       if (Number(seen[0]?.n ?? 0) === 0) {
-        const primo = entro[0];
+        const primo = soloSoci[0];
         const body =
-          entro.length === 1
+          soloSoci.length === 1
             ? `${primo.titolo} scade il ${primo.scadenza.split("-").reverse().join("/")}.`
-            : `${entro.length} scadenze, tra cui ${primo.titolo}.`;
+            : `${soloSoci.length} scadenze, tra cui ${primo.titolo}.`;
         await pushUsers(sql, [context.userId], "Scadenza", body, "/personale");
         await sql`
           insert into avvisi_push (user_id, chiave) values (${context.userId}, ${chiave})
@@ -5661,6 +5705,8 @@ export type DivingTrovato = {
   telefono: string;
   sito: string;
   hasLogo: boolean;
+  /** 26/12/2026: Cerca diving mostra tutti, con il filtro «con barca». */
+  mezzoNautico: boolean;
 };
 
 export const listaDivingNautici = createServerFn({ method: "POST" })
@@ -5678,12 +5724,12 @@ export const listaDivingNautici = createServerFn({ method: "POST" })
       telefono: string;
       sito: string;
       has_logo: boolean | string | null;
+      mezzo_nautico: boolean | string | null;
     }>(
       `select c.id, c.nome, c.sede, c.citta, c.provincia, c.email, c.telefono, c.sito,
-              (c.logo_data is not null and c.logo_data <> '') as has_logo
+              (c.logo_data is not null and c.logo_data <> '') as has_logo, c.mezzo_nautico
        from club c
        where c.stato = 'attiva'
-         and c.mezzo_nautico
          and c.accetta_moduli
          and (
            exists (
@@ -5708,6 +5754,7 @@ export const listaDivingNautici = createServerFn({ method: "POST" })
       telefono: row.telefono ?? "",
       sito: row.sito ?? "",
       hasLogo: asBool(row.has_logo),
+      mezzoNautico: asBool(row.mezzo_nautico),
     }));
   });
 
@@ -11404,6 +11451,28 @@ export const tesseraScheda = createServerFn({ method: "POST" })
     return { intestatario, numero, club: row.club, clubId: Number(row.club_id), hasLogo: asBool(row.has_logo), anno, verifica };
   });
 
+/** 26/12/2026: il link della tessera si può cambiare (quello vecchio smette di funzionare). Solo il socio o lo staff del diving. */
+export const rigeneraTessera = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const verifica = asText((input as { verifica?: unknown } | null)?.verifica).trim().toLowerCase();
+    if (!/^[a-f0-9]{32,80}$/.test(verifica)) throw new Error("Tessera non trovata.");
+    return { verifica };
+  })
+  .handler(async ({ context, data }): Promise<{ verifica: string }> => {
+    const sql = await getSql();
+    const profile = await loadProfile(sql, context.userId);
+    const righe = await sql<{ id: number; user_id: string; club_id: number }>`
+      select id, user_id, club_id from soci where verifica = ${data.verifica} limit 1
+    `;
+    const row = righe[0];
+    if (!profile || !row) throw new Error("Tessera non trovata.");
+    if (row.user_id !== context.userId && !(await canDesk(sql, profile, Number(row.club_id)))) throw new Error("Tessera non trovata.");
+    const nuovo = tokenVerifica();
+    await sql`update soci set verifica = ${nuovo} where id = ${row.id} and verifica = ${data.verifica}`;
+    return { verifica: nuovo };
+  });
+
 export type VerificaTessera = {
   intestatario: string;
   numero: number;
@@ -11447,7 +11516,15 @@ export const verificaTessera = createServerFn({ method: "POST" })
     const oggi = todayRome();
     const attivo = row.stato === "accettato" && !row.rimosso_il && oggi <= `${anno}-12-31`;
     const logo = row.logo_data && row.logo_data.startsWith("data:image/") ? row.logo_data : "";
-    const intestatario = `${row.cognome_socio ?? ""} ${row.nome_socio ?? ""}`.replace(/\s+/g, " ").trim();
+    const pieno = `${row.cognome_socio ?? ""} ${row.nome_socio ?? ""}`.replace(/\s+/g, " ").trim();
+    // 26/12/2026: una tessera non più attiva mostra solo le iniziali, non il nome intero.
+    const intestatario = attivo
+      ? pieno
+      : pieno
+          .split(" ")
+          .filter(Boolean)
+          .map((parte) => `${parte[0]?.toUpperCase() ?? ""}.`)
+          .join(" ");
     return { intestatario, numero: Number(row.numero), club: row.club, anno, attivo, logo };
   });
 
