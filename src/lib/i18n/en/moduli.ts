@@ -421,4 +421,5 @@ export const EN_MODULI: Record<string, string> = {
   "Questo modulo è già inviato: usa «Aggiorna scheda».": "This form has already been sent: use «Update form».",
   "Così non è una firma: firma di nuovo.": "That's not a signature: sign again.",
   "Ho ripreso il modulo da dove l'avevi lasciato.": "I picked the form up where you left it.",
+  "Ho ripreso il modulo da dove l'avevi lasciato. Firma e foto vanno rifatte.": "I picked the form up where you left it. The signature and photos need doing again.",
 };

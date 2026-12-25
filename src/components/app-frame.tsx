@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { AvvisoCestino } from "@/components/cestino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
 import { Conferme } from "@/components/bello";
@@ -651,7 +652,7 @@ function Shell({ children }: { children: ReactNode }) {
         <AvvisoRinnovo />
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main>
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main><AvvisoCestino />
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">

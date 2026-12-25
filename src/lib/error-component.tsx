@@ -84,6 +84,20 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
   );
 }
 
+/** Un link sbagliato (25/12/2026): pagina in italiano o inglese con il tasto per tornare alla Home. */
+export function PaginaNonTrovata() {
+  const t = useT();
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-2xl">{t("Pagina non trovata")}</h1>
+      <p className="max-w-md text-sm text-mist">{t("Il link è sbagliato o la pagina non c'è più.")}</p>
+      <a href="/" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-lagoon px-5 text-sm font-medium text-ink">
+        {t("Torna alla Home")}
+      </a>
+    </main>
+  );
+}
+
 export function segnaAppAperta() {
   try {
     sessionStorage.removeItem(RICARICA);

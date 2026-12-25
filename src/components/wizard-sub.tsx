@@ -98,7 +98,8 @@ export function WizardSub() {
       emergenza_nome: emergenzaNome,
       emergenza_telefono: emergenzaTel,
     });
-    if (chiaveMia()) {
+    // Sempre anche nel proprio account, chiusi (25/12/2026): se la chiave personale non c'è ancora si crea ora.
+    {
       const chiusa = await cifraFile(JSON.stringify(ricordi));
       await salvaAnagrafica({ data: { busta: chiusa.busta } });
     }
@@ -200,6 +201,20 @@ export function WizardSub() {
     try {
       await salvaPasso();
       setPasso((current) => Math.min(current + 1, PASSI.length - 1));
+    } catch (reason) {
+      setErrore(messaggioErrore(reason, "Salvataggio non riuscito."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** «Più tardi»: prima salva quello che c'è nel passo aperto (un certificato già fotografato non si perde), poi esce. */
+  async function piuTardi() {
+    setBusy(true);
+    setErrore(null);
+    try {
+      if (passo < 4) await salvaPasso();
+      await navigate({ to: "/" });
     } catch (reason) {
       setErrore(messaggioErrore(reason, "Salvataggio non riuscito."));
     } finally {
@@ -358,7 +373,7 @@ export function WizardSub() {
             {t("Indietro")}
           </button>
         ) : null}
-        <button type="button" className="min-h-11 text-sm text-mist" onClick={() => void navigate({ to: "/" })}>
+        <button type="button" disabled={busy} className="min-h-11 text-sm text-mist disabled:opacity-60" onClick={() => void piuTardi()}>
           {t("Più tardi")}
         </button>
       </div>

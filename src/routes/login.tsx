@@ -7,7 +7,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { clearFondaleCache } from "@/components/app-frame";
 import { Copyright } from "@/components/copyright";
 import { TestoInformativa } from "@/components/informativa";
-import { useT } from "@/lib/i18n";
+import { messaggioErrore, useT } from "@/lib/i18n";
 import { correggiMail, postaDi } from "@/lib/mail-refusi";
 
 export const Route = createFileRoute("/login")({ component: Login });
@@ -219,7 +219,7 @@ function LoginCard() {
   function googleDiretto() {
     salvaAttesa(null);
     void signInGoogle({ callbackURL: "/" }).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : "Accesso non riuscito.");
+      setError(messaggioErrore(reason, "Accesso con Google non riuscito. Riprova."));
     });
   }
 
@@ -766,7 +766,11 @@ function humanAuth(message: string): string {
   if (text.includes("password") && (text.includes("short") || text.includes("8") || text.includes("10") || text.includes("caratter"))) {
     return "La password deve avere almeno 10 caratteri.";
   }
-  if (text.includes("segreti") || text.includes("brevo") || text.includes("chiave") || text.includes("mittente") || text.includes("partita")) return message;
+  // la mail non parte per un problema di impostazioni: chi si iscrive non deve leggere le istruzioni per il gestore (25/12/2026)
+  if (text.includes("segreti") || text.includes("brevo") || text.includes("xkeysib") || text.includes("mittente") || (text.includes("chiave") && text.includes("api"))) {
+    return "Non riusciamo a mandarti la mail ora: entra con Google o riprova tra poco.";
+  }
+  if (text.includes("chiave") || text.includes("partita")) return message;
   if (text.includes("verif")) return "La mail non è ancora confermata. Scrivi il codice che ti abbiamo mandato.";
   if (text.includes("codice") || text.includes("tentativi") || text.includes("richieste")) return message;
   if (text.includes("token") || text.includes("link non")) return "Il link non è più valido. Chiedine un altro.";

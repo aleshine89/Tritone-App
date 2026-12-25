@@ -15,8 +15,9 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import { leggiComputer, type LetturaComputer } from "@/lib/leggi-computer";
 import { CHIAVE_PIANO_LOGBOOK } from "@/lib/planner";
-import { messaggioErrore, useT } from "@/lib/i18n";
+import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
+import { annunciaCestino } from "@/components/cestino";
 import { isStaff } from "@/lib/forms";
 import { prepareFile } from "@/lib/prepare-file";
 import { SpecieLogbook } from "@/components/specie-sezione";
@@ -176,6 +177,10 @@ function Logbook() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [modifica, setModifica] = useState(false);
+  // L'immersione che si sta scrivendo resta sul telefono ogni pochi secondi: se l'app si chiude si riprende (25/12/2026).
+  const chiaveBozza = frame.profile?.userId ? `tritone-logbook-bozza-${frame.profile.userId}` : "";
+  const baseBozza = useRef("");
+  const [bozzaSospesa, setBozzaSospesa] = useState<{ draft: typeof empty; quando: number } | null>(null);
   // immersione nuova o in modifica sullo schermo: l'aggiornamento dell'app aspetta il salvataggio
   useLavoroAperto("logbook", open && (!draft.id || modifica));
   const [seen, setSeen] = useState<number | null>(null);
@@ -649,6 +654,13 @@ function Logbook() {
   }
 
   function close() {
+    if (chiaveBozza) {
+      try {
+        localStorage.removeItem(chiaveBozza);
+      } catch {
+        // niente spazio sul telefono: pazienza
+      }
+    }
     setDraft(empty);
     setShots([]);
     setDrop([]);
@@ -682,6 +694,10 @@ function Logbook() {
     setError(null);
     try {
       if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
+      if (!numeriDaConfermare(bozza)) {
+        setError(t("Controlla i dati e tocca di nuovo Salva."));
+        return;
+      }
       const offline = typeof navigator !== "undefined" && !navigator.onLine;
       if (offline && (bozza.id !== 0 || shareId || idSalvato.current)) throw new Error("Senza rete puoi segnare solo immersioni nuove. Le modifiche, quando torna il segnale.");
       if (offline) {
@@ -833,6 +849,85 @@ function Logbook() {
 
   const firmataDallaGuida = Boolean(draft.id && draft.guidaFirma);
 
+  // Controlli di buon senso prima di salvare (25/12/2026): non bloccano, chiedono conferma una volta.
+  const confermati = useRef("");
+  function numeriDaConfermare(bozza: typeof draft): boolean {
+    const dubbi: string[] = [];
+    const metri = Number(bozza.profondita.replace(",", "."));
+    if (bozza.data.slice(0, 10) > frame.oggi) dubbi.push(t("la data è nel futuro ({giorno})", { giorno: bozza.data.slice(0, 10).split("-").reverse().join("/") }));
+    if (Number.isFinite(metri) && metri > 40) dubbi.push(t("la profondità è {n} m", { n: bozza.profondita }));
+    if (Number(bozza.minuti.replace(",", ".")) > 180) dubbi.push(t("il tempo è {n} minuti", { n: bozza.minuti }));
+    if (bozza.ora && bozza.oraFine && bozza.oraFine < bozza.ora) dubbi.push(t("l'ora di fine viene prima dell'inizio"));
+    if (!dubbi.length) return true;
+    const chiave = JSON.stringify([bozza.data, bozza.profondita, bozza.minuti, bozza.ora, bozza.oraFine]);
+    if (confermati.current === chiave) return true;
+    if (!window.confirm(t("Controlla: {dubbi}. È giusto?", { dubbi: dubbi.join("; ") }))) return false;
+    confermati.current = chiave;
+    return true;
+  }
+
+  useEffect(() => {
+    baseBozza.current = open && modifica ? JSON.stringify(draft) : "";
+  }, [open, modifica]);
+  const cambiata = open && modifica && baseBozza.current !== "" && JSON.stringify(draft) !== baseBozza.current;
+  useEffect(() => {
+    if (!chiaveBozza || !cambiata) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(chiaveBozza, JSON.stringify({ draft, quando: Date.now() }));
+      } catch {
+        // niente spazio sul telefono: pazienza
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [draft, cambiata, chiaveBozza]);
+  useEffect(() => {
+    if (!chiaveBozza) return;
+    try {
+      const raw = localStorage.getItem(chiaveBozza);
+      if (!raw) return;
+      const letta = JSON.parse(raw) as { draft?: typeof empty; quando?: number };
+      if (!letta?.draft || typeof letta.quando !== "number" || Date.now() - letta.quando > 7 * 24 * 60 * 60 * 1000) {
+        localStorage.removeItem(chiaveBozza);
+        return;
+      }
+      setBozzaSospesa({ draft: letta.draft, quando: letta.quando });
+    } catch {
+      // copia rovinata: si ignora
+    }
+  }, [chiaveBozza]);
+
+  function riprendiBozza() {
+    if (!bozzaSospesa) return;
+    nuoviRiferimenti("");
+    setDraft({ ...empty, ...bozzaSospesa.draft });
+    setShots([]);
+    setDrop([]);
+    setPreview(null);
+    setClip(null);
+    setHadVoice(false);
+    setModifica(true);
+    setOpen(true);
+    setError(null);
+    setSaved(null);
+    setBozzaSospesa(null);
+  }
+
+  function scartaBozza() {
+    if (!window.confirm(t("Buttare l'immersione non salvata?"))) return;
+    try {
+      if (chiaveBozza) localStorage.removeItem(chiaveBozza);
+    } catch {
+      // niente
+    }
+    setBozzaSospesa(null);
+  }
+
+  function chiudiChiedendo() {
+    if (cambiata && !window.confirm(t("Uscire senza salvare? Le modifiche si perdono."))) return;
+    close();
+  }
+
   /** «Correggi»: la firma della guida si toglie (resta nel registro come superata) e i dati del libretto si sbloccano. */
   async function correggiFirmata() {
     if (!draft.id || !window.confirm(t("Togliere la firma della guida per correggere? Poi serve una firma nuova."))) return;
@@ -853,12 +948,18 @@ function Logbook() {
 
   async function remove() {
     if (!draft.id) return;
+    const giorno = draft.data ? draft.data.slice(0, 10).split("-").reverse().join("/") : "";
+    const domanda = firmataDallaGuida
+      ? t("Questa immersione è firmata dalla guida: eliminandola togli anche la firma. Eliminare l'immersione del {giorno}?", { giorno })
+      : t("Eliminare l'immersione del {giorno}?", { giorno });
+    if (!window.confirm(`${domanda}\n\n${t("Resta nel cestino del Profilo per 30 giorni.")}`)) return;
     setBusy(true);
     setError(null);
     try {
-      await deleteLogbook({ data: { id: draft.id } });
+      const via = await deleteLogbook({ data: { id: draft.id } });
       await load();
       close();
+      annunciaCestino(via.cestino, t("L'immersione del {giorno}", { giorno }), () => void load());
     } catch (reason) {
       setError(messaggioErrore(reason, "Non tolta. Tocca Elimina di nuovo."));
     } finally {
@@ -935,6 +1036,25 @@ function Logbook() {
           onChiudi={() => setScambio(null)}
           onImportate={load}
         />
+      ) : null}
+
+      {bozzaSospesa && !open ? (
+        <div className="no-print mt-4 rounded-2xl border border-brass/60 px-4 py-3 text-sm">
+          <p>
+            {t("Hai un'immersione non salvata del {giorno}{dove}. Le foto e la nota vocale vanno aggiunte di nuovo.", {
+              giorno: new Date(bozzaSospesa.quando).toLocaleDateString(linguaAttuale() === "en" ? "en-GB" : "it-IT"),
+              dove: bozzaSospesa.draft.localita ? ` · ${bozzaSospesa.draft.localita}` : "",
+            })}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 font-medium" onClick={() => riprendiBozza()}>
+              {t("Riprendi")}
+            </button>
+            <button type="button" className="min-h-11 rounded-full border border-line px-4" onClick={() => scartaBozza()}>
+              {t("Butta")}
+            </button>
+          </div>
+        </div>
       ) : null}
 
       <EriQui
@@ -1283,7 +1403,7 @@ function Logbook() {
               <button
                 type="button"
                 className="min-h-11 rounded-full border border-line px-4 text-sm"
-                onClick={() => close()}
+                onClick={() => chiudiChiedendo()}
               >
                 {t("Chiudi")}
               </button>

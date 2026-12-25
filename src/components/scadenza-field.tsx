@@ -52,7 +52,11 @@ export function ScadenzaField({
   const yearNow = new Date().getFullYear();
   const annoValido = (y: string) => /^\d{4}$/.test(y) && Number(y) >= yearNow - 110 && Number(y) <= yearNow;
   const years: string[] = [];
-  for (let year = yearNow + 20; year >= yearNow - 100; year -= 1) years.push(String(year));
+  // dall'anno di oggi verso fuori (25/12/2026): prima l'anno corrente, poi i prossimi, poi quelli passati,
+  // così un anno sbagliato di dieci (2036 al posto di 2026) è più difficile da scegliere per errore
+  years.push(String(yearNow));
+  for (let year = yearNow + 1; year <= yearNow + 20; year += 1) years.push(String(year));
+  for (let year = yearNow - 1; year >= yearNow - 100; year -= 1) years.push(String(year));
   if (parts.y && !years.includes(parts.y)) years.unshift(parts.y);
   const days = Array.from({ length: daysInMonth(parts.y, parts.m) }, (_, index) => String(index + 1).padStart(2, "0"));
   const monthName = (index: number) =>
