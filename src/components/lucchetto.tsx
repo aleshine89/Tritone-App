@@ -1,21 +1,30 @@
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
-import { formatDay } from "@/lib/format";
+import { FINE_PROVA } from "@/lib/abbonamento";
+import { formatDay, localeFormato } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+
+/** «31 marzo 2027» in italiano, «31 March 2027» in inglese. */
+function giornoPerEsteso(iso: string): string {
+  return new Intl.DateTimeFormat(localeFormato(), { dateStyle: "long" }).format(new Date(`${iso}T12:00:00`));
+}
 
 export function Lucchetto({ chiusura }: { chiusura: "prova" | "prezzo" }) {
   const t = useT();
+  const frame = useFondale();
+  // La data viene da FINE_PROVA, la stessa che usa il server. Passato quel giorno il testo non promette più la prova.
+  const prova = chiusura === "prova" && frame.oggi <= FINE_PROVA;
   return (
     <section className="mx-auto max-w-3xl rounded-card border border-line bg-surface p-5">
-      <h2 className="flex items-center gap-1 text-2xl">{chiusura === "prova" ? t("Prova fino al {data}", { data: formatDay("2027-03-31") }) : t("Sblocca con Pro")}<SegnoPro className="size-7" /></h2>
+      <h2 className="flex items-center gap-1 text-2xl">{prova ? t("Prova fino al {data}", { data: formatDay(FINE_PROVA) }) : t("Sblocca con Pro")}<SegnoPro className="size-7" /></h2>
       <p className="mt-2 text-sm text-mist">{t("Con Pro: specie e Scubadex, foto e note vocali nel logbook, import dal computer, pianificatore tecnico, condizioni dei 7 giorni. Moduli, logbook, checklist ed emergenze restano sempre gratis. Il Pro costa 14,90 € l'anno.")}</p>
-      {chiusura === "prezzo" ? (
+      {!prova ? (
         <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
           {t("Sblocca con Pro")}
         </Link>
       ) : (
-        <p className="mt-4 text-sm text-brass">{t("Fino al 31 marzo 2027 l'attivazione è gratuita.")}</p>
+        <p className="mt-4 text-sm text-brass">{t("Fino al {data} l'attivazione è gratuita.", { data: giornoPerEsteso(FINE_PROVA) })}</p>
       )}
     </section>
   );

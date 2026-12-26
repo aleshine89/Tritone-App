@@ -270,7 +270,7 @@ function coloreVoto(giudizio: GiornoMare["giudizio"]): string {
 function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: string; contesto: ContestoMare | null; pro: boolean }) {
   const t = useT();
   const colore = giorno.giudizio ? coloreVoto(giorno.giudizio) : "text-mist";
-  const frase = giorno.giudizio === "entra" ? t("Si entra") : giorno.giudizio === "limite" ? t("Al limite") : giorno.giudizio === "no" ? t("Meglio no") : t("Dato mancante");
+  const frase = giorno.giudizio === "entra" ? t("Favorevole") : giorno.giudizio === "limite" ? t("Al limite") : giorno.giudizio === "no" ? t("Meglio no") : t("Dato mancante");
   const pillola =
     giorno.giudizio === "entra"
       ? "bg-lagoon/15 text-lagoon ring-lagoon/40"
@@ -304,7 +304,7 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
             <span className={`size-2.5 rounded-full ${pallino} shadow-[0_0_10px_currentColor]`} aria-hidden />
             {frase}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-mist">{pro ? t("Il voto mette insieme onda, corrente e visibilità. Non è un via libera.") : t("Il mare di oggi. Non è un via libera.")}</p>
+          <p className="mt-1 text-xs leading-snug text-mist">{pro ? t("Il voto mette insieme onda, corrente e visibilità. Non è un via libera: decidi tu sul posto.") : t("Il mare di oggi. Non è un via libera: decidi tu sul posto.")}</p>
           {pro && giorno.vista != null ? <p className="mt-2 font-display text-4xl leading-none text-lagoon drop-shadow-[0_0_16px_rgba(94,234,212,0.45)]">~{giorno.vista} m</p> : null}
           {pro ? <p className="mt-1 text-[11px] text-mist">{t("Stima: parte dal satellite e cambia con l'onda prevista. Non è ciò che vedi sott'acqua.")}</p> : null}
         </div>

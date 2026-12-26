@@ -7,6 +7,12 @@ import type { Map as MappaLibre } from "maplibre-gl";
  */
 export const STILE_MAPPA = "https://tiles.openfreemap.org/styles/positron";
 
+/**
+ * Crediti della mappa (OpenFreeMap, OpenMapTiles, OpenStreetMap) sempre scritti per intero, anche sulle mappe piccole.
+ * Con `compact: false` MapLibre non li chiude mai nella «i». Si passa a `new libre.Map({ attributionControl: CREDITI_MAPPA })`.
+ */
+export const CREDITI_MAPPA = { compact: false } as const;
+
 export type Libre = typeof import("maplibre-gl");
 
 let caricata: Promise<Libre> | null = null;
@@ -26,7 +32,9 @@ export function temaScuro(): boolean {
 
 /** Da chiamare all'evento «load»: nomi in italiano e, col tema scuro, i colori dell'app. */
 export function coloraMappa(map: MappaLibre, scuro = temaScuro()) {
-  // I crediti restano piccoli (la «i»): si aprono al tocco.
+  // Con CREDITI_MAPPA i crediti restano aperti e questa riga non fa niente.
+  // Vale solo per una mappa nata con i crediti «compatti» (la mappa dei Punti, che in quell'angolo ha i suoi tasti
+  // e i crediti scritti sotto): lì restano nella «i» e si aprono al tocco.
   map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
   for (const strato of map.getStyle().layers ?? []) {
     try {

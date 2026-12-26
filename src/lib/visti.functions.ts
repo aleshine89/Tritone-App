@@ -162,8 +162,10 @@ export type FotoVisti = {
   tritoneId?: number;
 };
 
-// Solo licenze che permettono l'uso in un'app a pagamento (niente «NC»).
-const LICENZE_OK = new Set(["cc0", "cc-by", "cc-by-sa"]);
+/** Foto di iNaturalist nelle schede delle specie e nel riconoscimento: solo CC0 e CC BY, sempre col credito (sua regola del 26/12/2026). */
+export const LICENZE_LIBERE = new Set(["cc0", "cc-by"]);
+// Solo licenze che permettono l'uso in un'app a pagamento (niente «NC»). In «Visti qui» resta anche CC BY-SA, com'era.
+const LICENZE_OK = new Set([...LICENZE_LIBERE, "cc-by-sa"]);
 const cacheFoto = new Map<string, FotoVisti>();
 
 type FotoINat = { license_code?: string | null; attribution?: string; medium_url?: string; url?: string };

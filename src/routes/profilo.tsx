@@ -1218,6 +1218,15 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
           </button>
         </li>
       </ul>
+      {/* chi gestisce l'app e i crediti: le stesse pagine pubbliche che si aprono dalla pagina di accesso */}
+      <p className="mt-3 flex flex-wrap gap-x-5">
+        <Link to="/note-legali" className="inline-flex min-h-11 items-center text-sm text-lagoon underline underline-offset-4">
+          {t("Chi siamo e note legali")}
+        </Link>
+        <Link to="/crediti" className="inline-flex min-h-11 items-center text-sm text-lagoon underline underline-offset-4">
+          {t("Crediti e licenze")}
+        </Link>
+      </p>
       {pdf ? <FotoPiena src={pdf.href} alt={pdf.titolo} onClose={() => setPdf(null)} /> : null}
       {testo ? <ScaricoDocumento onClose={() => setTesto(false)} /> : null}
     </details>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { authClient, authEnabled, GROK_PROVIDERS, signIn, signInGoogle } from "@/lib/auth/client";
 import { AccessoGoogle, BottoneGoogle } from "@/components/accesso-google";
 import { googleDirettoAttivo } from "@/lib/auth/google-mode";
@@ -7,6 +7,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { clearFondaleCache } from "@/components/app-frame";
 import { Copyright } from "@/components/copyright";
 import { TestoInformativa } from "@/components/informativa";
+import { CLASSE_LINK_LEGALE, LinkLegali } from "@/components/link-legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { correggiMail, postaDi } from "@/lib/mail-refusi";
 
@@ -553,7 +554,7 @@ function LoginCard() {
             {t("Torna all'accesso")}
           </button>
         )}
-        <Copyright className="mt-10" />
+        <PiedeAccesso className="mt-10" />
       </main>
     );
   }
@@ -594,6 +595,9 @@ function LoginCard() {
                 <div className="min-h-13" />
               )}
               <p className="text-center text-xs text-mist">{t("Con Google entri subito, senza mail da confermare.")}</p>
+              {/* i documenti si possono leggere prima di entrare, anche con Google (GDPR art. 13) */}
+              <p className="pt-1 text-center text-xs text-mist">{t("Prima di entrare puoi leggere:")}</p>
+              <LinkLegali className="justify-center" />
               <p className="pt-3 text-center text-xs uppercase tracking-widest text-mist">{t("oppure con la tua mail")}</p>
             </div>
           ) : null}
@@ -674,6 +678,12 @@ function LoginCard() {
             </button>
             {mode === "up" ? <p className="text-center text-xs text-mist">{t("Ti mandiamo un codice di 6 cifre per confermare la mail.")}</p> : null}
             {mode === "up" ? (
+              <div>
+                <p className="text-center text-xs text-mist">{t("Prima di iscriverti puoi leggere:")}</p>
+                <LinkLegali className="justify-center" />
+              </div>
+            ) : null}
+            {mode === "up" ? (
               <details className="rounded-xl border border-line px-3">
                 <summary className="flex min-h-11 cursor-pointer items-center text-sm text-lagoon">{t("Come trattiamo i tuoi dati (informativa)")}</summary>
                 <div className="pb-3">
@@ -695,8 +705,23 @@ function LoginCard() {
           {!authEnabled ? <p className="mt-4 text-sm text-mist">{t("L'accesso non è ancora attivo.")}</p> : null}
         </section>
       </div>
-      <Copyright className="mx-auto mt-10 max-w-5xl" />
+      <PiedeAccesso className="mx-auto mt-10 max-w-5xl" />
     </main>
+  );
+}
+
+/** Piede della pagina di accesso: i documenti da leggere, chi gestisce l'app e il copyright. */
+function PiedeAccesso({ className = "" }: { className?: string }) {
+  const t = useT();
+  return (
+    <footer className={className}>
+      <LinkLegali className="justify-center">
+        <Link to="/note-legali" className={CLASSE_LINK_LEGALE}>
+          {t("Chi siamo e note legali")}
+        </Link>
+      </LinkLegali>
+      <Copyright className="mt-2" />
+    </footer>
   );
 }
 

@@ -18,11 +18,13 @@ import { Route as CatalogoFotoRouteImport } from './routes/catalogo-foto'
 import { Route as CercaDivingRouteImport } from './routes/cerca-diving'
 import { Route as ComunicazioniSociRouteImport } from './routes/comunicazioni-soci'
 import { Route as CondizioniRouteImport } from './routes/condizioni'
+import { Route as CreditiRouteImport } from './routes/crediti'
 import { Route as GraficiRouteImport } from './routes/grafici'
 import { Route as IniziaRouteImport } from './routes/inizia'
 import { Route as LogbookRouteImport } from './routes/logbook'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModuliRouteImport } from './routes/moduli'
+import { Route as NoteLegaliRouteImport } from './routes/note-legali'
 import { Route as NotificheRouteImport } from './routes/notifiche'
 import { Route as PersonaleRouteImport } from './routes/personale'
 import { Route as PianoRouteImport } from './routes/piano'
@@ -87,6 +89,11 @@ const CondizioniRoute = CondizioniRouteImport.update({
   path: '/condizioni',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreditiRoute = CreditiRouteImport.update({
+  id: '/crediti',
+  path: '/crediti',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GraficiRoute = GraficiRouteImport.update({
   id: '/grafici',
   path: '/grafici',
@@ -110,6 +117,11 @@ const LoginRoute = LoginRouteImport.update({
 const ModuliRoute = ModuliRouteImport.update({
   id: '/moduli',
   path: '/moduli',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoteLegaliRoute = NoteLegaliRouteImport.update({
+  id: '/note-legali',
+  path: '/note-legali',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificheRoute = NotificheRouteImport.update({
@@ -213,11 +225,13 @@ export interface FileRoutesByFullPath {
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
+  '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
   '/moduli': typeof ModuliRoute
+  '/note-legali': typeof NoteLegaliRoute
   '/notifiche': typeof NotificheRoute
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
@@ -247,11 +261,13 @@ export interface FileRoutesByTo {
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
+  '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
   '/moduli': typeof ModuliRoute
+  '/note-legali': typeof NoteLegaliRoute
   '/notifiche': typeof NotificheRoute
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
@@ -282,11 +298,13 @@ export interface FileRoutesById {
   '/cerca-diving': typeof CercaDivingRoute
   '/comunicazioni-soci': typeof ComunicazioniSociRoute
   '/condizioni': typeof CondizioniRoute
+  '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
   '/moduli': typeof ModuliRoute
+  '/note-legali': typeof NoteLegaliRoute
   '/notifiche': typeof NotificheRoute
   '/personale': typeof PersonaleRoute
   '/piano': typeof PianoRoute
@@ -318,11 +336,13 @@ export interface FileRouteTypes {
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
+    | '/crediti'
     | '/grafici'
     | '/inizia'
     | '/logbook'
     | '/login'
     | '/moduli'
+    | '/note-legali'
     | '/notifiche'
     | '/personale'
     | '/piano'
@@ -352,11 +372,13 @@ export interface FileRouteTypes {
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
+    | '/crediti'
     | '/grafici'
     | '/inizia'
     | '/logbook'
     | '/login'
     | '/moduli'
+    | '/note-legali'
     | '/notifiche'
     | '/personale'
     | '/piano'
@@ -386,11 +408,13 @@ export interface FileRouteTypes {
     | '/cerca-diving'
     | '/comunicazioni-soci'
     | '/condizioni'
+    | '/crediti'
     | '/grafici'
     | '/inizia'
     | '/logbook'
     | '/login'
     | '/moduli'
+    | '/note-legali'
     | '/notifiche'
     | '/personale'
     | '/piano'
@@ -421,11 +445,13 @@ export interface RootRouteChildren {
   CercaDivingRoute: typeof CercaDivingRoute
   ComunicazioniSociRoute: typeof ComunicazioniSociRoute
   CondizioniRoute: typeof CondizioniRoute
+  CreditiRoute: typeof CreditiRoute
   GraficiRoute: typeof GraficiRoute
   IniziaRoute: typeof IniziaRoute
   LogbookRoute: typeof LogbookRoute
   LoginRoute: typeof LoginRoute
   ModuliRoute: typeof ModuliRoute
+  NoteLegaliRoute: typeof NoteLegaliRoute
   NotificheRoute: typeof NotificheRoute
   PersonaleRoute: typeof PersonaleRoute
   PianoRoute: typeof PianoRoute
@@ -511,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CondizioniRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/crediti': {
+      id: '/crediti'
+      path: '/crediti'
+      fullPath: '/crediti'
+      preLoaderRoute: typeof CreditiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/grafici': {
       id: '/grafici'
       path: '/grafici'
@@ -544,6 +577,13 @@ declare module '@tanstack/react-router' {
       path: '/moduli'
       fullPath: '/moduli'
       preLoaderRoute: typeof ModuliRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/note-legali': {
+      id: '/note-legali'
+      path: '/note-legali'
+      fullPath: '/note-legali'
+      preLoaderRoute: typeof NoteLegaliRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifiche': {
@@ -685,11 +725,13 @@ const rootRouteChildren: RootRouteChildren = {
   CercaDivingRoute: CercaDivingRoute,
   ComunicazioniSociRoute: ComunicazioniSociRoute,
   CondizioniRoute: CondizioniRoute,
+  CreditiRoute: CreditiRoute,
   GraficiRoute: GraficiRoute,
   IniziaRoute: IniziaRoute,
   LogbookRoute: LogbookRoute,
   LoginRoute: LoginRoute,
   ModuliRoute: ModuliRoute,
+  NoteLegaliRoute: NoteLegaliRoute,
   NotificheRoute: NotificheRoute,
   PersonaleRoute: PersonaleRoute,
   PianoRoute: PianoRoute,

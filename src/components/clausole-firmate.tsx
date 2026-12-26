@@ -3,6 +3,7 @@ import { apriClausole, caricaClausole, statoClausole, type StatoClausole } from 
 import { scriviPdfModulo } from "@/lib/foglio-pdf";
 import { CLAUSOLE_ELENCO, CLAUSOLE_TESTO, VERSIONE_TERMINI } from "@/lib/legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { RIGA_VENDITORE } from "@/lib/venditore";
 
 function scaricaBytes(bytes: Uint8Array, nome: string) {
   const binario = new ArrayBuffer(bytes.byteLength);
@@ -27,7 +28,7 @@ export function pdfClausole(stato: Pick<StatoClausole, "nomeClub" | "sede" | "co
   return scriviPdfModulo({
     kicker: `Termini e condizioni d'uso Tritone v${VERSIONE_TERMINI}`,
     titolo: "Approvazione specifica delle clausole",
-    piede: "Tritone · Alessandro Mogliani, Via Fermi 9, 60027 Osimo (AN) · P.IVA 02972060426",
+    piede: RIGA_VENDITORE,
     pezzi: [
       { k: "nota", t: `Contraente: ${stato.nomeClub}${stato.sede ? `, ${stato.sede}` : ""}${stato.codiceFiscale ? ` · C.F./P.IVA ${stato.codiceFiscale}` : ""}` },
       { k: "nota", t: `Titolare o legale rappresentante: ${stato.titolare || "______________________________"}` },

@@ -100,7 +100,7 @@ export function GiornataPerfetta() {
                   <img src="/brand/icona-192.png" alt="" className="size-9 rounded-xl" />
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{t("Sabato · {nome}: mare {voto} su 10", { nome: primo, voto: votoEsempio })}</p>
-                    <p className="text-xs text-mist">{t("Onda 0,3 m, acqua 15°, visibilità ~12 m. Tocca per vedere. (esempio)")}</p>
+                    <p className="text-xs text-mist">{t("Onda 0,3 m, acqua 15°, visibilità ~12 m. È una previsione: decidi tu sul posto. Tocca per vedere. (esempio)")}</p>
                   </div>
                 </div>
               ) : null}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Lock, X } from "lucide-react";
-import { Riconosci } from "@/components/riconosci";
+import { AvvisoIA, CreditoFoto, Riconosci } from "@/components/riconosci";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
 import { MieFotoCatalogo } from "@/components/mie-foto-catalogo";
 import { FotoPiena } from "@/components/foto-vista";
@@ -18,7 +18,7 @@ import {
   type SpecieMia,
   type VistaScubadex,
 } from "@/lib/scubadex.functions";
-import { fotoCatalogo } from "@/lib/specie.functions";
+import { fotoCatalogo, type SpecieFoto } from "@/lib/specie.functions";
 import { SegnoPro } from "@/components/segno-pro";
 
 type VoceLista = {
@@ -51,7 +51,7 @@ export function SpecieSezione({ pro }: { pro: boolean }) {
             <span className="mt-0.5 block text-sm text-mist">{riconosci ? t("Tocca per chiudere") : t("Fotografa e identifica: poi la segni nel tuo Scubadex con un tocco.")}</span>
           </span>
         </button>
-        {riconosci ? <Riconosci pro={pro} onTenuta={() => setVersione((n) => n + 1)} /> : null}
+        {riconosci ? <Riconosci pro={pro} onTenuta={() => setVersione((n) => n + 1)} /> : <AvvisoIA />}
         <MieFotoCatalogo />
         <CercaNome />
         <Scubadex key={versione} />
@@ -366,6 +366,7 @@ function Scubadex() {
           </li>
         ) : null}
       </ul>
+      <p className="mt-2 text-xs text-mist">{t("Le foto prese da iNaturalist hanno licenza CC0 o CC BY. Tocca una specie per vedere l'autore.")}</p>
       {aperta ? <DettaglioVoce voce={aperta} propria={(pagina?.proprie ?? []).find((item) => item.id === aperta.id) ?? null} onClose={() => setAperta(null)} /> : null}
       {nuova ? <NuovaSpecie onClose={() => setNuova(false)} onFatta={() => { setNuova(false); void carica(); }} /> : null}
     </section>
@@ -406,7 +407,8 @@ function FinestraSpecie({ titolo, onClose, children }: { titolo: string; onClose
 
 function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: () => void }) {
   const t = useT();
-  const [foto, setFoto] = useState("");
+  const [trovata, setTrovata] = useState<SpecieFoto | null>(null);
+  const foto = trovata?.url ?? "";
   const [piena, setPiena] = useState(false);
   const fonte = useCatalogo()?.FONTI_WIKIPEDIA[scheda.nomeScientifico] ?? "";
   const campi = [
@@ -419,10 +421,10 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
   ] as const;
   useEffect(() => {
     let live = true;
-    setFoto("");
+    setTrovata(null);
     fotoCatalogo({ data: { nome: scheda.nomeScientifico } })
       .then((row) => {
-        if (live && row.url) setFoto(row.url);
+        if (live && row.url) setTrovata(row);
       })
       .catch(() => undefined);
     return () => {
@@ -438,6 +440,7 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
           <span className="mt-1 block text-2xl font-medium">{scheda.nomeComune}</span>
         </span>
       </button>
+      {trovata ? <CreditoFoto foto={trovata} className="px-4 pt-2" /> : null}
       <div className="px-4 py-4">
         <p className="text-sm italic text-mist">{scheda.nomeScientifico}</p>
         <dl className="mt-5 grid gap-4">

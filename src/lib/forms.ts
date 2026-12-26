@@ -27,7 +27,11 @@ export type Field =
       half?: boolean;
     }
   | { type: "yesno"; key: string; label: string; required?: boolean; showWhen?: { key: string; equals: string } }
-  | { type: "check"; key: string; label: string; required?: boolean }
+  /**
+   * Il testo di una spunta già firmata non si cambia: la vecchia prende `ritirato` (resta visibile solo nei moduli che
+   * l'hanno già, non si chiede più) e la nuova ha un'altra chiave. `informativa`: sopra la spunta si legge l'informativa del diving.
+   */
+  | { type: "check"; key: string; label: string; required?: boolean; ritirato?: boolean; informativa?: boolean }
   | {
       type: "checks";
       key: string;
@@ -257,8 +261,9 @@ export const FORMS: FormDef[] = [
         key: "consenso_privacy",
         label:
           "Acconsento al trattamento dei dati per tesseramento, sicurezza delle immersioni e obblighi di legge.",
-        required: true,
+        ritirato: true,
       },
+      { type: "check", key: "letta_informativa", label: "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.", required: true, informativa: true },
       { type: "sign", key: "firma", label: "Firma (nome e cognome)", required: true },
     ],
   },
@@ -361,8 +366,9 @@ export const FORMS: FormDef[] = [
         type: "check",
         key: "consenso_privacy",
         label: "Acconsento al trattamento dei dati per organizzare l'attività e adempiere agli obblighi di registrazione.",
-        required: true,
+        ritirato: true,
       },
+      { type: "check", key: "letta_informativa", label: "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.", required: true, informativa: true },
       { type: "sign", key: "firma", label: "Firma", required: true },
     ],
   },
@@ -452,6 +458,14 @@ export const FORMS: FormDef[] = [
         label:
           "Ho risposto a tutte le domande in modo veritiero e accetto la responsabilità delle conseguenze se ho risposto in modo errato o se non ho rivelato condizioni mediche attuali o passate.",
         required: true,
+      },
+      {
+        type: "check",
+        key: "consenso_salute",
+        label:
+          "Acconsento che il diving a cui invio questo questionario tratti i dati sulla mia salute scritti qui, per valutare se posso immergermi in sicurezza. Posso ritirare il consenso quando voglio, chiedendolo al diving.",
+        required: true,
+        informativa: true,
       },
       { type: "date", key: "data_compilazione", label: "Data", required: true, half: true },
       { type: "photo", key: "foto_certificato", label: "Foto del certificato medico" },
@@ -608,8 +622,9 @@ export const FORMS: FormDef[] = [
         key: "consenso_dati",
         label:
           "Acconsento a conservare questa dichiarazione insieme al registro immersioni per gli obblighi di legge.",
-        required: true,
+        ritirato: true,
       },
+      { type: "check", key: "letta_informativa", label: "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.", required: true, informativa: true },
       { type: "sign", key: "firma", label: "Firma del partecipante", required: true },
       { type: "section", title: "Se il partecipante è minorenne" },
       { type: "yesno", key: "minorenne", label: "Il partecipante è minorenne?", required: true },
@@ -816,7 +831,19 @@ export const FORMS: FormDef[] = [
   },
 ];
 
-export function campiMancanti(form: FormDef, data: Record<string, string>, solo?: Set<string>): string[] {
+/**
+ * Spunte obbligatorie che un modulo già inviato non ha: sono arrivate dopo la firma, chi ha firmato non le ha mai viste.
+ * Non si chiedono a chi lo modifica e nessuno le può aggiungere al suo posto.
+ */
+export function spunteMaiViste(form: FormDef, originale: Record<string, string>): Set<string> {
+  const mai = new Set<string>();
+  for (const field of form.fields) {
+    if (field.type === "check" && field.required && originale[field.key] !== "si") mai.add(field.key);
+  }
+  return mai;
+}
+
+export function campiMancanti(form: FormDef, data: Record<string, string>, solo?: Set<string>, esenti?: Set<string>): string[] {
   const labelCount = new Map<string, number>();
   for (const field of form.fields) {
     if ("label" in field) labelCount.set(field.label, (labelCount.get(field.label) ?? 0) + 1);
@@ -834,6 +861,7 @@ export function campiMancanti(form: FormDef, data: Record<string, string>, solo?
     if ("showWhen" in field && field.showWhen && (data[field.showWhen.key] ?? "") !== field.showWhen.equals) continue;
     if (field.type === "note" || !("key" in field)) continue;
     if (solo && !solo.has(field.key)) continue;
+    if (esenti?.has(field.key)) continue;
     const value = (data[field.key] ?? "").trim();
     const doppia = "label" in field && (labelCount.get(field.label) ?? 0) > 1 && section;
     // formato di telefono, email e codice fiscale, anche quando il campo non è obbligatorio (25/12/2026)

@@ -126,7 +126,7 @@ export type Scarto = { riga: number; motivo: string };
 export type Comuni = { firma: string; scadenza: string; dataIntervento: string; tipo: string; esito: string; origine: string };
 
 /**
- * Dal foglio ai pezzi del registro (a norma: art. 11 L. 70/2026, gli stessi campi del modulo a mano).
+ * Dal foglio ai pezzi del registro (secondo l'art. 11 L. 70/2026, gli stessi campi del modulo a mano).
  * Niente dati inventati: data, tipo ed esito dell'intervento e prossima scadenza vengono dal foglio
  * o da una scelta esplicita per le righe che non li hanno. Le righe incomplete restano fuori, con il motivo.
  */

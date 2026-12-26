@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
-import { formByKey, campiMancanti, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
+import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
 import { INFORMATIVA_VERSION } from "@/lib/informativa";
 import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
@@ -859,8 +859,8 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
   return data;
 }
 
-function missingFields(form: FormDef, data: Record<string, string>): string[] {
-  return campiMancanti(form, data);
+function missingFields(form: FormDef, data: Record<string, string>, esenti?: Set<string>): string[] {
+  return campiMancanti(form, data, undefined, esenti);
 }
 
 function referenceDate(form: FormDef, data: Record<string, string>): string | null {
@@ -2217,11 +2217,17 @@ export const saveSubmission = createServerFn({ method: "POST" })
     }
     // Il diving di un modulo già inviato, o di un modulo scritto da un altro, non si cambia:
     // lo staff non può spostare un modulo a un altro diving (18/12/2026).
+    // spunte obbligatorie arrivate dopo la firma di un modulo già inviato: non si chiedono e non si aggiungono (26/12/2026)
+    let esenti: Set<string> | undefined;
     if (data.id) {
-      const salvato = await sql<{ user_id: string; status: string; club_id: number | null }>`
-        select user_id, status, club_id from submissions where id = ${data.id}
+      const salvato = await sql<{ user_id: string; status: string; club_id: number | null; payload: unknown }>`
+        select user_id, status, club_id, payload from submissions where id = ${data.id}
       `;
       const riga = salvato[0];
+      if (riga?.status === "inviato") {
+        const vecchio = typeof riga.payload === "string" ? (JSON.parse(riga.payload) as Record<string, string>) : ((riga.payload ?? {}) as Record<string, string>);
+        esenti = spunteMaiViste(form, vecchio);
+      }
       if (riga && riga.club_id != null && (riga.status === "inviato" || riga.user_id !== context.userId)) data.clubId = Number(riga.club_id);
       // un modulo inviato non torna bozza
       if (riga?.status === "inviato" && data.status === "bozza") throw new Error("Questo modulo è già inviato: usa «Aggiorna scheda».");
@@ -2259,6 +2265,7 @@ export const saveSubmission = createServerFn({ method: "POST" })
     }
     const destinationId = Number(club.id);
     const payload = cleanPayload(form, data.payload);
+    if (esenti) for (const chiave of esenti) payload[chiave] = "";
     if (form.fields.some((field) => field.type === "periodo") && data.status === "inviato") controllaPeriodoScheda(payload);
     if (form.key === "questionario-medico" || haCampiChiusi(form)) {
       if (data.status === "inviato" && !payload.cifrato) {
@@ -2267,8 +2274,15 @@ export const saveSubmission = createServerFn({ method: "POST" })
       if (data.status === "inviato" && (!payload.nome || !payload.cognome)) {
         throw new Error("Scrivi nome e cognome.");
       }
+      // dati sulla salute: servono al diving solo con il consenso esplicito di chi li scrive (26/12/2026)
+      if (form.key === "questionario-medico" && data.status === "inviato" && payload.consenso_salute !== "si" && !esenti?.has("consenso_salute")) {
+        throw new Error("Per inviare il questionario serve il consenso ai dati sulla salute.");
+      }
+      if (data.status === "inviato" && haCampiChiusi(form) && payload.letta_informativa !== "si" && form.fields.some((field) => "key" in field && field.key === "letta_informativa") && !esenti?.has("letta_informativa")) {
+        throw new Error("Per inviare il modulo conferma di aver letto l'informativa del diving.");
+      }
     } else if (data.status === "inviato") {
-      const missing = missingFields(form, payload);
+      const missing = missingFields(form, payload, esenti);
       if (missing.length) {
         throw new Error(`Compila i campi obbligatori: ${missing.slice(0, 3).join(", ")}`);
       }

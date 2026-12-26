@@ -694,7 +694,7 @@ function Punti() {
         </div>
       ) : null}
 
-      <p className="mt-3 text-[11px] leading-snug text-mist">{t("Mappa © OpenStreetMap, OpenFreeMap. Punti raccolti da siti dei diving, aree marine protette e parchi: posizioni e profondità indicative, controllale col tuo diving.")}</p>
+      <p className="mt-3 text-xs leading-snug text-mist">{t("Mappa © OpenStreetMap, OpenMapTiles, OpenFreeMap. Punti raccolti da siti dei diving, aree marine protette e parchi. Alcune informazioni sono state cercate in rete con l'aiuto dell'intelligenza artificiale e poi confermate da un diving. Posizioni e profondità sono indicative: controllale col tuo diving.")}</p>
 
       {gps.foglio}
       <FoglioBasso aperto={aperto !== null} onChiudi={() => setAperto(null)} titolo={aperto?.nome}>
@@ -772,7 +772,7 @@ function geojson(punti: PuntoMappa[], preferiti: Set<number> = new Set()): Featu
 }
 
 const GIUDIZIO: Record<string, { testo: string; classe: string }> = {
-  entra: { testo: "Si entra", classe: "text-lagoon" },
+  entra: { testo: "Favorevole", classe: "text-lagoon" },
   limite: { testo: "Al limite", classe: "text-brass" },
   no: { testo: "Meglio no", classe: "text-danger" },
 };

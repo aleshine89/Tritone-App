@@ -5,8 +5,10 @@ import { requireSpeciePro } from "@/lib/fondale.functions";
 import { correzioniApprovate } from "@/lib/correzioni.functions";
 import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_SPECIE_FINITE, MSG_SPECIE_RIPROVE, testoImpronta } from "@/lib/gemini-limiti";
 import { contaRichiestaGemini, prendiGettone, tettoOppureFerma } from "@/lib/gemini-limiti.server";
+import { LICENZE_LIBERE } from "@/lib/visti.functions";
 
-export type SpecieFoto = { url: string; autore: string };
+/** Foto di iNaturalist con licenza libera. Autore, licenza («CC0» o «CC BY») e pagina della foto servono per il credito. */
+export type SpecieFoto = { url: string; autore: string; licenza: string; pagina: string };
 
 export type SchedaSpecie = {
   nome: string;
@@ -146,8 +148,10 @@ type Taxon = {
 };
 
 type Photo = {
+  id?: number;
   license_code?: string | null;
   attribution?: string;
+  attribution_name?: string | null;
   medium_url?: string;
   large_url?: string;
   url?: string;
@@ -200,17 +204,30 @@ function grande(url: string): string {
   return url.replace("/square.", "/large.").replace("/small.", "/large.").replace("/medium.", "/large.");
 }
 
+function autoreDi(photo: Photo): string {
+  const scritto = /^\(c\)\s+(.+?),\s+(?:some|no|all) rights reserved/i.exec(photo.attribution ?? "")?.[1];
+  return (scritto || photo.attribution_name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+// Solo foto con licenza libera (CC0, CC BY): niente «non commerciale», niente «niente opere derivate», niente diritti riservati.
 function raccogli(photos: Photo[]): SpecieFoto[] {
   const out: SpecieFoto[] = [];
   const seen = new Set<string>();
   for (const photo of photos) {
-    if (!photo.license_code) continue;
+    const licenza = (photo.license_code ?? "").toLowerCase();
+    if (!LICENZE_LIBERE.has(licenza)) continue;
     const raw = photo.large_url || photo.medium_url || photo.url;
-    if (!raw || !fotoOk(raw)) continue;
+    // Le GIF animate delle osservazioni pesano anche 10 MB: non vanno bene come foto di confronto.
+    if (!raw || !fotoOk(raw) || /\.gif(\?|$)/i.test(raw)) continue;
     const url = grande(raw);
     if (seen.has(url)) continue;
     seen.add(url);
-    out.push({ url, autore: (photo.attribution || "iNaturalist").replace(/\s+/g, " ").trim() });
+    out.push({
+      url,
+      autore: autoreDi(photo),
+      licenza: licenza === "cc0" ? "CC0" : "CC BY",
+      pagina: photo.id ? `https://www.inaturalist.org/photos/${photo.id}` : "",
+    });
     if (out.length >= 6) break;
   }
   return out;
@@ -348,7 +365,8 @@ async function schedaDi(taxon: Taxon, segno: string): Promise<SchedaSpecie> {
   const proprie = (taxon.taxon_photos ?? []).map((item) => item.photo).filter((item): item is Photo => Boolean(item));
   if (taxon.default_photo) proprie.unshift(taxon.default_photo);
   let foto = raccogli(proprie);
-  if (foto.length < 1) foto = raccogli([...proprie, ...(await altreFoto(taxon.id))]);
+  // Le foto della specie con licenza libera sono poche: le altre si prendono dalle osservazioni verificate.
+  if (foto.length < 4) foto = raccogli([...proprie, ...((await altreFoto(taxon.id)) ?? [])]);
   return {
     nome: nomeItaliano(taxon) || taxon.preferred_common_name || taxon.name,
     scientifico: taxon.name,
@@ -360,11 +378,30 @@ async function schedaDi(taxon: Taxon, segno: string): Promise<SchedaSpecie> {
   };
 }
 
-async function altreFoto(id: number): Promise<Photo[]> {
+/** Foto delle osservazioni verificate, chieste a iNaturalist già con licenza libera. Null se iNaturalist non risponde. */
+async function altreFoto(id: number): Promise<Photo[] | null> {
   const body = (await leggiMorbido(
-    `https://api.inaturalist.org/v1/observations?taxon_id=${id}&photos=true&quality_grade=research&per_page=8&order_by=votes&locale=it`,
-  )) as { results?: { photos?: Photo[] }[] } | null;
-  return (body?.results ?? []).flatMap((row) => row.photos ?? []);
+    `https://api.inaturalist.org/v1/observations?taxon_id=${id}&photos=true&photo_license=${[...LICENZE_LIBERE].join(",")}&quality_grade=research&per_page=8&order_by=votes&locale=it`,
+    6000,
+  )) as { results?: { user?: { login?: string; name?: string | null }; photos?: Photo[] }[] } | null;
+  if (!body) return null;
+  // Nelle foto delle osservazioni il nome dell'autore è quello di chi ha fatto l'osservazione.
+  const gruppi = (body.results ?? []).map((row) =>
+    (row.photos ?? []).map((photo) => ({ ...photo, attribution_name: photo.attribution_name || row.user?.name || row.user?.login })),
+  );
+  // Prima una foto per osservazione: così le foto di confronto non sono tutte dello stesso animale.
+  return [...gruppi.flatMap((foto) => foto.slice(0, 1)), ...gruppi.flatMap((foto) => foto.slice(1))];
+}
+
+const NESSUNA_FOTO: SpecieFoto = { url: "", autore: "", licenza: "", pagina: "" };
+
+// Le foto del catalogo già trovate: così iNaturalist si interroga una volta sola per specie.
+const fotoTrovate = new Map<string, SpecieFoto>();
+
+function tieniFoto(nome: string, foto: SpecieFoto): SpecieFoto {
+  if (fotoTrovate.size >= 3000) fotoTrovate.clear();
+  fotoTrovate.set(nome, foto);
+  return foto;
 }
 
 export const fotoCatalogo = createServerFn({ method: "POST" })
@@ -374,34 +411,31 @@ export const fotoCatalogo = createServerFn({ method: "POST" })
     if (!/^[A-Za-z][A-Za-z .'-]{2,78}$/.test(nome)) throw new Error("Specie non valida.");
     return { nome };
   })
-  .handler(async ({ context, data }): Promise<{ url: string }> => {
+  .handler(async ({ context, data }): Promise<SpecieFoto> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
     // Se c'è una foto dei sub approvata dal gestore, si usa quella (sua scelta del 15/12/2026).
     const { fotoTritoneDiSpecie } = await import("@/lib/catalogo-foto.functions");
     const nostra = await fotoTritoneDiSpecie(sql, data.nome);
-    if (nostra?.mini) return { url: nostra.mini };
+    if (nostra?.mini) return { ...NESSUNA_FOTO, url: nostra.mini };
+    const nome = data.nome.toLowerCase();
+    const trovata = fotoTrovate.get(nome);
+    if (trovata) return trovata;
     // Solo la specie col nome scientifico identico: prima si prendeva il primo risultato,
     // e la Foca monaca (Monachus monachus) mostrava il parrocchetto (Myiopsitta monachus).
     const body = (await leggiMorbido(
       `https://api.inaturalist.org/v1/taxa/autocomplete?q=${encodeURIComponent(data.nome)}&per_page=10&is_active=true`,
       6000,
     )) as { results?: (Taxon & { matched_term?: string })[] } | null;
-    const nome = data.nome.toLowerCase();
-    const taxon = (body?.results ?? []).find((item) => item.name?.toLowerCase() === nome || item.matched_term?.toLowerCase() === nome);
-    if (!taxon) return { url: "" };
-    const buona = (photo?: Photo | null) => {
-      const raw = photo?.license_code ? photo.medium_url || photo.url || "" : "";
-      return raw && fotoOk(raw) ? grande(raw) : "";
-    };
-    const prima = buona(taxon.default_photo);
-    if (prima) return { url: prima };
-    // Se la foto principale non ha licenza, si prova con le foto delle osservazioni verificate.
-    for (const photo of await altreFoto(taxon.id)) {
-      const url = buona(photo);
-      if (url) return { url };
-    }
-    return { url: "" };
+    if (!body) return NESSUNA_FOTO;
+    const taxon = (body.results ?? []).find((item) => item.name?.toLowerCase() === nome || item.matched_term?.toLowerCase() === nome);
+    if (!taxon) return tieniFoto(nome, NESSUNA_FOTO);
+    const prima = raccogli(taxon.default_photo ? [taxon.default_photo] : [])[0];
+    if (prima) return tieniFoto(nome, prima);
+    // La foto principale non ha una licenza libera: si prende da un'osservazione verificata che ce l'ha.
+    const altre = await altreFoto(taxon.id);
+    if (!altre) return NESSUNA_FOTO;
+    return tieniFoto(nome, raccogli(altre)[0] ?? NESSUNA_FOTO);
   });
 
 export const riconosciSpecie = createServerFn({ method: "POST" })
@@ -424,7 +458,7 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     if (Math.random() < 0.02) await pulisciVecchi(sql).catch(() => undefined);
 
     // Stessa foto, stesse note, stessi «non è questa»: la risposta di prima, senza chiedere di nuovo.
-    const impronta = await sha256(testoImpronta(data.data, data.nota, data.scartate));
+    const impronta = await sha256(`${VERSIONE_RISPOSTE}\n${testoImpronta(data.data, data.nota, data.scartate)}`);
     const gia = await sql<{ risultato: Riconoscimento }>`
       select risultato from riconoscimenti_cache where impronta = ${impronta} and creato_il > now() - interval '7 days' limit 1
     `;
@@ -438,10 +472,12 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     if (volta === 1) await tettoOppureFerma(sql, `specie-foto:${context.userId}`, LIMITI_GEMINI.specieFotoPersona, MSG_SPECIE_FINITE);
 
     const comuni = await correzioniApprovate(sql);
-    let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria, comuni)).filter((item) => !escluso(item.nome, data.scartate));
+    // L'errore dell'ultima lettura vale solo per questa richiesta: non si mischia con quelle degli altri.
+    const lettura: Lettura = { errore: "" };
+    let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria, comuni, lettura)).filter((item) => !escluso(item.nome, data.scartate));
     // Seconda lettura solo se Gemini ha risposto ma senza un nome buono: dopo un errore o al tetto non si richiede.
-    if (!primo.length && !ultimoErrore) {
-      primo = (await chiediAlternative(apiKey, data.data)).filter((item) => !escluso(item.nome, data.scartate));
+    if (!primo.length && !lettura.errore) {
+      primo = (await chiediAlternative(apiKey, data.data, lettura)).filter((item) => !escluso(item.nome, data.scartate));
     }
     const unici = (await risolvi(primo.slice(0, 3))).filter((item) => !escluso(item.scheda.scientifico, data.scartate));
     if (!unici.length) {
@@ -449,7 +485,7 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
         marino: false,
         messaggio: data.scartate.length
           ? "Questi nomi non vanno bene e non ne vedo un altro. Aggiungi un dettaglio nel campo e tocca Cerca."
-          : ultimoErrore || "Non riesco a capire di che organismo si tratta. Avvicina, con più luce, e riprova.",
+          : lettura.errore || "Non riesco a capire di che organismo si tratta. Avvicina, con più luce, e riprova.",
       };
     }
 
@@ -478,6 +514,10 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
 
 /** Tetto giornaliero di foto per persona: il numero sta in gemini-limiti.ts (LIMITI_GEMINI). */
 export const RICONOSCIMENTI_AL_GIORNO = LIMITI_GEMINI.specieFotoPersona;
+
+// Entra nell'impronta delle risposte salvate (riconoscimenti_cache): cambiandola, quelle di prima non si riusano più.
+// «foto-libere-1» (26/12/2026): le risposte salvate prima avevano foto con licenze non ammesse.
+const VERSIONE_RISPOSTE = "foto-libere-1";
 
 async function sha256(testo: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(testo));
@@ -531,9 +571,10 @@ async function chiedi(
   nota: string,
   scartate: string[],
   memoria: { sbagliato: string; giusto: string; nota: string }[],
-  comuni: { sbagliato: string; giusto: string }[] = [],
+  comuni: { sbagliato: string; giusto: string }[],
+  lettura: Lettura,
 ): Promise<Candidato[]> {
-  ultimoErrore = "";
+  lettura.errore = "";
   const contesto = nota
     ? ` Note di chi ha scattato, da usare insieme alla foto: luogo, parte visibile e dettagli che in foto non si vedono. Se indicano un mare diverso dall'Adriatico, rispetta quel luogo. Note: ${nota}`
     : "";
@@ -562,15 +603,15 @@ async function chiedi(
     gia +
     tutti +
     ' Solo JSON: {"candidati":[{"scientificName":"Genus species","confidence":"alta","segno":"breve"}]}';
-  const raw = (await leggiVisione(apiKey, [image], text, 16000)) ?? "";
+  const raw = (await leggiVisione(apiKey, [image], text, lettura, 16000)) ?? "";
   if (!raw.trim()) return [];
   return candidatiDa(raw);
 }
 
-async function chiediAlternative(apiKey: string, image: string): Promise<Candidato[]> {
+async function chiediAlternative(apiKey: string, image: string, lettura: Lettura): Promise<Candidato[]> {
   const text =
     "Seconda lettura, indipendente dalla prima. Mare predefinito: Adriatico e Conero, salvo che la foto sia chiaramente tropicale. Descrivi i segni che vedi e elenca fino a 4 specie marine possibili, compresi i sosia mediterranei meno comuni. Se il carapace ha un disegno a teschio, includi Ilia nucleus. Se è un verme piatto con papille e due tentacoli davanti, includi Thysanozoon brocchii e non un nudibranco. Non scegliere il nome più famoso se i segni non coincidono. Rispondi solo JSON: {\"candidati\":[{\"scientificName\":\"Genus species\",\"confidence\":\"bassa\",\"segno\":\"max 80 caratteri\"}]} senza duplicati.";
-  const raw = (await leggiVisione(apiKey, [image], text, 12000)) ?? "";
+  const raw = (await leggiVisione(apiKey, [image], text, lettura, 12000)) ?? "";
   if (!raw.trim()) return [];
   return candidatiDa(raw).map((item) => ({ ...item, alta: false }));
 }
@@ -588,7 +629,8 @@ function unisci(prima: Candidato[], seconda: Candidato[]): Candidato[] {
   return out;
 }
 
-let ultimoErrore = "";
+/** L'errore dell'ultima lettura di Gemini, tenuto dentro la singola richiesta. */
+type Lettura = { errore: string };
 
 const COPPIE: { a: string; b: string; testo: string; si: string; no: string }[] = [
   {
@@ -677,7 +719,7 @@ function jsonOggetto(raw: string): Record<string, unknown> | null {
   }
 }
 
-async function leggiVisione(apiKey: string, immagini: string[], text: string, attesa = 25000): Promise<string | null> {
+async function leggiVisione(apiKey: string, immagini: string[], text: string, lettura: Lettura, attesa = 25000): Promise<string | null> {
   try {
     const parts: { text?: string; inline_data?: { mime_type: string; data: string } }[] = [{ text }];
     for (const url of immagini) {
@@ -685,7 +727,7 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
       if (foto) parts.push(foto);
     }
     if (parts.length < 2) {
-      ultimoErrore = "La foto non è arrivata bene. Sceglila di nuovo dalla galleria.";
+      lettura.errore = "La foto non è arrivata bene. Sceglila di nuovo dalla galleria.";
       return null;
     }
     const contents = [{ parts: parts.map((part) => (part.text ? { text: part.text } : { inline_data: part.inline_data })) }];
@@ -698,10 +740,10 @@ async function leggiVisione(apiKey: string, immagini: string[], text: string, at
       if (esito.errore) ultimo = esito.errore;
       if (esito.stop) break;
     }
-    ultimoErrore = ultimo || "Non ho letto la foto. Tocca Riprova.";
+    lettura.errore = ultimo || "Non ho letto la foto. Tocca Riprova.";
     return null;
   } catch (reason) {
-    ultimoErrore = reason instanceof Error && reason.message === MSG_GEMINI_FERMO ? MSG_GEMINI_FERMO : motivoRete(reason);
+    lettura.errore = reason instanceof Error && reason.message === MSG_GEMINI_FERMO ? MSG_GEMINI_FERMO : motivoRete(reason);
     return null;
   }
 }
@@ -1162,7 +1204,7 @@ function pareggioDiMare(
 
 async function risolvi(richiesti: Candidato[]): Promise<{ alta: boolean; scheda: SchedaSpecie }[]> {
   const trovati = await Promise.all(richiesti.map(async (item) => ({ item, found: await cerca(item.nome) })));
-  const out: { alta: boolean; scheda: SchedaSpecie }[] = [];
+  const out: { alta: boolean; taxon: Taxon; segno: string }[] = [];
   const ids = new Set<number>();
   for (const row of trovati) {
     if (out.length >= 4) break;
@@ -1173,18 +1215,16 @@ async function risolvi(richiesti: Candidato[]): Promise<{ alta: boolean; scheda:
       for (const specie of vicine) {
         if (out.length >= 4 || ids.has(specie.id)) continue;
         ids.add(specie.id);
-        out.push({ alta: false, scheda: await schedaDi(specie, row.item.segno) });
+        out.push({ alta: false, taxon: specie, segno: row.item.segno });
       }
       if (vicine.length) continue;
     }
     if (ids.has(taxon.id)) continue;
     ids.add(taxon.id);
-    out.push({
-      alta: row.item.alta && row.found.exact && taxon.rank === "species",
-      scheda: await schedaDi(taxon, row.item.segno),
-    });
+    out.push({ alta: row.item.alta && row.found.exact && taxon.rank === "species", taxon, segno: row.item.segno });
   }
-  return out;
+  // Le schede si preparano insieme: le foto con licenza libera chiedono a iNaturalist una lettura in più per specie.
+  return Promise.all(out.map(async (item) => ({ alta: item.alta, scheda: await schedaDi(item.taxon, item.segno) })));
 }
 
 function chiaveGemini(): string | undefined {

@@ -113,7 +113,6 @@ export const EN_SUB: Record<string, string> = {
   "Mare calmo": "Calm sea",
   "Mare mosso": "Rough sea",
   "Mare molto mosso": "Very rough sea",
-  "Si entra": "Good to enter",
   "Al limite": "Borderline",
   "Meglio no": "Better not",
   "Il voto mette insieme onda, corrente e visibilità. Non è un via libera.": "The score combines wave, current and visibility. It is not a go-ahead.",
@@ -1998,4 +1997,7 @@ export const EN_SUB: Record<string, string> = {
   "La guida ha firmato col dito sul telefono del sub.": "The guide signed with a finger on the diver's phone.",
   "Firmata il {quando}.": "Signed on {quando}.",
   "Corretta dopo una firma il {quando}.": "Corrected after a signature on {quando}.",
+  "Riconoscimento con l'IA di Google: la foto viene inviata a Google. Può sbagliare.": "Identification uses Google's AI: the photo is sent to Google. It can be wrong.",
+  "Riconosciuto con IA": "Identified with AI",
+  "Le foto prese da iNaturalist hanno licenza CC0 o CC BY. Tocca una specie per vedere l'autore.": "Photos taken from iNaturalist are under a CC0 or CC BY licence. Tap a species to see the author.",
 };

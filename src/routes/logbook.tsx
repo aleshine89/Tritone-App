@@ -27,6 +27,7 @@ import { leggiLogbook } from "@/lib/fit";
 import type { UddfRiga } from "@/lib/uddf";
 import { EriQui, ScegliPuntoLogbook } from "@/components/punto-logbook";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
+import { AvvisoIA } from "@/components/riconosci";
 import { CandidaFoto } from "@/components/candida-foto";
 import { RitoccaFoto } from "@/components/ritocca-foto";
 import { inJpegLogbook, leggiFoto } from "@/lib/ritocco";
@@ -2080,6 +2081,8 @@ function VistaImmersione({
           ) : (
             <p className="text-xs text-mist">{t("Apro le foto…")}</p>
           )}
+          {/* L'avviso sta qui, accanto ai tasti «Cos'è questa?»: la foto parte al tocco, senza un passaggio in più. */}
+          {shots.length ? <AvvisoIA /> : null}
           {preview ? <FotoPiena src={preview} alt={t("Foto dell'immersione")} onClose={() => onPreview(null)} /> : null}
           {candida ? <CandidaFoto aperto fotoId={candida.id} foto={candida.data} specieIds={specie.ids} onChiudi={() => setCandida(null)} /> : null}
         </div>
