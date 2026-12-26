@@ -6,6 +6,7 @@ import { specieDellAnno } from "@/lib/scubadex.functions";
 import { caricaCatalogo } from "@/lib/scubadex-pigro";
 import { condividiImmagine, dataLunga, disegnaAnno } from "@/lib/cartoline";
 import { useT } from "@/lib/i18n";
+import { annoDaRaccontare } from "@/lib/anno-da-raccontare";
 
 /**
  * «Il tuo anno sott'acqua»: a dicembre e a gennaio, in cima alla home del subacqueo, un racconto a schermate
@@ -26,13 +27,6 @@ type Riepilogo = {
   punti: { lat: number; lng: number; nome: string }[];
   diving: string[];
 };
-
-export function annoDaRaccontare(oggi = new Date()): number | null {
-  const mese = oggi.getMonth() + 1;
-  if (mese === 12) return oggi.getFullYear();
-  if (mese === 1) return oggi.getFullYear() - 1;
-  return null;
-}
 
 function riassumi(rows: LogEntry[], anno: number): Riepilogo {
   const righe = rows.filter((row) => row.data.startsWith(String(anno)));

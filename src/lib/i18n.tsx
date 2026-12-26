@@ -1,86 +1,39 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatDay, impostaLocaleFormato } from "@/lib/format";
-import { EN_ERRORI } from "@/lib/i18n/en/errori";
-import { EN_MODULI } from "@/lib/i18n/en/moduli";
-import { EN_SCUOLA } from "@/lib/i18n/en/scuola";
-import { EN_SHELL } from "@/lib/i18n/en/shell";
-import { EN_SUB } from "@/lib/i18n/en/sub";
-import { EN_TESTI } from "@/lib/i18n/en/testi";
 
 export type Lingua = "it" | "en";
 export type Traduci = (it: string, vars?: Record<string, string | number>) => string;
 
 const SIGLE = new Set(["PADI", "SSI", "SNSI", "CMAS", "FIPSAS", "RAID", "NAUI", "SDI/TDI", "CEDIP", "GUE"]);
 
-const EN: Record<string, string> = {
-  ...EN_ERRORI,
-  ...EN_SHELL,
-  ...EN_SCUOLA,
-  ...EN_SUB,
-  ...EN_MODULI,
-  ...EN_TESTI,
-  "Prova Pro fino al {data}": "Pro trial until {data}",
-  "Pro incluso fino al {data}": "Pro included until {data}",
-  "Prova fino al {data}": "Trial until {data}",
-  "{brevetto}, profondità non indicata": "{brevetto}, depth not stated",
-  "{brevetto}, {metri} m": "{brevetto}, {metri} m",
-  "A {chi} manca {cosa}.": "{chi} is missing {cosa}.",
-  "{chi} non può uscire. {motivo}.": "{chi} cannot go out. {motivo}.",
-  "Compila i campi obbligatori: {campi}": "Fill in the required fields: {campi}",
-  "Controlla la data: {etichetta}.": "Check the date: {etichetta}.",
-  "Il gas {n} supera il 100%.": "Gas {n} is over 100%.",
-  "{etichetta}: indica un numero tra {min} e {max}.": "{etichetta}: enter a number between {min} and {max}.",
-  "A {guida} non hai assegnato nessuno. Toglila, oppure aggiungi i subacquei.": "You have assigned nobody to {guida}. Remove them, or add the divers.",
-  "Oltre 6 subacquei per {guida}. Scrivi perché, almeno una frase.": "More than 6 divers for {guida}. Write why, at least a sentence.",
-  "Il brevetto «{titolo}» è scaduto il {data}.": "The certification «{titolo}» expired on {data}.",
-  "Il brevetto «{titolo}» scade il {data}.": "The certification «{titolo}» expires on {data}.",
-  "Il certificato medico «{titolo}» è scaduto il {data}.": "The medical certificate «{titolo}» expired on {data}.",
-  "Il certificato medico «{titolo}» scade il {data}.": "The medical certificate «{titolo}» expires on {data}.",
-  "L'assicurazione «{titolo}» è scaduta il {data}.": "The insurance «{titolo}» expired on {data}.",
-  "L'assicurazione «{titolo}» scade il {data}.": "The insurance «{titolo}» expires on {data}.",
-  "Il collaudo di «{titolo}» è scaduto il {data}.": "The service of «{titolo}» expired on {data}.",
-  "Il collaudo di «{titolo}» scade il {data}.": "The service of «{titolo}» is due on {data}.",
-  "Titolare del trattamento dell'account, del logbook e dei Tools è {chi}.": "The controller for the account, the logbook and the Tools is {chi}.",
-  "Lingua": "Language",
-  "Italiano": "Italiano",
-  "English": "English",
-  "Lingua non valida.": "Language is not valid.",
-  "Non salvato.": "Not saved.",
-  "Scogliera · 12 m": "Reef · 12 m",
-  "Mare Blu": "Blue Sea",
-  "Blu Profondo": "Deep Blue",
-  "Importa logbook": "Import logbook",
-  "Esporta logbook": "Export logbook",
-  "Scegli un file UDDF o .fit": "Choose a UDDF or .fit file",
-  "Il file non è un UDDF né un .fit leggibile.": "The file is not a readable UDDF or .fit file.",
-  "Da un .fit si leggono solo le immersioni, non le altre attività.": "A .fit file only contributes dives, not other activities.",
-  "Il file scaricato è UDDF.": "The downloaded file is UDDF.",
-  "Nessuna immersione nel file.": "No dives in the file.",
-  "Nessuna immersione con una data.": "No dives with a date.",
-  "File troppo grande.": "The file is too large.",
-  "Già nel logbook": "Already in the logbook",
-  "Stessa data e ora": "Same date and time",
-  "Salva le selezionate": "Save the selected ones",
-  "Tutto il logbook": "The whole logbook",
-  "Solo le selezionate": "Only the selected ones",
-  "Scarica il file": "Download the file",
-  "Scegli almeno un'immersione.": "Choose at least one dive.",
-  "Nessuna immersione da esportare.": "No dives to export.",
-  "Importate {n}.": "Imported {n}.",
-  "{n} erano già nel logbook e non sono state copiate.": "{n} were already in the logbook and were not copied.",
-  "Sito non indicato": "Site not stated",
-  "Profondità non indicata": "Depth not stated",
-  "Durata non indicata": "Duration not stated",
-  "con profilo": "with profile",
-  "{n} senza data, non in elenco.": "{n} with no date, not listed.",
-  "{n} immersioni in più non sono in questa anteprima.": "{n} further dives are not in this preview.",
-  "Anteprima. Salvi solo quelle che confermi. Le immersioni già scritte restano.": "Preview. Only the ones you confirm are saved. Dives already written stay.",
-  "Stessa data e stessa ora di una già presente non viene copiata.": "A dive with the same date and time as one already here is not copied.",
-  "Solo le immersioni di questo account: data, sito, profondità, durata e profilo se c'è.": "Only this account's dives: date, site, maximum depth, duration and the profile if there is one.",
-  "Qui si scelgono le ultime 500. Tutto il logbook scarica anche le più vecchie.": "The choice here is the latest 500. The whole logbook also downloads the older ones.",
-  "Non salvate.": "Not saved.",
-  "Preparo…": "Preparing…",
-};
+// Il dizionario inglese pesa più di 400 KB: si scarica solo a chi usa l'inglese, e una volta sola.
+let EN: Record<string, string> = {};
+let inglesePronto = false;
+let ingleseInArrivo: Promise<void> | null = null;
+
+export function caricaInglese(): Promise<void> {
+  if (inglesePronto) return Promise.resolve();
+  ingleseInArrivo ??= import("@/lib/i18n/en/tutto").then(
+    (m) => {
+      EN = m.EN_TUTTO;
+      inglesePronto = true;
+    },
+    (errore) => {
+      ingleseInArrivo = null;
+      throw errore;
+    },
+  );
+  return ingleseInArrivo;
+}
+
+// Chi ha già scelto l'inglese comincia a scaricarlo subito, mentre l'app si apre.
+if (typeof window !== "undefined") {
+  try {
+    if (localStorage.getItem("tritone-lingua") === "en") void caricaInglese().catch(() => undefined);
+  } catch {
+    /* il telefono può bloccare la memoria locale */
+  }
+}
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
@@ -216,27 +169,47 @@ const LinguaContext = createContext<{ lingua: Lingua; setLingua: (next: Lingua) 
 
 export function LinguaProvider({ children }: { children: ReactNode }) {
   const [lingua, setLinguaState] = useState<Lingua>("it");
+  const voluta = useRef<Lingua>("it");
 
-  const setLingua = useCallback((next: Lingua) => {
-    const clean: Lingua = next === "en" ? "en" : "it";
-    try {
-      localStorage.setItem("tritone-lingua", clean);
-    } catch {
-      /* il telefono può bloccare la memoria locale */
+  // L'inglese si accende quando il suo dizionario è arrivato: fino a quel momento l'app resta in italiano.
+  const applica = useCallback((clean: Lingua) => {
+    voluta.current = clean;
+    if (clean === "it" || inglesePronto) {
+      setLinguaState(clean);
+      return;
     }
-    setLinguaState(clean);
+    const accendi = () => {
+      if (voluta.current === "en") setLinguaState("en");
+    };
+    caricaInglese().then(accendi, () => {
+      // Senza rete il dizionario non arriva: si riprova da soli appena la rete torna.
+      window.addEventListener("online", () => void caricaInglese().then(accendi, () => undefined), { once: true });
+    });
   }, []);
+
+  const setLingua = useCallback(
+    (next: Lingua) => {
+      const clean: Lingua = next === "en" ? "en" : "it";
+      try {
+        localStorage.setItem("tritone-lingua", clean);
+      } catch {
+        /* il telefono può bloccare la memoria locale */
+      }
+      applica(clean);
+    },
+    [applica],
+  );
 
   impostaLinguaModulo(lingua);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("tritone-lingua");
-      if (saved === "en" || saved === "it") setLinguaState(saved);
+      if (saved === "en" || saved === "it") applica(saved);
     } catch {
       /* ignora */
     }
-  }, []);
+  }, [applica]);
 
   useEffect(() => {
     document.documentElement.lang = lingua === "en" ? "en" : "it";

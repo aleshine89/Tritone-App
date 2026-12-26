@@ -13,8 +13,8 @@ import { ScambioLogbook } from "@/components/logbook-uddf";
 import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
-import { leggiComputer, type LetturaComputer } from "@/lib/leggi-computer";
-import { CHIAVE_PIANO_LOGBOOK } from "@/lib/planner";
+import type { LetturaComputer } from "@/lib/leggi-computer";
+import { CHIAVE_PIANO_LOGBOOK } from "@/lib/piano-logbook";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
 import { annunciaCestino } from "@/components/cestino";
@@ -261,6 +261,8 @@ function Logbook() {
     setScanMsg(t("Leggo la foto {n} di {totale}.", { n: 1, totale: files.length }));
     setError(null);
     try {
+      // Il lettore del computer subacqueo si scarica al primo uso, non all'apertura del logbook.
+      const { leggiComputer } = await import("@/lib/leggi-computer");
       let unito: Awaited<ReturnType<typeof leggiComputer>> | null = null;
       let lette = 0;
       let visto = "";

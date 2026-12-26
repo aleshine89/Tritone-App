@@ -73,6 +73,14 @@ const env = (key: string): string | undefined => {
   return value ? value : undefined;
 };
 
+// Sul sito vero, senza il segreto fisso ogni avvio se ne inventa uno e le persone vengono buttate fuori
+// a caso, senza nessun errore. Non si blocca niente: lo si dice al gestore, al massimo una volta ogni 6 ore.
+if (process.env.VERCEL_ENV === "production" && !env("BETTER_AUTH_SECRET")) {
+  void import("@/lib/errori.server")
+    .then((mod) => mod.segnalaErrore(new Error("Manca BETTER_AUTH_SECRET sul sito vero: le sessioni saltano a ogni avvio."), "avvio dell'accesso", true))
+    .catch(() => undefined);
+}
+
 // Explicit off-switch. The deployer sets `VITE_AUTH_ENABLED=true` when it
 // provisions auth; set it to "false" to force auth off everywhere (dev user).
 const authDisabled = env("VITE_AUTH_ENABLED") === "false";

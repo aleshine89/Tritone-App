@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFondale } from "@/components/app-frame";
 import { impostaLingua } from "@/lib/fondale.functions";
 import { messaggioErrore, useLingua, useT, type Lingua } from "@/lib/i18n";
@@ -9,10 +9,17 @@ export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
   const frame = useFondale();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // La lingua appena scelta: l'inglese si accende quando il suo dizionario è arrivato, e intanto la tendina resta sulla scelta.
+  const [scelta, setScelta] = useState<Lingua | null>(null);
+
+  useEffect(() => {
+    if (scelta && scelta === lingua) setScelta(null);
+  }, [scelta, lingua]);
 
   async function scegli(next: Lingua) {
-    if (next === lingua || busy) return;
+    if (next === (scelta ?? lingua) || busy) return;
     const prima = lingua;
+    setScelta(next);
     setLingua(next);
     setBusy(true);
     setNote(null);
@@ -21,6 +28,7 @@ export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
       await frame.refresh();
     } catch (reason) {
       setLingua(prima);
+      setScelta(null);
       setNote(messaggioErrore(reason, "Non salvato."));
     } finally {
       setBusy(false);
@@ -32,7 +40,7 @@ export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
       <label className="block text-sm">
         <span className="mb-1 block text-mist">{t("Lingua")}</span>
         <select
-          value={lingua}
+          value={scelta ?? lingua}
           disabled={busy}
           onChange={(event) => {
             const next = event.target.value === "en" ? "en" : "it";

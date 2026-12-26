@@ -182,6 +182,11 @@ async function createSql(): Promise<Sql> {
         "or a server route loader, never from client code.",
     );
   }
+  // Sul sito vero il database finto in memoria non deve mai partire: senza DATABASE_URL l'app si aprirebbe
+  // vuota, senza errori, e chi scrive perderebbe tutto. Meglio fermarsi con un errore chiaro.
+  if (dbSource !== "neon" && process.env.VERCEL_ENV === "production") {
+    throw new Error("Database non collegato: manca DATABASE_URL sul sito vero.");
+  }
   return dbSource === "neon" ? createNeonSql() : createPgliteSql();
 }
 

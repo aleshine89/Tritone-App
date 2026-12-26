@@ -1,4 +1,6 @@
 export const EN_ERRORI: Record<string, string> = {
+  "Database non collegato: manca DATABASE_URL sul sito vero.": "Database not connected: DATABASE_URL is missing on the live site.",
+  "Manca BETTER_AUTH_SECRET sul sito vero: le sessioni saltano a ogni avvio.": "BETTER_AUTH_SECRET is missing on the live site: sessions are lost at every start.",
   "Account mancante.": "Account missing.",
   "Account non aggiornato.": "Account not updated.",
   "Account non aggiornato. La scuola non c'è, non ho cambiato nulla.": "Account not updated. The school is not there, so nothing was changed.",

@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ImagePlus, ListChecks, MapPinned, Phone, Plus, Search, Waves } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
-import { BancoScuola } from "@/components/banco-scuola";
-import { Gestione } from "@/components/gestione";
 import { sezioneValida, type SezionePannello } from "@/lib/pannello";
 import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
-import { InvitoAnno } from "@/components/anno-sottacqua";
+import { annoDaRaccontare } from "@/lib/anno-da-raccontare";
 import { getFotoProfilo, listSubmissions, mieRichiesteStaff, riepilogoLogbook, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
 import { invitoSalvato } from "@/lib/invito-staff";
 import { isStaff } from "@/lib/forms";
@@ -18,6 +16,26 @@ import { useT, messaggioErrore } from "@/lib/i18n";
 import { SegnoPro } from "@/components/segno-pro";
 import { ConvalideInAttesa } from "@/components/convalida-log";
 import { viaggiDaCompilare, type ViaggioDaCompilare } from "@/lib/viaggi.functions";
+
+// Tre pezzi che il subacqueo non usa (o usa due mesi l'anno) si scaricano solo quando servono:
+// il pannello del gestore, il banco del diving e l'invito «Il tuo anno sott'acqua».
+const caricaGestione = () => import("@/components/gestione");
+const caricaBanco = () => import("@/components/banco-scuola");
+const Gestione = lazy(() => caricaGestione().then((mod) => ({ default: mod.Gestione })));
+const BancoScuola = lazy(() => caricaBanco().then((mod) => ({ default: mod.BancoScuola })));
+const InvitoAnno = lazy(() => import("@/components/anno-sottacqua").then((mod) => ({ default: mod.InvitoAnno })));
+
+// Chi l'ultima volta ha aperto la home come diving o come gestore scarica il suo pannello subito, insieme al resto.
+const CASA = "tritone-casa";
+if (typeof window !== "undefined") {
+  try {
+    const casa = localStorage.getItem(CASA);
+    if (casa === "banco") void caricaBanco().catch(() => undefined);
+    else if (casa === "gestione") void caricaGestione().catch(() => undefined);
+  } catch {
+    /* il telefono può bloccare la memoria locale */
+  }
+}
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { sezione?: SezionePannello; cerca?: string } => ({
@@ -101,9 +119,32 @@ function HomeBody() {
     };
   }, [profile?.userId, profile?.role, frame.platform, cliente, frame.oggi]);
 
+  const casa = !profile ? null : !cliente && frame.platform && (frame.vista !== "club" || !frame.club.id) ? "gestione" : !cliente && frame.desk ? "banco" : "";
+  useEffect(() => {
+    if (casa === null) return;
+    try {
+      if (casa) localStorage.setItem(CASA, casa);
+      else localStorage.removeItem(CASA);
+    } catch {
+      /* il telefono può bloccare la memoria locale */
+    }
+  }, [casa]);
+
   if (!profile) return null;
-  if (!cliente && frame.platform && (frame.vista !== "club" || !frame.club.id)) return <Gestione />;
-  if (!cliente && frame.desk) return <BancoScuola />;
+  if (casa === "gestione") {
+    return (
+      <Suspense fallback={null}>
+        <Gestione />
+      </Suspense>
+    );
+  }
+  if (casa === "banco") {
+    return (
+      <Suspense fallback={null}>
+        <BancoScuola />
+      </Suspense>
+    );
+  }
   const iniziato = rows ? giornoIniziato(rows, giornoLocale(new Date().toISOString())) : null;
 
   return (
@@ -149,7 +190,11 @@ function HomeBody() {
         </Link>
       </div>
 
-      <InvitoAnno nome={profile ? `${profile.nome} ${profile.cognome}`.trim() : ""} />
+      {annoDaRaccontare() ? (
+        <Suspense fallback={null}>
+          <InvitoAnno nome={profile ? `${profile.nome} ${profile.cognome}`.trim() : ""} />
+        </Suspense>
+      ) : null}
 
       {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
 
