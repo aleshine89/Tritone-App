@@ -1616,7 +1616,8 @@ function documentiVuoti(viaggio?: { titolo: string; dal: string; al: string; clu
     { k: "campo", t: "Nota" },
     { k: "sezione", t: "Contatto in caso di emergenza" },
     { k: "coppia", a: "Nome e cognome", b: "Telefono" },
-    { k: "spunta", t: "Acconsento al trattamento dei dati per organizzare l'attivita e adempiere agli obblighi di registrazione." },
+    { k: "nota", t: "I dati di questo modulo li tratta il club che organizza il viaggio, per organizzare l'attività e tenere i registri che la legge chiede. Li riceve anche il diving che ospita il viaggio, se c'è. Puoi chiedere al club di vederli, correggerli o cancellarli." },
+    { k: "spunta", t: "Ho letto qui sopra come vengono trattati i miei dati personali." },
     { k: "firma", t: "Firma del partecipante" },
   ];
   const brevetto: PezzoModulo[] = [
@@ -1661,6 +1662,7 @@ function documentiVuoti(viaggio?: { titolo: string; dal: string; al: string; clu
     { k: "sezione", t: "Firma del partecipante" },
     { k: "nota", t: "Se hai risposto no a tutte le 10 domande, la visita medica non è richiesta. Se hai risposto sì alle domande 3, 5 o 10, oppure a una domanda dei box, firma comunque e porta questo questionario al medico: senza la sua approvazione non si partecipa al corso o all'immersione." },
     { k: "spunta", t: "Ho risposto a tutte le domande in modo veritiero e accetto la responsabilità delle conseguenze se ho risposto in modo errato o se non ho rivelato condizioni mediche attuali o passate." },
+    { k: "spunta", t: "Acconsento che il club che organizza il viaggio, e il diving che lo ospita se c'è, trattino i dati sulla mia salute scritti qui, per valutare se posso immergermi in sicurezza. Posso ritirare il consenso quando voglio, chiedendolo al club." },
     { k: "firma", t: "Firma del partecipante, o del genitore o tutore se è minorenne" },
     { k: "sezione", t: "Valutazione del medico" },
     { k: "nota", t: "Da compilare solo dopo la visita, se il questionario la richiede. Il medico scrive se non trova condizioni incompatibili con l'immersione ricreativa." },
@@ -1778,20 +1780,20 @@ export const proponiScansioneViaggio = createServerFn({ method: "POST" })
 
 function chiaviModulo(chiave: ChiaveModulo): string[] {
   if (chiave === "registro-immersione") {
-    return ["cognome", "nome", "codice_fiscale", "data_nascita", "telefono", "email", "didattica", "livello", "numero_brevetto", "data_inizio", "data_fine", "tipo_attivita", "miscela", "autorespiratore", "emergenza_nome", "emergenza_telefono", "consenso_privacy", "firma"];
+    return ["cognome", "nome", "codice_fiscale", "data_nascita", "telefono", "email", "didattica", "livello", "numero_brevetto", "data_inizio", "data_fine", "tipo_attivita", "miscela", "autorespiratore", "emergenza_nome", "emergenza_telefono", "consenso_privacy", "letta_informativa", "firma"];
   }
   if (chiave === "brevetto-esperienza") {
     return ["cognome", "nome", "didattica", "livello", "numero_brevetto", "data_rilascio", "ultima_immersione", "immersioni_totali", "profondita_massima", "logbook_disponibile", "firma"];
   }
   if (chiave === "questionario-medico") {
-    return ["cognome", "nome", "data_nascita", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "qa1", "qa2", "qa3", "qa4", "qa5", "qb1", "qb2", "qb3", "qb4", "qc1", "qc2", "qc3", "qc4", "qd1", "qd2", "qd3", "qd4", "qd5", "qe1", "qe2", "qe3", "qe4", "qf1", "qf2", "qf3", "qf4", "qf5", "qg1", "qg2", "qg3", "qg4", "qg5", "qg6", "dichiarazione_veritiera", "data_compilazione", "firma", "med_esito", "med_nome"];
+    return ["cognome", "nome", "data_nascita", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "qa1", "qa2", "qa3", "qa4", "qa5", "qb1", "qb2", "qb3", "qb4", "qc1", "qc2", "qc3", "qc4", "qd1", "qd2", "qd3", "qd4", "qd5", "qe1", "qe2", "qe3", "qe4", "qf1", "qf2", "qf3", "qf4", "qf5", "qg1", "qg2", "qg3", "qg4", "qg5", "qg6", "dichiarazione_veritiera", "consenso_salute", "data_compilazione", "firma", "med_esito", "med_nome"];
   }
   return ["cognome", "nome", "data_compilazione", "ho_letto_rischi", "rispetto_limiti", "rispetto_ambiente", "consenso_dati", "consenso_invio", "minorenne", "genitore_cognome", "genitore_nome", "genitore_telefono", "firma", "firma_genitore"];
 }
 
 function normalizzaCampo(chiave: string, value: string): string {
   const testoPulito = value.trim().slice(0, 200);
-  const siNo = /^q[a-g]?\d+$/.test(chiave) || ["dichiarazione_veritiera", "ho_letto_rischi", "consenso_invio", "rispetto_limiti", "rispetto_ambiente", "consenso_dati", "consenso_privacy", "logbook_disponibile", "minorenne"].includes(chiave);
+  const siNo = /^q[a-g]?\d+$/.test(chiave) || ["dichiarazione_veritiera", "ho_letto_rischi", "consenso_invio", "rispetto_limiti", "rispetto_ambiente", "consenso_dati", "consenso_privacy", "letta_informativa", "consenso_salute", "logbook_disponibile", "minorenne"].includes(chiave);
   if (siNo) {
     if (/^(si|sì|yes|true|y)$/i.test(testoPulito)) return "si";
     if (/^(no|false|n)$/i.test(testoPulito)) return "no";

@@ -1,10 +1,13 @@
 import type { Sql } from "@/lib/db";
+import { mascheraDati } from "@/lib/errori-maschera";
+import { piedeMail } from "@/lib/venditore";
 
 /**
  * Avviso al gestore quando qualcosa si rompe (26/12/2026, punto 12 del controllo).
  * Gli errori scritti per le persone («Codice non valido.») non contano: solo quelli tecnici.
  * Lo stesso errore avvisa al massimo una volta ogni 6 ore; il conteggio va nel resoconto del lunedì.
- * Se in Vercel ci sono TELEGRAM_AVVISI_TOKEN e TELEGRAM_AVVISI_CHAT, l'avviso arriva anche su Telegram.
+ * Se in Vercel ci sono TELEGRAM_AVVISI_TOKEN e TELEGRAM_AVVISI_CHAT, l'avviso arriva anche su Telegram:
+ * lì il testo dell'errore passa prima da mascheraDati, senza mail, numeri, codici fiscali né frasi tra virgolette.
  */
 const TECNICO =
   /(relation|column|syntax|violates|duplicate key|deadlock|timeout|timed out|ECONN|ENOTFOUND|fetch failed|Cannot read|undefined is not|is not a function|is not defined|Unexpected token|JSON|out of memory|connection|terminat|socket|neon|postgres|TypeError|ReferenceError|RangeError)/i;
@@ -38,7 +41,8 @@ async function telegram(testo: string) {
   }
 }
 
-export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, link = "/notifiche") {
+/** `perTelegram` è il testo che esce dall'app verso Telegram: per gli errori è quello già mascherato. */
+export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, link = "/notifiche", perTelegram = corpo) {
   await sql`
     insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
     values (null, ${titolo}, ${corpo}, 'piattaforma', null, null, ${link})
@@ -56,12 +60,12 @@ export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, lin
   for (const g of gestori) {
     if (!g.email) continue;
     try {
-      await inviaMail({ to: g.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\nTritone` });
+      await inviaMail({ to: g.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\n${piedeMail()}` });
     } catch {
       /* la posta può mancare */
     }
   }
-  await telegram(`Tritone · ${titolo}\n${corpo}`);
+  await telegram(`Tritone · ${titolo}\n${perTelegram}`);
 }
 
 /** Segna l'errore e, se è nuovo o sono passate 6 ore, avvisa il gestore. Non lancia mai. */
@@ -80,7 +84,10 @@ export async function segnalaErrore(reason: unknown, dove = "", sempre = false) 
     `;
     if (!rows[0]?.avvisa) return;
     await sql`update errori_server set avvisato_il = now() where firma = ${firma}`;
-    await avvisaGestori(sql, "Errore in Tritone", `${dove ? `${dove}: ` : ""}${messaggio}${rows[0].conta > 1 ? ` (${rows[0].conta} volte)` : ""}`);
+    const prima = dove ? `${dove}: ` : "";
+    const volte = rows[0].conta > 1 ? ` (${rows[0].conta} volte)` : "";
+    // Nell'app e nella mail al gestore il testo resta intero; su Telegram va senza i dati delle persone.
+    await avvisaGestori(sql, "Errore in Tritone", `${prima}${messaggio}${volte}`, "/notifiche", `${prima}${mascheraDati(messaggio)}${volte}`);
   } catch {
     /* se anche il database è giù, resta il log di Vercel */
   }

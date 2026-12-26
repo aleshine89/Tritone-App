@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as MappaLibre, Marker } from "maplibre-gl";
-import { STILE_MAPPA, caricaMappa, coloraMappa } from "@/lib/mappa-base";
+import { CREDITI_MAPPA, STILE_MAPPA, caricaMappa, coloraMappa } from "@/lib/mappa-base";
 
 const CONERO: [number, number] = [13.622, 43.5506];
 
@@ -47,7 +47,7 @@ export function DiveMap({
         scrollZoom: false,
         dragRotate: false,
         pitchWithRotate: false,
-        attributionControl: { compact: true },
+        attributionControl: CREDITI_MAPPA,
       });
       map.touchZoomRotate.disableRotation();
       map.addControl(new libre.NavigationControl({ showCompass: false }), "top-right");
@@ -127,7 +127,7 @@ export function DiveAtlas({ points }: { points: { lat: string; lng: string; labe
         scrollZoom: false,
         dragRotate: false,
         pitchWithRotate: false,
-        attributionControl: { compact: true },
+        attributionControl: CREDITI_MAPPA,
       });
       map.touchZoomRotate.disableRotation();
       map.on("load", () => map && coloraMappa(map));

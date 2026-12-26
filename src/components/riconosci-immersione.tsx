@@ -10,6 +10,8 @@ import { salvaSpecieImmersione } from "@/lib/scubadex.functions";
  * (sua scelta del 14/12/2026): la specie riconosciuta va in QUESTA immersione.
  * Conta nei 10 riconoscimenti al giorno come quello della sezione Specie.
  * Con «Cos'è questa?», dopo aver aggiunto la specie si può candidare la foto per il catalogo.
+ * Con «Cos'è questa?» la foto parte subito: l'avviso che la foto va a Google sta sotto le foto
+ * dell'immersione, accanto al tasto (pacchetto «In regola» del 26/12/2026).
  */
 export function RiconosciImmersione({
   aperto,

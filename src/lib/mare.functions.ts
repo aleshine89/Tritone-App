@@ -135,7 +135,7 @@ function chiudiGiudizio(giorno: GiornoMare) {
   }
   let voto = Math.round((pezzi.reduce((somma, valore) => somma + valore, 0) / pezzi.length) * 10) / 10;
   // Un fattore pericoloso non si compensa con gli altri (sua scelta del 18/12/2026):
-  // onda da 1,2 m o corrente da 0,5 m/s mai «Si entra»; onda da 2 m o corrente da 0,8 m/s sempre «Meglio no».
+  // onda da 1,2 m o corrente da 0,5 m/s mai «Favorevole»; onda da 2 m o corrente da 0,8 m/s sempre «Meglio no».
   const onda = giorno.onda ?? 0;
   const corrente = giorno.corrente ?? 0;
   if (onda >= 2 || corrente >= 0.8) voto = Math.min(voto, 4.7);

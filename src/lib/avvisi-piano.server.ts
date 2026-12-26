@@ -1,6 +1,7 @@
 import type { Sql } from "@/lib/db";
 import { fineScuola, GIORNI_TOLLERANZA, piuGiorni } from "@/lib/abbonamento";
 import { pushUsers } from "@/lib/push.server";
+import { piedeMail } from "@/lib/venditore";
 
 /**
  * Avvisi di scadenza del piano dei diving (25/12/2026, punto 1 del controllo).
@@ -78,7 +79,7 @@ export async function giroAvvisiPiano(sql: Sql, oggi: string): Promise<{ avvisi:
     for (const riga of email) {
       if (!riga.email) continue;
       try {
-        await inviaMail({ to: riga.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\nRinnova qui: https://tritoneapp.it/piano?tipo=struttura\n\nTritone` });
+        await inviaMail({ to: riga.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\nRinnova qui: https://tritoneapp.it/piano?tipo=struttura\n\n${piedeMail()}` });
       } catch (reason) {
         console.error("[avvisi-piano] mail non partita", reason instanceof Error ? reason.message : reason);
       }

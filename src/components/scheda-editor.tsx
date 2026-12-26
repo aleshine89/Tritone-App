@@ -9,10 +9,11 @@ import { DocumentiSocio } from "@/components/documenti-socio";
 import { ClubLogo } from "@/components/club-logo";
 import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, listBrevetti, listDivingScelte, listDocumenti, salvaAnagrafica, saveSubmission, ultimaDataLogbook, verificaLogbookBrevetto, type Brevetto, type DivingScelta, type Documento, type VerificaLogbook } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
+import { InformativaCentro } from "@/components/informativa-centro";
 import { cifra, decifra, chiaveMia, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
-import { emptyData, campiMancanti, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
+import { emptyData, campiMancanti, spunteMaiViste, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
 import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
 import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -152,7 +153,9 @@ export function SchedaEditor({
   }
   // buste già salvate di un modulo di viaggio: se non tocchi i dati chiusi, restano quelle
   const bustePrecedenti = useRef<Record<string, string>>({});
-  const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data) : []), [form, data]);
+  // spunte obbligatorie arrivate dopo l'invio: chi ha firmato non le ha mai viste, quindi non si chiedono e non si mostrano
+  const esenti = useMemo(() => (form && existing && existing.status === "inviato" ? spunteMaiViste(form, existing.payload) : undefined), [form, existing]);
+  const sezioni = useMemo(() => (form ? sezioniDi(form.fields, data, esenti) : []), [form, data, esenti]);
   const t = useT();
   const segnaNumero = useCallback((numero: string) => {
     setData((current) => (current.numero_tessera === numero ? current : { ...current, numero_tessera: numero }));
@@ -547,7 +550,7 @@ export function SchedaEditor({
   const guidaDelMioDiving = bloccato != null && form.key === "scheda-istruttore" && frame.club?.id === bloccato.id;
 
   const alert = form.key === "questionario-medico" && medicalAlert(data);
-  const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data)];
+  const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data, undefined, esenti)];
 
   function datiCorrenti() {
     const root = foglio.current;
@@ -571,7 +574,7 @@ export function SchedaEditor({
   function chiediInvio() {
     const corrente = datiCorrenti();
     setData(corrente);
-    const vuoti = viaggio ? mancaFirmaViaggio(form!, corrente) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form!, corrente)];
+    const vuoti = viaggio ? mancaFirmaViaggio(form!, corrente) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form!, corrente, undefined, esenti)];
     if (vuoti.length) {
       setMancanti(vuoti);
       setMessage(null);
@@ -634,7 +637,7 @@ export function SchedaEditor({
           ),
         )
       : undefined;
-    const vuoti = [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...(bozza ? [] : campiMancanti(form!, corrente, solo))];
+    const vuoti = [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...(bozza ? [] : campiMancanti(form!, corrente, solo, esenti))];
     if (vuoti.length) {
       setMancanti(vuoti);
       setMessage(null);
@@ -820,7 +823,7 @@ export function SchedaEditor({
     if (passo > 0) {
       const sezione = sezioni[passo - 1];
       const keys = new Set(sezione?.fields.flatMap((field) => ("key" in field ? [field.key] : [])) ?? []);
-      const vuoti = campiMancanti(scheda, corrente, keys);
+      const vuoti = campiMancanti(scheda, corrente, keys, esenti);
       if (vuoti.length) {
         setMancanti(vuoti);
         return;
@@ -957,6 +960,9 @@ export function SchedaEditor({
                     oggi={frame.oggi}
                     onPick={(doc, campi) => setData((current) => applicaPolizza(doc, campi, current))}
                   />
+                ) : null}
+                {field.type === "check" && field.informativa && !soloLettura ? (
+                  <InformativaCentro centro={viaggio ? viaggio.clubNome : (scelto?.nome ?? "")} />
                 ) : null}
                 {"key" in field && field.key === "foto_certificato" ? null : (
                 <FieldBlock
@@ -2563,7 +2569,7 @@ function BloccoDecompressive({
   );
 }
 
-function sezioniDi(fields: Field[], data: Record<string, string>): { title: string; hint?: string; fields: Field[] }[] {
+function sezioniDi(fields: Field[], data: Record<string, string>, esenti?: Set<string>): { title: string; hint?: string; fields: Field[] }[] {
   const steps: { title: string; hint?: string; fields: Field[] }[] = [];
   let current: { title: string; hint?: string; fields: Field[] } | null = null;
   let aperta = true;
@@ -2580,6 +2586,8 @@ function sezioniDi(fields: Field[], data: Record<string, string>): { title: stri
       continue;
     }
     if (!aperta) continue;
+    // spunte ritirate (testo vecchio) o arrivate dopo la firma: non si compilano più
+    if (field.type === "check" && (field.ritirato || esenti?.has(field.key))) continue;
     if ("showWhen" in field && field.showWhen && (data[field.showWhen.key] ?? "") !== field.showWhen.equals) continue;
     if (!current) {
       current = { title: "Dati", fields: [] };

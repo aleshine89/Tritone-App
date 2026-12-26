@@ -38,6 +38,7 @@ import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
 import { inviaMail } from "@/lib/mail.server";
+import { piedeMail } from "@/lib/venditore";
 import { mandaCodice, origineApp } from "./mail-codice.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
@@ -255,7 +256,7 @@ export const auth = betterAuth({
             await inviaMail({
               to: user.email,
               subject: "Nuova password di Tritone",
-              text: `Apri questo link per scegliere una nuova password. Vale un'ora.\n\n${url}`,
+              text: `Apri questo link per scegliere una nuova password. Vale un'ora.\n\n${url}\n\n${piedeMail()}`,
             });
           },
         },
@@ -271,7 +272,7 @@ export const auth = betterAuth({
               await inviaMail({
                 to: user.email,
                 subject: "Conferma la mail di Tritone",
-                text: `Apri questo link per entrare in Tritone. Senza questa conferma non si entra. Vale un'ora.\n\n${url}`,
+                text: `Apri questo link per entrare in Tritone. Senza questa conferma non si entra. Vale un'ora.\n\n${url}\n\n${piedeMail()}`,
               });
             } catch (reason) {
               const message = reason instanceof Error ? reason.message : "La mail non è partita.";

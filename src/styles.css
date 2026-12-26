@@ -329,6 +329,11 @@ html.chiara :is(a, button).bg-tide {
   max-height: none;
 }
 
+/* Crediti della mappa sempre aperti (lib/mappa-base.ts): scritta scura sul fondo chiaro di MapLibre, anche col tema scuro. */
+.maplibregl-ctrl-attrib {
+  color: #07141a;
+}
+
 /* Il foglio del registro chiuso: sullo schermo nei colori dell'app, carta solo in stampa.
    Fuori dai layer, così vince sulle classi bg-paper / text-ink. */
 @media screen {

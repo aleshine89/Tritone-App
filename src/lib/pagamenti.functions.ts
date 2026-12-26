@@ -13,6 +13,7 @@ import {
   piuUnAnno,
 } from "@/lib/prezzi";
 import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI, VERSIONE_CONDIZIONI, VERSIONE_PRIVACY, VERSIONE_TERMINI } from "@/lib/legali";
+import { piedeMail } from "@/lib/venditore";
 
 export type FatturaDati = {
   nome: string;
@@ -316,7 +317,7 @@ async function avvisaGestorePagamento(sql: Sql, pagamentoId: number): Promise<vo
     for (const gestore of gestori) {
       if (!gestore.email) continue;
       try {
-        await inviaMail({ to: gestore.email, subject: `Tritone · ${titolo.toLowerCase()} (ordine n. ${pagamentoId})`, text: `${corpo}\n\nApri Tritone: https://tritoneapp.it${link}` });
+        await inviaMail({ to: gestore.email, subject: `Tritone · ${titolo.toLowerCase()} (ordine n. ${pagamentoId})`, text: `${corpo}\n\nApri Tritone: https://tritoneapp.it${link}\n\n${piedeMail()}` });
       } catch (reason) {
         console.error("[pagamenti] mail al gestore non partita", reason instanceof Error ? reason.message : reason);
       }
@@ -403,7 +404,7 @@ async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
     `- Condizioni Economiche v${VERSIONE_CONDIZIONI}: https://tritoneapp.it/legali/condizioni-economiche.pdf`,
     `- Informativa Privacy v${VERSIONE_PRIVACY}: https://tritoneapp.it/legali/informativa-privacy.pdf`,
     "",
-    "Tritone · Alessandro Mogliani, Via Fermi 9, 60027 Osimo (AN) · P.IVA 02972060426",
+    piedeMail(),
   );
   const { inviaMail } = await import("@/lib/mail.server");
   await inviaMail({ to: row.email, subject: `Tritone · conferma ordine n. ${pagamentoId}`, text: righe.join("\n") });

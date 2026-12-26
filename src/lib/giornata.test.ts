@@ -32,6 +32,6 @@ test("giornata perfetta: testo dell'avviso", () => {
   const { migliore } = sceltaMigliore([{ id: 2, nome: "Relitto Nicole", lat: 43.5, lon: 13.6, giorni: [giorno("2026-12-19", 8)] }], 7, w);
   const a = testoAvviso(migliore!, 0);
   assert.equal(a.title, "Sabato · Relitto Nicole: mare 8 su 10");
-  assert.equal(a.body, "Onda 0,3 m, acqua 15°, visibilità ~12 m. Tocca per vedere.");
+  assert.equal(a.body, "Onda 0,3 m, acqua 15°, visibilità ~12 m. È una previsione: decidi tu sul posto. Tocca per vedere.");
   assert.ok(a.link.startsWith("/condizioni?lat=43.5&lon=13.6&nome=Relitto%20Nicole"));
 });

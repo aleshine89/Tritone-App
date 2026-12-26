@@ -4,7 +4,7 @@ import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { fotoUrlSafe, prepareFotoSpecie } from "@/lib/prepare-file";
 import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
 import { useCatalogo } from "@/lib/scubadex-pigro";
-import { riconosciSpecie, type Riconoscimento, type SchedaSpecie } from "@/lib/specie.functions";
+import { riconosciSpecie, type Riconoscimento, type SchedaSpecie, type SpecieFoto } from "@/lib/specie.functions";
 import { aggiungiSpecieMia, tieniSpecieRiconosciuta } from "@/lib/scubadex.functions";
 import { segnalaCorrezione } from "@/lib/correzioni.functions";
 import { formatDay } from "@/lib/format";
@@ -251,6 +251,7 @@ export function Riconosci({
           🖼️ {t("Dalla galleria")}
         </button>
       </div>
+      <AvvisoIA />
       {scatto ? (
         <div className="relative mt-4">
           <button type="button" className="block w-full overflow-hidden rounded-card" onClick={() => setPiena({ src: scatto, alt: t("La tua foto") })}>
@@ -400,6 +401,31 @@ export function Riconosci({
   );
 }
 
+/** Va mostrato vicino al tasto che fa partire il riconoscimento, prima che la foto parta. */
+export function AvvisoIA() {
+  const t = useT();
+  return <p className="mt-2 text-xs text-mist">{t("Riconoscimento con l'IA di Google: la foto viene inviata a Google. Può sbagliare.")}</p>;
+}
+
+/** Credito sotto una foto presa da iNaturalist: autore, fonte e licenza. «iNaturalist» porta alla pagina della foto. */
+export function CreditoFoto({ foto, className = "" }: { foto: Pick<SpecieFoto, "autore" | "licenza" | "pagina">; className?: string }) {
+  if (!foto.licenza) return null;
+  const autore = foto.autore && foto.licenza !== "CC0" ? `© ${foto.autore}` : foto.autore;
+  return (
+    <p className={`text-xs text-mist ${className}`}>
+      {autore ? `${autore} · ` : ""}
+      {foto.pagina ? (
+        <a href={foto.pagina} target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-2">
+          iNaturalist
+        </a>
+      ) : (
+        "iNaturalist"
+      )}
+      {` · ${foto.licenza}`}
+    </p>
+  );
+}
+
 function nomeOpzione(esito: { opzioni: { scientifico: string; nome: string }[] }, scientifico: string): string {
   return esito.opzioni.find((item) => item.scientifico.toLowerCase() === scientifico.toLowerCase())?.nome ?? "";
 }
@@ -463,16 +489,20 @@ function Dettaglio({
   const titolo = dubbio ? t("Potrebbe essere {nome}", { nome }) : nome;
   return (
     <div className="mt-5">
+      <p className="mb-3 w-fit rounded-full border border-line px-2.5 py-1 text-xs text-mist">{t("Riconosciuto con IA")}</p>
       {item.foto[0] ? (
-        <button type="button" className="relative block h-80 w-full overflow-hidden rounded-card" onClick={() => onPhoto(item.foto[0].url, nome)}>
-          <img src={item.foto[0].url} alt={nome} className="absolute inset-0 h-full w-full object-cover" />
-          <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" />
-          <span className="absolute inset-x-0 bottom-0 p-4 text-left">
-            <span className="block text-xs uppercase tracking-widest text-foam">{t(item.gruppo)}</span>
-            <span className="mt-1 block text-4xl leading-none">{titolo}</span>
-            <span className="mt-2 block text-sm italic text-foam">{item.scientifico}</span>
-          </span>
-        </button>
+        <>
+          <button type="button" className="relative block h-80 w-full overflow-hidden rounded-card" onClick={() => onPhoto(item.foto[0].url, nome)}>
+            <img src={item.foto[0].url} alt={nome} className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" />
+            <span className="absolute inset-x-0 bottom-0 p-4 text-left">
+              <span className="block text-xs uppercase tracking-widest text-foam">{t(item.gruppo)}</span>
+              <span className="mt-1 block text-4xl leading-none">{titolo}</span>
+              <span className="mt-2 block text-sm italic text-foam">{item.scientifico}</span>
+            </span>
+          </button>
+          <CreditoFoto foto={item.foto[0]} className="mt-1.5" />
+        </>
       ) : (
         <>
           <p className="text-xs uppercase tracking-widest text-brass">{t(item.gruppo)}</p>
@@ -490,6 +520,7 @@ function Dettaglio({
               <button type="button" className="block w-full overflow-hidden rounded-xl" onClick={() => onPhoto(foto.url, nome)}>
                 <img src={foto.url} alt="" className="aspect-square w-full object-cover" />
               </button>
+              <CreditoFoto foto={foto} className="mt-1 break-words leading-tight" />
             </li>
           ))}
         </ul>

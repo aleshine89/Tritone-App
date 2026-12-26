@@ -52,7 +52,7 @@ export function testoAvviso(s: Scelta, altri: number): { title: string; body: st
   ].filter(Boolean);
   const altro = altri === 1 ? " Buono anche un altro dei tuoi punti." : altri > 1 ? ` Buoni anche altri ${altri} dei tuoi punti.` : "";
   const frase = pezzi.join(", ");
-  const body = `${frase ? `${frase[0].toUpperCase()}${frase.slice(1)}.` : ""}${altro} Tocca per vedere.`.trim();
+  const body = `${frase ? `${frase[0].toUpperCase()}${frase.slice(1)}.` : ""}${altro} È una previsione: decidi tu sul posto. Tocca per vedere.`.trim();
   const link = `/condizioni?lat=${s.lat}&lon=${s.lon}&nome=${encodeURIComponent(s.nome)}`;
   return { title, body, link };
 }

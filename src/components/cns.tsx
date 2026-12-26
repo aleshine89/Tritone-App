@@ -83,6 +83,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
               )}
             </div>
           ) : null}
+          <p className="mt-3 text-xs text-mist">{t("È una stima sulle fasce NOAA, con i numeri che hai scritto. Non sostituisce il computer subacqueo: tempo, quota e miscela vera restano una tua responsabilità.")}</p>
         </div>
       </div>
     );
@@ -120,6 +121,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
             <p className="mt-2 text-sm text-mist">{t("PpO2 {val}", { val: esito.ppo2.toFixed(2) })}</p>
           </div>
         ) : null}
+        <p className="mt-3 text-xs text-mist">{t("È una stima sulle fasce NOAA, con i numeri che hai scritto. Non sostituisce il computer subacqueo: tempo, quota e miscela vera restano una tua responsabilità.")}</p>
       </div>
     </section>
   );

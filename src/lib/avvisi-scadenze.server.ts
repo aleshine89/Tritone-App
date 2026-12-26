@@ -1,5 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { pushUsers } from "@/lib/push.server";
+import { piedeMail } from "@/lib/venditore";
 
 /**
  * Promemoria delle scadenze personali (26/12/2026, punto 11 del controllo).
@@ -86,7 +87,7 @@ export async function giroAvvisiScadenze(sql: Sql, oggi: string): Promise<{ pers
       await inviaMail({
         to: email[0].email,
         subject: `Tritone · ${titolo}`,
-        text: `${frasi.join("\n")}\n\nAggiorna il documento in Tritone: https://tritoneapp.it/personale\n\nTritone`,
+        text: `${frasi.join("\n")}\n\nAggiorna il documento in Tritone: https://tritoneapp.it/personale\n\n${piedeMail()}`,
       });
     } catch (reason) {
       console.error("[avvisi-scadenze] mail non partita", reason instanceof Error ? reason.message : reason);

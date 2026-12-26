@@ -16,7 +16,10 @@ export function paragrafiInformativa(titolare: TitolareTesto): string[] {
     "Certificato medico, assicurazione e foto del brevetto sono chiusi sul tuo telefono. Sul server resta la scadenza, che serve al registro.",
     "Il registro dell'uscita si conserva almeno sei mesi. Account, logbook e Tools restano finché non chiudi l'account. Le bozze le cancelli quando vuoi. Quello che elimini resta 30 giorni nel cestino, da cui lo puoi rimettere, poi si cancella per sempre.",
     "Dal Profilo puoi scaricare una copia dei tuoi dati o eliminare l'account. Puoi anche chiedere di correggerli. Le schede già inviate restano alla scuola: le serve per il registro.",
-    "L'unico cookie è quello di accesso. Non c'è pubblicità e i dati non si vendono.",
+    "Non c'è pubblicità e i dati non si vendono.",
+    // 26/12/2026: i cookie di accesso sono più d'uno e sul telefono resta la memoria tecnica dell'app. Verificato nel codice
+    // (cookie di better-auth, localStorage di tema, lingua, bozze, logbook-offline, cifrario, anagrafica, sessione nota; script Google dell'accesso).
+    "Cookie e memoria del telefono. L'app non usa cookie di tracciamento né di pubblicità. Usa solo cookie tecnici, che servono a tenerti dentro l'account. Sul telefono restano salvati il tema, la lingua, le bozze dei moduli, il logbook in attesa di invio e le chiavi che proteggono i dati sanitari. Resta anche una copia dei tuoi dati, per aprire l'app e precompilare i moduli con poca rete. Se entri con Google, Google può usare i suoi cookie.",
     "Per capire quali funzioni si usano di più, l'app conta in forma anonima le pagine aperte: si registrano solo il giorno, la pagina e se chi la apre usa l'app come subacqueo o come diving. Non si salvano nome, account, indirizzo IP o orario, e non è possibile risalire a chi ha aperto cosa.",
     "Nella scheda di un punto d'immersione, «Visti qui» mostra quante immersioni hanno segnalato ogni specie, mese per mese. Sono numeri di tutti insieme degli ultimi tre anni, senza nomi, e una specie compare solo se l'hanno segnata almeno tre sub diversi in quel punto.",
     "Se candidi una foto per il catalogo delle specie, Tritone ne tiene una copia. Se viene scelta, gli altri la vedono con il tuo nome e l'iniziale del cognome. La ritiri quando vuoi dallo Scubadex e la copia si cancella.",

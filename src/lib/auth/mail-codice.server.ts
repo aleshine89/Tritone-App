@@ -3,6 +3,7 @@
  * Una sola mail per volta, con il codice in grande e un link che fa la stessa cosa.
  */
 import { inviaMail } from "@/lib/mail.server";
+import { piedeMail } from "@/lib/venditore";
 
 export type TipoCodice = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
@@ -45,7 +46,7 @@ export async function mandaCodice(input: { email: string; otp: string; type: Tip
   const nonTu = password
     ? "Non hai chiesto una nuova password? Ignora questa mail: la tua password resta quella di prima."
     : "Non hai creato tu un account Tritone? Ignora questa mail.";
-  const text = `${frase}\n\n${otp}\n\nOppure apri questo link:\n${link}\n\nIl codice vale 24 ore.\n${nonTu}\n\nTritone`;
+  const text = `${frase}\n\n${otp}\n\nOppure apri questo link:\n${link}\n\nIl codice vale 24 ore.\n${nonTu}\n\n${piedeMail()}`;
   const html = `<!doctype html><html lang="it"><body style="margin:0;padding:0;background:#eef3f5;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f5;padding:24px 12px;">
 <tr><td align="center">
@@ -63,7 +64,7 @@ export async function mandaCodice(input: { email: string; otp: string; type: Tip
 </td></tr>
 <tr><td align="center" style="padding:14px 28px 26px;font-size:13px;line-height:1.5;color:#5b7380;">Il codice vale 24 ore.<br>${esc(nonTu)}</td></tr>
 </table>
-<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#7a8f99;margin-top:12px;">Tritone · tritoneapp.it</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#7a8f99;margin-top:12px;">${esc(piedeMail())}</div>
 </td></tr></table></body></html>`;
   await inviaMail({ to: email, subject, text, html });
 }
