@@ -22,6 +22,7 @@ import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma
 import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
 import { segnaLavoro } from "@/lib/lavoro-aperto";
 import { annunciaCestino } from "@/components/cestino";
+import type { VersionePrima } from "@/lib/scheda-versioni";
 
 const LAVORO_MODULO = "modulo";
 
@@ -70,6 +71,10 @@ export function SchedaEditor({
     riservato?: boolean;
     aperture?: { nome: string; openedAt: string }[];
     modifiche?: { nome: string; modifiedAt: string }[];
+    /** le versioni di prima, conservate quando il modulo è stato corretto dopo l'invio */
+    versioni?: VersionePrima[];
+    /** c'è quando `payload` è una versione di prima: si legge e basta */
+    versione?: VersionePrima;
   };
   soloLettura?: boolean;
   viaggio?: {
@@ -119,7 +124,13 @@ export function SchedaEditor({
   const [pronto, setPronto] = useState(!viaggio);
   const [modifica, setModifica] = useState(false);
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
+  // Le versioni di prima si elencano nel modulo di adesso, non mentre se ne sta leggendo una.
+  const [versioni, setVersioni] = useState<VersionePrima[]>(existing?.versioni ?? []);
+  const vecchia = Boolean(existing?.versione);
+  const prima = existing && !vecchia && versioni.length ? { scheda: existing.id, lista: versioni, lettura: Boolean(soloLettura) } : undefined;
   const foglio = useRef<HTMLElement>(null);
+  // com'era il modulo quando lo staff ha aperto «Modifica»: se salva senza cambiare niente, non si riscrive
+  const inizioModifica = useRef<string | null>(null);
   const ultimaToccata = useRef(false);
   // Codice unico di questo invio: se «Invia» parte due volte, il server salva un modulo solo.
   const codiceInvio = useRef<string>(nuovoCodiceInvio());
@@ -434,6 +445,7 @@ export function SchedaEditor({
   const latoScuola = frame.desk && !frame.comeCliente;
   function apriModifica(dati?: Record<string, string>) {
     if (dati) setData(dati);
+    inizioModifica.current = soloPieni(dati ?? data);
     setModifica(true);
   }
   if (existing?.riservato) {
@@ -443,7 +455,7 @@ export function SchedaEditor({
         <p className="mt-3 text-sm">{testoSintesi(existing.payload.sintesi, t)}</p>
         <p className="mt-2 text-sm text-mist">{t("Le singole risposte le legge solo il titolare del diving, sul suo telefono.")}</p>
         <Aperture lista={existing.aperture ?? []} />
-        <ModificheLog lista={modifiche} />
+        <ModificheLog lista={modifiche} prima={prima} />
       </div>
     );
   }
@@ -457,7 +469,8 @@ export function SchedaEditor({
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
-        onModifica={latoScuola ? apriModifica : undefined}
+        prima={prima}
+        onModifica={latoScuola && !vecchia ? apriModifica : undefined}
       />
     );
   }
@@ -471,7 +484,8 @@ export function SchedaEditor({
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
-        onModifica={latoScuola ? apriModifica : undefined}
+        prima={prima}
+        onModifica={latoScuola && !vecchia ? apriModifica : undefined}
       />
     );
   }
@@ -493,7 +507,7 @@ export function SchedaEditor({
       <div className="mx-auto max-w-3xl">
         <h1 className="text-3xl leading-none">{t("Questionario medico")}</h1>
         <p className="mt-3 text-sm">{t("Le risposte sono chiuse. Le apre solo il titolare, sul telefono dove c'è la chiave.")}</p>
-        <ModificheLog lista={modifiche} />
+        <ModificheLog lista={modifiche} prima={prima} />
       </div>
     );
   }
@@ -501,12 +515,13 @@ export function SchedaEditor({
   if ((arrivata || soloLettura) && !modifica && existing?.status === "inviato" && !(inviatoA && dopoGiro)) {
     return (
       <div className="mx-auto max-w-3xl">
-        {form.key === "scheda-socio" ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
-        {form.key === "scheda-socio" ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
+        {form.key === "scheda-socio" && !vecchia ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
+        {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
         <LetturaScheda
           form={form}
           dati={data}
           modifiche={modifiche}
+          prima={prima}
           aperture={existing.aperture ?? []}
           indietro={latoScuola ? "/archivio" : "/moduli"}
           onModifica={!soloLettura && latoScuola ? () => apriModifica() : undefined}
@@ -590,6 +605,11 @@ export function SchedaEditor({
   async function persist(status: "bozza" | "inviato", opts?: { modifica?: boolean }) {
     const corrente = datiCorrenti();
     setData(corrente);
+    // «Salva modifiche» senza aver cambiato niente: il modulo firmato non si riscrive e non nasce una versione uguale (26/12/2026).
+    if (opts?.modifica && inizioModifica.current != null && inizioModifica.current === soloPieni(corrente)) {
+      setModifica(false);
+      return;
+    }
     // «Salva bozza» salva com'è, anche a metà e senza firma: campi obbligatori e firma servono solo per inviare.
     const bozza = status === "bozza";
     if (viaggio) {
@@ -744,6 +764,7 @@ export function SchedaEditor({
         id: typeof scuolaId === "number" ? scuolaId : null,
         hasLogo: Boolean(scelto?.hasLogo),
       };
+      if (saved.versioni) setVersioni(saved.versioni);
       if (opts?.modifica) {
         sessionStorage.removeItem("diving-hub-inviato");
         if (saved.modifica) setModifiche((lista) => [saved.modifica!, ...lista]);
@@ -1013,6 +1034,7 @@ export function SchedaEditor({
             </p>
           ) : null}
           <Aperture lista={existing?.aperture ?? []} />
+          {prima ? <ComEraPrima {...prima} /> : null}
         </footer>
       </article>
       <div className="no-print mt-4 flex flex-col gap-2">
@@ -1265,7 +1287,8 @@ function FoglioScheda({ form, dati, stampa }: { form: FormDef; dati: Record<stri
           if (!value || noti.has(key) || nascosti.has(key) || key.endsWith("_nome") || key.startsWith("decompressiva_") || value.startsWith("data:image")) return null;
           return (
             <div key={key}>
-              <dt className="text-xs uppercase tracking-wide text-ink-soft">{key}</dt>
+              {/* L'ossigeno della miscela si scrive da solo (21 con l'aria): qui ha il suo nome, non la sigla del database. */}
+              <dt className="text-xs uppercase tracking-wide text-ink-soft">{key === "percentuale_o2" ? t("Ossigeno nella miscela (%)") : key}</dt>
               <dd className="mt-1 text-sm">{valoreGrezzo(value, t)}</dd>
             </div>
           );
@@ -1283,6 +1306,7 @@ function SchedaSanitaria({
   nome,
   aperture,
   modifiche,
+  prima,
   onModifica,
 }: {
   form: FormDef;
@@ -1292,6 +1316,7 @@ function SchedaSanitaria({
   nome: string;
   aperture: { nome: string; openedAt: string }[];
   modifiche: { nome: string; modifiedAt: string }[];
+  prima?: VersioniDiPrima;
   onModifica?: (dati: Record<string, string>) => void;
 }) {
   const [codice, setCodice] = useState("");
@@ -1371,21 +1396,72 @@ function SchedaSanitaria({
       )}
       {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
       <Aperture lista={aperture} />
-      <ModificheLog lista={modifiche} />
+      <ModificheLog lista={modifiche} prima={prima} />
     </div>
   );
 }
 
-function ModificheLog({ lista }: { lista: { nome: string; modifiedAt: string }[] }) {
+function ModificheLog({ lista, prima }: { lista: { nome: string; modifiedAt: string }[]; prima?: VersioniDiPrima }) {
   const t = useT();
-  if (!lista.length) return null;
+  if (!lista.length && !prima) return null;
   return (
-    <div className="mt-3">
-      <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Chi ha modificato la scheda")}</p>
-      <ul className="mt-1 space-y-1 text-sm">
-        {lista.map((item) => (
-          <li key={`${item.modifiedAt}-${item.nome}`}>
-            {item.nome} · {formatWhen(item.modifiedAt)}
+    <>
+      {lista.length ? (
+        <div className="mt-3">
+          <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Chi ha modificato la scheda")}</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {lista.map((item) => (
+              <li key={`${item.modifiedAt}-${item.nome}`}>
+                {item.nome} · {formatWhen(item.modifiedAt)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {prima ? <ComEraPrima {...prima} /> : null}
+    </>
+  );
+}
+
+/** I dati di un modulo senza i campi vuoti e in ordine: per capire se, tra l'apertura e il salvataggio, è cambiato qualcosa. */
+function soloPieni(dati: Record<string, string>): string {
+  return JSON.stringify(
+    Object.keys(dati)
+      .filter((chiave) => dati[chiave])
+      .sort()
+      .map((chiave) => [chiave, dati[chiave]]),
+  );
+}
+
+/** Le versioni di prima di un modulo corretto dopo l'invio (26/12/2026): la scheda, l'elenco e se si sta solo leggendo. */
+type VersioniDiPrima = { scheda: number; lista: VersionePrima[]; lettura: boolean };
+
+/** «Inviato il…», «Corretto il…»: come si chiama una versione di prima. */
+export function nomeVersione(voce: VersionePrima, t: Traduci): string {
+  const quando = formatWhen(voce.salvataIl);
+  if (voce.motivo === "invio") return t("Inviato il {quando}", { quando });
+  if (voce.motivo === "correzione") return t("Corretto il {quando}", { quando });
+  return t("Salvato il {quando}", { quando });
+}
+
+/** Un modulo firmato non si riscrive senza traccia: le versioni di prima restano e si riaprono per leggerle. */
+function ComEraPrima({ scheda, lista, lettura }: VersioniDiPrima) {
+  const t = useT();
+  return (
+    <div className="no-print mt-3">
+      <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Com'era prima delle correzioni")}</p>
+      <ul className="mt-1 text-sm">
+        {lista.map((voce) => (
+          <li key={voce.numero}>
+            <Link
+              to="/scheda/$id"
+              params={{ id: String(scheda) }}
+              hash={`versione-${voce.numero}${lettura ? "-lettura" : ""}`}
+              className="flex min-h-11 items-center justify-between gap-3"
+            >
+              <span className="underline underline-offset-4">{nomeVersione(voce, t)}</span>
+              <span aria-hidden className="text-ink-soft">›</span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -1397,6 +1473,7 @@ function LetturaScheda({
   form,
   dati,
   modifiche,
+  prima,
   aperture,
   indietro,
   onModifica,
@@ -1405,6 +1482,7 @@ function LetturaScheda({
   form: FormDef;
   dati: Record<string, string>;
   modifiche: { nome: string; modifiedAt: string }[];
+  prima?: VersioniDiPrima;
   aperture: { nome: string; openedAt: string }[];
   indietro: "/archivio" | "/moduli";
   onModifica?: () => void;
@@ -1434,7 +1512,7 @@ function LetturaScheda({
       {logbookId ? <VerificaLogbook id={logbookId} /> : null}
       <FoglioScheda form={form} dati={dati} />
       <Aperture lista={aperture} />
-      <ModificheLog lista={modifiche} />
+      <ModificheLog lista={modifiche} prima={prima} />
     </div>
   );
 }

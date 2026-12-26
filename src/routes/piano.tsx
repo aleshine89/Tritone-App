@@ -7,6 +7,7 @@ import { IBAN, INTESTATARIO, PREZZO_DIVING_CENT, PREZZO_POSTO_CENT, PREZZO_SCUOL
 import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI } from "@/lib/legali";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { FotoPiena } from "@/components/foto-vista";
+import { RecessoOnline } from "@/components/recesso";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/piano")({
@@ -91,6 +92,8 @@ function Piano() {
             ? t("Un posto Pro in più per lo staff: {prezzo}", { prezzo: euro(prezzo) })
             : t("Piano annuale della struttura: {prezzo}", { prezzo: euro(prezzoPiano) })}
       </p>
+      {/* Recesso online (art. 54-bis del Codice del consumo): si vede per tutti i giorni di recesso, solo a chi ha comprato il Pro del subacqueo. */}
+      <RecessoOnline aggiorna={ok} />
       <div className="mt-4 rounded-2xl border border-line bg-deep p-4 text-sm">
         <p className="font-medium">{t("Riepilogo")}</p>
         {struttura2 ? (
@@ -105,7 +108,7 @@ function Piano() {
         {struttura2 ? <p className="mt-1 text-xs text-mist">{t("Il piano include {n} account staff. I posti extra valgono fino alla scadenza del piano, insieme a lui.", { n: frame.club.postiBase })}</p> : null}
         <p className="mt-2">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
         <p className="mt-1">{tipo === "posto" ? t("Durata: fino alla scadenza del piano della struttura ({data}). Non si rinnova da solo.", { data: scadenzaPiano }) : t("Durata: un anno. Non si rinnova da solo.")}</p>
-        {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare, scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
+        {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare: da questa pagina, con «Recedi dal contratto qui», oppure scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
         {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dalle clausole firmate (qui sotto). L'anno parte dall'attivazione.")}</p> : null}
       </div>
       {search.esito === "annullato" ? <p className="mt-3 text-sm text-brass">{t("Pagamento annullato.")}</p> : null}

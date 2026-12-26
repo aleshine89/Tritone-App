@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
-import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
+import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, campoInBusta, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
 import { INFORMATIVA_VERSION } from "@/lib/informativa";
 import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
@@ -17,6 +17,8 @@ import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnag
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
 import { campiCambiati, datiFirmati } from "@/lib/firme-logbook";
 import { datiDaRiga, leggiRigaFirmata, registraFirma, togliFirmaPerCorrezione } from "@/lib/firme-logbook.server";
+import { conservaVersione, contenutoVersione, registraVersione, versioniPrima } from "@/lib/scheda-versioni.server";
+import { testoDaImprontare, type VersionePrima } from "@/lib/scheda-versioni";
 import { mettiNelCestino } from "@/lib/cestino.server";
 
 export type Profile = {
@@ -118,6 +120,10 @@ export type SubmissionDetail = {
   riservato: boolean;
   aperture: { nome: string; openedAt: string }[];
   modifiche: { nome: string; modifiedAt: string }[];
+  /** le versioni di prima, conservate quando un modulo inviato è stato corretto (26/12/2026) */
+  versioni: VersionePrima[];
+  /** c'è solo quando si sta leggendo una versione di prima, non il modulo di adesso */
+  versione?: VersionePrima;
 };
 
 export type SubmissionListItem = {
@@ -2198,7 +2204,7 @@ const MODULI_SOLA_LETTURA = new Set([
 export const saveSubmission = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => readSave(input))
-  .handler(async ({ context, data }): Promise<{ id: number; modifica?: { nome: string; modifiedAt: string } }> => {
+  .handler(async ({ context, data }): Promise<{ id: number; modifica?: { nome: string; modifiedAt: string }; versioni?: VersionePrima[] }> => {
     const form = formByKey(data.formKey);
     if (!form) throw new Error("Modulo sconosciuto.");
     const sql = await getSql();
@@ -2313,6 +2319,7 @@ export const saveSubmission = createServerFn({ method: "POST" })
     const json = JSON.stringify(payload);
     let ownerId = context.userId;
     let previous: string | null = null;
+    let stessoTesto = false;
     let id = data.id ?? 0;
     if (data.id) {
       const rows = await sql<{ user_id: string; status: string; club_id: number | null }>`
@@ -2327,6 +2334,13 @@ export const saveSubmission = createServerFn({ method: "POST" })
       previous = row.status;
       if (previous === "inviato" && MODULI_SOLA_LETTURA.has(form.key) && !desk) {
         throw new Error("Questa scheda è in sola lettura.");
+      }
+      // Un modulo già inviato è firmato: prima di riscriverlo il contenuto di prima resta conservato (26/12/2026).
+      // Se il contenuto è lo stesso non nasce nessuna versione nuova.
+      if (previous === "inviato") {
+        const adesso = await sql<{ payload: unknown }>`select payload from submissions where id = ${data.id}`;
+        stessoTesto = data.status === "inviato" && testoDaImprontare(asPayload(adesso[0]?.payload)) === testoDaImprontare(payload);
+        if (!stessoTesto) await conservaVersione(sql, data.id);
       }
       await sql`
         update submissions
@@ -2358,6 +2372,23 @@ export const saveSubmission = createServerFn({ method: "POST" })
         // due invii uguali partiti insieme: vale il primo
         const gia = await sql<{ id: number }>`select id from submissions where user_id = ${context.userId} and codice_invio = ${data.codice ?? ""} limit 1`;
         return { id: Number(gia[0]?.id) };
+      }
+    }
+    // Ogni invio e ogni correzione lasciano una versione: chi, quando, con quale browser, e l'impronta del contenuto.
+    if (data.status === "inviato" && !stessoTesto) {
+      try {
+        await registraVersione(sql, {
+          submissionId: id,
+          motivo: previous === "inviato" ? "correzione" : "invio",
+          userId: context.userId,
+          nome: `${profile.cognome} ${profile.nome}`.trim(),
+          form,
+          payload,
+        });
+      } catch (reason) {
+        // il modulo è già salvato: un intoppo del registro non deve farlo rifare a chi l'ha compilato
+        const { segnalaErrore } = await import("@/lib/errori.server");
+        await segnalaErrore(reason, "versioni dei moduli", true);
       }
     }
     if (data.status === "inviato" && previous !== "inviato") {
@@ -2410,7 +2441,8 @@ export const saveSubmission = createServerFn({ method: "POST" })
       const modifiedAt = logged[0]?.modified_at;
       if (modifiedAt) modifica = { nome, modifiedAt };
     }
-    return { id, modifica };
+    const versioni = previous === "inviato" && !stessoTesto ? await versioniPrima(sql, id) : undefined;
+    return { id, modifica, versioni };
   });
 
 export const getSubmission = createServerFn({ method: "GET" })
@@ -2418,7 +2450,9 @@ export const getSubmission = createServerFn({ method: "GET" })
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
-    return { id };
+    // «versione»: per rileggere il modulo com'era prima di una correzione
+    const versione = Number((input as { versione?: unknown } | null)?.versione);
+    return { id, versione: Number.isInteger(versione) && versione > 0 ? versione : null };
   })
   .handler(async ({ context, data }): Promise<SubmissionDetail> => {
     const sql = await getSql();
@@ -2495,6 +2529,14 @@ export const getSubmission = createServerFn({ method: "GET" })
     const ownerView = club ? eTitolare(club, context.userId) : false;
     const mine = row.user_id === context.userId;
     let payload = asPayload(row.payload);
+    // Una versione di prima si apre con gli stessi permessi e le stesse chiusure del modulo di adesso: cambia solo il contenuto.
+    let vecchia: VersionePrima | undefined;
+    if (data.versione) {
+      const prima = row.status === "inviato" ? await contenutoVersione(sql, Number(row.id), data.versione) : null;
+      if (!prima) throw new Error("Questa versione non c'è.");
+      payload = prima.payload;
+      vecchia = { numero: data.versione, motivo: prima.motivo, salvataIl: prima.salvataIl };
+    }
     // 25/12/2026: lo staff a terra non apre le risposte mediche, vede solo la sintesi.
     const aTerra = !ownerView && sulBanco && !mine && row.club_id != null ? await eStaffTerra(sql, Number(row.club_id), context.userId) : false;
     const apreChiusi = ownerView || (sulBanco && !mine && !aTerra);
@@ -2506,8 +2548,9 @@ export const getSubmission = createServerFn({ method: "GET" })
       delete payload.cifratoExtra;
       for (const key of Object.keys(payload)) if (campoDaChiudere(key)) delete payload[key];
     }
+    // Chi apre la busta: via le copie in chiaro di quello che sta nella busta, e solo di quello.
     if (apreChiusi && payload.cifrato) {
-      for (const key of Object.keys(payload)) if (campoDaChiudere(key)) delete payload[key];
+      for (const key of Object.keys(payload)) if (campoInBusta(row.form_key, key)) delete payload[key];
     }
     if (riservato) {
       payload = {
@@ -2534,6 +2577,8 @@ export const getSubmission = createServerFn({ method: "GET" })
       riservato,
       aperture: aperture.map((item) => ({ nome: item.nome, openedAt: item.opened_at })),
       modifiche: modifiche.map((item) => ({ nome: item.nome, modifiedAt: item.modified_at })),
+      versioni: row.status === "inviato" ? await versioniPrima(sql, Number(row.id)) : [],
+      versione: vecchia,
     };
   });
 
@@ -2728,6 +2773,7 @@ export const deleteSubmission = createServerFn({ method: "POST" })
       titolo,
       eliminatoDa: [profile.nome, profile.cognome].filter(Boolean).join(" "),
       parti: [
+        { tabella: "scheda_versioni", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "scheda_modifiche", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "scheda_aperture", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "submissions", dove: (p) => `id = ${p(data.id)}` },
@@ -6446,6 +6492,9 @@ const TABELLE_DATABASE = [
   "privacy_accettazioni",
   "scheda_aperture",
   "scheda_modifiche",
+  "scheda_versioni",
+  // le dichiarazioni di recesso mandate dall’app (migrations/0102)
+  "recessi",
   "guida_accettazioni",
   "responsabilita_accettazioni",
   "accettazioni_legali",
@@ -7315,6 +7364,7 @@ export const eliminaScuola = createServerFn({ method: "POST" })
         { tabella: "notifications", dove: (p) => `club_id = ${p(c)}` },
         { tabella: "scheda_aperture", dove: schede },
         { tabella: "scheda_modifiche", dove: schede },
+        { tabella: "scheda_versioni", dove: schede },
         { tabella: "submissions", dove: (p) => `club_id = ${p(c)}` },
         { tabella: "uscita_appello", dove: uscite },
         { tabella: "uscita_righe", dove: uscite },

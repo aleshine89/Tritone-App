@@ -1302,7 +1302,7 @@ export const EN_SUB: Record<string, string> = {
   "Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.": "Total price: {prezzo}. No VAT applied (Italian flat-rate scheme).",
   "Durata: un anno. Non si rinnova da solo.": "Duration: one year. It does not renew automatically.",
   "Durata: un anno dall'acquisto. Non si rinnova da solo.": "Duration: one year from purchase. It does not renew automatically.",
-  "Hai 14 giorni per recedere e farti rimborsare, scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.": "You have 14 days to withdraw and get a refund, by writing to tritone.app@gmail.com. If Pro starts right away and you then withdraw, we refund everything except the part already used.",
+  "Hai 14 giorni per recedere e farti rimborsare: da questa pagina, con «Recedi dal contratto qui», oppure scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.": "You have 14 days to withdraw and get a refund: from this page, with «Withdraw from the contract here», or by writing to tritone.app@gmail.com. If Pro starts right away and you then withdraw, we refund everything except the part already used.",
   "Il piano lo attiva il gestore dopo il pagamento e dopo che hai caricato le clausole firmate (qui sotto).": "The administrator activates the plan after payment and after you upload the signed clauses (below).",
   "Leggi le Condizioni Economiche": "Read the Pricing Conditions",
   "Clausole da firmare": "Clauses to sign",

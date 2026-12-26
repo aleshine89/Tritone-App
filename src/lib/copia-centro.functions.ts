@@ -197,6 +197,40 @@ export async function raccogliCentro(sql: Sql, io: string): Promise<CopiaDati> {
   if (aperture.length)
     sezioni.push(sezione("schede_accessi", L("Chi ha aperto o modificato le schede", "Who opened or edited the forms"), [], { colonne: [campo("quando", L("Quando", "When")), campo("scheda", L("Scheda", "Form") + " #"), campo("cosa", L("Cosa", "What")), campo("chi", L("Chi", "Who"))], righe: aperture.map((r) => ({ quando: quando(r.quando), scheda: testo(r.submission_id), cosa: testo(r.cosa) === "aperta" ? L("aperta", "opened") : L("modificata", "edited"), chi: testo(r.nome) })) }));
 
+  // Versioni delle schede (26/12/2026): ogni invio e ogni correzione, e com'era il contenuto prima di una correzione.
+  const versioni = await prova(() => sql<Riga>`select v.submission_id, v.numero, v.motivo, v.nome, v.user_agent, v.salvata_il, v.impronta, v.modulo_impronta, v.form_key, v.payload from scheda_versioni v join submissions s on s.id = v.submission_id where s.club_id = ${cid} order by v.submission_id, v.numero`, []);
+  if (versioni.length)
+    sezioni.push(
+      sezione("schede_versioni", L("Versioni delle schede", "Form versions"), [], {
+        colonne: [campo("scheda", L("Scheda", "Form") + " #"), campo("versione", L("Versione", "Version")), campo("quando", L("Quando", "When")), campo("cosa", L("Cosa", "What")), campo("chi", L("Chi", "Who")), campo("browser", "Browser"), campo("impronta", L("Impronta del contenuto", "Content fingerprint")), campo("modulo", L("Impronta del testo del modulo", "Form text fingerprint")), campo("prima", L("Com'era (solo i testi)", "As it was (text only)"))],
+        righe: versioni.map((r) => {
+          const motivo = testo(r.motivo);
+          const p = (r.payload && typeof r.payload === "object" ? r.payload : null) as Record<string, unknown> | null;
+          const et = etichetteDi(testo(r.form_key));
+          const prima: string[] = [];
+          let altro = false;
+          for (const [k, v] of Object.entries(p ?? {})) {
+            const s = testo(v);
+            if (!s.trim()) continue;
+            if (k.startsWith("cifrato") || s.startsWith("data:")) altro = true;
+            else if (k !== "sintesi" && k !== "ricomposto") prima.push(`${et[k] ?? k}: ${s}`);
+          }
+          if (altro) prima.push(L("firme, foto e parti chiuse: si riaprono dall'app, nella scheda", "signatures, photos and locked parts: reopen them in the app, inside the form"));
+          return {
+            scheda: testo(r.submission_id),
+            versione: testo(r.numero),
+            quando: quando(r.salvata_il),
+            cosa: motivo === "invio" ? L("inviata", "sent") : motivo === "correzione" ? L("corretta", "corrected") : L("com'era prima della prima correzione", "as it was before the first correction"),
+            chi: testo(r.nome),
+            browser: testo(r.user_agent),
+            impronta: testo(r.impronta),
+            modulo: testo(r.modulo_impronta),
+            prima: p ? prima.join(" | ") : L("è la versione di adesso", "this is the current version"),
+          };
+        }),
+      }),
+    );
+
   // 4. Registro uscite
   const guidePer = new Map<string, string[]>();
   for (const g of gruppi) guidePer.set(testo(g.uscita_id), [...(guidePer.get(testo(g.uscita_id)) ?? []), persona(g.guida_user_id, "", testo(g.guida_nome), L("guida", "guide"))]);

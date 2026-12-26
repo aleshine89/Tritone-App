@@ -85,11 +85,18 @@ function NoteLegali() {
               ? t("Scrivi a {email} o alla PEC {pec}. Puoi usare il modulo in fondo ai Termini.", { email: VENDITORE.email, pec: VENDITORE.pec })
               : t("Scrivi a {email}. Puoi usare il modulo in fondo ai Termini.", { email: VENDITORE.email })}
           </p>
+          {/* Recesso online (art. 54-bis del Codice del consumo): chi ha l'account lo trova nella pagina del piano. */}
+          <p>{t("Se hai l'account puoi recedere anche dall'app: nella pagina del piano trovi «Recedi dal contratto qui», finché sei nei 14 giorni.")}</p>
           <p>{t("Ti rimborsiamo entro 14 giorni da quando ce lo scrivi, con lo stesso mezzo di pagamento. Se avevi chiesto di far partire subito il Pro, può restare da pagare solo la parte già usata, nei casi previsti dalla legge.")}</p>
         </div>
-        <a href={`mailto:${VENDITORE.email}?subject=${encodeURIComponent("Recesso Tritone")}`} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
-          {t("Scrivi per recedere")}
-        </a>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href={`mailto:${VENDITORE.email}?subject=${encodeURIComponent("Recesso Tritone")}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+            {t("Scrivi per recedere")}
+          </a>
+          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+            {t("Apri la pagina del piano")}
+          </Link>
+        </div>
       </SezionePubblica>
 
       <SezionePubblica titolo={t("Assistenza")}>
