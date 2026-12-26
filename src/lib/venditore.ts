@@ -8,7 +8,8 @@ export const VENDITORE = {
   sede: "Via Fermi 9, 60027 Osimo (AN)",
   partitaIva: "02972060426",
   email: "tritone.app@gmail.com",
-  pec: "momentidamare@pec.it",
+  // La PEC non si mostra nell'app (sua scelta, 26/12/2026, chat Programmo): porta il nome di un'altra attività. Resta nei Termini.
+  pec: "" as string,
   sito: "tritoneapp.it",
 } as const;
 
