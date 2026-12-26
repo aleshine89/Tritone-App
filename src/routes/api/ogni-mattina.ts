@@ -32,7 +32,12 @@ export const Route = createFileRoute("/api/ogni-mattina")({
           esito.piano = "errore";
         }
         try {
-          esito.scadenze = await giroAvvisiScadenze(sql, oggi);
+          const scadenze = await giroAvvisiScadenze(sql, oggi);
+          esito.scadenze = scadenze;
+          // Il giro si è fermato prima della fine (tempo o tetto delle mail): chi resta parte domani, ma il gestore lo deve sapere.
+          if (scadenze.rimandate > 0 && scadenze.persone > 0) {
+            await segnalaErrore(new Error(`Promemoria delle scadenze: ${scadenze.rimandate} persone rimandate a domani.`), "promemoria delle scadenze", true);
+          }
         } catch (reason) {
           await segnalaErrore(reason, "promemoria delle scadenze");
           esito.scadenze = "errore";

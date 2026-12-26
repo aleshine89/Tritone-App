@@ -10,6 +10,7 @@ import { TestoInformativa } from "@/components/informativa";
 import { CLASSE_LINK_LEGALE, LinkLegali } from "@/components/link-legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { correggiMail, postaDi } from "@/lib/mail-refusi";
+import { attesaConferma } from "@/lib/ritmo-controlli";
 
 export const Route = createFileRoute("/login")({ component: Login });
 
@@ -54,14 +55,14 @@ function Login() {
   if (logo) {
     return (
       <main className="grid min-h-dvh place-items-center bg-abyss px-4 text-foam">
-        <img src="/brand/logo.png?v=12" alt="Tritone" className="w-[min(94vw,760px)] max-h-[82vh] object-contain" />
+        <img src="/brand/logo-1152.webp" alt="Tritone" className="w-[min(94vw,760px)] max-h-[82vh] object-contain" />
       </main>
     );
   }
   if (isPending && !caricato) {
     return (
       <main className="grid min-h-dvh place-items-center bg-abyss px-4 py-10 text-foam">
-        <img src="/brand/mark.png?v=12" alt="" className="mx-auto h-24 w-24 object-contain" />
+        <img src="/brand/mark-384.webp" alt="" className="mx-auto h-24 w-24 object-contain" />
       </main>
     );
   }
@@ -116,6 +117,9 @@ function LoginCard() {
   const navigate = useNavigate();
   const router = useRouter();
   const inviando = useRef(false);
+  // da quando si aspetta la conferma della mail, e quando è partito l'ultimo tentativo di entrare da soli
+  const inizioAttesa = useRef(0);
+  const ultimoTentativo = useRef(0);
 
   useEffect(() => {
     void googleDirettoAttivo()
@@ -164,20 +168,40 @@ function LoginCard() {
   }, [attesa]);
 
   // Se conferma col link da un'altra parte (browser, computer), l'app se ne accorge ed entra da sola.
+  // I tentativi sono fitti all'inizio e poi più radi (ritmo-controlli); tornando sull'app, di solito dalla posta, si prova subito.
   useEffect(() => {
-    if (schermata !== "codice" || !password || !email || daLink) return;
+    if (schermata !== "codice" || !password || !email || daLink) {
+      inizioAttesa.current = 0;
+      return;
+    }
+    if (!inizioAttesa.current) inizioAttesa.current = Date.now();
     let fermo = false;
-    const timer = window.setInterval(() => {
+    let timer = 0;
+    const prova = () => {
       if (fermo || document.hidden || busy) return;
+      if (Date.now() - ultimoTentativo.current < 3000) return;
+      ultimoTentativo.current = Date.now();
       void authClient.signIn.email({ email: email.trim(), password }).then(async (signed) => {
         if (fermo || signed.error) return;
         fermo = true;
         await dentro();
       });
-    }, 8000);
+    };
+    const prossimo = () => {
+      timer = window.setTimeout(() => {
+        prova();
+        if (!fermo) prossimo();
+      }, attesaConferma(Date.now() - inizioAttesa.current));
+    };
+    prossimo();
+    const torna = () => {
+      if (!document.hidden) prova();
+    };
+    document.addEventListener("visibilitychange", torna);
     return () => {
       fermo = true;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", torna);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schermata, password, email, busy, daLink]);
@@ -429,7 +453,7 @@ function LoginCard() {
     const posta = postaDi(email.trim());
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
-        <img src="/brand/mark.png?v=12" alt="" className="logo-accesso mx-auto h-16 w-16 object-contain" />
+        <img src="/brand/mark-384.webp" alt="" className="logo-accesso mx-auto h-16 w-16 object-contain" />
         <h1 className="mt-4 text-center text-3xl leading-none">{nuova ? t("Nuova password") : t("Controlla la posta")}</h1>
         <p className="mt-4 text-center text-base leading-relaxed text-mist">
           {nuova ? t("Se l'account esiste, abbiamo mandato un codice di 6 cifre a") : t("Abbiamo mandato un codice di 6 cifre a")}
@@ -565,7 +589,7 @@ function LoginCard() {
     <main className="min-h-dvh bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2 md:items-center">
         <section>
-          <img src="/brand/logo.png?v=12" alt="Tritone" className="logo-accesso mx-auto h-44 w-auto max-w-full object-contain md:h-56" />
+          <img src="/brand/logo-1152.webp" alt="Tritone" className="logo-accesso mx-auto h-44 w-auto max-w-full object-contain md:h-56" />
           <h1 className="sr-only">Tritone</h1>
           <p className="mx-auto mt-2 max-w-md text-center text-base text-mist md:mx-0 md:text-left">
             {t("Il tuo logbook e i moduli per il diving, in un'app sola.")}

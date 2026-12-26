@@ -1,4 +1,4 @@
-self.smileVersion = "20261113a";
+self.smileVersion = "20261227a";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -17,6 +17,14 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // L'app aperta viene avvisata: guarda subito le novità, senza aspettare il suo controllo periodico.
+      for (const client of list) {
+        try {
+          client.postMessage({ tipo: "tritone-avviso" });
+        } catch {
+          // una finestra che non risponde non ferma la notifica
+        }
+      }
       const visibile = list.some((client) => client.visibilityState === "visible");
       if (visibile && !payload.foreground) return;
       return self.registration.showNotification(payload.title, {

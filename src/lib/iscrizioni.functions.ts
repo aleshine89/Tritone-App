@@ -56,9 +56,9 @@ export const reinviaCodiceIscrizione = createServerFn({ method: "POST" })
     if (!Number(righe[0]?.n)) throw new Error("Questo account è già confermato o non esiste.");
     const { auth } = await import("@/lib/auth/server");
     const { azzeraErrorePosta, prendiErrorePosta } = await import("@/lib/mail.server");
-    azzeraErrorePosta();
+    azzeraErrorePosta(data.email);
     await auth.api.sendVerificationOTP({ body: { email: data.email, type: "email-verification" } });
-    const errore = prendiErrorePosta();
+    const errore = prendiErrorePosta(data.email);
     if (errore) throw new Error(errore);
     return { ok: true };
   });

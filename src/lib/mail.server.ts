@@ -11,15 +11,19 @@ function chiaveApi(): string | undefined {
   return (pulisci(env("BREVO_API_KEY")) ?? pulisci(env("BREVO_SMTP_KEY")) ?? pulisci(env("SMTP_PASS")))?.replace(/\s+/g, "");
 }
 
-let ultimoErrorePosta: string | null = null;
+// L'ultimo errore di invio si tiene per indirizzo: prima era uno solo per tutta la funzione, e due richieste arrivate
+// insieme potevano scambiarselo (uno vedeva l'errore della mail di un altro, o non vedeva il suo).
+const erroriPosta = new Map<string, string>();
+const chiavePosta = (email: string) => email.trim().toLowerCase();
 
-export function azzeraErrorePosta() {
-  ultimoErrorePosta = null;
+export function azzeraErrorePosta(email: string) {
+  erroriPosta.delete(chiavePosta(email));
 }
 
-export function prendiErrorePosta(): string | null {
-  const value = ultimoErrorePosta;
-  ultimoErrorePosta = null;
+export function prendiErrorePosta(email: string): string | null {
+  const chiave = chiavePosta(email);
+  const value = erroriPosta.get(chiave) ?? null;
+  erroriPosta.delete(chiave);
   return value;
 }
 
@@ -50,14 +54,16 @@ export function postaPronta(): boolean {
 }
 
 export async function inviaMail(input: Mail) {
-  ultimoErrorePosta = null;
+  erroriPosta.delete(chiavePosta(input.to));
   try {
     const key = chiaveApi();
     if (!key) throw new Error("Manca la chiave. Nel segreto BREVO_API_KEY metti la chiave API di Brevo, quella che inizia con xkeysib-.");
     await inviaConApi(key, input);
   } catch (reason) {
     const message = reason instanceof Error ? reason.message : "La mail non è partita.";
-    ultimoErrorePosta = message;
+    // errori mai letti (avvisi, ordini): non si accumulano
+    if (erroriPosta.size > 200) erroriPosta.clear();
+    erroriPosta.set(chiavePosta(input.to), message);
     throw new Error(message);
   }
 }

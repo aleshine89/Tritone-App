@@ -6,7 +6,7 @@ type InstallPrompt = Event & {
   prompt: () => Promise<void>;
 };
 
-const SW_URL = "/sw.js?v=20261113a";
+const SW_URL = "/sw.js?v=20261227a";
 const RICARICATA = "tritone-ricaricata-aggiornamento";
 
 export function RegisterPwa() {

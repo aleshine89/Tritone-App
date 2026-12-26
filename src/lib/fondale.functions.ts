@@ -890,7 +890,8 @@ function extraOf(formKey: string, data: Record<string, string>): { extra: string
   if (formKey === "questionario-medico") {
     if (data.sintesi === "approvato") return { extra: "Medico: approvato", scadenza: null, esito: "ok" };
     if (data.sintesi === "non-approvato") return { extra: "Medico: non approvato", scadenza: null, esito: "attenzione" };
-    const alert = data.sintesi === "positiva" || medicalAlert(data);
+    // «allerta_medica» è il segno che il database tiene nel riassunto della scheda (migrazione 0104) al posto delle risposte.
+    const alert = data.sintesi === "positiva" || data.allerta_medica === "si" || medicalAlert(data);
     return {
       extra: alert ? "Serve la valutazione del medico" : "Nessuna risposta che richieda il medico",
       scadenza: null,
@@ -1058,32 +1059,74 @@ export const segnaleNovita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<string> => {
     const sql = await getSql();
-    const rows = await sql<{ segno: string }>`
-      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(p::text) as firma from profiles p where p.user_id = ${context.userId})
+    const firma = await firmeLeggere(sql);
+    const rows = await sql.query<{ segno: string }>(
+      `
+      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(${firma.profilo}) as firma from profiles p where p.user_id = $1)
       select concat_ws('|',
         (select firma from io),
-        (select md5(c::text) from club c where c.id = (select club_id from io)),
+        (select md5(${firma.club}) from club c where c.id = (select club_id from io)),
         (select coalesce(max(n.id), 0)::text || '.' || count(*)::text from notifications n
-          where n.user_id = ${context.userId}
+          where n.user_id = $1
              or (n.club_id is not null and n.club_id = (select club_id from io))
              or (n.audience = 'piattaforma' and coalesce((select gestore from io), false))),
-        (select count(*)::text from accettazioni_legali a where a.user_id = ${context.userId}),
+        (select count(*)::text from accettazioni_legali a where a.user_id = $1),
         (select count(*)::text from profiles s where s.club_id is not null and s.club_id = (select club_id from io) and s.ruolo = 'staff'),
         (select coalesce(max(m.id), 0)::text from submissions m where m.club_id is not null and m.club_id = (select club_id from io)),
         ((now() at time zone 'Europe/Rome')::date)::text
       ) as segno
-    `;
+    `,
+      [context.userId],
+    );
     return rows[0]?.segno ?? "";
   });
 
-/** Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), quindi conta chi si è visto negli ultimi 6. */
+/**
+ * Il segno del profilo e del diving senza aprire i file: la foto profilo e il logo (fino a 160.000 caratteri l'uno) prima
+ * venivano riletti e impastati ogni minuto da ogni telefono. Ora di quelle due colonne entrano solo la lunghezza e un pezzetto
+ * preso a metà, che il database legge senza aprire tutto il file; le altre colonne entrano intere, come prima.
+ * L'elenco delle colonne si legge dal database una volta per avvio: una colonna aggiunta domani entra nel segno da sola.
+ */
+const COLONNE_FILE: Record<string, string[]> = { profiles: ["foto_data"], club: ["logo_data"] };
+let firmeLeggereFatte: Promise<{ profilo: string; club: string }> | null = null;
+
+function firmeLeggere(sql: Sql): Promise<{ profilo: string; club: string }> {
+  if (!firmeLeggereFatte) {
+    firmeLeggereFatte = (async () => {
+      const rows = await sql<{ table_name: string; column_name: string }>`
+        select table_name, column_name from information_schema.columns
+        where table_schema = current_schema() and table_name in ('profiles', 'club')
+        order by table_name, ordinal_position
+      `;
+      const di = (tabella: string, alias: string) => {
+        const colonne = rows.filter((riga) => riga.table_name === tabella).map((riga) => riga.column_name).filter((nome) => /^[a-z_][a-z0-9_]*$/.test(nome));
+        // elenco non letto (non deve succedere): si torna al modo di prima, tutta la riga
+        if (!colonne.length) return `${alias}::text`;
+        const pezzi = colonne.flatMap((nome) =>
+          COLONNE_FILE[tabella]?.includes(nome) ? [`octet_length(${alias}.${nome})`, `substr(${alias}.${nome}, 2001, 48)`] : [`${alias}.${nome}`],
+        );
+        return `row(${pezzi.join(", ")})::text`;
+      };
+      return { profilo: di("profiles", "p"), club: di("club", "c") };
+    })();
+    firmeLeggereFatte.catch(() => {
+      firmeLeggereFatte = null;
+    });
+  }
+  return firmeLeggereFatte;
+}
+
+/**
+ * Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), ogni 10 quando è al passo calmo (ritmo-controlli),
+ * quindi conta chi si è visto negli ultimi 11.
+ */
 export const contaCollegati = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<number> => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const rows = await sql<{ n: number }>`
-      select count(*)::int as n from presenze where visto > now() - interval '6 minutes'
+      select count(*)::int as n from presenze where visto > now() - interval '11 minutes'
     `;
     return Number(rows[0]?.n ?? 0);
   });
@@ -2932,8 +2975,9 @@ export const listSubmissions = createServerFn({ method: "GET" })
       where.push(`s.dive_date = $${params.length}::date`);
     }
     const limite = data.archivio ? 5000 : 1000;
+    // Dell'intera scheda si legge solo il riassunto (migrazione 0104): niente firme, foto e buste cifrate nell'elenco.
     const text = `
-      select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.payload,
+      select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.riassunto as payload,
              to_char(s.created_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
              (s.letto_il is not null) as letto
       from submissions s
@@ -9545,7 +9589,8 @@ async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number):
   const ids = righe.map((r) => r.user_id).filter(Boolean);
   if (!ids.length) return { data: giorno, chiavi, persone: [] };
   const inviate = await sql.query<{ user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null }>(
-    `select user_id, form_key, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+    // qui servono solo periodo e giorno d'immersione: bastano quelli del riassunto (migrazione 0104)
+    `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
      from submissions
      where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
     [clubId, ids, giorno],

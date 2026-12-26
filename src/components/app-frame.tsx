@@ -35,10 +35,10 @@ import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 import { useDaFareGestore } from "@/lib/pannello";
+import { daControllare, daRileggere, PASSO_NORMALE } from "@/lib/ritmo-controlli";
 
-/** Ogni quanto il telefono chiede «c'è qualcosa di nuovo?», rilegge comunque tutto, dice «sono presente». */
-const OGNI_CONTROLLO = 60_000;
-const OGNI_RILETTURA = 10 * 60_000;
+/** Ogni quanto batte il timer dei controlli e ogni quanto il telefono dice «sono presente». Il passo vero lo decide ritmo-controlli. */
+const OGNI_CONTROLLO = PASSO_NORMALE;
 const OGNI_PRESENZA = 5 * 60_000;
 
 export type Frame = SessionContext & {
@@ -228,7 +228,7 @@ function Splash({ label, children }: { label: string; children?: ReactNode }) {
           <path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9 V18 H0Z" />
         </svg>
       </div>
-      <img src="/brand/mark.png?v=12" alt="" className="logo h-28 w-28 object-contain" />
+      <img src="/brand/mark-384.webp" alt="" className="logo h-28 w-28 object-contain" />
       <div className="etichetta flex flex-col items-center">
         {label ? <p className="mt-6 text-sm text-mist">{t(label)}</p> : null}
         {children}
@@ -377,12 +377,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
   // «sono presente». Ora ogni minuto una sola domanda leggera, «c'è qualcosa di nuovo?», e la rilettura
   // completa solo se la risposta cambia (o comunque ogni 10 minuti); «sono presente» ogni 5 minuti.
   // Sempre solo con la pagina davanti agli occhi: una scheda in secondo piano non tiene sveglio il database.
+  // 27/12/2026 (pacchetto B): con le notifiche del telefono attive e niente di nuovo da mezz'ora si passa al passo calmo,
+  // una domanda ogni 10 minuti; quando arriva una notifica il service worker avvisa la pagina e si guarda subito.
   useEffect(() => {
     if (!session?.profile) return;
     let segno = "";
     let ultimaLettura = Date.now();
     let ultimaPresenza = 0;
     let ultimoControllo = Date.now();
+    let ultimaNovita = Date.now();
+    let notificaInAttesa = false;
+    let coda = 0;
     const presenza = () => {
       if (Date.now() - ultimaPresenza < OGNI_PRESENZA) return;
       ultimaPresenza = Date.now();
@@ -392,34 +397,56 @@ export function AppFrame({ children }: { children: ReactNode }) {
       ultimaLettura = Date.now();
       void refresh().catch(() => undefined);
     };
-    const controlla = () => {
+    const controlla = (subito = false) => {
       if (document.visibilityState !== "visible") return;
-      ultimoControllo = Date.now();
+      const adesso = Date.now();
+      const ritmo = { notificheAttive: notificheTelefonoAttive(), ultimaNovita };
+      if (!subito && !daControllare(ritmo, ultimoControllo, adesso)) return;
+      ultimoControllo = adesso;
+      notificaInAttesa = false;
       presenza();
-      if (Date.now() - ultimaLettura >= OGNI_RILETTURA) {
+      if (daRileggere(ritmo, ultimaLettura, adesso)) {
         rileggi();
         return;
       }
       void segnaleNovita()
         .then((nuovo) => {
-          if (segno && nuovo !== segno) rileggi();
+          if (segno && nuovo !== segno) {
+            ultimaNovita = Date.now();
+            rileggi();
+          }
           segno = nuovo;
         })
         .catch(() => undefined);
     };
     presenza();
     void segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
-    const timer = window.setInterval(controlla, OGNI_CONTROLLO);
+    const timer = window.setInterval(() => controlla(), OGNI_CONTROLLO);
     const tornata = () => {
       if (document.visibilityState !== "visible") return;
-      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto.
-      if (Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
-      controlla();
+      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto (subito se intanto è arrivata una notifica).
+      if (!notificaInAttesa && Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
+      controlla(true);
+    };
+    // È arrivata una notifica sul telefono: si guarda subito, senza aspettare il prossimo battito.
+    const notifica = (event: MessageEvent) => {
+      if ((event.data as { tipo?: unknown } | null)?.tipo !== "tritone-avviso") return;
+      ultimaNovita = Date.now();
+      if (document.visibilityState !== "visible") {
+        notificaInAttesa = true;
+        return;
+      }
+      // più notifiche insieme: una sola domanda, un attimo dopo l'ultima
+      window.clearTimeout(coda);
+      coda = window.setTimeout(() => controlla(true), 1200);
     };
     document.addEventListener("visibilitychange", tornata);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", notifica);
     return () => {
       window.clearInterval(timer);
+      window.clearTimeout(coda);
       document.removeEventListener("visibilitychange", tornata);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", notifica);
     };
   }, [session?.profile?.userId]);
 
@@ -1150,7 +1177,7 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   return (
     <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
-        <img src="/brand/mark.png" alt="" className="mx-auto size-[72px] rounded-[20px]" />
+        <img src="/brand/mark-384.webp" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
         <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
         <form
