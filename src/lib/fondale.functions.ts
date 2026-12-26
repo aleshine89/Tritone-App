@@ -10708,6 +10708,126 @@ async function assicuraScadenzeSoci(sql: Sql, userId: string) {
   }
 }
 
+/* ---------- Trasloco dalla carta (26/12/2026): elenco dei soci da invitare ---------- */
+
+export type SocioInvitato = {
+  id: number;
+  nome: string;
+  cognome: string;
+  email: string;
+  telefono: string;
+  invitatoIl: string | null;
+  /** la scheda socio di questa persona è arrivata al centro */
+  entrato: boolean;
+};
+
+export const sociInvitati = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ diving: string; clubId: number; persone: SocioInvitato[] }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    const club = await loadClubById(sql, clubId);
+    const rows = await sql<{ id: number; nome: string; cognome: string; email: string; telefono: string; invitato_il: string | null; entrato: boolean | string }>`
+      select i.id, i.nome, i.cognome, i.email, i.telefono,
+             to_char(i.invitato_il at time zone 'Europe/Rome', 'YYYY-MM-DD') as invitato_il,
+             exists (
+               select 1 from submissions sub
+               join profiles p on p.user_id = sub.user_id
+               left join "user" u on u.id = sub.user_id
+               where sub.club_id = i.club_id and sub.form_key = 'scheda-socio' and sub.status = 'inviato'
+                 and (
+                   (i.email <> '' and lower(u.email) = i.email)
+                   or lower(trim(i.cognome || ' ' || i.nome)) in (lower(trim(p.cognome || ' ' || p.nome)), lower(trim(p.nome || ' ' || p.cognome)))
+                 )
+             ) as entrato
+      from soci_invitati i
+      where i.club_id = ${clubId}
+      order by lower(i.cognome), lower(i.nome)
+    `;
+    return {
+      diving: club?.nome ?? "",
+      clubId,
+      persone: rows.map((r) => ({
+        id: Number(r.id),
+        nome: r.nome,
+        cognome: r.cognome,
+        email: r.email,
+        telefono: r.telefono,
+        invitatoIl: r.invitato_il,
+        entrato: asBool(r.entrato),
+      })),
+    };
+  });
+
+export const caricaSociInvitati = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const persone = (input as { persone?: unknown } | null)?.persone;
+    if (!Array.isArray(persone) || persone.length === 0) throw new Error("Nessun socio da caricare.");
+    if (persone.length > 3000) throw new Error("Al massimo 3000 soci alla volta.");
+    const testo = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
+    return {
+      persone: persone.map((raw) => {
+        const r = (raw ?? {}) as Record<string, unknown>;
+        const email = testo(r.email, 120).toLowerCase();
+        return {
+          nome: testo(r.nome, 60),
+          cognome: testo(r.cognome, 120),
+          email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : "",
+          telefono: testo(r.telefono, 30).replace(/[^\d+ ]/g, ""),
+        };
+      }),
+    };
+  })
+  .handler(async ({ context, data }): Promise<{ caricati: number; giaPresenti: number }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    const buone = data.persone.filter((p) => (p.nome || p.cognome) && (p.email || p.telefono.replace(/\D/g, "").length >= 9));
+    if (!buone.length) throw new Error("Nessun socio con nome e cellulare o mail.");
+    const inseriti = await sql<{ id: number }>`
+      insert into soci_invitati (club_id, nome, cognome, email, telefono)
+      select ${clubId}, r->>'nome', r->>'cognome', r->>'email', r->>'telefono'
+      from jsonb_array_elements(${JSON.stringify(buone)}::jsonb) as r
+      on conflict do nothing
+      returning id
+    `;
+    return { caricati: inseriti.length, giaPresenti: buone.length - inseriti.length };
+  });
+
+export const segnaSocioInvitato = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Socio non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await sql`update soci_invitati set invitato_il = now() where id = ${data.id} and club_id = ${profile.clubId ?? 0}`;
+    return { ok: true };
+  });
+
+export const togliSocioInvitato = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { id?: unknown; tutti?: unknown };
+    if (raw.tutti === true) return { id: 0, tutti: true };
+    const id = Number(raw.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Socio non valido.");
+    return { id, tutti: false };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const clubId = profile.clubId ?? 0;
+    if (data.tutti) await sql`delete from soci_invitati where club_id = ${clubId}`;
+    else await sql`delete from soci_invitati where id = ${data.id} and club_id = ${clubId}`;
+    return { ok: true };
+  });
+
 export const listaSoci = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<ListaSoci> => {

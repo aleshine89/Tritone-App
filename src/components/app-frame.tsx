@@ -4,6 +4,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, ChevronDown, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
 import { attivaStaff, mieiStaff, type StaffMio } from "@/lib/fondale.functions";
 import { prendiInvitoDallIndirizzo } from "@/lib/invito-staff";
+import { dimenticaInvitoSoci, prendiInvitoSoci } from "@/lib/soci-trasloco";
 import { Conferme } from "@/components/bello";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 // uscendo si puliscono anche chiavi e dati dal telefono (gruppo 3)
@@ -276,6 +277,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
     if (!invito || !session?.profile || session.owner || session.platform) return;
     void vaiA({ to: "/profilo", search: { scuola: false, apri: "diving" } });
   }, [invito, Boolean(session?.profile)]);
+
+  // Invito ai soci (26/12/2026): https://tritoneapp.it/?soci=ID apre la scheda socio di quel diving, anche dopo l'iscrizione.
+  const [invitoSoci] = useState(() => prendiInvitoSoci());
+  useEffect(() => {
+    if (!invitoSoci || !session?.profile || session.owner || session.platform) return;
+    dimenticaInvitoSoci();
+    void vaiA({ to: "/nuova/$formKey", params: { formKey: "scheda-socio" }, search: { diving: invitoSoci } });
+  }, [invitoSoci, Boolean(session?.profile)]);
 
   useEffect(() => {
     try {

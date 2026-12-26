@@ -5,6 +5,7 @@ import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
 import { DocumentiSocio } from "@/components/documenti-socio";
+import { TraslocoSoci } from "@/components/soci-trasloco";
 import { toDataURL } from "qrcode";
 import {
   aggiornaNotaSocio,
@@ -63,6 +64,7 @@ export function AreaSoci() {
   const [busy, setBusy] = useState(false);
   const [apertoId, setApertoId] = useState<number | null>(null);
   const [vista, setVista] = useState<"attivi" | "rifiutati">("attivi");
+  const [trasloco, setTrasloco] = useState(false);
 
   function carica() {
     return listaSoci()
@@ -132,7 +134,15 @@ export function AreaSoci() {
             <Link to="/attivita-soci" search={{ id: undefined, club: undefined, socio: false, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium">
               {t("Attività")}
             </Link>
+            <button
+              type="button"
+              onClick={() => setTrasloco((v) => !v)}
+              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${trasloco ? "bg-lagoon/15 text-lagoon" : "border border-lagoon text-lagoon"}`}
+            >
+              {t("Porta dentro i soci")}
+            </button>
           </div>
+          {trasloco ? <TraslocoSoci /> : null}
           <label className="mt-4 block">
             <span className="mb-2 block text-sm font-medium">{t("Cerca per nome o cognome")}</span>
             <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Nome o cognome")} className="min-h-12 w-full rounded-2xl border border-line bg-abyss px-4 text-base outline-none focus-visible:border-lagoon" />
