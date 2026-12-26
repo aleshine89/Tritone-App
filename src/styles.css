@@ -342,6 +342,10 @@ html.chiara :is(a, button).bg-tide {
   .paper.foglio-schermo .text-ink-soft { color: var(--color-mist); }
   .paper.foglio-schermo .border-rule { border-color: var(--color-line); }
 }
+/* I titolini sotto la scheda (chi l'ha aperta, chi l'ha modificata, com'era prima): color nebbia sulla pagina,
+   che si legge sul fondo scuro e su quello chiaro; color inchiostro quando stanno sul foglio di carta. */
+.titolino-scheda { color: var(--color-mist); }
+.paper .titolino-scheda { color: var(--color-ink-soft); }
 /* logo della pagina di accesso: sul fondo scuro il nero del png sparisce */
 html:not(.chiara) .logo-accesso {
   mix-blend-mode: lighten;

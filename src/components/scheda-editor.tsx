@@ -1408,7 +1408,7 @@ function ModificheLog({ lista, prima }: { lista: { nome: string; modifiedAt: str
     <>
       {lista.length ? (
         <div className="mt-3">
-          <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Chi ha modificato la scheda")}</p>
+          <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha modificato la scheda")}</p>
           <ul className="mt-1 space-y-1 text-sm">
             {lista.map((item) => (
               <li key={`${item.modifiedAt}-${item.nome}`}>
@@ -1449,7 +1449,7 @@ function ComEraPrima({ scheda, lista, lettura }: VersioniDiPrima) {
   const t = useT();
   return (
     <div className="no-print mt-3">
-      <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Com'era prima delle correzioni")}</p>
+      <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Com'era prima delle correzioni")}</p>
       <ul className="mt-1 text-sm">
         {lista.map((voce) => (
           <li key={voce.numero}>
@@ -1460,7 +1460,7 @@ function ComEraPrima({ scheda, lista, lettura }: VersioniDiPrima) {
               className="flex min-h-11 items-center justify-between gap-3"
             >
               <span className="underline underline-offset-4">{nomeVersione(voce, t)}</span>
-              <span aria-hidden className="text-ink-soft">›</span>
+              <span aria-hidden className="titolino-scheda">›</span>
             </Link>
           </li>
         ))}
@@ -1596,7 +1596,7 @@ function Aperture({ lista }: { lista: { nome: string; openedAt: string }[] }) {
   if (!lista.length) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs uppercase tracking-wide text-ink-soft">{t("Chi ha aperto la scheda")}</p>
+      <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha aperto la scheda")}</p>
       <ul className="mt-1 space-y-1">
         {lista.map((item) => (
           <li key={`${item.openedAt}-${item.nome}`}>
