@@ -5,6 +5,7 @@ import { requireOwner, requirePlatform, requireStaff } from "@/lib/fondale.funct
 import { pushUsers } from "@/lib/push.server";
 import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_PUNTI_FINITE, MSG_PUNTO_IN_CORSO, MSG_RICERCHE_FERME } from "@/lib/gemini-limiti";
 import { contaRichiestaGemini, fineInCorso, iniziaInCorso, rendiGettone, tettoOppureFerma } from "@/lib/gemini-limiti.server";
+import { campiDaRicerca, listaCampiRicerca, type CampoRicerca, type PropostaRicerca, type ValoriPunto } from "@/lib/punti-ricerca";
 
 /**
  * Mappa dei punti d'immersione (passo 1: la parte dei sub).
@@ -63,6 +64,8 @@ export type PuntoMappa = {
   posizione: string;
   /** id dei diving che ci vanno («Chi ci va?») */
   diving: number[];
+  /** i campi nati da «Cerca info in rete» (ricerca con l'IA), controllati dal diving: si dice a chi legge la scheda */
+  daRicerca: CampoRicerca[];
   /** solo nella vista diving: punto ancora da confermare, i sub non lo vedono */
   nascosto?: boolean;
   /** solo nella vista diving: creato dal mio diving */
@@ -102,6 +105,7 @@ type RigaPunto = {
   diving: (number | string)[] | null;
   visibile: boolean;
   creato_da_club: number | string | null;
+  da_ricerca: unknown;
 };
 
 const numero = (v: number | string | null): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -133,7 +137,7 @@ export const listaPunti = createServerFn({ method: "POST" })
     const tutti = mioClubId != null || data.vista === "gestore";
     const righe = await sql<RigaPunto>`
       select p.id, p.nome, p.zona, p.regione, p.lat, p.lon, p.forma, p.min_m, p.max_m, p.assetto,
-             p.grotta, p.gorgonie, p.posidonia, p.entrata, p.note, p.quote, p.cose, p.specie_tipiche, p.posizione, p.visibile, p.creato_da_club,
+             p.grotta, p.gorgonie, p.posidonia, p.entrata, p.note, p.quote, p.cose, p.specie_tipiche, p.posizione, p.visibile, p.creato_da_club, p.da_ricerca,
              coalesce(array_agg(d.club_id) filter (where d.club_id is not null), '{}') as diving
       from punti_immersione p
       left join punti_diving d on d.punto_id = p.id
@@ -178,6 +182,7 @@ export const listaPunti = createServerFn({ method: "POST" })
         specieTipiche: listaTesti(r.specie_tipiche),
         posizione: r.posizione,
         diving: (r.diving ?? []).map(Number).filter((id) => attivi.has(id) || id === mioClubId),
+        daRicerca: listaCampiRicerca(r.da_ricerca),
         ...(tutti ? { nascosto: !r.visibile, mio: data.vista === "gestore" || (r.creato_da_club != null && Number(r.creato_da_club) === mioClubId) } : {}),
       })),
       preferiti: preferiti.map((r) => Number(r.punto_id)),
@@ -311,15 +316,56 @@ type RigaCompleta = {
   posizione: string;
   visibile: boolean;
   creato_da_club: number | null;
+  da_ricerca: unknown;
 };
 
 async function puntoDi(sql: Sql, id: number): Promise<RigaCompleta> {
   const righe = await sql<RigaCompleta>`
-    select id, nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, cose, specie_tipiche, posizione, visibile, creato_da_club
+    select id, nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, cose, specie_tipiche, posizione, visibile, creato_da_club, da_ricerca
     from punti_immersione where id = ${id}
   `;
   if (!righe[0]) throw new Error("Punto non valido.");
   return righe[0];
+}
+
+/** I dati del punto che la ricerca in rete può proporre, come li legge campiDaRicerca. */
+function valoriDi(r: RigaCompleta): ValoriPunto {
+  return {
+    forma: r.forma,
+    min: numero(r.min_m),
+    max: numero(r.max_m),
+    entrata: r.entrata,
+    assetto: r.assetto,
+    grotta: Boolean(r.grotta),
+    gorgonie: Boolean(r.gorgonie),
+    posidonia: Boolean(r.posidonia),
+    note: r.note,
+  };
+}
+
+/**
+ * L'ultima proposta di «Cerca info in rete»: per un punto che c'è già, oppure (punto nuovo) quella cercata per nome
+ * dallo stesso diving nelle ultime 24 ore.
+ */
+async function ultimaProposta(sql: Sql, cerca: { puntoId: number } | { clubId: number | null; nome: string }): Promise<PropostaRicerca | null> {
+  let righe: { proposta: unknown }[] = [];
+  if ("puntoId" in cerca) {
+    righe = await sql<{ proposta: unknown }>`select proposta from punti_ricerche where punto_id = ${cerca.puntoId} order by created_at desc limit 1`;
+  } else if (cerca.clubId != null) {
+    righe = await sql<{ proposta: unknown }>`
+      select proposta from punti_ricerche
+      where punto_id is null and club_id = ${cerca.clubId} and lower(nome) = lower(${cerca.nome}) and created_at > now() - interval '1 day'
+      order by created_at desc limit 1
+    `;
+  }
+  const proposta = righe[0]?.proposta;
+  if (!proposta) return null;
+  try {
+    const letta: unknown = typeof proposta === "string" ? JSON.parse(proposta) : proposta;
+    return letta && typeof letta === "object" && !Array.isArray(letta) ? (letta as PropostaRicerca) : null;
+  } catch {
+    return null;
+  }
 }
 
 function fotografia(r: RigaCompleta) {
@@ -476,8 +522,11 @@ export const modificaPunto = createServerFn({ method: "POST" })
     const punto = await puntoDi(sql, data.id);
     data.specieTipiche = await specieDelCatalogo(data.specieTipiche);
     const nome = data.nome.length >= 3 && (chi.gestore || Number(punto.creato_da_club) === clubId) ? data.nome : punto.nome;
+    // I campi che restano uguali a quello che aveva proposto la ricerca in rete tengono il segno; quelli riscritti a mano lo perdono.
+    const daRicerca = campiDaRicerca({ proposta: await ultimaProposta(sql, { puntoId: data.id }), nuovo: data, vecchio: valoriDi(punto), prima: listaCampiRicerca(punto.da_ricerca) });
     await sql`
       update punti_immersione set
+        da_ricerca = ${JSON.stringify(daRicerca)}::jsonb,
         nome = ${nome}, forma = ${data.forma}, min_m = ${data.min}, max_m = ${data.max}, entrata = ${data.entrata},
         grotta = ${data.grotta}, gorgonie = ${data.gorgonie}, posidonia = ${data.posidonia}, assetto = ${data.assetto},
         note = ${data.note}, cose = coalesce(${data.cose == null ? null : JSON.stringify(data.cose)}::jsonb, cose), specie_tipiche = coalesce(${data.specieTipiche == null ? null : JSON.stringify(data.specieTipiche)}::jsonb, specie_tipiche), updated_at = now()
@@ -530,13 +579,15 @@ export const creaPunto = createServerFn({ method: "POST" })
     const piuVicino = conDistanza.find((v) => v.metri <= 30000);
     const zona = piuVicino?.zona || club?.citta || "";
     const regione = piuVicino?.regione || "";
+    // Punto nuovo compilato con «Cerca info in rete»: si segnano i campi rimasti uguali alla proposta.
+    const daRicerca = campiDaRicerca({ proposta: await ultimaProposta(sql, { clubId, nome: data.nome }), nuovo: data });
     const inseriti = await sql<{ id: number }>`
       insert into punti_immersione (nome, zona, regione, lat, lon, forma, min_m, max_m, entrata, grotta, gorgonie, posidonia, assetto, note, cose, specie_tipiche,
-                                    posizione, fonte_voto, visibile, creato_da_club, creato_da_user)
+                                    posizione, fonte_voto, visibile, creato_da_club, creato_da_user, da_ricerca)
       values (${data.nome}, ${zona}, ${regione}, ${data.lat}, ${data.lon}, ${data.forma}, ${data.min}, ${data.max}, ${data.entrata},
               ${data.grotta}, ${data.gorgonie}, ${data.posidonia}, ${data.assetto}, ${data.note},
               ${JSON.stringify(data.cose ?? [])}::jsonb, ${JSON.stringify(data.specieTipiche ?? [])}::jsonb,
-              ${data.gps ? "gps" : clubId != null ? "diving" : "indicativa"}, ${clubId != null ? "diving" : "gestore"}, true, ${clubId}, ${context.userId})
+              ${data.gps ? "gps" : clubId != null ? "diving" : "indicativa"}, ${clubId != null ? "diving" : "gestore"}, true, ${clubId}, ${context.userId}, ${JSON.stringify(daRicerca)}::jsonb)
       returning id
     `;
     const id = Number(inseriti[0].id);
@@ -1103,8 +1154,11 @@ export const annullaModifica = createServerFn({ method: "POST" })
         await sql`update punti_immersione set visibile = ${prima.visibile === true}, updated_at = now() where id = ${pid}`;
       } else if (m.azione === "modifica" && prima) {
         const c = campiDa(prima);
+        // Si torna ai dati di prima: il segno «dalla ricerca in rete» resta solo sui campi che tornano uguali alla proposta o che non cambiano.
+        const adesso = await puntoDi(sql, pid);
+        const daRicerca = campiDaRicerca({ proposta: await ultimaProposta(sql, { puntoId: pid }), nuovo: c, vecchio: valoriDi(adesso), prima: listaCampiRicerca(adesso.da_ricerca) });
         await sql`
-          update punti_immersione set nome = ${String(prima.nome ?? "")}, forma = ${c.forma}, min_m = ${c.min}, max_m = ${c.max}, entrata = ${c.entrata},
+          update punti_immersione set da_ricerca = ${JSON.stringify(daRicerca)}::jsonb, nome = ${String(prima.nome ?? "")}, forma = ${c.forma}, min_m = ${c.min}, max_m = ${c.max}, entrata = ${c.entrata},
             grotta = ${c.grotta}, gorgonie = ${c.gorgonie}, posidonia = ${c.posidonia}, assetto = ${c.assetto}, note = ${c.note},
             cose = coalesce(${c.cose == null ? null : JSON.stringify(c.cose)}::jsonb, cose), specie_tipiche = coalesce(${c.specieTipiche == null ? null : JSON.stringify(c.specieTipiche)}::jsonb, specie_tipiche), updated_at = now()
           where id = ${pid}

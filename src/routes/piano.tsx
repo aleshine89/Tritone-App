@@ -156,6 +156,8 @@ function Piano() {
           <span>{t(ACQUISTO_AVVIO)}</span>
         </label>
       ) : null}
+      {/* Perché questa spunta serve per comprare: il Pro si vende con l'avvio subito, e la legge vuole la richiesta espressa (Cod. consumo artt. 50 e 51). */}
+      {tipo === "sub" ? <p className="mt-1 pl-8 text-xs leading-snug text-mist">{t("Tritone Pro parte subito dopo il pagamento: per questo serve la tua richiesta. I 14 giorni per recedere restano.")}</p> : null}
       <NotaTestoItaliano className="mt-2 text-mist" />
       {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}
       <button
