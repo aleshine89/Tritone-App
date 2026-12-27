@@ -1683,7 +1683,7 @@ function Aperture({ lista }: { lista: { nome: string; openedAt: string }[] }) {
       <ul className="mt-1 space-y-1">
         {lista.map((item) => (
           <li key={`${item.openedAt}-${item.nome}`}>
-            {item.nome} · {item.openedAt.replace("T", " ")}
+            {item.nome} · {formatWhen(item.openedAt)}
           </li>
         ))}
       </ul>

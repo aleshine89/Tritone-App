@@ -10,6 +10,7 @@ import { leggiDocumento } from "@/lib/leggi-documento";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { formatDay } from "@/lib/format";
 
 const VISTO = "tritone-wizard-visto";
 const PASSI = ["Dati anagrafici", "Certificato medico", "Assicurazione", "Brevetti", "Riepilogo"] as const;
@@ -344,7 +345,7 @@ export function WizardSub() {
       ) : null}
       {passo === 4 ? (
         <ul className="mt-4 space-y-2 text-sm">
-          <li>{nome} {cognome}{nascita ? ` · ${nascita}` : ""}</li>
+          <li>{nome} {cognome}{nascita ? ` · ${formatDay(nascita)}` : ""}</li>
           <li>{telefono || t("Telefono non indicato")} · {frame.email ?? ""}</li>
           <li>{emergenzaNome || t("Emergenza non indicata")}{emergenzaTel ? ` · ${emergenzaTel}` : ""}</li>
           <li>{t("Certificato medico")}: {gia.medico || scadenzaMed || fileMed ? t("presente") : t("da completare")}</li>
