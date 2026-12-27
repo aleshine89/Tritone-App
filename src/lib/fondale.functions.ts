@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { aGruppi } from "@/lib/a-gruppi";
+import { miniFotoValida } from "@/lib/foto-mini";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
@@ -4792,6 +4793,8 @@ export type LogPhoto = {
   id: number;
   name: string;
   data: string;
+  /** Con «leggere»: vero se `data` è la miniatura (la foto intera si chiede con getLogPhoto). */
+  mini?: boolean;
 };
 
 export const listLogPhotos = createServerFn({ method: "POST" })
@@ -4799,7 +4802,8 @@ export const listLogPhotos = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
-    return { id };
+    // leggere: le miniature al posto delle foto intere (27/12/2026). Un'app non ancora aggiornata non lo chiede e riceve tutto come prima.
+    return { id, leggere: (input as { leggere?: unknown } | null)?.leggere === true };
   })
   .handler(async ({ context, data }): Promise<LogPhoto[]> => {
     const sql = await getSql();
@@ -4807,6 +4811,18 @@ export const listLogPhotos = createServerFn({ method: "POST" })
       select id from logbook_entries where id = ${data.id} and user_id = ${context.userId}
     `;
     if (!owned[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+    if (data.leggere) {
+      // Una foto senza miniatura (caricata prima del 27/12/2026) arriva intera: il telefono prepara la miniatura e la manda.
+      const leggere = await sql<{ id: number; file_name: string; dato: string; ha_mini: boolean }>`
+        select id, file_name,
+          case when coalesce(mini, '') <> '' then mini else file_data end as dato,
+          coalesce(mini, '') <> '' as ha_mini
+        from logbook_photos
+        where entry_id = ${data.id} and user_id = ${context.userId}
+        order by id
+      `;
+      return leggere.map((row) => ({ id: Number(row.id), name: row.file_name, data: row.dato, mini: asBool(row.ha_mini) }));
+    }
     const rows = await sql<{ id: number; file_name: string; file_data: string }>`
       select id, file_name, file_data
       from logbook_photos
@@ -4814,6 +4830,60 @@ export const listLogPhotos = createServerFn({ method: "POST" })
       order by id
     `;
     return rows.map((row) => ({ id: Number(row.id), name: row.file_name, data: row.file_data }));
+  });
+
+/** Una foto del logbook, intera: si chiede quando serve (anteprima, ritocco, riconoscimento, candidatura, cartolina). */
+export const getLogPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Foto non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<string> => {
+    const sql = await getSql();
+    const rows = await sql<{ file_data: string }>`
+      select file_data from logbook_photos where id = ${data.id} and user_id = ${context.userId}
+    `;
+    if (!rows[0]) throw new Error("Questa foto non è nel tuo logbook.");
+    return rows[0].file_data;
+  });
+
+/** La prima foto di un'immersione, intera: è la copertina del logbook (prima si scaricavano tutte le foto per mostrarne una). */
+export const primaFotoLog = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<string | null> => {
+    const sql = await getSql();
+    const rows = await sql<{ file_data: string }>`
+      select file_data from logbook_photos
+      where entry_id = ${data.id} and user_id = ${context.userId}
+      order by id
+      limit 1
+    `;
+    return rows[0]?.file_data ?? null;
+  });
+
+/** Il telefono ha preparato la miniatura di una foto caricata prima che le miniature esistessero. */
+export const salvaMiniFotoLog = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: Number(raw.id), mini: miniFotoValida(raw.mini) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    if (!Number.isInteger(data.id) || data.id <= 0 || !data.mini) return { ok: false };
+    const sql = await getSql();
+    const rows = await sql<{ id: number }>`
+      update logbook_photos set mini = ${data.mini}
+      where id = ${data.id} and user_id = ${context.userId} and coalesce(mini, '') = ''
+      returning id
+    `;
+    return { ok: Boolean(rows[0]) };
   });
 
 export const addLogPhoto = createServerFn({ method: "POST" })
@@ -4824,7 +4894,7 @@ export const addLogPhoto = createServerFn({ method: "POST" })
     if (!Number.isInteger(entryId) || entryId <= 0) throw new Error("Immersione non valida.");
     const file = readStoredFile(raw.file);
     if (!file.type.startsWith("image/")) throw new Error("Qui si aggiungono solo foto.");
-    return { entryId, file };
+    return { entryId, file, mini: miniFotoValida(raw.mini) };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
@@ -4838,8 +4908,8 @@ export const addLogPhoto = createServerFn({ method: "POST" })
     `;
     if (Number(count[0]?.n ?? 0) >= 12) throw new Error("Puoi aggiungere fino a 12 foto per immersione.");
     const inserted = await sql<{ id: number }>`
-      insert into logbook_photos (entry_id, user_id, file_name, file_type, file_data)
-      values (${data.entryId}, ${context.userId}, ${data.file.name}, ${data.file.type}, ${data.file.data})
+      insert into logbook_photos (entry_id, user_id, file_name, file_type, file_data, mini)
+      values (${data.entryId}, ${context.userId}, ${data.file.name}, ${data.file.type}, ${data.file.data}, ${data.mini})
       returning id
     `;
     return { id: Number(inserted[0]?.id) };

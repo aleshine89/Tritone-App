@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { miniFotoValida } from "@/lib/foto-mini";
 import { requireSpeciePro } from "@/lib/fondale.functions";
 import { specieNelCatalogo } from "@/lib/scubadex-catalogo";
 
@@ -11,7 +12,14 @@ export type SpecieMia = {
   note: string;
   giorno: string;
   luogo: string;
+  /** Con «leggera»: vero se `foto` è la miniatura (la foto intera si chiede con fotoSpecieMia). */
+  mini?: boolean;
+  /** Con «leggera»: la specie ha una foto che qui non c'è, il telefono la chiede a parte. */
+  daChiedere?: boolean;
 };
+
+/** Con «leggera», le foto ancora senza miniatura viaggiano intere solo fino a qui, per non passare il limite di una risposta. */
+const TETTO_FOTO_INTERE = 2_500_000;
 
 export type VistaScubadex = { id: string; giorno: string };
 
@@ -76,30 +84,94 @@ export const toggleVistaScubadex = createServerFn({ method: "POST" })
 
 export const paginaScubadex = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<PaginaScubadex> => {
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as { leggera?: unknown; senzaFoto?: unknown }) : {};
+    // leggera: le miniature al posto delle foto intere; senzaFoto: solo i nomi (27/12/2026).
+    // Un'app non ancora aggiornata non li chiede e riceve tutto come prima.
+    return { leggera: raw.leggera === true, senzaFoto: raw.senzaFoto === true };
+  })
+  .handler(async ({ context, data }): Promise<PaginaScubadex> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
     const viste = await sql<{ specie_id: string; vista_il: string | null }>`
       select specie_id, vista_il::text as vista_il from scubadex_viste where user_id = ${context.userId}
     `;
-    const proprie = await sql<{ id: string; nome: string; foto: string; note: string; giorno: string | null; luogo: string }>`
-      select id, nome, foto, note, giorno::text as giorno, luogo
-      from scubadex_proprie
-      where user_id = ${context.userId}
-      order by created_at desc
-    `;
-    return {
-      viste: viste.map((row) => ({ id: row.specie_id, giorno: row.vista_il ?? "" })),
-      proprie: proprie.map((row) => ({
+    let proprie: SpecieMia[];
+    if (data.leggera || data.senzaFoto) {
+      const righe = await sql<{ id: string; nome: string; foto: string; ha_mini: boolean; ha_foto: boolean; note: string; giorno: string | null; luogo: string }>`
+        select id, nome,
+          case when ${data.senzaFoto} then '' when coalesce(foto_mini, '') <> '' then foto_mini else foto end as foto,
+          coalesce(foto_mini, '') <> '' as ha_mini,
+          foto <> '' as ha_foto,
+          note, giorno::text as giorno, luogo
+        from scubadex_proprie
+        where user_id = ${context.userId}
+        order by created_at desc
+      `;
+      let intere = 0;
+      proprie = righe.map((row): SpecieMia => {
+        const base = { id: row.id, nome: row.nome, note: row.note, giorno: row.giorno ?? "", luogo: row.luogo };
+        if (data.senzaFoto || !row.ha_foto) return { ...base, foto: "" };
+        if (row.ha_mini) return { ...base, foto: row.foto, mini: true };
+        // Foto caricata prima delle miniature: arriva intera finché ci sta, poi il telefono la chiede a parte.
+        // In tutti e due i casi il telefono prepara la miniatura e la lascia qui per la prossima volta.
+        intere += row.foto.length;
+        if (intere > TETTO_FOTO_INTERE) return { ...base, foto: "", daChiedere: true };
+        return { ...base, foto: row.foto };
+      });
+    } else {
+      const righe = await sql<{ id: string; nome: string; foto: string; note: string; giorno: string | null; luogo: string }>`
+        select id, nome, foto, note, giorno::text as giorno, luogo
+        from scubadex_proprie
+        where user_id = ${context.userId}
+        order by created_at desc
+      `;
+      proprie = righe.map((row) => ({
         id: row.id,
         nome: row.nome,
         foto: row.foto,
         note: row.note,
         giorno: row.giorno ?? "",
         luogo: row.luogo,
-      })),
+      }));
+    }
+    return {
+      viste: viste.map((row) => ({ id: row.specie_id, giorno: row.vista_il ?? "" })),
+      proprie,
       anno: Number(new Date().toISOString().slice(0, 4)),
     };
+  });
+
+/** La foto intera di una specie aggiunta dal subacqueo: si chiede aprendo la scheda. */
+export const fotoSpecieMia = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { id: string }) => ({ id: idSpecie(data?.id) }))
+  .handler(async ({ context, data }): Promise<string> => {
+    const sql = await getSql();
+    await requireSpeciePro(sql, context.userId);
+    const rows = await sql<{ foto: string }>`
+      select foto from scubadex_proprie where id = ${data.id} and user_id = ${context.userId}
+    `;
+    if (!rows[0]) throw new Error("Specie non trovata.");
+    return rows[0].foto;
+  });
+
+/** Il telefono ha preparato la miniatura di una foto caricata prima che le miniature esistessero. */
+export const salvaMiniSpecieMia = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: typeof raw.id === "string" ? raw.id.trim().slice(0, 160) : "", mini: miniFotoValida(raw.mini) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    if (!data.id || !data.mini) return { ok: false };
+    const sql = await getSql();
+    const rows = await sql<{ id: string }>`
+      update scubadex_proprie set foto_mini = ${data.mini}
+      where id = ${data.id} and user_id = ${context.userId} and foto <> '' and coalesce(foto_mini, '') = ''
+      returning id
+    `;
+    return { ok: Boolean(rows[0]) };
   });
 
 export const aggiungiSpecieMia = createServerFn({ method: "POST" })
@@ -114,15 +186,15 @@ export const aggiungiSpecieMia = createServerFn({ method: "POST" })
     if (nome.length < 2) throw new Error("Indica il nome della specie.");
     if (giorno && !/^\d{4}-\d{2}-\d{2}$/.test(giorno)) throw new Error("Controlla la data.");
     if (foto && (!foto.startsWith("data:image/") || foto.length > 1_600_000)) throw new Error("La foto non è adatta.");
-    return { nome, note, luogo, giorno, foto };
+    return { nome, note, luogo, giorno, foto, mini: foto ? miniFotoValida(raw.mini) : "" };
   })
   .handler(async ({ context, data }): Promise<{ id: string }> => {
     const sql = await getSql();
     await requireSpeciePro(sql, context.userId);
     const id = `mia:${crypto.randomUUID()}`;
     await sql`
-      insert into scubadex_proprie (id, user_id, nome, foto, note, giorno, luogo)
-      values (${id}, ${context.userId}, ${data.nome}, ${data.foto}, ${data.note}, ${data.giorno || null}, ${data.luogo})
+      insert into scubadex_proprie (id, user_id, nome, foto, foto_mini, note, giorno, luogo)
+      values (${id}, ${context.userId}, ${data.nome}, ${data.foto}, ${data.mini}, ${data.note}, ${data.giorno || null}, ${data.luogo})
     `;
     await segna(context.userId, id, data.giorno);
     return { id };

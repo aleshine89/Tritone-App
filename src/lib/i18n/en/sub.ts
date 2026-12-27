@@ -692,6 +692,7 @@ export const EN_SUB: Record<string, string> = {
   "Catalogo non disponibile.": "Catalogue unavailable.",
   "Vista non salvata.": "Sighting not saved.",
   "Specie non in catalogo.": "Species not in the catalogue.",
+  "Specie non trovata.": "Species not found.",
   "Foto dal telefono": "Photo from phone",
   "Scatta foto": "Take photo",
   "La tua foto": "Your photo",

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
+import { miniaturaFoto } from "@/lib/foto-mini";
 import { fotoUrlSafe, prepareFotoSpecie } from "@/lib/prepare-file";
 import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
 import { useCatalogo } from "@/lib/scubadex-pigro";
@@ -172,7 +173,7 @@ export function Riconosci({
             : t("Segnata come vista nel tuo Scubadex."),
         );
       } else {
-        await aggiungiSpecieMia({ data: { nome: t(tenuta.nome), note: tenuta.scientifico, luogo: "", giorno: new Date().toISOString().slice(0, 10), foto: scatto ?? "" } });
+        await aggiungiSpecieMia({ data: { nome: t(tenuta.nome), note: tenuta.scientifico, luogo: "", giorno: new Date().toISOString().slice(0, 10), foto: scatto ?? "", mini: scatto ? await miniaturaFoto(scatto).catch(() => "") : "" } });
         setFatto(t("Aggiunta alle tue specie nello Scubadex, con la tua foto."));
       }
       onTenuta?.();

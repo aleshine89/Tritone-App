@@ -5,12 +5,13 @@ import { Printer } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
+import { miniaturaFoto } from "@/lib/foto-mini";
 import { conferma } from "@/components/bello";
 import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoLocale, senzaRete, svuotaCoda, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogPhoto, getLogVoice, listLogPhotos, listLogbook, primaFotoLog, salvaMiniFotoLog, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import type { LetturaComputer } from "@/lib/leggi-computer";
@@ -143,7 +144,8 @@ function preparaMiniatura(id: number): Promise<string> {
   return lavoro;
 }
 
-type Shot = { key: string; id: number; name: string; type: string; data: string };
+/** Una foto dell'immersione. Con `leggera` in `data` c'è la miniatura: la foto intera sta sul server e si chiede quando serve. */
+type Shot = { key: string; id: number; name: string; type: string; data: string; leggera?: boolean };
 type VoiceClip = { type: string; data: string; fresh: boolean };
 
 function leggiPianoLogbook(): { profondita: string; minuti: string; miscela: "Aria" | "Nitrox" | "Trimix"; ossigeno: string; note: string } | null {
@@ -243,6 +245,10 @@ function Logbook() {
   const scanFile = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const voiceReq = useRef(0);
+  // Le foto dell'immersione aperta (27/12/2026): nell'elenco arriva la miniatura, quella intera si chiede la prima volta che serve.
+  const fotoReq = useRef(0);
+  const intere = useRef(new Map<number, Promise<string>>());
+  const [aprendoFoto, setAprendoFoto] = useState<string | null>(null);
   const openedNew = useRef(false);
   const openedShare = useRef(0);
   const openedApri = useRef(0);
@@ -550,7 +556,7 @@ function Logbook() {
       esito = await svuotaCoda(uid, {
         salva: (bozza, codice) => saveLogbook({ data: { ...bozza, id: 0, codice } }),
         specie: (entryId, ids, giorno) => salvaSpecieImmersione({ data: { entryId, ids, giorno } }),
-        foto: (entryId, file) => addLogPhoto({ data: { entryId, file } }),
+        foto: async (entryId, file) => addLogPhoto({ data: { entryId, file, mini: await miniaturaFoto(file.data).catch(() => "") } }),
         voce: (entryId, file) => saveLogVoice({ data: { entryId, file } }),
         messaggio: (reason) => messaggioErrore(reason, "Non salvata."),
       });
@@ -680,6 +686,52 @@ function Logbook() {
     setDraft((current) => (current.id === id && !current.profiloMini ? { ...current, profiloMini: mini } : current));
   }
 
+  /** La foto intera di uno scatto. Se in memoria c'è solo la miniatura la chiede al server, una volta sola, e la tiene. */
+  function fotoIntera(shot: Pick<Shot, "id" | "data" | "leggera">): Promise<string> {
+    if (!shot.leggera || !shot.id) return Promise.resolve(shot.data);
+    const id = shot.id;
+    const mappa = intere.current;
+    let attesa = mappa.get(id);
+    if (!attesa) {
+      attesa = getLogPhoto({ data: { id } }).then((foto) => {
+        if (mappa === intere.current) setShots((current) => current.map((item) => (item.id === id && item.leggera ? { ...item, data: foto, leggera: false } : item)));
+        return foto;
+      });
+      attesa.catch(() => mappa.delete(id));
+      mappa.set(id, attesa);
+    }
+    return attesa;
+  }
+
+  /** Anteprima a tutto schermo: subito quello che c'è (anche la miniatura), poi la foto intera appena arriva. */
+  function apriFoto(shot: Shot) {
+    setPreview(shot.data);
+    if (!shot.leggera) return;
+    const mini = shot.data;
+    void fotoIntera(shot)
+      .then((foto) => setPreview((current) => (current === mini ? foto : current)))
+      .catch(() => undefined);
+  }
+
+  /** Ritocco, «Cos'è questa?» e candidatura lavorano sulla foto intera: se c'è solo la miniatura, prima la si scarica. */
+  async function conFotoIntera(shot: Shot, fai: (foto: string) => void | Promise<void>) {
+    if (!shot.leggera) {
+      await fai(shot.data);
+      return;
+    }
+    setAprendoFoto(shot.key);
+    let foto = "";
+    try {
+      foto = await fotoIntera(shot);
+    } catch (reason) {
+      setError(messaggioErrore(reason, "Foto non aperta. Tocca di nuovo l'immersione."));
+      return;
+    } finally {
+      setAprendoFoto((current) => (current === shot.key ? null : current));
+    }
+    await fai(foto);
+  }
+
   function edit(entry: LogEntry) {
     nuoviRiferimenti("");
     setDraft({ ...entry, firmata: entry.firmata, profiloConFoto: entry.profiloConFoto, profiloMini: entry.profiloMini, leggera: entry.leggera });
@@ -697,9 +749,22 @@ function Logbook() {
     setSpecieIds([]);
     setSpeciePronte(false);
     const req = ++voiceReq.current;
-    void listLogPhotos({ data: { id: entry.id } })
+    const giro = ++fotoReq.current;
+    intere.current = new Map();
+    setAprendoFoto(null);
+    void listLogPhotos({ data: { id: entry.id, leggere: true } })
       .then((rows) => {
-        setShots(rows.map((row) => ({ key: `s-${row.id}`, id: row.id, name: row.name, type: "image/jpeg", data: row.data })));
+        // se intanto è stata aperta un'altra immersione, queste foto non sono più le sue
+        if (giro !== fotoReq.current) return;
+        setShots(rows.map((row) => ({ key: `s-${row.id}`, id: row.id, name: row.name, type: "image/jpeg", data: row.data, leggera: row.mini === true })));
+        // Le foto caricate prima delle miniature arrivano intere: il telefono prepara la miniatura e la lascia al server per la prossima volta.
+        void (async () => {
+          for (const row of rows) {
+            if (row.mini || giro !== fotoReq.current) continue;
+            const mini = await miniaturaFoto(row.data).catch(() => "");
+            if (mini) await salvaMiniFotoLog({ data: { id: row.id, mini } }).catch(() => undefined);
+          }
+        })();
       })
       .catch((reason: unknown) => {
         setError(messaggioErrore(reason, "Foto non aperta. Tocca di nuovo l'immersione."));
@@ -760,6 +825,9 @@ function Logbook() {
     eriChiesto.current = false;
     setEriQui(null);
     voiceReq.current += 1;
+    fotoReq.current += 1;
+    intere.current = new Map();
+    setAprendoFoto(null);
     setOpen(false);
     setError(null);
   }
@@ -887,7 +955,8 @@ function Logbook() {
         let fotoFallite = 0;
         for (const shot of shots.filter((item) => item.id === 0)) {
           try {
-            const caricata = await addLogPhoto({ data: { entryId: savedEntry.id, file: { name: shot.name, type: shot.type, data: shot.data } } });
+            const mini = await miniaturaFoto(shot.data).catch(() => "");
+            const caricata = await addLogPhoto({ data: { entryId: savedEntry.id, file: { name: shot.name, type: shot.type, data: shot.data }, mini } });
             const nuovoId = Number(caricata?.id) || 0;
             if (!nuovoId) throw new Error("Foto non salvata.");
             setShots((current) => current.map((item) => (item.key === shot.key ? { ...item, id: nuovoId } : item)));
@@ -917,13 +986,21 @@ function Logbook() {
         return;
       }
       await load();
+      const prima = shots[0];
       setCartolina({
         localita: bozza.localita,
         punto: bozza.punto,
         profondita: bozza.profondita,
         minuti: bozza.minuti,
-        foto: shots[0]?.data ?? null,
+        foto: prima?.data ?? null,
       });
+      // Lo sfondo del saluto è la prima foto: se in memoria c'è solo la miniatura, quella intera la sostituisce appena arriva.
+      if (prima?.leggera && prima.id) {
+        const mini = prima.data;
+        void getLogPhoto({ data: { id: prima.id } })
+          .then((foto) => setCartolina((current) => (current && current.foto === mini ? { ...current, foto } : current)))
+          .catch(() => undefined);
+      }
       close();
       setSaved(t("Salvata"));
       conferma(t("Immersione salvata"));
@@ -1071,9 +1148,10 @@ function Logbook() {
       return;
     }
     let live = true;
-    listLogPhotos({ data: { id: first.id } })
-      .then((photos) => {
-        if (live) setCover(photos[0]?.data ?? null);
+    // solo la prima foto, intera: prima si scaricavano tutte le foto dell'immersione per mostrarne una
+    primaFotoLog({ data: { id: first.id } })
+      .then((foto) => {
+        if (live) setCover(foto);
       })
       .catch(() => {
         if (live) setCover(null);
@@ -1169,6 +1247,10 @@ function Logbook() {
               pesantiMancano={pesantiMancano === draft.id && draft.id > 0}
               draft={draft}
               shots={shots}
+              onApriFoto={apriFoto}
+              conFotoIntera={conFotoIntera}
+              fotoIntera={fotoIntera}
+              aprendoFoto={aprendoFoto}
               clip={clip}
               onModifica={() => setModifica(true)}
               onCondividi={() => setCondividi(draft)}
@@ -1423,14 +1505,16 @@ function Logbook() {
                       <ul className="mt-3 grid grid-cols-3 gap-2">
                         {shots.map((shot) => (
                           <li key={shot.key} className="overflow-hidden rounded-xl border border-line">
-                            <button type="button" className="block w-full" onClick={() => setPreview(shot.data)}>
+                            <button type="button" className="block w-full" onClick={() => apriFoto(shot)}>
                               <img src={shot.data} alt={shot.name} className="aspect-square w-full object-cover" />
                             </button>
                             <div className="grid grid-cols-2">
-                              <button type="button" className="min-h-11 text-xs text-lagoon" onClick={() => {
-                                void leggiFoto(shot.data, 2000)
-                                  .then((img) => setRitocco({ key: shot.key, img }))
-                                  .catch(() => setError(t("Questa foto non si legge. Scegline un'altra.")));
+                              <button type="button" className="min-h-11 text-xs text-lagoon disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => {
+                                void conFotoIntera(shot, (foto) =>
+                                  leggiFoto(foto, 2000)
+                                    .then((img) => setRitocco({ key: shot.key, img }))
+                                    .catch(() => setError(t("Questa foto non si legge. Scegline un'altra."))),
+                                );
                               }}>
                                 {t("Ritocca")}
                               </button>
@@ -1995,6 +2079,10 @@ function nomeSito(nome: string, t: (it: string, vars?: Record<string, string | n
 function VistaImmersione({
   draft,
   shots,
+  onApriFoto,
+  conFotoIntera,
+  fotoIntera,
+  aprendoFoto,
   clip,
   preview,
   onModifica,
@@ -2053,7 +2141,14 @@ function VistaImmersione({
     puntoId: number | null;
     puntoNome: string;
   };
-  shots: { key: string; id: number; name: string; data: string }[];
+  shots: Shot[];
+  /** Apre l'anteprima: subito la miniatura, poi la foto intera. */
+  onApriFoto: (shot: Shot) => void;
+  /** Fa una cosa con la foto intera, scaricandola se in memoria c'è solo la miniatura. */
+  conFotoIntera: (shot: Shot, fai: (foto: string) => void | Promise<void>) => Promise<void>;
+  fotoIntera: (shot: Shot) => Promise<string>;
+  /** La foto che si sta scaricando intera: i suoi tasti aspettano. */
+  aprendoFoto: string | null;
   clip: { data: string } | null;
   preview: string | null;
   onModifica: () => void;
@@ -2164,14 +2259,14 @@ function VistaImmersione({
             <ul className="grid grid-cols-3 gap-2">
               {shots.map((shot) => (
                 <li key={shot.key}>
-                  <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onPreview(shot.data)}>
+                  <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onApriFoto(shot)}>
                     <img src={shot.data} alt={shot.name || t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
                   </button>
-                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs" onClick={() => onCosE({ data: shot.data, id: shot.id })}>
+                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => onCosE({ data, id: shot.id }))}>
                     {t("Cos'è questa?")}
                   </button>
                   {shot.id > 0 ? (
-                    <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-brass/50 text-xs text-brass" onClick={() => setCandida({ data: shot.data, id: shot.id })}>
+                    <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-brass/50 text-xs text-brass disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => setCandida({ data, id: shot.id }))}>
                       {t("Candida per il catalogo")}
                     </button>
                   ) : null}
@@ -2218,6 +2313,7 @@ function VistaImmersione({
             nome: frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}`.trim() : "",
             foto: shots[0]?.data ?? "",
           }}
+          fotoPiena={shots[0]?.leggera ? () => fotoIntera(shots[0]) : undefined}
         />
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onChiudi}>
           {t("Chiudi")}

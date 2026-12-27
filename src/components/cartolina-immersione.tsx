@@ -6,7 +6,16 @@ import { caricaCatalogo } from "@/lib/scubadex-pigro";
 import { useT } from "@/lib/i18n";
 
 /** Tasto «Cartolina» nella scheda dell'immersione: crea un'immagine curata da mandare su WhatsApp o Instagram. Gratis per tutti. */
-export function CartolinaImmersione({ dati, specieIds }: { dati: Omit<DatiCartolina, "specie">; specieIds: string[] }) {
+export function CartolinaImmersione({
+  dati,
+  specieIds,
+  fotoPiena,
+}: {
+  dati: Omit<DatiCartolina, "specie">;
+  specieIds: string[];
+  /** Se in `dati.foto` c'è solo la miniatura: da qui arriva la foto intera, chiesta quando si apre la cartolina. */
+  fotoPiena?: () => Promise<string>;
+}) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
   const [formato, setFormato] = useState<Formato>("storia");
@@ -30,8 +39,16 @@ export function CartolinaImmersione({ dati, specieIds }: { dati: Omit<DatiCartol
           specie = [];
         }
       }
+      let foto = dati.foto;
+      if (fotoPiena) {
+        try {
+          foto = (await fotoPiena()) || dati.foto;
+        } catch {
+          // senza rete resta la foto che c'è
+        }
+      }
       try {
-        const blob = await disegnaImmersione({ ...dati, specie }, formato);
+        const blob = await disegnaImmersione({ ...dati, foto, specie }, formato);
         if (!live) return;
         url = URL.createObjectURL(blob);
         setImmagine({ blob, url });
