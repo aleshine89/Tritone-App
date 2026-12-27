@@ -8,6 +8,19 @@ export function localeFormato(): "it-IT" | "en-GB" {
   return localeData;
 }
 
+/** Un numero già scritto col punto («12.5») come si scrive nella lingua dell'app: «12,5» in italiano, «12.5» in inglese. */
+export function virgola(testo: string): string {
+  return localeData === "it-IT" ? testo.replace(".", ",") : testo;
+}
+
+/**
+ * Un numero come si scrive nella lingua dell'app: «12,5» in italiano, «12.5» in inglese.
+ * Con `decimali` le cifre dopo la virgola sono fisse («1,40»). Niente separatore delle migliaia.
+ */
+export function numero(valore: number, decimali?: number): string {
+  return virgola(decimali == null ? String(valore) : valore.toFixed(decimali));
+}
+
 /** Il giorno scritto per esteso: «31 marzo 2027» in italiano, «31 March 2027» in inglese. */
 export function giornoPerEsteso(iso: string): string {
   return new Intl.DateTimeFormat(localeFormato(), { dateStyle: "long" }).format(new Date(`${iso}T12:00:00`));

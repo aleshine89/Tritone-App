@@ -1,3 +1,4 @@
+import { numero } from "@/lib/format";
 import { useState, type ReactNode } from "react";
 import { CnsCalc } from "@/components/cns";
 import { useT } from "@/lib/i18n";
@@ -36,7 +37,7 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
           <p className="mt-2 text-xs text-mist">
             {t(gasName(mix.o2, mix.he))}
             {mix.n2 >= 0 ? ` · ${t("azoto {n}%", { n: Math.round(mix.n2) })}` : ` · ${t("la somma supera il 100%")}`}
-            {mix.o2 > 0 ? ` · ${t("in superficie PpO2 {val}", { val: (mix.o2 / 100).toFixed(2) })}` : ""}
+            {mix.o2 > 0 ? ` · ${t("in superficie PpO2 {val}", { val: numero(mix.o2 / 100, 2) })}` : ""}
           </p>
         ) : (
           <p className="mt-2 text-xs text-mist">{t("Scrivi l'ossigeno della miscela.")}</p>
@@ -55,20 +56,20 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
               onClick={() => setLimit(ppo2)}
               className={`min-h-11 rounded-xl border text-sm ${limit === ppo2 ? "border-brass bg-deep" : "border-line"}`}
             >
-              {ppo2.toFixed(1)}
+              {numero(ppo2, 1)}
             </button>
           ))}
         </div>
 
         {chosen && mix && mix.n2 >= 0 ? (
           <div className="mt-4 rounded-2xl border border-brass/40 px-4 py-4">
-            <p className="text-sm text-mist">{t("MOD a PpO2 {val}", { val: limit.toFixed(2) })}</p>
+            <p className="text-sm text-mist">{t("MOD a PpO2 {val}", { val: numero(limit, 2) })}</p>
             {chosen.exact < 0 ? (
               <p className="mt-1 text-2xl">{t("Già in superficie superi questa PpO2.")}</p>
             ) : (
               <p className="mt-1 text-4xl">{chosen.floor} m</p>
             )}
-            {chosen.exact >= 0 ? <p className="mt-1 text-xs text-mist">{t("Calcolo {exact} m, non scendere oltre {floor} m.", { exact: chosen.exact.toFixed(1), floor: chosen.floor })}</p> : null}
+            {chosen.exact >= 0 ? <p className="mt-1 text-xs text-mist">{t("Calcolo {exact} m, non scendere oltre {floor} m.", { exact: numero(chosen.exact, 1), floor: chosen.floor })}</p> : null}
           </div>
         ) : null}
 
@@ -76,7 +77,7 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
           <ul className="mt-4 divide-y divide-line text-sm">
             {rows.map((row) => (
               <li key={row.ppo2} className="flex items-baseline justify-between py-2">
-                <span className="text-mist">{t("PpO2 {val}", { val: row.ppo2.toFixed(1) })}</span>
+                <span className="text-mist">{t("PpO2 {val}", { val: numero(row.ppo2, 1) })}</span>
                 <span>{row.mod.exact < 0 ? t("Oltre il limite in superficie") : `${row.mod.floor} m`}</span>
               </li>
             ))}

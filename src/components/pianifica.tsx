@@ -1,3 +1,4 @@
+import { numero, virgola } from "@/lib/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
@@ -531,19 +532,19 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       return (
         <p className="mt-3 text-sm text-mist">
           {t("Loop in fondo: O2 {o2}% · He {he}%.", { o2: Math.round(loopNow.fo2), he: Math.round(loopNow.fhe) })}
-          {` ${t("PpO2 di fondo {val}.", { val: loopNow.po2.toFixed(2) })}`}
+          {` ${t("PpO2 di fondo {val}.", { val: numero(loopNow.po2, 2) })}`}
           {` ${t("END {m} m.", { m: endVivo != null ? endVivo.toFixed(0) : "—" })}`}
-          {densitaNow != null ? ` ${t("{n} g/L", { n: densitaNow.toFixed(1) })}` : ""}
+          {densitaNow != null ? ` ${t("{n} g/L", { n: numero(densitaNow, 1) })}` : ""}
         </p>
       );
     }
     return (
       <p className="mt-3 text-sm text-mist">
         {mix && mix.n2 >= 0 ? t("Azoto {n}%.", { n: Math.round(mix.n2) }) : t("La somma supera il 100%.")}
-        {mod14 != null && Number.isFinite(mod14) ? ` ${t("MOD a PpO2 1.40: {m} m.", { m: mod14.toFixed(0) })}` : ""}
-        {ppo2Now != null ? ` ${t("PpO2 di fondo {val}.", { val: ppo2Now.toFixed(2) })}` : ""}
+        {mod14 != null && Number.isFinite(mod14) ? ` ${t("MOD a PpO2 1,40: {m} m.", { m: mod14.toFixed(0) })}` : ""}
+        {ppo2Now != null ? ` ${t("PpO2 di fondo {val}.", { val: numero(ppo2Now, 2) })}` : ""}
         {endNow != null ? ` ${t("END {m} m.", { m: endNow.toFixed(0) })}` : ""}
-        {densitaNow != null ? ` ${t("{n} g/L", { n: densitaNow.toFixed(1) })}` : ""}
+        {densitaNow != null ? ` ${t("{n} g/L", { n: numero(densitaNow, 1) })}` : ""}
       </p>
     );
   }
@@ -766,7 +767,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                   deco={deco}
                   setDeco={setDeco}
                   titolo={t("Gas di decompressione")}
-                  nota={t("Fino a tre. Il piano passa al gas più ricco di ossigeno quando la quota è uguale o sopra il cambio e la PpO2 resta entro 1.65. L'ossigeno a 6 m ci sta. Vale anche sui livelli.")}
+                  nota={t("Fino a tre. Il piano passa al gas più ricco di ossigeno quando la quota è uguale o sopra il cambio e la PpO2 resta entro 1,65. L'ossigeno a 6 m ci sta. Vale anche sui livelli.")}
                 />
               </div>
             </div>
@@ -834,7 +835,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                 deco={deco}
                 setDeco={setDeco}
                 titolo={extra.circuito === "scr" ? t("Gas di decompressione") : t("Gas di bailout")}
-                nota={extra.circuito === "scr" ? t("Fino a tre. In risalita il piano lascia il loop al primo cambio gas e finisce a circuito aperto. Senza gas deco, lascia il loop dove diventerebbe ipossico e risale sul gas di fondo.") : t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1.65.")}
+                nota={extra.circuito === "scr" ? t("Fino a tre. In risalita il piano lascia il loop al primo cambio gas e finisce a circuito aperto. Senza gas deco, lascia il loop dove diventerebbe ipossico e risale sul gas di fondo.") : t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1,65.")}
               />
             </div>
           </Sezione>
@@ -906,7 +907,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
               </Field>
             </div>
           ) : null}
-          {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: densitaNow.toFixed(1) })}</p> : null}
+          {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: numero(densitaNow, 1) })}</p> : null}
           <Spiega className="mt-3">{t("Gas perso e bailout si provano nella scheda Imprevisti (o Bailout) del piano, dopo il calcolo.")}</Spiega>
           <Spiega className="mt-3">{t("Profilo a quadrato: discesa, fondo, risalita a tappe da 3 m. Scegli ZHL-16B, ZHL-16C o VPM-B. Vale anche per trimix e per la decompressione, con gas di fondo e fino a tre gas di risalita. Dopo un piano puoi aggiungerne un altro: i minuti in superficie lasciano il gas inerte ancora nei tessuti, e il piano successivo ne tiene conto.")}</Spiega>
           <p className="mt-3 rounded-2xl border border-brass/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
@@ -1098,10 +1099,10 @@ function Piano({
     testo: t(avviso.chiave, { n: avviso.n ?? avviso.val, val: avviso.val, gas: avviso.gas ? t(avviso.gas) : "" }),
   }));
   if (!avvisi.some((avviso) => avviso.chiave.startsWith("MOD"))) {
-    etichette.unshift({ livello: piccoPo2 > 1.65 ? "rosso" : "ok", testo: t("PpO2 massima {val}", { val: piccoPo2.toFixed(2) }) });
+    etichette.unshift({ livello: piccoPo2 > 1.65 ? "rosso" : "ok", testo: t("PpO2 massima {val}", { val: numero(piccoPo2, 2) }) });
   }
   if (result.end <= 30) etichette.push({ livello: "ok", testo: t("END {m} m", { m: Math.round(result.end) }) });
-  if (densita < 5.2) etichette.push({ livello: "ok", testo: t("Densità {n} g/L", { n: densita.toFixed(1) }) });
+  if (densita < 5.2) etichette.push({ livello: "ok", testo: t("Densità {n} g/L", { n: numero(densita, 1) }) });
 
   async function salvaImmagine() {
     setNotaImmagine(null);
@@ -1249,9 +1250,9 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
       </summary>
       <dl className="mt-2 grid grid-cols-2 gap-2 pb-1 text-sm">
         <Stat label={t("Algoritmo")} value={titolo} />
-        <Stat label={t("PpO2 fondo")} value={result.ppo2.toFixed(2)} tono={result.ppo2 > 1.6 ? "rosso" : result.ppo2 > 1.4 ? "ambra" : undefined} />
+        <Stat label={t("PpO2 fondo")} value={numero(result.ppo2, 2)} tono={result.ppo2 > 1.6 ? "rosso" : result.ppo2 > 1.4 ? "ambra" : undefined} />
         <Stat label={t("END")} value={`${Math.round(result.end)} m`} />
-        <Stat label={t("Densità gas di fondo")} value={`${densita.toFixed(1)} g/L`} tono={densita >= 6.2 ? "rosso" : densita >= 5.2 ? "ambra" : undefined} />
+        <Stat label={t("Densità gas di fondo")} value={`${numero(densita, 1)} g/L`} tono={densita >= 6.2 ? "rosso" : densita >= 5.2 ? "ambra" : undefined} />
         <Stat label={t("Non deco")} value={ndl} />
         <Stat label={t("Altitudine")} value={`${voce.extra?.altitudine?.trim() || "0"} m · ${voce.extra?.acqua === "dolce" ? t("Lago") : t("Mare")}`} />
         <Stat label={t("Ultima tappa")} value={`${voce.lastStop} m`} />
@@ -1259,7 +1260,7 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
       </dl>
       {voce.residuo ? (
         <p className="pb-2 text-xs text-mist">
-          {t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", { bar: voce.residuo.bar.toFixed(2), eq: voce.residuo.equilibrio.toFixed(2) })}
+          {t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", { bar: numero(voce.residuo.bar, 2), eq: numero(voce.residuo.equilibrio, 2) })}
           {" "}
           {t("CNS e OTU comprendono le immersioni prima: il CNS si dimezza ogni 90 minuti in superficie, l'OTU vale per tutta la giornata.")}
         </p>
@@ -1611,7 +1612,7 @@ function num(value: string, label: string, min: number, max: number) {
 
 function fmtMin(n: number) {
   const rounded = Math.round(n * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return Number.isInteger(rounded) ? String(rounded) : virgola(rounded.toFixed(1));
 }
 
 export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
@@ -2048,7 +2049,7 @@ function traduciFase(fase: string, t: Traduci): string {
 
 function traduciAvviso(warning: string, t: Traduci): string {
   const ppo2 = /^PpO2 di fondo (.+) bar: sopra 1\.40\.$/.exec(warning);
-  if (ppo2) return t("PpO2 di fondo {val} bar: sopra 1.40.", { val: ppo2[1] });
+  if (ppo2) return t("PpO2 di fondo {val} bar: sopra 1,40.", { val: virgola(ppo2[1]) });
   const cns = /^CNS (\d+)%: carico di ossigeno alto\.$/.exec(warning);
   if (cns) return t("CNS {n}%: carico di ossigeno alto.", { n: cns[1] });
   const otu = /^OTU della giornata (\d+): oltre 300, il limite per più giorni di immersioni di fila\.$/.exec(warning);
@@ -2060,13 +2061,13 @@ function traduciAvviso(warning: string, t: Traduci): string {
   const cambio = /^(.+): il cambio a (\d+) m non è sopra il fondo, resta fuori dal piano\.$/.exec(warning);
   if (cambio) return t("{gas}: il cambio a {m} m non è sopra il fondo, resta fuori dal piano.", { gas: t(cambio[1]), m: cambio[2] });
   const oltre = /^(.+) a (\d+) m ha PpO2 (.+) bar, oltre 1\.65: non viene scelta\.$/.exec(warning);
-  if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1.65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: oltre[3] });
+  if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1,65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: virgola(oltre[3]) });
   const quota = /^Altitudine (\d+) m: in superficie (.+) bar\. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza\.$/.exec(warning);
   const scrFondo = /^SCR: in fondo il loop ha PpO2 (.+) bar, ipossico\.$/.exec(warning);
-  if (scrFondo) return t("SCR: in fondo il loop ha PpO2 {val} bar, ipossico.", { val: scrFondo[1] });
+  if (scrFondo) return t("SCR: in fondo il loop ha PpO2 {val} bar, ipossico.", { val: virgola(scrFondo[1]) });
   const scrQuota = /^SCR: sopra (\d+) m il loop scende sotto 0,16 bar di ossigeno\. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita\.$/.exec(warning);
   if (scrQuota) return t("SCR: sopra {m} m il loop scende sotto 0,16 bar di ossigeno. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita.", { m: scrQuota[1] });
-  if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: quota[2] });
+  if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: virgola(quota[2]) });
   return t(warning);
 }
 
@@ -2090,8 +2091,8 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     t("Tempo di non decompressione: {ndl}", { ndl }),
     voce.residuo
       ? t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", {
-          bar: voce.residuo.bar.toFixed(2),
-          eq: voce.residuo.equilibrio.toFixed(2),
+          bar: numero(voce.residuo.bar, 2),
+          eq: numero(voce.residuo.equilibrio, 2),
         })
       : "",
     t("Runtime {runtime} min · deco {deco} min · prima tappa {stop}", {
@@ -2100,7 +2101,7 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
       stop: prima,
     }),
     t("PpO2 {ppo2} · END {end} m · CNS {cns}% · OTU {otu}", {
-      ppo2: result.ppo2.toFixed(2),
+      ppo2: numero(result.ppo2, 2),
       end: Math.round(result.end),
       cns: Math.round(result.cns),
       otu: Math.round(result.otu),
@@ -2135,7 +2136,7 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     ...litriPerGas(result.segments, voce.consumoFondo, voce.consumoDeco).map((riga) =>
       t("{gas}: {litri} L", { gas: t(riga.gas), litri: Math.round(riga.litri) }),
     ),
-    t("Densità gas di fondo: {val} g/L", { val: densitaDelPiano(voce).toFixed(1) }),
+    t("Densità gas di fondo: {val} g/L", { val: numero(densitaDelPiano(voce), 1) }),
     t("Inizio zona deco: {zona}", { zona: result.firstStop > 0 ? t("{m} m", { m: Math.round(result.firstStop) }) : t("Nessuna") }),
     voce.intervallo != null ? t("Intervallo di superficie: {min} min", { min: voce.intervallo }) : "",
     "",
@@ -2219,10 +2220,10 @@ function Chip({ livello, children }: { livello: "ambra" | "rosso"; children: Rea
 function AvvisiVivi({ ppo2, densita }: { ppo2: number | null; densita: number | null }) {
   const t = useT();
   const voci: { livello: "ambra" | "rosso"; testo: string }[] = [];
-  if (densita != null && densita >= 6.2) voci.push({ livello: "rosso", testo: t("Densità gas alta · {n} g/L", { n: densita.toFixed(1) }) });
-  else if (densita != null && densita >= 5.2) voci.push({ livello: "ambra", testo: t("Densità gas alta · {n} g/L", { n: densita.toFixed(1) }) });
-  if (ppo2 != null && ppo2 > 1.6) voci.push({ livello: "rosso", testo: t("MOD superata · PpO2 {val}", { val: ppo2.toFixed(2) }) });
-  else if (ppo2 != null && ppo2 > 1.4) voci.push({ livello: "ambra", testo: t("MOD superata · PpO2 {val}", { val: ppo2.toFixed(2) }) });
+  if (densita != null && densita >= 6.2) voci.push({ livello: "rosso", testo: t("Densità gas alta · {n} g/L", { n: numero(densita, 1) }) });
+  else if (densita != null && densita >= 5.2) voci.push({ livello: "ambra", testo: t("Densità gas alta · {n} g/L", { n: numero(densita, 1) }) });
+  if (ppo2 != null && ppo2 > 1.6) voci.push({ livello: "rosso", testo: t("MOD superata · PpO2 {val}", { val: numero(ppo2, 2) }) });
+  else if (ppo2 != null && ppo2 > 1.4) voci.push({ livello: "ambra", testo: t("MOD superata · PpO2 {val}", { val: numero(ppo2, 2) }) });
   if (!voci.length) return null;
   return (
     <ul className="mt-3 flex flex-wrap gap-2">
@@ -2236,12 +2237,12 @@ function AvvisiVivi({ ppo2, densita }: { ppo2: number | null; densita: number | 
 function avvisiPiano(voce: VocePiano): { livello: "ambra" | "rosso"; chiave: string; val: string; n?: string; gas?: string }[] {
   const densita = densitaDelPiano(voce);
   const voci: { livello: "ambra" | "rosso"; chiave: string; val: string; n?: string; gas?: string }[] = [];
-  if (densita >= 6.2) voci.push({ livello: "rosso", chiave: "Densità gas alta · {n} g/L", val: densita.toFixed(1) });
-  else if (densita >= 5.2) voci.push({ livello: "ambra", chiave: "Densità gas alta · {n} g/L", val: densita.toFixed(1) });
+  if (densita >= 6.2) voci.push({ livello: "rosso", chiave: "Densità gas alta · {n} g/L", val: numero(densita, 1) });
+  else if (densita >= 5.2) voci.push({ livello: "ambra", chiave: "Densità gas alta · {n} g/L", val: numero(densita, 1) });
   if (voce.result.cns >= 80) voci.push({ livello: "rosso", chiave: "CNS elevato · {n}%", val: String(Math.round(voce.result.cns)) });
   else if (voce.result.cns >= 50) voci.push({ livello: "ambra", chiave: "CNS elevato · {n}%", val: String(Math.round(voce.result.cns)) });
-  if (voce.result.ppo2 > 1.6) voci.push({ livello: "rosso", chiave: "MOD superata · PpO2 {val}", val: voce.result.ppo2.toFixed(2) });
-  else if (voce.result.ppo2 > 1.4) voci.push({ livello: "ambra", chiave: "MOD superata · PpO2 {val}", val: voce.result.ppo2.toFixed(2) });
+  if (voce.result.ppo2 > 1.6) voci.push({ livello: "rosso", chiave: "MOD superata · PpO2 {val}", val: numero(voce.result.ppo2, 2) });
+  else if (voce.result.ppo2 > 1.4) voci.push({ livello: "ambra", chiave: "MOD superata · PpO2 {val}", val: numero(voce.result.ppo2, 2) });
   const pushScorta = (gas: string, richiesti: number, hai: number | undefined) => {
     const livello = livelloScorta(richiesti, hai);
     if (!livello || hai == null) return;
@@ -2575,7 +2576,7 @@ function scaricaPdfPiano(voce: VocePiano, t: Traduci) {
         runtime: fmtMin(voce.result.runtime),
         deco: fmtMin(voce.result.decoMin),
         cns: Math.round(voce.result.cns),
-        val: densita.toFixed(1),
+        val: numero(densita, 1),
       }),
       ...avvisiPiano(voce).map((avviso) =>
         avviso.chiave.replaceAll("{n}", avviso.n ?? avviso.val).replaceAll("{val}", avviso.val).replaceAll("{gas}", avviso.gas ?? ""),

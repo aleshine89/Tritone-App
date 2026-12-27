@@ -8,7 +8,7 @@ import { SegnoPro } from "@/components/segno-pro";
 import { DiveMap } from "@/components/dive-map";
 import { cercaCosta, contestoMare, leggiMare, type ContestoMare, type GiornoMare, type LetturaMare, type LuogoCosta } from "@/lib/mare.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
-import { localeFormato } from "@/lib/format";
+import { localeFormato, numero } from "@/lib/format";
 import { faseLuna, fraseMuta, luna, sole } from "@/lib/sole";
 
 const testo = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -375,7 +375,7 @@ function Condizioni() {
                 >
                   {migliore ? <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-brass px-1 text-xs leading-4 text-ink" aria-label={t("il giorno migliore")}>★</span> : null}
                   <span className="block text-xs uppercase tracking-wide text-mist">{etichettaGiorno(voce.giorno)}</span>
-                  <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio ?? "—"}</span>
+                  <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio != null ? numero(voce.punteggio) : "—"}</span>
                   <span className="mx-auto mt-1 flex h-8 w-1.5 items-end overflow-hidden rounded-full bg-abyss">
                     <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-brass" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
                   </span>
@@ -437,7 +437,7 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
             <circle cx="18" cy="18" r="15" fill="none" className={colore} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(6, Math.round(voto * 10))} 100`} style={{ filter: "drop-shadow(0 0 4px currentColor)" }} />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`font-display text-4xl leading-none ${colore}`}>{giorno.punteggio ?? "—"}</span>
+            <span className={`font-display text-4xl leading-none ${colore}`}>{giorno.punteggio != null ? numero(giorno.punteggio) : "—"}</span>
           </div>
         </div>
         ) : null}
@@ -488,7 +488,7 @@ function Dettaglio({ giorno, pro }: { giorno: GiornoMare; pro: boolean }) {
         <Cella icona={Waves} titolo={t("Onda")} valore={onda} nota={notaOnda}>
           <OndaLinea metri={giorno.onda} periodo={giorno.periodo} />
         </Cella>
-        <Cella icona={Thermometer} titolo={t("Acqua")} valore={giorno.acqua != null ? `${giorno.acqua} °C` : "—"} nota={notaAcqua ? undefined : t("in superficie")}>
+        <Cella icona={Thermometer} titolo={t("Acqua")} valore={giorno.acqua != null ? `${numero(giorno.acqua)} °C` : "—"} nota={notaAcqua ? undefined : t("in superficie")}>
           <ColonnaAcqua superficie={giorno.acqua} metri18={giorno.acqua18} metri40={giorno.acqua40} />
         </Cella>
         <Cella icona={Navigation} titolo={t("Corrente")} valore={corrente} nota={giorno.correnteVerso != null ? t("dove va l'acqua") : undefined}>
@@ -611,7 +611,7 @@ function ColonnaAcqua({ superficie, metri18, metri40 }: { superficie: number | n
         >
           {/* Il fondo è sempre scuro (anche col tema chiaro): le scritte sono chiare fisse, e il fondo non sale oltre il 40% per restare leggibile con l'acqua calda. */}
           <span className="text-[#dfe8e6]">{riga.nome}</span>
-          <span className="font-semibold tabular-nums text-[#f4f1ea]">{riga.valore} °C</span>
+          <span className="font-semibold tabular-nums text-[#f4f1ea]">{numero(riga.valore)} °C</span>
         </div>
       ))}
     </div>

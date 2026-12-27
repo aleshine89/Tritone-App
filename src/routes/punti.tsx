@@ -1,3 +1,4 @@
+import { numero } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
@@ -685,7 +686,7 @@ function Punti() {
                       <span className="block text-xs text-mist">{p.zona} · {profondita(p, t)}</span>
                     </span>
                     {preferiti.has(p.id) ? <Star className="size-4 fill-brass text-brass" aria-hidden /> : null}
-                    <span className="shrink-0 text-xs text-mist">{d < 10 ? d.toFixed(1).replace(".", ",") : Math.round(d)} km</span>
+                    <span className="shrink-0 text-xs text-mist">{d < 10 ? numero(d, 1) : Math.round(d)} km</span>
                   </button>
                 ))
               ) : (
@@ -892,7 +893,7 @@ function SchedaPunto({
             <span className="text-xs text-mist">{t("oggi")}</span>
           </div>
           <div className="rounded-2xl border border-line bg-abyss/40 p-2.5">
-            <strong className="block text-base">{mare.onda != null ? `${mare.onda.toFixed(1).replace(".", ",")} m` : "—"}</strong>
+            <strong className="block text-base">{mare.onda != null ? `${numero(mare.onda, 1)} m` : "—"}</strong>
             <span className="text-xs text-mist">{t("onda")}</span>
           </div>
           <div className="rounded-2xl border border-line bg-abyss/40 p-2.5">

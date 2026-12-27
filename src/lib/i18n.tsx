@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { formatDay, impostaLocaleFormato } from "@/lib/format";
+import { formatDay, impostaLocaleFormato, numero } from "@/lib/format";
 
 export type Lingua = "it" | "en";
 export type Traduci = (it: string, vars?: Record<string, string | number>) => string;
@@ -49,7 +49,12 @@ function impostaLinguaModulo(lingua: Lingua) {
 }
 
 function sostituisci(testo: string, vars: Record<string, string | number>): string {
-  return testo.replace(/\{([a-zA-Z0-9_]+)\}/g, (all, key) => (vars[key] == null ? all : String(vars[key])));
+  return testo.replace(/\{([a-zA-Z0-9_]+)\}/g, (all, key) => {
+    const valore = vars[key];
+    if (valore == null) return all;
+    // I numeri con la virgola si scrivono come nella lingua dell'app; interi e testi restano come sono.
+    return typeof valore === "number" && !Number.isInteger(valore) ? numero(valore) : String(valore);
+  });
 }
 
 function isoDaItaliano(text: string): string | null {

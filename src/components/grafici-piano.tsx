@@ -1,3 +1,4 @@
+import { numero, virgola } from "@/lib/format";
 import { useState, type ReactNode } from "react";
 import type { CambioIbcd, CampioneGrafico, SerieGrafici, Segment } from "@/lib/planner";
 import { useT } from "@/lib/i18n";
@@ -64,7 +65,7 @@ function Tela({
 function etichettaAsse(valore: number) {
   if (Math.abs(valore) >= 10) return String(Math.round(valore));
   const testo = valore.toFixed(valore >= 2 ? 1 : 2);
-  return testo.replace(/\.?0+$/, "");
+  return virgola(testo.replace(/\.?0+$/, ""));
 }
 
 function cambiSuAsse(cambi: CambioIbcd[], maxT: number) {
@@ -108,7 +109,7 @@ export function PannelloGrafici({ dati, segments }: { dati: SerieGrafici; segmen
           ...(ccr ? [{ classe: "bg-brass", testo: t("Setpoint") }] : []),
         ]} />
         <p className={`mt-2 text-xs ${dati.piccoPo2 > 1.6 ? "font-medium text-danger" : dati.piccoPo2 > 1.4 ? "font-medium text-brass" : "text-mist"}`}>
-          {t("Picco {n} bar", { n: dati.piccoPo2.toFixed(2) })}
+          {t("Picco {n} bar", { n: numero(dati.piccoPo2, 2) })}
         </p>
       </Blocco>
       <Blocco titolo={t("Andamento END")} nota={t("Profondità equivalente narcotica. La riga oro è il limite di 30 m già usato dal piano.")}>
@@ -424,15 +425,15 @@ function SchedaTecnica({ titolo, punto, indice }: { titolo: string; punto: Campi
       <dt className="text-sm font-medium text-foam">{titolo}</dt>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
         <dt>{t("Profondità")}</dt>
-        <dd>{punto.depth.toFixed(1)} m</dd>
+        <dd>{numero(punto.depth, 1)} m</dd>
         <dt>{t("Pressione ambiente")}</dt>
-        <dd>{pAmbiente(punto.depth).toFixed(2)} bar</dd>
+        <dd>{numero(pAmbiente(punto.depth), 2)} bar</dd>
         <dt>{t("Valore M")}</dt>
-        <dd>{valoreM.toFixed(2)} bar</dd>
+        <dd>{numero(valoreM, 2)} bar</dd>
         <dt>{t("Carico del tessuto")}</dt>
-        <dd>{carico.toFixed(2)} bar</dd>
+        <dd>{numero(carico, 2)} bar</dd>
         <dt>{t("Differenza")}</dt>
-        <dd>{differenza.toFixed(2)} bar</dd>
+        <dd>{numero(differenza, 2)} bar</dd>
       </div>
     </dl>
   );
@@ -516,8 +517,8 @@ function ElencoCambi({ cambi }: { cambi: CambioIbcd[] }) {
           {cambio.rischio
             ? t("Rischio di controdiffusione a {m} m: l'azoto sale di {n2} bar e l'elio scende di {he} bar.", {
                 m: Math.round(cambio.depth),
-                n2: cambio.deltaN2.toFixed(2),
-                he: Math.abs(cambio.deltaHe).toFixed(2),
+                n2: numero(cambio.deltaN2, 2),
+                he: numero(Math.abs(cambio.deltaHe), 2),
               })
             : t("Cambio a {m} m, minuto {min}: azoto {n2} bar, elio {he} bar.", {
                 m: Math.round(cambio.depth),
@@ -533,5 +534,5 @@ function ElencoCambi({ cambi }: { cambi: CambioIbcd[] }) {
 
 function formatDelta(valore: number) {
   const segno = valore > 0 ? "+" : "";
-  return `${segno}${valore.toFixed(2)}`;
+  return `${segno}${numero(valore, 2)}`;
 }

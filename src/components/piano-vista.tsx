@@ -1,3 +1,4 @@
+import { numero } from "@/lib/format";
 import { useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { useT, type Traduci } from "@/lib/i18n";
@@ -374,7 +375,7 @@ export function GraficoPiano({
             <Dato label={t("Minuto")} valore={`${Math.round(punto.t)}′`} />
             <Dato label={t("Quota")} valore={`${Math.round(punto.depth)} m`} />
             <Dato label={t("Gas")} valore={t(punto.gas)} colore={stili.get(punto.gas)?.colore} />
-            <Dato label={t("PpO2")} valore={punto.ppo2.toFixed(2)} tono={punto.ppo2 > 1.6 ? "rosso" : punto.ppo2 > 1.4 ? "ambra" : undefined} />
+            <Dato label={t("PpO2")} valore={numero(punto.ppo2, 2)} tono={punto.ppo2 > 1.6 ? "rosso" : punto.ppo2 > 1.4 ? "ambra" : undefined} />
             <Dato label={t("Soffitto")} valore={punto.soffitto > 0.2 ? `${Math.round(punto.soffitto * 10) / 10} m` : t("libero")} />
             <Dato label={t("Tessuto più carico")} valore={`${carico}%`} tono={carico >= 100 ? "rosso" : carico >= 80 ? "ambra" : undefined} />
           </dl>

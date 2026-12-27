@@ -1,3 +1,4 @@
+import { numero } from "@/lib/format";
 import { Children, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, ChevronDown, ClipboardList, Fish, ImagePlus, ListChecks, MapPinned, Phone, Plus, Waves } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -346,7 +347,7 @@ function BannerViaggi() {
 
 function oreNumero(minuti: number): string {
   const ore = Math.round(minuti / 6) / 10;
-  return Number.isInteger(ore) ? String(ore) : ore.toFixed(1).replace(".", ",");
+  return Number.isInteger(ore) ? String(ore) : numero(ore, 1);
 }
 
 function FotoProfilo() {
