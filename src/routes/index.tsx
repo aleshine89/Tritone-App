@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ImagePlus, ListChecks, MapPinned, Phone, Plus, Search, Waves } from "lucide-react";
+import { Children, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarClock, ChevronDown, ClipboardList, Fish, ListChecks, MapPinned, Phone, Plus, Waves } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { sezioneValida, type SezionePannello } from "@/lib/pannello";
@@ -159,20 +159,30 @@ function HomeBody() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <ConvalideInAttesa />
-      {/* Dopo la prima immersione salvata l'invito a installare sale in cima, una volta sola (gruppo 3, C6). */}
-      {anno && anno.immersioni > 0 ? <InstallApp alto /> : null}
-      {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
-        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-3 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
-          {t("Passa a Pro — 14,90 €/anno")}
-        </Link>
-      ) : null}
-      {soloSub && frame.wizardOk === false ? (
-        <Link to="/inizia" className="mt-4 block rounded-2xl border border-brass px-4 py-3 text-sm font-medium">
-          {t("Completa i tuoi documenti")}
-        </Link>
-      ) : null}
-      <BannerViaggi />
+      {/* In cima un avviso alla volta, dal più urgente: gli altri si aprono con un tocco (27/12/2026). */}
+      <UnoAllaVolta>
+        {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
+        <BannerViaggi />
+        <ConvalideInAttesa />
+        {soloSub && frame.wizardOk === false ? (
+          <Link to="/inizia" className="mt-4 block rounded-2xl border border-brass px-4 py-3 text-sm font-medium">
+            {t("Completa i tuoi documenti")}
+          </Link>
+        ) : null}
+        {soloSub ? <RichiestaStaffInCorso /> : null}
+        {annoDaRaccontare() ? (
+          <Suspense fallback={null}>
+            <InvitoAnno nome={[profile.nome, profile.cognome].join(" ").trim()} />
+          </Suspense>
+        ) : null}
+        {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
+          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
+            {t("Passa a Pro — 14,90 €/anno")}
+          </Link>
+        ) : null}
+        {/* Dopo la prima immersione salvata l'invito a installare, una volta sola (gruppo 3, C6). */}
+        {anno && anno.immersioni > 0 ? <InstallApp alto /> : null}
+      </UnoAllaVolta>
 
       <div className="mt-4 rounded-card border border-line bg-deep p-3">
         <div className="flex items-stretch gap-4">
@@ -200,35 +210,30 @@ function HomeBody() {
         </Link>
       </div>
 
-      {annoDaRaccontare() ? (
-        <Suspense fallback={null}>
-          <InvitoAnno nome={profile ? `${profile.nome} ${profile.cognome}`.trim() : ""} />
-        </Suspense>
-      ) : null}
-
-      {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
-
-      <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-lagoon text-base font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]">
-        <Plus className="size-5" strokeWidth={2.4} />
-        {t("Nuova immersione")}
-      </Link>
+      {/* I due gesti di tutti i giorni, affiancati: segnare un'immersione e mandare i moduli al diving (27/12/2026). */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-lagoon px-2 py-3 text-center text-sm font-semibold leading-tight text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]">
+          <Plus className="size-6" strokeWidth={2.4} />
+          {t("Nuova immersione")}
+        </Link>
+        <Link to="/moduli" className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-lagoon/70 bg-deep px-2 py-3 text-center text-sm font-semibold leading-tight transition-transform duration-100 ease-out active:scale-[0.97]">
+          <ClipboardList className="size-6 text-lagoon" strokeWidth={1.75} />
+          {t("Moduli per il diving")}
+        </Link>
+      </div>
 
       <IMieiDiving />
-
-      {soloSub ? <RichiestaStaffInCorso /> : null}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         {(
           [
             { nome: "Condizioni", riga: "Mare di oggi", icona: Waves, to: "/condizioni" as const },
             { nome: "Punti", riga: "Dove immergersi", icona: MapPinned, to: "/punti" as const },
-            { nome: "Pianifica", riga: "Piano d'immersione", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
+            // Sei riquadri (27/12/2026). MOD & CNS sta dentro Pianifica, Tools in fondo a «I tuoi documenti»,
+            // la ricerca dei diving in Moduli, «Ritocca una foto» nel Logbook.
+            { nome: "Pianifica", riga: "Piano, MOD e CNS", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
             { nome: "Specie", riga: "Riconosci e cerca", icona: Fish, to: "/personale" as const, voce: "specie" as const },
-            { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
-            { nome: "MOD & CNS", riga: "Calcolatori", icona: FileText, to: "/personale" as const, voce: "mod" as const },
             { nome: "Checklist", riga: "Prima di entrare", icona: ListChecks, to: "/personale" as const, voce: "checklist" as const },
-            { nome: "Cerca Diving", riga: "Trova un diving", icona: Search, to: "/cerca-diving" as const },
-            { nome: "Ritocca una foto", riga: "Colori, sospensione, rumore", icona: ImagePlus, to: "/ritocca" as const },
             { nome: "Emergenze", riga: "Numeri utili", icona: Phone, to: "/personale" as const, voce: "emergenze" as const },
           ]
         ).map((voce) => (
@@ -257,9 +262,46 @@ function HomeBody() {
 
       <DocumentiHome />
 
-      <p className="mt-8 text-center text-xs leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
       {anno && anno.immersioni === 0 ? <InstallApp /> : null}
     </div>
+  );
+}
+
+/**
+ * In cima alla Home si vede un avviso solo: il primo che c'è, nell'ordine in cui sono scritti qui sopra.
+ * Gli altri restano nella pagina, nascosti, e si aprono con «Vedi altri avvisi» (la regola è in styles.css).
+ * Ogni avviso sta in una scatola sua: quella di un avviso che non ha niente da dire resta vuota e non conta.
+ */
+function UnoAllaVolta({ children }: { children: ReactNode }) {
+  const t = useT();
+  const scatola = useRef<HTMLDivElement>(null);
+  const [quanti, setQuanti] = useState(0);
+  const [aperti, setAperti] = useState(false);
+
+  useEffect(() => {
+    const el = scatola.current;
+    if (!el) return;
+    const conta = () => setQuanti(el.querySelectorAll(":scope > .avviso-home:not(:empty)").length);
+    conta();
+    const occhio = new MutationObserver(conta);
+    occhio.observe(el, { childList: true, subtree: true });
+    return () => occhio.disconnect();
+  }, []);
+
+  return (
+    <>
+      <div ref={scatola} className={aperti ? "avvisi-home aperti" : "avvisi-home"}>
+        {Children.map(children, (avviso) => (
+          <div className="avviso-home">{avviso}</div>
+        ))}
+      </div>
+      {quanti > 1 ? (
+        <button type="button" aria-expanded={aperti} onClick={() => setAperti((v) => !v)} className="mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-sm text-lagoon">
+          {aperti ? t("Mostra solo il primo") : quanti === 2 ? t("Vedi un altro avviso") : t("Vedi altri {n} avvisi", { n: quanti - 1 })}
+          <ChevronDown className={aperti ? "size-4 rotate-180" : "size-4"} aria-hidden />
+        </button>
+      ) : null}
+    </>
   );
 }
 

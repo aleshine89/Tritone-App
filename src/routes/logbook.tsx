@@ -1189,6 +1189,10 @@ function Logbook() {
           <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setScambio((current) => (current === "esporta" ? null : "esporta"))}>
             {t("Esporta logbook")}
           </button>
+          {/* Prima era un riquadro della Home (27/12/2026): ritocca una foto qualsiasi, anche fuori da un'immersione. */}
+          <Link to="/ritocca" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+            {t("Ritocca una foto")}
+          </Link>
         </div>
       </div>
 

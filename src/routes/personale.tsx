@@ -365,7 +365,18 @@ function Area() {
   return (
     <div className="mx-auto max-w-3xl">
       <IndietroHome />
-      {voce === "mod" ? <h1 className="mt-2 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
+      {/* MOD & CNS si apre da Pianifica: due schede in cima, una pagina sola in Home (27/12/2026). */}
+      {voce === "pianifica" || voce === "mod" ? (
+        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Pianifica")}>
+          <button type="button" aria-pressed={voce === "pianifica"} onClick={() => setVoce("pianifica")} className={voce === "pianifica" ? "min-h-11 rounded-full border border-lagoon bg-lagoon px-2 text-sm font-semibold text-ink" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+            {t("Piano d'immersione")}
+          </button>
+          <button type="button" aria-pressed={voce === "mod"} onClick={() => setVoce("mod")} className={voce === "mod" ? "min-h-11 rounded-full border border-lagoon bg-lagoon px-2 text-sm font-semibold text-ink" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+            {t("MOD & CNS")}
+          </button>
+        </div>
+      ) : null}
+      {voce === "mod" ? <h1 className="mt-4 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
       {voce === "specie" ? <h1 className="mt-2 text-3xl leading-none">{t("Specie")}</h1> : null}
       {ritaglio.pannello}
       {conChiave && !chiaveMia() ? <ChiaveFile /> : null}

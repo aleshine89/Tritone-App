@@ -2014,4 +2014,12 @@ export const EN_SUB: Record<string, string> = {
   "Aggiungi la tua foto": "Add your photo",
   "Le foto prese da iNaturalist hanno licenza CC0 o CC BY. Tocca una specie per vedere l'autore.": "Photos taken from iNaturalist are under a CC0 or CC BY licence. Tap a species to see the author.",
   "Comunicazioni": "Messages",
+  "Mostra solo il primo": "Show only the first",
+  "Vedi un altro avviso": "See 1 more notice",
+  "Vedi altri {n} avvisi": "See {n} more notices",
+  "Moduli per il diving": "Forms for the dive centre",
+  "Piano, MOD e CNS": "Plan, MOD and CNS",
+  "Mostra solo l'ultima": "Show only the latest",
+  "Contatti del diving": "Dive centre contacts",
+  "Questo diving non ha ancora scritto i suoi contatti.": "This dive centre hasn't added its contacts yet.",
 };

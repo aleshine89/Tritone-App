@@ -700,6 +700,38 @@ function TesseraScheda({ submissionId }: { submissionId: number }) {
   return <TesseraSocio intestatario={tessera.intestatario} numero={tessera.numero} club={tessera.club} clubId={tessera.clubId} hasLogo={tessera.hasLogo} anno={tessera.anno} verifica={tessera.verifica} />;
 }
 
+/** In Home si legge l'ultima comunicazione del diving, in breve: le altre e il testo intero si aprono con un tocco (27/12/2026). */
+function ComunicazioniDiving({ voci }: { voci: MioDiving["comunicazioni"] }) {
+  const t = useT();
+  const [tutte, setTutte] = useState(false);
+  const lunga = voci[0].corpo.length > 160 || voci[0].corpo.split("\n").length > 4;
+  return (
+    <>
+      <ul className="mt-2 space-y-3">
+        {(tutte ? voci : voci.slice(0, 1)).map((voce) => (
+          <li key={voce.id}>
+            <p className="text-sm font-medium">{voce.titolo}</p>
+            <p className="text-xs text-mist">{formatDay(voce.quando)}</p>
+            <p className={tutte ? "mt-1 whitespace-pre-wrap text-sm text-mist" : "mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-mist"}>{voce.corpo}</p>
+            {voce.file.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {voce.file.map((allegato) => (
+                  <AllegatoComunicazione key={allegato.id} id={allegato.id} nome={allegato.nome} />
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {voci.length > 1 || lunga ? (
+        <button type="button" aria-expanded={tutte} className="mt-1 min-h-11 text-sm text-lagoon" onClick={() => setTutte((v) => !v)}>
+          {tutte ? t("Mostra solo l'ultima") : voci.length > 1 ? t("Vedi tutte ({n})", { n: voci.length }) : t("Leggi tutto")}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function IMieiDiving() {
   const t = useT();
   const [righe, setRighe] = useState<MioDiving[] | null>(null);
@@ -790,24 +822,7 @@ export function IMieiDiving() {
                 </div>
                 <div className="mt-3 border-t border-line pt-3">
                   <p className="text-sm font-medium">{t("Comunicazioni")}</p>
-                  {row.comunicazioni.length === 0 ? <p className="mt-1 text-sm text-mist">{t("Nessuna comunicazione, per ora.")}</p> : (
-                    <ul className="mt-2 space-y-3">
-                      {row.comunicazioni.map((voce) => (
-                        <li key={voce.id}>
-                          <p className="text-sm font-medium">{voce.titolo}</p>
-                          <p className="text-xs text-mist">{formatDay(voce.quando)}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-mist">{voce.corpo}</p>
-                          {voce.file.length > 0 ? (
-                            <ul className="mt-2 space-y-2">
-                              {voce.file.map((allegato) => (
-                                <AllegatoComunicazione key={allegato.id} id={allegato.id} nome={allegato.nome} />
-                              ))}
-                            </ul>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {row.comunicazioni.length === 0 ? <p className="mt-1 text-sm text-mist">{t("Nessuna comunicazione, per ora.")}</p> : <ComunicazioniDiving voci={row.comunicazioni} />}
                 </div>
               </div>
             </li>

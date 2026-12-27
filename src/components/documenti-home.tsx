@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { FolderOpen } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import type { Brevetto, Documento, Pezzo } from "@/lib/fondale.functions";
 import { insieme } from "@/lib/insieme";
@@ -113,6 +114,16 @@ export function DocumentiHome() {
             </li>
           );
         })}
+        {/* Tools non ha scadenze: una riga in fondo, senza semaforo. Prima era un riquadro della Home (27/12/2026). */}
+        <li className="-mx-4 px-4">
+          <Link to="/personale" search={{ voce: "tools" }} className="flex min-h-12 items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-3">
+              <FolderOpen className="-mx-0.5 size-3.5 shrink-0 text-mist" strokeWidth={1.75} aria-hidden />
+              <span className="truncate text-sm">{t("Tools")}</span>
+            </span>
+            <span className="shrink-0 text-sm text-mist">{t("Tabelle e file tuoi")} ›</span>
+          </Link>
+        </li>
       </ul>
     </section>
     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-mist">
