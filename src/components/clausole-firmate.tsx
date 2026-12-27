@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { apriClausole, caricaClausole, statoClausole, type StatoClausole } from "@/lib/clausole.functions";
 import { scriviPdfModulo } from "@/lib/foglio-pdf";
 import { CLAUSOLE_ELENCO, CLAUSOLE_TESTO, VERSIONE_TERMINI } from "@/lib/legali";
@@ -116,7 +117,7 @@ export function ClausoleFirmate() {
         ) : null}
       </div>
       {fatto ? <p className="mt-2 text-sm text-foam">{t("Caricato. Il gestore lo controlla e attiva il piano.")}</p> : null}
-      {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
     </div>
   );
 }
@@ -145,7 +146,7 @@ export function ClausoleGestore({ clubId, quando }: { clubId: number; quando: st
       ) : (
         <p className="mt-1 text-xs text-mist">{t("Senza il PDF firmato il piano non si può mettere su «active».")}</p>
       )}
-      {errore ? <p className="mt-2 text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2">{errore}</Errore> : null}
     </div>
   );
 }

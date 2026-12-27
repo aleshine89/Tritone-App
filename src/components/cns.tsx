@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { useT } from "@/lib/i18n";
 
 const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
@@ -67,7 +68,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
           <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
             {t("Calcola")}
           </button>
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           {esito ? (
             <div className="mt-4 rounded-2xl border border-brass/40 px-4 py-4">
               <p className="text-sm text-mist">{t("PpO2 {val}", { val: esito.ppo2.toFixed(2) })}</p>
@@ -108,7 +109,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
         <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
           {t("Calcola")}
         </button>
-        {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
         {esito ? (
           <div className="mt-4">
             {esito.oltre ? (

@@ -1,4 +1,5 @@
 import { TappetoFirmaDito } from "@/components/firma-dito";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
@@ -468,7 +469,7 @@ function Notices() {
         </Link>
       </div>
       {items && items.length ? <p className="mt-1 text-xs text-mist">{pulito ?? t("Toglie dalla lista gli avvisi già letti più vecchi di 30 giorni.")}</p> : null}
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Controllo gli avvisi…")}</p> : null}
       {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t(vuoto)}</p> : null}
 

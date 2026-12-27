@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { AnteprimaFile } from "@/components/foto-vista";
 import { annunciaCestino } from "@/components/cestino";
 import {
@@ -100,7 +101,7 @@ export function ToolsPanel({ onCount }: { onCount: (count: number) => void }) {
       </div>
       <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(event) => { void add(event.target.files?.[0]); event.target.value = ""; }} />
       <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(event) => { void add(event.target.files?.[0]); event.target.value = ""; }} />
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {items === null ? <p className="mt-4 text-sm text-mist">{t("Carico i file…")}</p> : null}
       {items && items.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun file ancora.")}</p> : null}
       <ul className="mt-3 grid grid-cols-2 gap-3">
@@ -232,7 +233,7 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
           </div>
         </div>
       ) : null}
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {items === null ? <p className="mt-4 text-sm text-mist">{t("Carico la checklist…")}</p> : null}
 
       {gruppi.map((g) => (

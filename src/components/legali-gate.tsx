@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Errore } from "@/components/errore";
 import { FotoPiena } from "@/components/foto-vista";
 import { accettaLegali, type SessionContext } from "@/lib/fondale.functions";
 import { dichiarazioniDi, type ChiaveDichiarazione, type TipoLegale } from "@/lib/legali";
@@ -62,7 +63,7 @@ export function LegaliGate({ tipo, onDone, onEsci }: { tipo: TipoLegale; onDone:
       <h1 className="text-3xl leading-none">{t("Documenti da accettare")}</h1>
       <p className="mt-3 mb-5 text-sm text-mist">{t("Per usare Tritone apri i documenti e spunta ogni dichiarazione. Se li aggiorniamo, te li chiediamo di nuovo.")}</p>
       <DichiarazioniLegali tipo={tipo} spunte={spunte} onChange={setSpunte} />
-      {error ? <p className="mt-3 text-sm text-brass">{t(error)}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{t(error)}</Errore> : null}
       {/* sopra il bottone spento: si legge insieme al bottone */}
       {mancanti ? <p className="mt-4 text-center text-xs text-mist">{mancanti === 1 ? t("Manca una spunta.") : t("Mancano {n} spunte.", { n: mancanti })}</p> : null}
       <button

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { Sagome } from "@/components/bello";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
@@ -13,6 +14,7 @@ import {
 } from "@/lib/fondale.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 export const Route = createFileRoute("/comunicazioni-soci")({ component: Page });
 
@@ -108,7 +110,7 @@ function Comunicazioni() {
 
   async function elimina(id: number) {
     if (busy) return;
-    if (!window.confirm(t("Eliminare questa comunicazione? I soci non la vedono più."))) return;
+    if (!(await chiedi({ testo: t("Eliminare questa comunicazione? I soci non la vedono più."), si: t("Elimina"), grave: true }))) return;
     setBusy(true);
     setErrore(null);
     try {
@@ -129,7 +131,7 @@ function Comunicazioni() {
       </Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Comunicazioni e documenti")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Il messaggio arriva ai soci dell'anno in corso. PDF e immagini si aprono e si scaricano da I miei diving.")}</p>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>

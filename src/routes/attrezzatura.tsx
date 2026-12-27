@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Plus, Printer, Search } from "lucide-react";
@@ -264,7 +265,7 @@ function Registro() {
         ) : null}
         {fatti ? <p className="mt-3 text-sm text-lagoon">{fatti}</p> : null}
 
-        {errore ? <p className="mt-4 text-sm text-danger">{t(errore)}</p> : null}
+        {errore ? <Errore className="mt-4 text-sm">{t(errore)}</Errore> : null}
         {dati === null ? <Sagome righe={4} className="mt-6" /> : null}
         {dati && !pezzi.length && !errore ? (
           <FondaleVuoto titolo={t("Il registro è vuoto")} className="mt-6">

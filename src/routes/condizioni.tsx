@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Anchor, Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
@@ -337,7 +338,7 @@ function Condizioni() {
       </div>
 
       {attesa ? <AttesaSatellite /> : null}
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
 
       {lettura && !lettura.copertura ? <p className="mt-4 text-sm text-mist">{t("Per questo tratto di costa non ci sono dati.")}</p> : null}
 

@@ -750,7 +750,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Questi avvisi non sono i tuoi.": "These notices are not yours.",
   "Nuova richiesta di affiliazione": "New affiliation request",
   "Titolare ha abbandonato": "The owner left the dive centre",
-  "Lascia il diving": "Keep the dive centre",
+  "Lascia il diving": "Leave the dive centre",
   "Nuova iscrizione": "New signup",
   "Richiesta in attesa": "Request waiting",
   "Il gestore ha preparato il codice. Inseriscilo dal Profilo.": "The manager has prepared the code. Enter it from Profile.",

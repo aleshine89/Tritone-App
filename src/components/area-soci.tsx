@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 import { formatDay, oggiRoma } from "@/lib/format";
 import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 type SceltaNumero = "nuovo" | "precedente";
 
@@ -108,7 +110,7 @@ export function AreaSoci() {
 
   async function decidi(submissionId: number, azione: "accetta" | "rifiuta", nota: string, numeroScelta: SceltaNumero) {
     if (busy) return;
-    if (azione === "rifiuta" && !window.confirm(t("Rifiutare questa Scheda socio?"))) return;
+    if (azione === "rifiuta" && !(await chiedi({ testo: t("Rifiutare questa Scheda socio?"), si: t("Rifiuta"), grave: true }))) return;
     setBusy(true);
     setErrore(null);
     try {
@@ -123,7 +125,7 @@ export function AreaSoci() {
 
   return (
     <div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <div className="mt-4">
@@ -197,7 +199,7 @@ export function AreaSoci() {
               corrente={aperto.anno === dato.anno}
               annoDopo={aperto.anno > dato.anno}
               onAnnulla={async () => {
-                if (!window.confirm(t("Annullare l'iscrizione per il {anno}? La scheda torna da decidere e il numero torna libero.", { anno: aperto.anno }))) return;
+                if (!(await chiedi({ testo: t("Annullare l'iscrizione per il {anno}? La scheda torna da decidere e il numero torna libero.", { anno: aperto.anno }), si: t("Sì"), no: t("No"), grave: true }))) return;
                 setBusy(true);
                 setErrore(null);
                 try {
@@ -226,7 +228,7 @@ export function AreaSoci() {
                 }
               }}
               onRimuovi={async () => {
-                if (!window.confirm(t("Togliere questo socio dall'anno in corso? Il numero non si riusa."))) return;
+                if (!(await chiedi({ testo: t("Togliere questo socio dall'anno in corso? Il numero non si riusa."), si: t("Togli"), grave: true }))) return;
                 setBusy(true);
                 setErrore(null);
                 try {
@@ -576,7 +578,7 @@ export function AllegatoComunicazione({ id, nome }: { id: number; nome: string }
           {t("Scarica")} {nome}
         </button>
       </div>
-      {errore ? <p className="text-xs text-brass">{t("Documento non disponibile.")}</p> : null}
+      {errore ? <Errore className="text-xs">{t("Documento non disponibile.")}</Errore> : null}
       {piena && data ? <FotoPiena src={data} alt={nome} onClose={() => setPiena(false)} /> : null}
     </li>
   );
@@ -914,7 +916,7 @@ export function DecisioneSocio({
         <input value={nota} onChange={(event) => setNota(event.target.value)} placeholder={t("socio ordinario, sostenitore…")} className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon" />
       </label>
       <SceltaNumeroSocio precedente={stato.numeroPrecedente} valore={numero} onChange={setNumero} />
-      {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -939,8 +941,8 @@ export function DecisioneSocio({
             type="button"
             disabled={busy}
             className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
-            onClick={() => {
-              if (!window.confirm(t("Rifiutare questa Scheda socio?"))) return;
+            onClick={async () => {
+              if (!(await chiedi({ testo: t("Rifiutare questa Scheda socio?"), si: t("Rifiuta"), grave: true }))) return;
               setBusy(true);
               setErrore(null);
               void decidiSocio({ data: { submissionId, azione: "rifiuta", nota: "", numeroScelta: "nuovo" } })

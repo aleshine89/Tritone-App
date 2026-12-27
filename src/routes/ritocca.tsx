@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
@@ -124,7 +125,7 @@ function Ritocca() {
           </button>
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { void scegli(e.target.files?.[0]); e.target.value = ""; }} />
           <p className="mt-6 text-xs text-mist">{t("La foto resta sul telefono: non viene mandata da nessuna parte.")}</p>
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
         </section>
       )}
       {finita && errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}

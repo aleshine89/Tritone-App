@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
@@ -212,7 +213,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         ) : null}
       </div>
 
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
       {rows === null ? <p className="mt-6 text-sm text-mist">{t("Apro l'archivio…")}</p> : null}
       {vista === "calendario" && rows ? (
         <Calendario

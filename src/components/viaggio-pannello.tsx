@@ -1,4 +1,5 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
+import { Errore } from "@/components/errore";
 import { TappetoFirmaDito } from "@/components/firma-dito";
 import { useEffect, useState } from "react";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/viaggi.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { prepareFile } from "@/lib/prepare-file";
 import { SchedaEditor } from "@/components/scheda-editor";
 import { apriFotoViaggio, apriModuloViaggio, chiudiFotoViaggio, chiudiModuloViaggio, completoDalClub } from "@/lib/cifra-viaggio";
@@ -176,7 +178,7 @@ export function NuovoViaggio({ onCreato, onAnnulla }: { onCreato: (id: number) =
           <input value={nome} onChange={(event) => setNome(event.target.value)} className={inputClass} />
         </label>
       )}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" disabled={busy || !titolo.trim() || !dal} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void crea()}>
           {busy ? t("Salvo…") : t("Apri il viaggio")}
@@ -325,9 +327,9 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
             type="button"
             disabled={busy}
             className="mt-4 min-h-11 text-sm text-brass"
-            onClick={() => {
+            onClick={async () => {
               if (busy) return;
-              if (!window.confirm(t("Eliminare questo viaggio? Le persone e i moduli spariscono. Se era già inviato, sparisce anche dal diving."))) return;
+              if (!(await chiedi({ testo: t("Eliminare questo viaggio? Le persone e i moduli spariscono. Se era già inviato, sparisce anche dal diving."), si: t("Elimina"), grave: true }))) return;
               setBusy(true);
               setErrore(null);
               void eliminaViaggio({ data: { id: pagina.id } })
@@ -342,7 +344,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
           </button>
         ) : null}
       </div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {pagina.sonoOspite && pagina.stato === "inviato" ? (
         <div className="mt-3 rounded-3xl border border-brass bg-deep px-4 py-4">
           <p className="text-sm">{t("Non è ancora un'uscita. Accetta per crearla.")}</p>
@@ -564,9 +566,9 @@ function PercorsoModuli({
   const [erroreRisposta, setErroreRisposta] = useState<string | null>(null);
   if (!voce) return null;
   if (persona.adesione === "attesa") {
-    const rispondi = (si: boolean) => {
+    const rispondi = async (si: boolean) => {
       if (rispondo) return;
-      if (!si && !window.confirm(t("Non partecipi a questo viaggio? Esci dall'elenco."))) return;
+      if (!si && !(await chiedi({ testo: t("Non partecipi a questo viaggio? Esci dall'elenco."), si: t("Non partecipo"), grave: true }))) return;
       setRispondo(true);
       setErroreRisposta(null);
       void rispondiViaggio({ data: { personaId: persona.id, si } })
@@ -603,7 +605,7 @@ function PercorsoModuli({
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-abyss">
         <div className="h-full rounded-full bg-brass" style={{ width: `${largo}%` }} />
       </div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {aperto ? (
         <ModuloViaggio
           persona={persona}
@@ -959,7 +961,7 @@ function ModuloViaggio({
           <input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void scansiona(file); }} />
         </label>
       ) : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {solaLettura ? null : (
         <button type="button" disabled={busy} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void salva()}>
           {t("Conferma il modulo")}

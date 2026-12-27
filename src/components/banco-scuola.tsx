@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
 import { daRinnovare, useFondale } from "@/components/app-frame";
@@ -262,7 +263,7 @@ export function BancoScuola() {
 
       <section id="da-sistemare" className={pronta ? "mt-6 scroll-mt-24" : "hidden"}>
         <h2 className="mb-3 text-xl">{t("Da sistemare")}</h2>
-        {errore ? <p className="mb-2 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mb-2 text-sm">{errore}</Errore> : null}
         <div className="grid gap-2.5">
           {cose.map((cosa) => (
             <button key={cosa.chiave} type="button" onClick={cosa.vai} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-3.5 py-3 text-left transition-transform duration-100 active:scale-[0.98]">
@@ -469,7 +470,7 @@ function ReportControlli({ compatto = false }: { compatto?: boolean }) {
               <input type="date" value={al} onChange={(event) => { setAl(event.target.value); setScelta(""); }} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-deep px-2" />
             </label>
           </div>
-          {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
           <button type="button" disabled={busy} className="mt-3 min-h-11 w-full rounded-full bg-tide text-sm font-medium text-white disabled:opacity-60" onClick={scarica}>
             {busy ? t("Genero il PDF…") : t("Scarica PDF")}
           </button>

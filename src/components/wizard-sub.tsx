@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -352,7 +353,7 @@ export function WizardSub() {
         </ul>
       ) : null}
       {leggendo ? <LetturaInCorso /> : nota ? <p className="mt-3 text-sm text-mist">{nota}</p> : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       <div className="mt-6 flex flex-col gap-2">
         {passo < 4 ? (
           <>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { authClient, authEnabled, GROK_PROVIDERS, signIn, signInGoogle } from "@/lib/auth/client";
 import { AccessoGoogle, BottoneGoogle } from "@/components/accesso-google";
@@ -441,7 +442,7 @@ function LoginCard() {
           }}
         >
           {campoPassword("Password", true)}
-          {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
           <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60">
             {busy ? t("Attendi…") : t("Salva la password")}
           </button>
@@ -494,7 +495,7 @@ function LoginCard() {
             />
           </label>
           {nuova ? campoPassword("Nuova password", true) : null}
-          {error ? <p className="text-center text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="justify-center text-center text-sm">{t(error)}</Errore> : null}
           {info ? <p className="text-center text-sm text-lagoon">{t(info)}</p> : null}
           {nuova ? (
             <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon font-medium text-ink disabled:opacity-60">
@@ -694,7 +695,7 @@ function LoginCard() {
                 </div>
               </div>
             ) : null}
-            {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+            {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
             <button
               type="submit"
               disabled={busy || !authEnabled}

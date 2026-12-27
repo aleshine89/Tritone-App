@@ -2026,4 +2026,5 @@ export const EN_SUB: Record<string, string> = {
   "Compagno, tempo, temperatura, muta, pesi, note": "Buddy, time, temperature, suit, weights, notes",
   "Posti visti di recente": "Recently viewed places",
   "Il tuo diving: {nome}": "Your dive centre: {nome}",
+  "Altro{menu}": "More{menu}",
 };

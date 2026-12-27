@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BookmarkPlus, BookOpen, ChevronDown, FileDown, FlaskConical, Gauge, GitCompare, Info, Lock, Timer, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
@@ -924,7 +925,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           </div>
         ) : null}
 
-        {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+        {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
         <button type="submit" className="mt-5 min-h-12 w-full rounded-2xl bg-tide px-5 text-sm font-medium text-white">
           {modifica != null ? t("Salva modifica") : serie.length === 0 ? t("Calcola il piano") : t("Aggiungi immersione")}
         </button>

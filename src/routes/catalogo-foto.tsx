@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { CLASSE_INDIETRO, FrecciaIndietro } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -69,7 +70,7 @@ function CatalogoFoto() {
       <Link to="/" search={{ sezione: "contenuti" }} className={CLASSE_INDIETRO}><FrecciaIndietro />{t("Pannello gestore")}</Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Foto per il catalogo")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Le foto candidate dai sub, specie per specie. Al massimo {n} foto per specie: la prima approvata diventa la principale.", { n: FOTO_PER_SPECIE })}</p>
-      {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {dati === null ? (
         <Sagome righe={3} />
       ) : !dati.length ? (
@@ -184,7 +185,7 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
           </div>
         </div>
       ) : null}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {piena ? <FotoPiena src={piena} alt="" onClose={() => setPiena(null)} /> : null}
     </div>
   );

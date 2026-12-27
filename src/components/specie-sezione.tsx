@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Errore } from "@/components/errore";
 import { Lock, X } from "lucide-react";
 import { AvvisoIA, CreditoFoto, Riconosci } from "@/components/riconosci";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
@@ -158,7 +159,7 @@ export function SpecieLogbook({
         />
       ) : null}
       {ids.length ? <p className="mt-2 text-xs text-mist">{t("{n} specie in questa immersione", { n: ids.length })}</p> : null}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {aperto ? (
         <SelettoreSpecie
           scelte={ids}
@@ -352,7 +353,7 @@ function Scubadex() {
           <p className="text-sm text-brass">{t("Nuove quest'anno: {n}", { n: nuove })}</p>
         </div>
       </div>
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {(["tutte", "viste", "non"] as const).map((voce) => (
           <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFiltro(voce)}>
@@ -595,7 +596,7 @@ function NuovaSpecie({ onClose, onFatta }: { onClose: () => void; onFatta: () =>
         }} />
       </label>
       {foto ? <img src={foto} alt="" className="mt-3 h-24 w-24 rounded-xl object-cover" /> : null}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={busy || nome.trim().length < 2} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void salva()}>{t("Salva")}</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onClose}>{t("Annulla")}</button>

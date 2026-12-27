@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { chiaviLogbook, esportaLogbook, importaLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
@@ -254,7 +255,7 @@ export function ScambioLogbook({
         </>
       )}
       {esito ? <p className="mt-3 text-sm text-foam">{esito}</p> : null}
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
     </section>
   );
 }

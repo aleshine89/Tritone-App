@@ -1,8 +1,10 @@
 import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
+import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Ellipsis, FileDown, FileUp, ImagePlus, Plus, Printer } from "lucide-react";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { chiedi } from "@/components/chiedi";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
@@ -649,9 +651,9 @@ function Logbook() {
     setSpeciePronte(true);
   }
 
-  function eliminaDaCoda(voce: ImmersioneInCoda) {
+  async function eliminaDaCoda(voce: ImmersioneInCoda) {
     const uid = frame.profile?.userId;
-    if (!uid || !window.confirm(t("Eliminare questa immersione salvata sul telefono?"))) return;
+    if (!uid || !(await chiedi({ testo: t("Eliminare questa immersione salvata sul telefono?"), si: t("Elimina"), grave: true }))) return;
     togliDallaCoda(uid, voce.tmp);
     setCoda(leggiCoda(uid));
   }
@@ -854,7 +856,9 @@ function Logbook() {
     setError(null);
     try {
       if (!bozza.data) throw new Error("Manca la data. Sceglila e tocca Salva.");
-      if (!numeriDaConfermare(bozza)) {
+      // lo chiede anche il server: dirlo subito evita la domanda «Eri qui?» a vuoto e un'immersione in coda che poi non passa
+      if (bozza.decompressione !== "si" && bozza.decompressione !== "no") throw new Error("Scegli se c'è stata decompressione.");
+      if (!(await numeriDaConfermare(bozza))) {
         setError(t("Controlla i dati e tocca di nuovo Salva."));
         return;
       }
@@ -1025,7 +1029,7 @@ function Logbook() {
 
   // Controlli di buon senso prima di salvare (25/12/2026): non bloccano, chiedono conferma una volta.
   const confermati = useRef("");
-  function numeriDaConfermare(bozza: typeof draft): boolean {
+  async function numeriDaConfermare(bozza: typeof draft): Promise<boolean> {
     const dubbi: string[] = [];
     const metri = Number(bozza.profondita.replace(",", "."));
     if (bozza.data.slice(0, 10) > frame.oggi) dubbi.push(t("la data è nel futuro ({giorno})", { giorno: bozza.data.slice(0, 10).split("-").reverse().join("/") }));
@@ -1035,7 +1039,7 @@ function Logbook() {
     if (!dubbi.length) return true;
     const chiave = JSON.stringify([bozza.data, bozza.profondita, bozza.minuti, bozza.ora, bozza.oraFine]);
     if (confermati.current === chiave) return true;
-    if (!window.confirm(t("Controlla: {dubbi}. È giusto?", { dubbi: dubbi.join("; ") }))) return false;
+    if (!(await chiedi({ testo: t("Controlla: {dubbi}. È giusto?", { dubbi: dubbi.join("; ") }), si: t("Sì"), no: t("No") }))) return false;
     confermati.current = chiave;
     return true;
   }
@@ -1087,8 +1091,8 @@ function Logbook() {
     setBozzaSospesa(null);
   }
 
-  function scartaBozza() {
-    if (!window.confirm(t("Buttare l'immersione non salvata?"))) return;
+  async function scartaBozza() {
+    if (!(await chiedi({ testo: t("Buttare l'immersione non salvata?"), si: t("Butta"), grave: true }))) return;
     try {
       if (chiaveBozza) localStorage.removeItem(chiaveBozza);
     } catch {
@@ -1097,14 +1101,14 @@ function Logbook() {
     setBozzaSospesa(null);
   }
 
-  function chiudiChiedendo() {
-    if (cambiata && !window.confirm(t("Uscire senza salvare? Le modifiche si perdono."))) return;
+  async function chiudiChiedendo() {
+    if (cambiata && !(await chiedi({ testo: t("Uscire senza salvare? Le modifiche si perdono."), si: t("Esci senza salvare"), no: t("Resta"), grave: true }))) return;
     close();
   }
 
   /** «Correggi»: la firma della guida si toglie (resta nel registro come superata) e i dati del libretto si sbloccano. */
   async function correggiFirmata() {
-    if (!draft.id || !window.confirm(t("Togliere la firma della guida per correggere? Poi serve una firma nuova."))) return;
+    if (!draft.id || !(await chiedi({ testo: t("Togliere la firma della guida per correggere? Poi serve una firma nuova."), si: t("Togli la firma"), grave: true }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -1127,7 +1131,7 @@ function Logbook() {
     const domanda = firmataDallaGuida
       ? t("Questa immersione è firmata dalla guida: eliminandola togli anche la firma. Eliminare l'immersione del {giorno}?", { giorno })
       : t("Eliminare l'immersione del {giorno}?", { giorno });
-    if (!window.confirm(`${domanda}\n\n${t("Resta nel cestino del Profilo per 30 giorni.")}`)) return;
+    if (!(await chiedi({ testo: `${domanda}\n\n${t("Resta nel cestino del Profilo per 30 giorni.")}`, si: t("Elimina"), grave: true }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -1172,13 +1176,34 @@ function Logbook() {
     };
   }, [first?.id, first?.foto]);
 
+  // in modifica «Altri dati» è aperto; in una nuova è chiuso, a meno che arrivi già con tempo o note (dal piano dell'immersione)
+  const arrivaConDati = Boolean(draft.minuti || draft.note.trim());
   useEffect(() => {
-    if (open) setAltriDati(Boolean(draft.id));
+    if (open) setAltriDati(Boolean(draft.id) || arrivaConDati);
+    // si decide solo all'apertura: mentre scrivi non si apre e non si chiude da solo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draft.id]);
+  // con Nitrox o Trimix la percentuale di ossigeno sta in vista sotto la miscela; con l'aria resta tra i facoltativi
+  const ossigenoInVista = draft.miscela !== "Aria";
+  const campoOssigeno = (
+    <Field label={t("Ossigeno %")}>
+      <input inputMode="decimal" value={draft.ossigeno} onChange={(event) => setDraft({ ...draft, ossigeno: event.target.value })} className={inputClass} />
+    </Field>
+  );
   // quello che c'è già scritto tra i facoltativi si legge nella riga di «Altri dati», anche da chiusa
-  const altriScritti = [draft.buddy.trim(), draft.minuti ? draft.minuti + " min" : "", draft.temperatura ? draft.temperatura + " °C" : "", draft.muta.trim(), draft.pesi ? draft.pesi + " kg" : ""].filter(Boolean);
+  const altriScritti = [
+    draft.buddy.trim(),
+    draft.minuti ? draft.minuti + " min" : "",
+    draft.ossigeno && !ossigenoInVista ? "O₂ " + draft.ossigeno + "%" : "",
+    draft.temperatura ? draft.temperatura + " °C" : "",
+    draft.muta.trim(),
+    draft.pesi ? draft.pesi + " kg" : "",
+    draft.note.trim() ? t("note") : "",
+  ].filter(Boolean);
   // le righe del foglio «Altro»: prima erano tre bottoni accanto al titolo, più «Ritocca una foto» che stava in Home
   const rigaAltro ="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 text-left text-sm";
+  // «Altro» da solo in inglese è «Other» (le categorie dei moduli): qui è un menu e deve dire «More». La parte tra graffe è vuota e serve solo a distinguerli.
+  const etichettaAltro = t("Altro{menu}", { menu: "" });
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -1192,10 +1217,10 @@ function Logbook() {
         </div>
         <button type="button" aria-haspopup="dialog" className="no-print inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm" onClick={() => setAltro(true)}>
           <Ellipsis className="size-4" aria-hidden />
-          {t("Altro")}
+          {etichettaAltro}
         </button>
       </div>
-      <FoglioBasso aperto={altro} onChiudi={() => setAltro(false)} titolo={t("Altro")}>
+      <FoglioBasso aperto={altro} onChiudi={() => setAltro(false)} titolo={etichettaAltro}>
         <div className="grid gap-2">
           <button
             type="button"
@@ -1272,7 +1297,7 @@ function Logbook() {
             <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 font-medium" onClick={() => riprendiBozza()}>
               {t("Riprendi")}
             </button>
-            <button type="button" className="min-h-11 rounded-full border border-line px-4" onClick={() => scartaBozza()}>
+            <button type="button" className="min-h-11 rounded-full border border-line px-4" onClick={() => void scartaBozza()}>
               {t("Butta")}
             </button>
           </div>
@@ -1433,6 +1458,13 @@ function Logbook() {
               </Field>
             </div>
             </fieldset>
+            {/* «Punto» parte già scritto con quello dell'ultima immersione: resta in vista, così se cambi posto lo vedi e lo correggi (27/12/2026). */}
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label={t("Punto")}>
+                <input value={draft.punto} onChange={(event) => setDraft({ ...draft, punto: event.target.value })} className={inputClass} />
+              </Field>
+              {ossigenoInVista ? campoOssigeno : null}
+            </div>
             {/* «Decompressione» serve per salvare (il server la chiede): resta sempre in vista, fuori da «Altri dati» (27/12/2026). */}
               <fieldset className="mt-3">
                 <legend className="mb-1 text-sm text-mist">{t("Decompressione")}</legend>
@@ -1453,9 +1485,6 @@ function Logbook() {
               <div className="border-t border-line px-3 pb-3">
             <p className="mt-3 text-xs text-mist">{t("Il resto. La foto del computer non li inventa.")}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label={t("Punto")}>
-                <input value={draft.punto} onChange={(event) => setDraft({ ...draft, punto: event.target.value })} className={inputClass} />
-              </Field>
               <ScegliPuntoLogbook
                 puntoId={draft.puntoId}
                 puntoNome={draft.puntoNome}
@@ -1472,9 +1501,7 @@ function Logbook() {
               <Field label={t("Media (m)")}>
                 <input inputMode="decimal" value={draft.media} onChange={(event) => setDraft({ ...draft, media: event.target.value })} className={inputClass} />
               </Field>
-              <Field label={t("Ossigeno %")}>
-                <input inputMode="decimal" value={draft.ossigeno} onChange={(event) => setDraft({ ...draft, ossigeno: event.target.value })} className={inputClass} />
-              </Field>
+              {ossigenoInVista ? null : campoOssigeno}
               <Field label={t("Temperatura (°C)")}>
                 <input inputMode="decimal" value={draft.temperatura} onChange={(event) => setDraft({ ...draft, temperatura: event.target.value })} className={inputClass} />
               </Field>
@@ -1641,11 +1668,7 @@ function Logbook() {
             </div>
             {/* «Salva» resta sempre a portata: la barra segue lo schermo mentre si scorre, e l'errore si legge lì sopra (27/12/2026). */}
             <div className={draft.id ? "sticky -bottom-4 z-10 -mx-4 -mb-4 mt-4 rounded-b-card border-t border-line bg-surface px-4 py-3" : "sticky bottom-[calc(3.9rem+max(0.6rem,env(safe-area-inset-bottom)))] z-10 -mx-4 -mb-4 mt-4 border-t border-line bg-surface px-4 py-3 md:bottom-0"}>
-            {error ? (
-              <p className="mb-2 text-sm text-danger" role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Errore className="mb-2 text-sm">{error}</Errore> : null}
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-full bg-lagoon px-4 text-sm font-semibold text-ink disabled:opacity-60">
                 {busy ? t("Salvo…") : riprova ? t("Riprova") : t("Salva nel logbook")}
@@ -1653,7 +1676,7 @@ function Logbook() {
               <button
                 type="button"
                 className="min-h-11 rounded-full border border-line px-4 text-sm"
-                onClick={() => chiudiChiedendo()}
+                onClick={() => void chiudiChiedendo()}
               >
                 {t("Chiudi")}
               </button>
@@ -1707,7 +1730,7 @@ function Logbook() {
                     <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => sistema(voce)}>
                       {t("Modifica")}
                     </button>
-                    <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => eliminaDaCoda(voce)}>
+                    <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => void eliminaDaCoda(voce)}>
                       {t("Elimina")}
                     </button>
                   </span>
@@ -2028,7 +2051,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
               <button type="button" className="mt-1 min-h-11 text-sm text-lagoon" onClick={() => setMano(true)}>{t("Non è su Tritone")}</button>
             </>
           )}
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           <button type="button" disabled={busy || (mano ? !guidaMano : !scelta)} className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void (mano ? conferma() : chiedi())}>
             {busy ? t("Salvo…") : mano ? t("Firma e convalida") : t("Chiedi la firma")}
           </button>
@@ -2117,7 +2140,7 @@ function CondividiCompagni({
           {t("Cerca per nome")}
           <input value={q} onChange={(event) => setQ(event.target.value)} className={`${inputClass} mt-1`} />
         </label>
-        {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
         {q.trim().length >= 3 && righe && righe.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessuno con questo nome tra chi conosci su Tritone (stesso diving o uscite fatte insieme).")}</p> : null}
         <ul className="mt-4 grid gap-3">
           {(righe ?? []).map((persona) => {

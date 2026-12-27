@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { GeoJSONSource, Map as MappaLibre, Marker } from "maplibre-gl";
@@ -620,7 +621,7 @@ function Punti() {
         </div>
       ) : null}
 
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
       {!dati && !errore ? <Sagome righe={4} /> : null}
 
       {dati ? (
@@ -1187,7 +1188,7 @@ function ModuloPunto({
           ))}
         </div>
         <p className="mt-3 px-1 text-xs text-mist">{t("Se è lo stesso punto, apritelo e spostatelo invece di crearne un altro.")}</p>
-        {errore ? <p className="mt-2 px-1 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mt-2 px-1 text-sm">{errore}</Errore> : null}
         <div className="mt-3 flex gap-2">
           <button type="button" className="min-h-11 flex-1 rounded-full border border-line text-sm" onClick={() => setDoppioni(null)}>{t("Indietro")}</button>
           <button type="button" disabled={invio} className="min-h-11 flex-1 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva(true)}>{t("È un altro punto: crealo")}</button>
@@ -1292,7 +1293,7 @@ function ModuloPunto({
           </div>
         </div>
       ) : null}
-      {errore ? <p className="px-1 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="px-1 text-sm">{errore}</Errore> : null}
       <button type="button" disabled={invio || (nomeLibero && nome.trim().length < 3) || !forma} className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva()}>
         {p ? t("Salva le correzioni") : t("Crea il punto")}
       </button>

@@ -1,4 +1,5 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
+import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
@@ -23,6 +24,7 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatGiornoLungo, formatWhen } from "@/lib/format";
 import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
 import { messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { segnaLavoro } from "@/lib/lavoro-aperto";
 import { annunciaCestino } from "@/components/cestino";
 import type { VersionePrima } from "@/lib/scheda-versioni";
@@ -1131,7 +1133,7 @@ export function SchedaEditor({
             onAllega={(foto, titolo) => setData((current) => ({ ...current, foto_certificato: foto, foto_certificato_nome: titolo }))}
           />
         ) : null}
-        {error ? <p className="text-sm text-brass">{error}</p> : null}
+        {error ? <Errore className="text-sm">{error}</Errore> : null}
         {modifica ? (
           <>
             <button
@@ -1190,8 +1192,8 @@ export function SchedaEditor({
             type="button"
             disabled={busy}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm text-brass"
-            onClick={() => {
-              if (!window.confirm(t("Eliminare questo modulo? Resta nel cestino del Profilo per 30 giorni."))) return;
+            onClick={async () => {
+              if (!(await chiedi({ testo: t("Eliminare questo modulo? Resta nel cestino del Profilo per 30 giorni."), si: t("Elimina"), grave: true }))) return;
               setBusy(true);
               void deleteSubmission({ data: { id: existing.id } })
                 .then(async (via) => {
@@ -1475,7 +1477,7 @@ function SchedaSanitaria({
           </button>
         </form>
       )}
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       <Aperture lista={aperture} />
       <ModificheLog lista={modifiche} prima={prima} />
     </div>
@@ -1620,7 +1622,7 @@ function VerificaLogbook({ id }: { id: number }) {
   return (
     <section className="no-print mt-4 rounded-2xl border border-line bg-deep px-4 py-4">
       <h2 className="text-sm font-medium">{t("Logbook del subacqueo")}</h2>
-      {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {!dati && !errore ? <p className="mt-2 text-sm text-mist">{t("Leggo il logbook…")}</p> : null}
       {dati ? (
         <>

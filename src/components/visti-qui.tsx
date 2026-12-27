@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
@@ -373,7 +374,7 @@ function Dettaglio({
           <Link to="/personale" search={{ voce: "specie" }} className="-my-3 inline-flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4">{t("Scheda nello Scubadex")}</Link>
         </div>
         {!vista && nelCatalogo && !pro ? <p className="mt-1 text-xs text-brass">{t("Disponibile con Pro")}</p> : null}
-        {errore ? <p className="mt-1 text-xs text-danger">{errore}</p> : null}
+        {errore ? <Errore className="mt-1 text-xs">{errore}</Errore> : null}
       </div>
     </div>
   );

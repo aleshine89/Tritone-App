@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { AvvisoCestino } from "@/components/cestino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, ChevronDown, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
@@ -6,6 +7,7 @@ import { attivaStaff, mieiStaff, type StaffMio } from "@/lib/fondale.functions";
 import { prendiInvitoDallIndirizzo } from "@/lib/invito-staff";
 import { dimenticaInvitoSoci, prendiInvitoSoci } from "@/lib/soci-trasloco";
 import { Conferme } from "@/components/bello";
+import { Domande } from "@/components/chiedi";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 // uscendo si puliscono anche chiavi e dati dal telefono (gruppo 3)
 import { esci as signOut } from "@/lib/esci";
@@ -607,6 +609,7 @@ function Shell({ children }: { children: ReactNode }) {
         {frame.lenta ? <ConnessioneLenta /> : null}
         <RigaNome conto={conto} path={path} />
         <Conferme />
+        <Domande />
         <AvvisoRinnovo />
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
@@ -1145,7 +1148,7 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
             <p className="mb-3 text-sm font-medium">{t("Documenti da accettare")}</p>
             <DichiarazioniLegali tipo="subacqueo" spunte={spunte} onChange={setSpunte} />
           </div>
-          {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
           <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon px-4 font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] disabled:opacity-60">
             {busy ? t("Salvo…") : t("Accetta ed entra")}
           </button>

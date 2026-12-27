@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { conferma, Sagome } from "@/components/bello";
 import { annunciaCestino } from "@/components/cestino";
@@ -33,6 +34,7 @@ import {
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { LetturaInCorso } from "@/components/wizard-sub";
@@ -312,7 +314,7 @@ function Area() {
       const limite = new Date(`${frame.oggi}T12:00:00Z`);
       limite.setUTCFullYear(limite.getUTCFullYear() + 2);
       if (draft.scadenza.slice(0, 10) > limite.toISOString().slice(0, 10)
-        && !window.confirm(t("Il certificato scade il {giorno}, tra più di due anni. Di solito vale un anno: l'anno è giusto?", { giorno: draft.scadenza.slice(0, 10).split("-").reverse().join("/") }))) {
+        && !(await chiedi({ testo: t("Il certificato scade il {giorno}, tra più di due anni. Di solito vale un anno: l'anno è giusto?", { giorno: draft.scadenza.slice(0, 10).split("-").reverse().join("/") }), si: t("Sì"), no: t("No") }))) {
         setError(t("Controlla l'anno della scadenza."));
         throw new Error(t("Controlla l'anno della scadenza."));
       }
@@ -383,7 +385,7 @@ function Area() {
       {permission === "denied" ? (
         <p className="mt-2 text-xs text-mist">{t("Le notifiche di Tritone sono bloccate. Sbloccale dalle impostazioni del telefono, alla voce Tritone.")}</p>
       ) : null}
-      {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {leggendo ? <LetturaInCorso /> : saved && !error ? <p className="mt-3 text-sm text-foam">{saved}</p> : null}
 
       {voce === "brevetti" ? (

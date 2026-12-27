@@ -4,6 +4,7 @@ import { linkSoci, numeroWhatsapp, personeDaFoglio, type Invitato } from "@/lib/
 import { caricaSociInvitati, segnaSocioInvitato, sociInvitati, togliSocioInvitato, type SocioInvitato } from "@/lib/fondale.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 /**
  * Trasloco dalla carta (26/12/2026): il centro carica l'elenco dei soci da Excel e manda a ognuno l'invito
@@ -69,7 +70,7 @@ export function TraslocoSoci() {
   }
 
   async function togli(id: number | "tutti") {
-    if (!window.confirm(id === "tutti" ? t("Togliere tutto l'elenco? I soci già iscritti restano.") : t("Togliere questa persona dall'elenco?"))) return;
+    if (!(await chiedi({ testo: id === "tutti" ? t("Togliere tutto l'elenco? I soci già iscritti restano.") : t("Togliere questa persona dall'elenco?"), si: t("Togli"), grave: true }))) return;
     try {
       await togliSocioInvitato({ data: id === "tutti" ? { tutti: true } : { id } });
       await carica();

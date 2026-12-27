@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
@@ -161,7 +162,7 @@ function Elenco() {
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={scaricaCsv}>{t("Esporta CSV")}</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={scaricaPdf}>{t("Esporta PDF")}</button>
       </div>
-      {errore ? <p className="mt-4 text-sm text-brass">{t(errore)}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{t(errore)}</Errore> : null}
       {!rows && !errore ? <Sagome className="mt-4" /> : null}
       <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
         <table className="w-full min-w-[46rem] text-left text-sm">

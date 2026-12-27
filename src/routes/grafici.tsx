@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
@@ -88,7 +89,7 @@ function Grafici() {
         ))}
       </div>
       {dato ? <p className="mt-3 text-xs text-mist">{formatDay(dato.dal)} – {formatDay(dato.al)}</p> : null}
-      {errore ? <p className="mt-4 text-sm text-brass">{t("Non riesco a leggere le statistiche.")}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{t("Non riesco a leggere le statistiche.")}</Errore> : null}
       {!dato && !errore ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -40,10 +41,11 @@ import {
 } from "@/lib/fondale.functions";
 import { ModuliPontile } from "@/components/moduli-pontile";
 import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
-import { formatDay, mesiCompiuti } from "@/lib/format";
+import { formatDay, formatWhen, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
 import { chiaveRiga, unisciAppello, type StatoAppelloTelefono } from "@/lib/appello";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
@@ -161,6 +163,16 @@ function CampoNome({ nome, className, children }: { nome: string; className?: st
 }
 
 function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => void }) {
+  // Come il foglio condiviso (27/12/2026): si chiude con Esc e chi usa il lettore di schermo sa che è una finestra.
+  const chiudi = useRef(onChiudi);
+  chiudi.current = onChiudi;
+  useEffect(() => {
+    const esc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") chiudi.current();
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   return (
     <div
       className="no-print fixed inset-0 z-50 flex items-end justify-center bg-abyss/80"
@@ -168,7 +180,7 @@ function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => v
         if (event.target === event.currentTarget) onChiudi();
       }}
     >
-      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-deep px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-modal="true" className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-deep px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-surface" />
         <div className="space-y-4">{children}</div>
       </div>
@@ -694,7 +706,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                 {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
               </div>
             )}
-            {error ? <p className="text-sm text-brass">{error}</p> : null}
+            {error ? <Errore className="text-sm">{error}</Errore> : null}
             {/* sopra il bottone spento: si legge insieme al bottone, senza scorrere fino in fondo */}
             {!busy && mancaPerAprire.length ? <p className="text-center text-xs text-mist">{t("Manca: {cosa}.", { cosa: mancaPerAprire.join(", ") })}</p> : null}
             <button type="submit" disabled={busy || !pronta} className="min-h-12 w-full rounded-full bg-lagoon px-5 font-medium disabled:opacity-50">
@@ -1740,11 +1752,7 @@ function SchedaUscita({ id }: { id: number }) {
           </button>
         ) : null}
         {/* a registro aperto l'errore si legge nella barra fissa in basso, sopra il bottone: lì è sempre a schermo */}
-        {error && fase === "chiusa" ? (
-          <p className="mt-3 text-sm text-brass" role="alert">
-            {error}
-          </p>
-        ) : null}
+        {error && fase === "chiusa" ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       </div>
 
       {modifica && !chiusaDopo ? (
@@ -1926,8 +1934,8 @@ function SchedaUscita({ id }: { id: number }) {
                           type="button"
                           className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-mist"
                           aria-label={t("Togli {nome}", { nome: `${row.cognome} ${row.nome}` })}
-                          onClick={() => {
-                            if (!window.confirm(t("Togliere {nome} da questa uscita?", { nome: `${row.cognome} ${row.nome}` }))) return;
+                          onClick={async () => {
+                            if (!(await chiedi({ testo: t("Togliere {nome} da questa uscita?", { nome: `${row.cognome} ${row.nome}` }), si: t("Togli"), grave: true }))) return;
                             setBusy(true);
                             void togliPartecipante({ data: { id, rigaId: row.id } })
                               .then(load)
@@ -2068,7 +2076,7 @@ function SchedaUscita({ id }: { id: number }) {
           <section className="space-y-2 rounded-card border border-line bg-deep p-5 text-center">
             <Spunta className="mx-auto size-14" />
             <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
-            <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
+            <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p>
             {giornata.riapertoIl ? (
               <p className="text-xs text-mist">
                 {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
@@ -2139,7 +2147,7 @@ function SchedaUscita({ id }: { id: number }) {
         <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
         {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
         {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
-        {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: giornata.chiusaDopo.replace("T", " ") })}</p> : null}
+        {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p> : null}
         {giornata.riapertoIl ? (
           <p className="mt-1 text-sm text-ink">
             {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
@@ -2207,11 +2215,7 @@ function SchedaUscita({ id }: { id: number }) {
       {fase !== "chiusa" ? (
         <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep/90 px-4 py-3 backdrop-blur-md bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
           <div className="mx-auto max-w-3xl space-y-1.5">
-            {error ? (
-              <p className="text-center text-sm text-brass" role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Errore className="justify-center text-center text-sm">{error}</Errore> : null}
             {fase === "prima" ? (
               <>
                 <p className="text-center text-xs text-mist">{t("{n} a bordo", { n: totale })}</p>
@@ -2291,7 +2295,7 @@ function SchedaUscita({ id }: { id: number }) {
             </div>
           ) : null}
           {gruppoInAggiunta.righe.length + scelti.length > 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-brass">{t("Oltre i 6 posti: si può, ma poi scrivi il motivo.")}</p> : null}
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           {modo === "archivio" ? (
             <>
               {delGiorno.length ? (
@@ -2491,7 +2495,7 @@ function SchedaUscita({ id }: { id: number }) {
               ),
             )}
           </div>
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(false)}>
             {t("Annulla")}
           </button>
@@ -2523,7 +2527,7 @@ function SchedaUscita({ id }: { id: number }) {
             <p className="text-sm text-mist">{t("Non ci sono altre guide libere su questa uscita.")}</p>
           )}
           {giaSuAltri ? <p className="text-xs text-mist">{t("Le guide che hanno già un gruppo su questa uscita non compaiono: sposta i subacquei nel loro gruppo.")}</p> : null}
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setCambioGuida(null)}>
             {t("Annulla")}
           </button>

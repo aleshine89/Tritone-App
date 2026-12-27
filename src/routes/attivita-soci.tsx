@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -18,6 +19,7 @@ import {
 import { listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { immagineEMiniatura, immagineEMiniaturaDa } from "@/lib/prepare-file";
 
 export const Route = createFileRoute("/attivita-soci")({
@@ -252,7 +254,7 @@ function Attivita() {
 
   async function elimina(id: number) {
     if (busy) return;
-    if (!window.confirm(t("Eliminare questa attività?"))) return;
+    if (!(await chiedi({ testo: t("Eliminare questa attività?"), si: t("Elimina"), grave: true }))) return;
     setBusy(true);
     setErrore(null);
     try {
@@ -281,7 +283,7 @@ function Attivita() {
     <div className="mx-auto max-w-3xl">
       <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Attività")}</h1>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {!ricerca.viaggio && (mieiViaggi.length > 0 || (viaggiPronti && dato?.puoCreare)) ? (
         <section className="mt-4">
           <h2 className="text-lg leading-none">{t("Viaggi aperti")}</h2>

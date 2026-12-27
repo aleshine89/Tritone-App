@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { FotoPiena } from "@/components/foto-vista";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { apriConChiaviDelTelefono, assicuratiChiaveMia, cifraPerChiavi, decifraFile } from "@/lib/cifrario";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/fondale.functions";
 import { formatDay, oggiRoma, scadenzaStato } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { prepareFile } from "@/lib/prepare-file";
 
 type Kind = "medico" | "assicurazione";
@@ -59,7 +61,7 @@ export function DocumentiSocio({ submissionId, puoCaricare, scadenzeChiare = fal
 
   return (
     <section className="mt-4 grid gap-3">
-      {errore ? <p className="text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="text-sm">{errore}</Errore> : null}
       {!pronto ? <p className="text-sm text-mist">{t("Carico…")}</p> : null}
       <Blocco
         kind="medico"
@@ -244,8 +246,8 @@ function Blocco({
                 type="button"
                 disabled={busy}
                 className="min-h-11 text-sm text-brass disabled:opacity-60"
-                onClick={() => {
-                  if (!window.confirm(t("Togliere questo documento?"))) return;
+                onClick={async () => {
+                  if (!(await chiedi({ testo: t("Togliere questo documento?"), si: t("Togli"), grave: true }))) return;
                   setBusy(true);
                   onErrore(null);
                   void togliDocumentoSocio({ data: { submissionId, kind } })

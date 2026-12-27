@@ -30,6 +30,7 @@ import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
 import { contaUso } from "@/lib/uso-pagine";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { chiedi } from "@/components/chiedi";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { copiaMieiDati, fileCopiaDati } from "@/lib/copia-dati.functions";
@@ -534,9 +535,9 @@ function ProfilePage() {
               <button
                 type="button"
                 className="mt-10 min-h-11 rounded-full border border-line px-4 text-sm"
-                onClick={() => {
+                onClick={async () => {
                   const diving = frame.club.nome || t("questo diving");
-                  if (!window.confirm(t("Lasciare lo staff di {diving}? Non potrai più aprire il registro e i moduli di {diving}. Il tuo account resta attivo.", { diving }))) return;
+                  if (!(await chiedi({ testo: t("Lasciare lo staff di {diving}? Non potrai più aprire il registro e i moduli di {diving}. Il tuo account resta attivo.", { diving }), si: t("Lascia lo staff"), grave: true }))) return;
                   void run(() => esciDalloStaff(), t("Sei uscito dallo staff di {diving}.", { diving }));
                 }}
               >
@@ -743,12 +744,8 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   }
 
   async function ricomincia() {
-    const scritto = window.prompt(t("Chiave persa davvero? Ne creo una nuova: i moduli sanitari ricevuti finora NON si apriranno più, quelli nuovi sì. Lo staff riceve la chiave nuova da solo. Per confermare scrivi RICOMINCIA."));
-    if (scritto == null) return;
-    if (scritto.trim().toUpperCase() !== "RICOMINCIA") {
-      setNote("Non hai scritto RICOMINCIA: non ho cambiato niente.");
-      return;
-    }
+    // Azione grave: nel foglio dell'app si scrive la parola, e il bottone si accende solo quando è giusta (27/12/2026).
+    if (!(await chiedi({ testo: t("Chiave persa davvero? Ne creo una nuova: i moduli sanitari ricevuti finora NON si apriranno più, quelli nuovi sì. Lo staff riceve la chiave nuova da solo."), scrivi: "RICOMINCIA", si: t("Crea una chiave nuova"), grave: true }))) return;
     if (!copiaLocale(frame.profile?.userId ?? "")) {
       setNote("Prima salva il tuo codice di recupero. Poi riprova.");
       apriChiavi("crea");
@@ -886,7 +883,7 @@ function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
   }, []);
 
   async function lascia() {
-    if (!window.confirm(t("Lasciare {diving}? Resta all'altro titolare e tu torni subacqueo, con logbook e documenti. Da qui non si annulla.", { diving }))) return;
+    if (!(await chiedi({ testo: t("Lasciare {diving}? Resta all'altro titolare e tu torni subacqueo, con logbook e documenti. Da qui non si annulla.", { diving }), si: t("Lascia il diving"), grave: true }))) return;
     setBusy(true);
     setNote(null);
     try {
@@ -900,12 +897,7 @@ function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   async function chiudi() {
-    const scritto = window.prompt(t("Chiudere {diving}? Il gestore cancella il diving con moduli, uscite e avvisi; per 30 giorni può ancora rimetterlo com'era. Il piano del diving finisce con la chiusura. Tu resti subacqueo, con logbook e documenti. Per confermare scrivi CHIUDI.", { diving }));
-    if (scritto == null) return;
-    if (scritto.trim().toUpperCase() !== "CHIUDI") {
-      setNote("Non hai scritto CHIUDI: non ho chiesto niente.");
-      return;
-    }
+    if (!(await chiedi({ testo: t("Chiudere {diving}? Il gestore cancella il diving con moduli, uscite e avvisi; per 30 giorni può ancora rimetterlo com'era. Il piano del diving finisce con la chiusura. Tu resti subacqueo, con logbook e documenti.", { diving }), scrivi: "CHIUDI", si: t("Chiudi il diving"), grave: true }))) return;
     setBusy(true);
     setNote(null);
     try {
@@ -1107,7 +1099,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
   async function passa() {
     const scelto = (people ?? []).find((person) => person.userId === userId);
     if (!scelto) return;
-    if (!window.confirm(t("Passare il diving a {nome}? Diventa titolare al posto tuo e tu torni subacqueo. Non si annulla da qui.", { nome: `${scelto.nome} ${scelto.cognome}`.trim() }))) return;
+    if (!(await chiedi({ testo: t("Passare il diving a {nome}? Diventa titolare al posto tuo e tu torni subacqueo. Non si annulla da qui.", { nome: `${scelto.nome} ${scelto.cognome}`.trim() }), si: t("Passa il diving"), grave: true }))) return;
     setBusy(true);
     setNote(null);
     try {
@@ -1216,12 +1208,7 @@ function DatiPersonali() {
       setNote("Sei titolare di un diving: prima chiudilo o passalo a qualcuno dello staff (Profilo, Diving e staff). Poi puoi eliminare l'account.");
       return;
     }
-    const scritto = window.prompt(t("Eliminare l'account per sempre? Logbook, documenti e foto si cancellano e non si recuperano. I moduli già inviati restano ai diving, senza più il tuo accesso. Scarica prima i tuoi dati se ti servono. Per confermare scrivi ELIMINA."));
-    if (scritto == null) return;
-    if (scritto.trim().toUpperCase() !== "ELIMINA") {
-      setNote("Non hai scritto ELIMINA: l'account resta.");
-      return;
-    }
+    if (!(await chiedi({ testo: t("Eliminare l'account per sempre? Logbook, documenti e foto si cancellano e non si recuperano. I moduli già inviati restano ai diving, senza più il tuo accesso. Scarica prima i tuoi dati se ti servono."), scrivi: "ELIMINA", si: t("Elimina l'account"), grave: true }))) return;
     setBusy("chiudi");
     setNote(null);
     try {
@@ -1451,8 +1438,8 @@ function CodiceCrittografia() {
             <button
               type="button"
               className="min-h-11 rounded-full border border-line px-4 text-sm"
-              onClick={() => {
-                if (window.confirm(t("Fare un codice nuovo? Quello di prima smette di funzionare."))) apriChiavi("nuovo-codice");
+              onClick={async () => {
+                if (await chiedi({ testo: t("Fare un codice nuovo? Quello di prima smette di funzionare."), si: t("Fai un codice nuovo") })) apriChiavi("nuovo-codice");
               }}
             >
               {t("Fammi un codice nuovo")}
@@ -1507,8 +1494,8 @@ function CodiceCrittografia() {
             <button
               type="button"
               className="min-h-11 rounded-full border border-brass/70 px-4 text-sm text-brass"
-              onClick={() => {
-                if (!window.confirm(t("Togliere le chiavi da questo telefono e uscire? Per riaprire qui i tuoi documenti servirà il codice di recupero."))) return;
+              onClick={async () => {
+                if (!(await chiedi({ testo: t("Togliere le chiavi da questo telefono e uscire? Per riaprire qui i tuoi documenti servirà il codice di recupero."), si: t("Togli ed esci"), grave: true }))) return;
                 const userId = frame.profile?.userId ?? "";
                 void dimenticaQuestoTelefono(userId)
                   .then(() => {
@@ -2034,9 +2021,9 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
     };
   }, []);
 
-  function rispondi(richiesta: RichiestaStaff, accetta: boolean) {
+  async function rispondi(richiesta: RichiestaStaff, accetta: boolean) {
     const nome = `${richiesta.nome} ${richiesta.cognome}`.trim();
-    if (!accetta && !window.confirm(t("Rifiutare la richiesta di {nome}?", { nome }))) return;
+    if (!accetta && !(await chiedi({ testo: t("Rifiutare la richiesta di {nome}?", { nome }), si: t("Rifiuta"), grave: true }))) return;
     setBusy(true);
     setNote(null);
     void rispondiRichiestaStaff({ data: { userId: richiesta.userId, accetta } })

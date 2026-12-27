@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as Puntatore } from "react";
+import { Errore } from "@/components/errore";
 import { useT } from "@/lib/i18n";
 import { bordoDocumento, scalaRiquadro, type Riquadro } from "@/lib/ritaglio-documento";
 
@@ -203,7 +204,7 @@ function FinestraRitaglio({ file, onChiudi }: { file: File; onChiudi: (file: Fil
           </div>
         ) : null}
       </div>
-      {errore ? <p className="mt-2 text-sm text-brass">{t("Non riesco a mostrare questa foto.")}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{t("Non riesco a mostrare questa foto.")}</Errore> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => onChiudi(null)}>
           {t("Annulla")}

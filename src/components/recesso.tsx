@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { useFondale } from "@/components/app-frame";
 import { Spunta } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
@@ -122,7 +123,7 @@ function Dichiarazione({ ordine, onFatto }: { ordine: OrdineRecesso; onFatto: (r
       </label>
       <p className="leading-relaxed text-mist">{t("Ti rimborsiamo entro 14 giorni da quando ce lo scrivi, con lo stesso mezzo di pagamento. Se avevi chiesto di far partire subito il Pro, può restare da pagare solo la parte già usata, nei casi previsti dalla legge.")}</p>
       <NotaTestoItaliano />
-      {errore ? <p className="text-danger">{errore}</p> : null}
+      {errore ? <Errore>{errore}</Errore> : null}
       <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={invia}>
         {busy ? t("Invio…") : t("Conferma recesso")}
       </button>
