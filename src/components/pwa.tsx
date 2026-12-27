@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { tOra, useT } from "@/lib/i18n";
 import { lavoroAperto, quandoCambiaLavoro } from "@/lib/lavoro-aperto";
 import { reteAssente, segnaRete } from "@/lib/rete-vista";
+import { riparaPezzi, ripartiConPezziBuoni, segnaAppViva, versioneRaggiungibile } from "@/lib/ripara-pezzi";
 import { caricaCatalogo } from "@/lib/scubadex-pigro";
 import { CHIAVE_PAGINE_PRONTE, EVENTO_DENTRO, PAGINE_SENZA_RETE, chiestaSenzaRete, improntaPagina, nomeCopia } from "@/lib/versione-pagina";
 
@@ -10,8 +11,7 @@ type InstallPrompt = Event & {
   prompt: () => Promise<void>;
 };
 
-const SW_URL = "/sw.js?v=20261227b";
-const RICARICATA = "tritone-ricaricata-aggiornamento";
+const SW_URL = "/sw.js?v=20261227c";
 const RICARICATA_VERSIONE = "tritone-ricaricata-versione";
 
 /** Quando è stata l'ultima ricarica fatta per questo motivo (0 se mai, o se il telefono blocca la memoria). */
@@ -49,6 +49,9 @@ export function RegisterPwa() {
     if (!("serviceWorker" in navigator)) return;
     let refreshing = false;
     let pronta = false;
+    let fermo = false;
+    // l'app è partita: da qui è lei a decidere quando ricaricare, non più le righe scritte nella pagina (ripara-pezzi.ts)
+    segnaAppViva(true);
     const ricarica = () => {
       if (refreshing) return;
       refreshing = true;
@@ -79,6 +82,24 @@ export function RegisterPwa() {
     // «dentro» = l'utente è nell'app con il suo profilo: solo allora sw.js tiene la home e i pezzi già caricati.
     let senzaRete = false;
     let dentro = false;
+    // 27/12/2026: nei primi secondi dopo una pubblicazione non tutti i server hanno già i pezzi nuovi, e chi
+    // ricarica in quel momento può riceverne uno «non c'è». Quindi si aspetta mezzo minuto, e si ricarica solo
+    // quando la pagina nuova e tutti i suoi pezzi rispondono davvero (al massimo si aspetta un altro minuto e mezzo).
+    let aspettaNuova = false;
+    const pausa = (ms: number) => new Promise<void>((ok) => window.setTimeout(ok, ms));
+    const quandoNuovaPronta = async () => {
+      if (aspettaNuova || pronta) return;
+      aspettaNuova = true;
+      await pausa(20_000 + Math.random() * 20_000);
+      for (let giro = 0; giro < 6 && !fermo; giro += 1) {
+        if (await versioneRaggiungibile()) break;
+        await pausa(15_000);
+      }
+      aspettaNuova = false;
+      if (fermo) return;
+      pronta = true;
+      prova();
+    };
     // per ridire a sw.js i pezzi già arrivati serve l'elenco intero: di suo il browser ne ricorda solo 250
     try {
       performance.setResourceTimingBufferSize(1000);
@@ -111,8 +132,7 @@ export function RegisterPwa() {
             versione = v;
             diSono();
           } else if (v !== versione) {
-            pronta = true;
-            prova();
+            void quandoNuovaPronta();
           }
         })
         .catch(() => {
@@ -148,23 +168,25 @@ export function RegisterPwa() {
       // in secondo piano, senza lavoro aperto: è il momento giusto per aggiornare
       else prova();
     };
-    // Dopo una pubblicazione i pezzi vecchi dell'app non ci sono più: si ricarica, ma non sopra un modulo a metà.
+    // Un pezzo dell'app non è arrivato. Dopo una pubblicazione i pezzi vecchi non ci sono più, e allora basta
+    // ricaricare; ma può anche essere un pezzo nuovo rimasto «non c'è» nella memoria del telefono, e allora prima
+    // lo si richiede al server (ripara-pezzi.ts). Poi si ricarica: non sopra un modulo a metà, e al massimo
+    // tre volte in cinque minuti. Intanto la pagina dice «Aggiorno Tritone…» (error-component).
     const onPezzoMancante = (event: Event) => {
       // senza rete ricaricare non serve: la pagina dice che manca il segnale (error-component)
       if (reteAssente()) return;
-      if (Date.now() - ultimaRicarica(RICARICATA) < 60_000) return;
-      pronta = true;
+      const errore = (event as Event & { payload?: unknown }).payload;
       if (lavoroAperto()) {
+        pronta = true;
         setInAttesa(true);
+        // intanto il pezzo si rimette a posto, così la ricarica di dopo trova tutto
+        void riparaPezzi(errore);
         return;
       }
-      event.preventDefault();
-      try {
-        sessionStorage.setItem(RICARICATA, String(Date.now()));
-      } catch {
-        /* niente */
-      }
-      ricarica();
+      refreshing = true;
+      void ripartiConPezziBuoni(errore).then((partita) => {
+        if (!partita) refreshing = false;
+      });
     };
     const dopoUnCampo = () => window.setTimeout(prova, 300);
     const smetti = quandoCambiaLavoro(prova);
@@ -174,7 +196,6 @@ export function RegisterPwa() {
     // Le pagine principali pronte anche senza rete: una volta per versione, a telefono fermo, si scaricano
     // i loro pezzi (sw.js li tiene). Così in barca il logbook si apre anche se oggi non l'avevi ancora aperto.
     let scaldaDopo = 0;
-    let fermo = false;
     let scaldando = false;
     const scalda = async () => {
       const impronta = improntaPagina();
@@ -225,6 +246,7 @@ export function RegisterPwa() {
     window.addEventListener(EVENTO_DENTRO, onDentro);
     return () => {
       fermo = true;
+      segnaAppViva(false);
       window.clearTimeout(scaldaDopo);
       window.clearTimeout(seguitaDopo);
       navigator.serviceWorker.removeEventListener("controllerchange", onSeguita);

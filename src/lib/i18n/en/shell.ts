@@ -119,6 +119,8 @@ export const EN_SHELL: Record<string, string> = {
   "Questa pagina si apre quando torna il segnale.": "This page opens when the signal is back.",
   "L'app è stata aggiornata. Premi Ricarica per entrare.": "The app was updated. Tap Reload to get in.",
   "Ricarica": "Reload",
+  "Aggiorno Tritone…": "Updating Tritone…",
+  "È uscita una versione nuova: un attimo e si apre.": "A new version is out: it opens in a moment.",
   "Si è verificato un errore imprevisto. Prova a ricaricare la pagina.": "An unexpected error occurred. Try reloading the page.",
   "Contesto mancante": "Missing context",
   "Accordo con {nome}": "Agreement with {nome}",

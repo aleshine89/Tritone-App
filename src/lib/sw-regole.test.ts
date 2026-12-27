@@ -13,11 +13,14 @@ type Regole = {
   pezziDi: (html: string) => string[];
   caratteriDi: (css: string) => string[];
   paginaSenzaRete: () => Response;
+  prendiPezzo: (richiesta: string | { url: string }) => Promise<Finta>;
 };
+/** Una risposta finta: quello che sw.js guarda di una risposta vera. */
+type Finta = { status: number; type: string; headers: Headers; nome: string };
 
 const SITO = "https://tritoneapp.it";
 
-function carica(): Regole {
+function carica(altro: Record<string, unknown> = {}): Regole {
   const ascolti: string[] = [];
   const contesto = vm.createContext({
     self: { addEventListener: (nome: string) => ascolti.push(nome), location: { origin: SITO } },
@@ -26,6 +29,7 @@ function carica(): Regole {
     Headers,
     setTimeout,
     clearTimeout,
+    ...altro,
   });
   vm.runInContext(readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8"), contesto);
   assert.deepEqual(ascolti.sort(), ["activate", "fetch", "install", "message", "notificationclick", "push"]);
@@ -131,4 +135,56 @@ test("la pagina di riserva non è un errore e non resta in memoria", async () =>
   assert.match(testo, /Sei senza rete/);
   assert.match(testo, /Riprova/);
   assert.match(testo, /addEventListener\("online"/);
+});
+
+// 27/12/2026: un pezzo rimasto «non c'è» nella memoria del telefono (vedi ripara-pezzi.ts)
+function conServer(rispondi: (cache: string, giro: number) => Finta | "caduta") {
+  const chieste: string[] = [];
+  const regoleConServer = carica({
+    fetch: async (_richiesta: unknown, opzioni: { cache?: string } = {}) => {
+      const cache = opzioni.cache ?? "default";
+      chieste.push(cache);
+      const esito = rispondi(cache, chieste.length);
+      if (esito === "caduta") throw new TypeError("Failed to fetch");
+      return esito;
+    },
+  });
+  return { chieste, prendiPezzo: regoleConServer.prendiPezzo };
+}
+const finta = (nome: string, status: number, tipo = "application/javascript; charset=utf-8"): Finta => ({ nome, status, type: "basic", headers: new Headers({ "content-type": tipo }) });
+const PEZZO = SITO + "/assets/logbook-AbC.js";
+
+test("un pezzo che arriva bene si chiede una volta sola", async () => {
+  const server = conServer(() => finta("buono", 200));
+  assert.equal((await server.prendiPezzo({ url: PEZZO })).nome, "buono");
+  assert.deepEqual(server.chieste, ["default"]);
+});
+
+test("un pezzo che arriva «non c'è» si richiede saltando la memoria del telefono", async () => {
+  const server = conServer((cache) => (cache === "reload" ? finta("dal server", 200) : finta("dalla memoria", 404, "text/html; charset=utf-8")));
+  assert.equal((await server.prendiPezzo({ url: PEZZO })).nome, "dal server");
+  assert.deepEqual(server.chieste, ["default", "reload"]);
+  // anche quando lo chiede sw.js per tenerlo in copia (con l'indirizzo e basta)
+  const altro = conServer((cache) => (cache === "reload" ? finta("dal server", 200) : finta("dalla memoria", 404)));
+  assert.equal((await altro.prendiPezzo(PEZZO)).nome, "dal server");
+});
+
+test("una pagina al posto del pezzo non vale: si richiede", async () => {
+  const server = conServer((cache) => (cache === "reload" ? finta("pezzo", 200) : finta("pagina", 200, "text/html; charset=utf-8")));
+  assert.equal((await server.prendiPezzo({ url: PEZZO })).nome, "pezzo");
+});
+
+test("un pezzo che manca davvero resta «non c'è», senza insistere oltre", async () => {
+  const server = conServer((cache) => finta(cache === "reload" ? "seconda" : "prima", 404, "text/html; charset=utf-8"));
+  const risposta = await server.prendiPezzo({ url: PEZZO });
+  assert.equal(risposta.nome, "prima");
+  assert.equal(risposta.status, 404);
+  assert.deepEqual(server.chieste, ["default", "reload"]);
+});
+
+test("se la rete cade mentre si richiede, vale la prima risposta; se cade subito, è un errore di rete come sempre", async () => {
+  const server = conServer((cache) => (cache === "reload" ? "caduta" : finta("prima", 404)));
+  assert.equal((await server.prendiPezzo({ url: PEZZO })).nome, "prima");
+  const spenta = conServer(() => "caduta");
+  await assert.rejects(() => spenta.prendiPezzo({ url: PEZZO }), /Failed to fetch/);
 });

@@ -1,4 +1,4 @@
-self.smileVersion = "20261227b";
+self.smileVersion = "20261227c";
 
 // ───── Avvio senza rete (27/12/2026) ─────
 // Il telefono tiene una copia delle pagine aperte e dei pezzi dell'app (/assets/), divisa per versione:
@@ -124,6 +124,26 @@ function inCoda(lavoro) {
 }
 
 const buona = (risposta) => Boolean(risposta) && risposta.status === 200 && risposta.type === "basic";
+/** Un pezzo dell'app arrivato davvero: non un «non c'è», e nemmeno una pagina al posto del pezzo. */
+const pezzoBuono = (risposta) => buona(risposta) && !String(risposta.headers.get("content-type") ?? "").includes("text/html");
+
+/**
+ * Chiede un pezzo al server. Se arriva «non c'è» può essere una risposta rimasta nella memoria del telefono dai
+ * secondi in cui una versione nuova andava online (27/12/2026): allora lo si richiede saltando quella memoria,
+ * e la risposta buona ne prende il posto. Se manca davvero, torna la prima risposta.
+ */
+async function prendiPezzo(richiesta) {
+  const prima = await (typeof richiesta === "string" ? fetch(richiesta, { credentials: "same-origin" }) : fetch(richiesta));
+  if (pezzoBuono(prima)) return prima;
+  try {
+    const indirizzo = typeof richiesta === "string" ? richiesta : richiesta.url;
+    const seconda = await fetch(indirizzo, { credentials: "same-origin", cache: "reload" });
+    if (pezzoBuono(seconda)) return seconda;
+  } catch {
+    // rete caduta nel frattempo: vale la prima risposta
+  }
+  return prima;
+}
 const paginaBuona = (risposta) => buona(risposta) && String(risposta.headers.get("content-type") ?? "").includes("text/html");
 
 /** Tiene la copia di una pagina arrivata dal server. Torna versione e testo, o null se non è una pagina dell'app. */
@@ -159,8 +179,8 @@ async function assicura(cache, url) {
     return true;
   }
   try {
-    const risposta = await fetch(url, { credentials: "same-origin" });
-    if (buona(risposta)) await cache.put(url, risposta);
+    const risposta = await prendiPezzo(url);
+    if (pezzoBuono(risposta)) await cache.put(url, risposta);
     return true;
   } catch {
     return false;
@@ -296,8 +316,8 @@ async function rispondiPezzo(event) {
     }
     return tenuto;
   }
-  const risposta = await fetch(event.request);
-  if (buona(risposta)) {
+  const risposta = await prendiPezzo(event.request);
+  if (pezzoBuono(risposta)) {
     const copia = risposta.clone();
     event.waitUntil(
       inCoda(async () => {
