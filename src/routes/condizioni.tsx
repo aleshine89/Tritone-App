@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
+import { Anchor, Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
 import { DiveMap } from "@/components/dive-map";
@@ -32,6 +32,62 @@ function Page() {
       <Condizioni />
     </AppFrame>
   );
+}
+
+/**
+ * I posti guardati di recente restano sul telefono (27/12/2026): la pagina riapre sull'ultimo,
+ * e gli altri sono a un tocco. «mappa» è un punto toccato sulla mappa (senza nome), «diving» il posto del proprio diving.
+ */
+type PostoVisto = { nome: string; lat: number; lon: number; tipo?: "mappa" | "diving"; quando?: number };
+const QUANTI_VISTI = 4;
+
+function leggiVisti(chiave: string): PostoVisto[] {
+  if (!chiave || typeof window === "undefined") return [];
+  try {
+    const dato: unknown = JSON.parse(localStorage.getItem(chiave) ?? "[]");
+    if (!Array.isArray(dato)) return [];
+    return (dato as PostoVisto[])
+      .filter((v) => Boolean(v) && typeof v.nome === "string" && Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180)
+      .map((v) => ({ nome: v.nome.slice(0, 120), lat: v.lat, lon: v.lon, tipo: v.tipo === "mappa" || v.tipo === "diving" ? v.tipo : undefined, quando: Number.isFinite(v.quando) ? Number(v.quando) : 0 }))
+      .slice(0, QUANTI_VISTI);
+  } catch {
+    return [];
+  }
+}
+
+/** Due letture dello stesso tratto di mare: meno di un chilometro circa. */
+function stessoPosto(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
+  return Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
+}
+
+/** L'ultimo posto guardato: quello con l'ora più recente. */
+function ultimoTra(lista: PostoVisto[]): PostoVisto | undefined {
+  return lista.reduce<PostoVisto | undefined>((meglio, v) => (!meglio || (v.quando ?? 0) > (meglio.quando ?? 0) ? v : meglio), undefined);
+}
+
+/**
+ * Aggiunge un posto a quelli ricordati. Se c'è già resta dov'è (le scorciatoie non saltano sotto il dito)
+ * e tiene il nome migliore: il diving vince sul nome cercato, il nome cercato vince sul punto della mappa.
+ */
+function conPostoVisto(vecchi: PostoVisto[], nuovo: PostoVisto, adesso: number): PostoVisto[] {
+  const voce: PostoVisto = { ...nuovo, quando: adesso };
+  const qui = vecchi.findIndex((v) => stessoPosto(v, nuovo));
+  if (qui >= 0) {
+    const vecchio = vecchi[qui];
+    const tieni = vecchio.tipo === "diving" ? nuovo.tipo !== "diving" : vecchio.tipo !== "mappa" && nuovo.tipo === "mappa";
+    return vecchi.map((v, i) => (i === qui ? (tieni ? { ...vecchio, quando: adesso } : voce) : v));
+  }
+  // un solo «Punto sulla mappa» e un solo posto del diving: il nuovo prende il posto del vecchio
+  const stessoTipo = nuovo.tipo ? vecchi.findIndex((v) => v.tipo === nuovo.tipo) : -1;
+  if (stessoTipo >= 0) return vecchi.map((v, i) => (i === stessoTipo ? voce : v));
+  const lista = [voce, ...vecchi];
+  while (lista.length > QUANTI_VISTI) {
+    // esce quello guardato da più tempo
+    let fuori = 1;
+    for (let i = 2; i < lista.length; i += 1) if ((lista[i].quando ?? 0) < (lista[fuori].quando ?? 0)) fuori = i;
+    lista.splice(fuori, 1);
+  }
+  return lista;
 }
 
 function dataCorta(giorno: string): string {
@@ -73,8 +129,21 @@ function Condizioni() {
   const [attesa, setAttesa] = useState(false);
   // Ogni lettura ha il suo numero: una risposta lenta di un punto scelto prima non prende il posto di quella nuova.
   const ultimaLettura = useRef(0);
+  const chiaveVisti = frame.profile?.userId ? `tritone-mare-visti-${frame.profile.userId}` : "";
+  const [visti, setVisti] = useState<PostoVisto[]>([]);
 
-  async function leggi(puntoLat: number, puntoLon: number, etichetta: string, giornoPreferito?: string) {
+  function ricorda(nuovo: PostoVisto) {
+    if (!chiaveVisti) return;
+    const lista = conPostoVisto(leggiVisti(chiaveVisti), nuovo, Date.now());
+    setVisti(lista);
+    try {
+      localStorage.setItem(chiaveVisti, JSON.stringify(lista));
+    } catch {
+      // telefono pieno o memoria chiusa: la pagina va lo stesso, solo non ricorda
+    }
+  }
+
+  async function leggi(puntoLat: number, puntoLon: number, etichetta: string, giornoPreferito?: string, tipo?: PostoVisto["tipo"]) {
     const mia = (ultimaLettura.current += 1);
     setNome(etichetta);
     setLat(puntoLat.toFixed(5));
@@ -87,6 +156,7 @@ function Condizioni() {
       const esito = await leggiMare({ data: { lat: puntoLat, lon: puntoLon } });
       if (mia !== ultimaLettura.current) return;
       setLettura(esito);
+      if (esito.copertura) ricorda({ nome: tipo === "mappa" ? "" : etichetta, lat: puntoLat, lon: puntoLon, tipo });
       const trovato = giornoPreferito && esito.giorni.some((voce) => voce.giorno === giornoPreferito);
       setScelto(trovato ? giornoPreferito : esito.giorni[2]?.giorno ?? esito.giorni[0]?.giorno ?? null);
     } catch (reason) {
@@ -101,23 +171,54 @@ function Condizioni() {
   useEffect(() => {
     let live = true;
     const dalPunto = search.lat !== undefined && search.lon !== undefined;
-    if (dalPunto) void leggi(Number(search.lat), Number(search.lon), search.nome ?? t("Punto sulla mappa"));
+    const ricordati = leggiVisti(chiaveVisti);
+    setVisti(ricordati);
+    // Senza un'uscita o un viaggio in arrivo, la pagina riapre sull'ultimo posto guardato.
+    const ultimoVisto = () => {
+      const ultimo = ultimoTra(ricordati);
+      if (!live || dalPunto || !ultimo) return;
+      void leggi(ultimo.lat, ultimo.lon, ultimo.tipo === "mappa" || !ultimo.nome ? t("Punto sulla mappa") : ultimo.nome, undefined, ultimo.tipo);
+    };
+    if (dalPunto) void leggi(Number(search.lat), Number(search.lon), search.nome ?? t("Punto sulla mappa"), undefined, search.nome ? undefined : "mappa");
     void contestoMare()
       .then(async (ctx) => {
         if (!live) return;
         setContesto(ctx);
-        if (!ctx.luogo || dalPunto) return;
-        const lista = await cercaCosta({ data: { q: ctx.luogo } });
-        if (!live || !lista[0]) return;
+        if (dalPunto) return;
+        if (!ctx.luogo) return ultimoVisto();
+        const lista = await cercaCosta({ data: { q: ctx.luogo } }).catch(() => [] as LuogoCosta[]);
+        if (!live) return;
+        if (!lista[0]) return ultimoVisto();
         await leggi(lista[0].lat, lista[0].lon, lista[0].nome, ctx.giorno);
       })
-      .catch(() => undefined);
+      .catch(() => ultimoVisto());
     return () => {
       live = false;
     };
-    // Una volta, all'apertura: se c'è un'uscita o un viaggio, il mare si apre lì.
+    // Una volta, all'apertura: se c'è un'uscita o un viaggio, il mare si apre lì; altrimenti sull'ultimo posto visto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Il mare davanti al proprio diving: la città scritta nei dati del diving. */
+  function apriDiving() {
+    const diving = contesto?.diving;
+    if (!diving) return;
+    setAttesa(true);
+    setErrore(null);
+    void cercaCosta({ data: { q: diving.luogo } })
+      .then((lista) => {
+        if (!lista[0]) {
+          setAttesa(false);
+          setErrore(t("Nessun luogo trovato."));
+          return;
+        }
+        return leggi(lista[0].lat, lista[0].lon, lista[0].nome, undefined, "diving");
+      })
+      .catch((reason: unknown) => {
+        setAttesa(false);
+        setErrore(messaggioErrore(reason, "Ricerca non riuscita."));
+      });
+  }
 
   function scegliTesto() {
     const coordinate = testo.trim().match(/^(-?\d{1,2}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)$/);
@@ -125,7 +226,7 @@ function Condizioni() {
       const puntoLat = Number(coordinate[1]);
       const puntoLon = Number(coordinate[2]);
       if (Math.abs(puntoLat) <= 90 && Math.abs(puntoLon) <= 180) {
-        void leggi(puntoLat, puntoLon, t("Punto sulla mappa"));
+        void leggi(puntoLat, puntoLon, t("Punto sulla mappa"), undefined, "mappa");
         return;
       }
     }
@@ -139,6 +240,13 @@ function Condizioni() {
       .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Ricerca non riuscita.")))
       .finally(() => setAttesa(false));
   }
+
+  // Le scorciatoie sotto la ricerca: il proprio diving e fino a tre posti guardati di recente.
+  const qui = lat && lon ? { lat: Number(lat), lon: Number(lon) } : null;
+  const recenti = visti.filter((v) => v.tipo !== "diving").slice(0, 3);
+  const divingVisto = visti.find((v) => v.tipo === "diving");
+  const scorciatoia = (attiva: boolean) =>
+    `inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-4 text-sm transition ${attiva ? "border-lagoon bg-lagoon/10 text-lagoon" : "border-line bg-deep"}`;
 
   const oggi = lettura?.giorni.find((voce) => voce.giorno === frame.oggi) ?? lettura?.giorni[2] ?? lettura?.giorni[0] ?? null;
   const giorno = pro ? lettura?.giorni.find((voce) => voce.giorno === scelto) ?? null : oggi;
@@ -173,6 +281,39 @@ function Condizioni() {
         <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{t("Cerca")}</button>
       </form>
 
+      {contesto?.diving || recenti.length ? (
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("Posti visti di recente")}>
+          {contesto?.diving ? (
+            <button
+              type="button"
+              className={scorciatoia(Boolean(qui && divingVisto && stessoPosto(qui, divingVisto)))}
+              aria-pressed={Boolean(qui && divingVisto && stessoPosto(qui, divingVisto))}
+              aria-label={t("Il tuo diving: {nome}", { nome: contesto.diving.nome })}
+              onClick={apriDiving}
+            >
+              <Anchor className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="truncate">{contesto.diving.nome}</span>
+            </button>
+          ) : null}
+          {recenti.map((posto) => {
+            const attiva = Boolean(qui && stessoPosto(qui, posto));
+            const etichetta = posto.tipo === "mappa" || !posto.nome ? t("Punto sulla mappa") : posto.nome;
+            return (
+              <button
+                key={`${posto.lat},${posto.lon}`}
+                type="button"
+                className={scorciatoia(attiva)}
+                aria-pressed={attiva}
+                title={etichetta}
+                onClick={() => void leggi(posto.lat, posto.lon, etichetta, undefined, posto.tipo)}
+              >
+                <span className="truncate">{etichetta.split(",")[0]}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {luoghi.length ? (
         <ul className="mt-3 grid gap-2">
           {luoghi.map((luogo) => (
@@ -190,7 +331,7 @@ function Condizioni() {
           lat={lat}
           lng={lon}
           onPick={(puntoLat, puntoLon) => {
-            void leggi(Number(puntoLat), Number(puntoLon), t("Punto sulla mappa"));
+            void leggi(Number(puntoLat), Number(puntoLon), t("Punto sulla mappa"), undefined, "mappa");
           }}
         />
       </div>

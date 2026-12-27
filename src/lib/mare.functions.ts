@@ -616,6 +616,8 @@ export type ContestoMare = {
   uscita: "riva" | "barca" | null;
   luogo: string;
   giorno: string;
+  /** Il diving di chi guarda, con la sua città: in «Condizioni» è una scorciatoia (27/12/2026). */
+  diving?: { nome: string; luogo: string } | null;
 };
 
 function limiteBrevetto(ente: string, livello: string, titolo: string): { metri: number; etichetta: string } | null {
@@ -641,7 +643,7 @@ function daRiva(valore: boolean | string | null): "riva" | "barca" | null {
 export const contestoMare = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<ContestoMare> => {
-    const vuoto: ContestoMare = { metri: null, livello: "", uscita: null, luogo: "", giorno: "" };
+    const vuoto: ContestoMare = { metri: null, livello: "", uscita: null, luogo: "", giorno: "", diving: null };
     try {
       const sql = await getSql();
       const brevetti = await sql<{ ente: string; livello: string; titolo: string }>`
@@ -652,8 +654,8 @@ export const contestoMare = createServerFn({ method: "POST" })
         const limite = limiteBrevetto(riga.ente, riga.livello, riga.titolo);
         if (limite && (!scelto || limite.metri > scelto.metri)) scelto = limite;
       }
-      const club = await sql<{ mezzo: boolean | string | null }>`
-        select c.mezzo_nautico as mezzo
+      const club = await sql<{ mezzo: boolean | string | null; nome: string | null; citta: string | null }>`
+        select c.mezzo_nautico as mezzo, c.nome, c.citta
         from profiles p
         left join club c on c.id = p.club_id
         where p.user_id = ${context.userId}
@@ -698,12 +700,26 @@ export const contestoMare = createServerFn({ method: "POST" })
             limit 1
           `;
       const appuntamento = propria[0] ?? delCentro[0] ?? viaggio[0];
+      // Il proprio diving: quello del profilo (staff, titolare, allievo) oppure l'ultimo dove si è soci. Serve la città.
+      let diving = club[0]?.nome && club[0]?.citta?.trim() ? { nome: club[0].nome, luogo: club[0].citta.trim() } : null;
+      if (!diving) {
+        const daSocio = await sql<{ nome: string; citta: string }>`
+          select c.nome, c.citta
+          from soci s
+          join club c on c.id = s.club_id
+          where s.user_id = ${context.userId} and s.stato = 'accettato' and s.rimosso_il is null and btrim(coalesce(c.citta, '')) <> ''
+          order by s.anno desc, s.accettato_il desc
+          limit 1
+        `.catch(() => []);
+        if (daSocio[0]) diving = { nome: daSocio[0].nome, luogo: daSocio[0].citta.trim() };
+      }
       return {
         metri: scelto?.metri ?? null,
         livello: scelto?.etichetta ?? "",
         uscita: daRiva(club[0]?.mezzo ?? null),
         luogo: appuntamento?.luogo?.trim() ?? "",
         giorno: appuntamento?.giorno?.slice(0, 10) ?? "",
+        diving,
       };
     } catch {
       return vuoto;
