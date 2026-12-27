@@ -1100,13 +1100,13 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   const pronte = tutteSpuntate("subacqueo", spunte);
 
   return (
-    <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
+    <div className="benvenuto-acqua min-h-dvh px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
         <img src="/brand/mark-384.webp" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
         <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
         <form
-          className="mt-6 space-y-4 rounded-card border border-line bg-deep p-5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]"
+          className="benvenuto-scheda mt-6 space-y-4 rounded-card border border-line bg-deep p-5"
           onSubmit={(event) => {
             event.preventDefault();
             if (!nome.trim() || !cognome.trim()) {

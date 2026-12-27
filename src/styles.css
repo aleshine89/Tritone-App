@@ -468,6 +468,12 @@ html:not(.chiara) .logo-accesso {
   mix-blend-mode: lighten;
 }
 
+/* «Benvenuto» (primo accesso): luce dall'alto come nel resto dell'app. Col tema chiaro è chiara anche lei. */
+.benvenuto-acqua { background: radial-gradient(120% 60% at 50% 0%, rgb(18 56 74 / 0.9), transparent 70%), var(--color-abyss); }
+.benvenuto-scheda { box-shadow: 0 20px 50px rgb(0 0 0 / 0.35); }
+html.chiara .benvenuto-acqua { background: radial-gradient(120% 60% at 50% 0%, rgb(15 118 110 / 0.16), transparent 70%), var(--color-abyss); }
+html.chiara .benvenuto-scheda { box-shadow: 0 14px 34px rgb(16 32 40 / 0.1); }
+
 /* «Il tuo anno sott'acqua» (components/anno-sottacqua.tsx) */
 /* Home del subacqueo: un avviso alla volta. Si vede il primo che c'è; gli altri finché non si apre «Vedi altri avvisi». */
 .avvisi-home:not(.aperti) > .avviso-home:not(:empty) ~ .avviso-home:not(:empty) { display: none; }
