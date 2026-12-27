@@ -6642,7 +6642,9 @@ export type DatabaseGestore = {
   tabelle: { [tabella: string]: { [key: string]: string | number | boolean | null }[] };
 };
 
-const PEZZO_DATABASE = 6_000_000;
+// Vercel non lascia passare risposte oltre 4,5 MB: ogni pezzo resta ben sotto (27/12/2026, prima era 6.000.000).
+// Una riga sola più grande di così parte comunque da sola.
+const PEZZO_DATABASE = 3_000_000;
 
 export const scaricaDatabaseGestore = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
