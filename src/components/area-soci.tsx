@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
-import { Iniziali, Sagome } from "@/components/bello";
+import { FondaleVuoto, Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
@@ -244,7 +244,7 @@ export function AreaSoci() {
             />
           ) : (
             <>
-              {visibili.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessun socio in questo anno.")}</p> : (
+              {visibili.length === 0 ? (q ? <p className="mt-3 text-sm text-mist">{t("Nessun socio in questo anno.")}</p> : <FondaleVuoto className="mt-3" chi="stella" titolo={t("Nessun socio in questo anno.")} />) : (
               <ul className="mt-3 overflow-hidden rounded-2xl border border-line bg-deep">
                 {visibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">

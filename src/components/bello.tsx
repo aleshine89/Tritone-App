@@ -58,17 +58,57 @@ export function Onda({ className = "" }: { className?: string }) {
   );
 }
 
-/** Schermata vuota con un piccolo fondale e un pesce. */
-export function FondaleVuoto({ titolo, children, className = "" }: { titolo: string; children?: ReactNode; className?: string }) {
+/** Chi abita il fondale di una schermata vuota: uno per sezione, stesso tratto. */
+export type Abitante = "pesce" | "stella" | "conchiglia" | "polpo" | "medusa";
+
+function AbitanteFondale({ chi }: { chi: Abitante }) {
+  if (chi === "stella")
+    return (
+      <g className="fondale-saluta">
+        <path d="M88 65 L92.4 75.9 L104.2 76.7 L95.1 84.3 L98 95.8 L88 89.5 L78 95.8 L80.9 84.3 L71.8 76.7 L83.6 75.9Z" className="fondale-corpo fondale-tondo" />
+        <circle cx="84.6" cy="80.5" r="1.7" className="fondale-occhio" />
+        <circle cx="91.4" cy="80.5" r="1.7" className="fondale-occhio" />
+      </g>
+    );
+  if (chi === "conchiglia")
+    return (
+      <g>
+        <path d="M68 92 A20 20 0 0 1 108 92 Q104 100 96 101 H80 Q72 100 68 92Z" className="fondale-corpo" />
+        <path d="M88 99 L72.5 83 M88 99 L79.5 76 M88 99 L88 73.5 M88 99 L96.5 76 M88 99 L103.5 83" className="fondale-riga" />
+      </g>
+    );
+  if (chi === "polpo")
+    return (
+      <g className="fondale-dondola">
+        <path d="M77 70 q-7 9 -3 16 q3 5 -3 9 M84 72 q-3 9 0 15 q2 5 -2 9 M92 72 q3 9 0 15 q-2 5 2 9 M99 70 q7 9 3 16 q-3 5 3 9" className="fondale-braccio" />
+        <path d="M72 68 A16 17 0 0 1 104 68 V73 H72Z" className="fondale-corpo" />
+        <circle cx="83" cy="63" r="2.1" className="fondale-occhio" />
+        <circle cx="93" cy="63" r="2.1" className="fondale-occhio" />
+      </g>
+    );
+  if (chi === "medusa")
+    return (
+      <g className="fondale-dondola">
+        <path d="M78 60 q-3 8 0 14 t0 12 M88 60 q3 8 0 14 t0 12 M98 60 q-3 8 0 14 t0 12" className="fondale-filo" />
+        <path d="M72 58 A16 16 0 0 1 104 58 Q100 63 96 59.5 Q92 63 88 59.5 Q84 63 80 59.5 Q76 63 72 58Z" className="fondale-corpo" />
+      </g>
+    );
+  return (
+    <g className="fondale-pesce">
+      <path d="M70 55 q18-14 36 0 q-18 14-36 0z M106 55 l12-8 v16z" className="fondale-corpo" />
+      <circle cx="78" cy="53" r="2" className="fondale-occhio" />
+    </g>
+  );
+}
+
+/** Schermata vuota con un piccolo fondale e un abitante (di solito il pesce). */
+export function FondaleVuoto({ titolo, children, className = "", chi = "pesce" }: { titolo: string; children?: ReactNode; className?: string; chi?: Abitante }) {
   return (
     <div className={`grid justify-items-center gap-1 rounded-3xl border border-line bg-deep p-5 text-center ${className}`}>
       <svg viewBox="0 0 170 120" className="h-24 w-36" aria-hidden>
         <path d="M0 100 Q30 90 60 100 T120 100 T170 100 V120 H0Z" className="fondale-sabbia" />
         <path d="M30 100 q-4-18 2-30 M36 100 q4-14-2-24 M140 100 q-3-14 3-22" className="fondale-alga" />
-        <g className="fondale-pesce">
-          <path d="M70 55 q18-14 36 0 q-18 14-36 0z M106 55 l12-8 v16z" className="fondale-corpo" />
-          <circle cx="78" cy="53" r="2" className="fondale-occhio" />
-        </g>
+        <AbitanteFondale chi={chi} />
         <circle className="fondale-bolla" cx="66" cy="48" r="3" />
         <circle className="fondale-bolla" cx="62" cy="40" r="2" />
         <circle className="fondale-bolla" cx="68" cy="34" r="2.5" />

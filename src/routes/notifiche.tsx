@@ -4,6 +4,7 @@ import { IndietroHome } from "@/components/indietro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
+import { FondaleVuoto } from "@/components/bello";
 import { NotaRichiesta } from "@/components/gestione";
 import { listNotices, markNoticeRead, markNoticesSeen, accettaCondivisione, rifiutaCondivisione, firmaConvalida, type Notice } from "@/lib/fondale.functions";
 import { pulisciAvvisiLetti } from "@/lib/avvisi.functions";
@@ -471,7 +472,7 @@ function Notices() {
       {items && items.length ? <p className="mt-1 text-xs text-mist">{pulito ?? t("Toglie dalla lista gli avvisi già letti più vecchi di 30 giorni.")}</p> : null}
       {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Controllo gli avvisi…")}</p> : null}
-      {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t(vuoto)}</p> : null}
+      {items && items.length === 0 ? <FondaleVuoto className="mt-6" chi="conchiglia" titolo={t(vuoto)} /> : null}
 
       {fare.length ? (
         <section className="mt-5 rounded-2xl border border-brass/50 bg-brass/5 px-3">

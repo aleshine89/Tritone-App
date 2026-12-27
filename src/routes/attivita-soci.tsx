@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
-import { Sagome } from "@/components/bello";
+import { FondaleVuoto, Sagome } from "@/components/bello";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { FotoPiena } from "@/components/foto-vista";
@@ -387,7 +387,7 @@ function Attivita() {
           <SchedaAttivita voce={evidenziata} busy={busy} solaLettura={soloSocio} onIscriviti={iscriviti} onModifica={modifica} onElimina={elimina} />
         </div>
       ) : null}
-      {dato && elenco.length === 0 && mieiViaggi.length === 0 && !ricerca.viaggio ? <p className="mt-4 text-sm text-mist">{dato.passate ? t("Nessuna attività in programma.") : t("Nessuna attività.")}</p> : null}
+      {dato && elenco.length === 0 && mieiViaggi.length === 0 && !ricerca.viaggio ? <FondaleVuoto className="mt-4" chi="medusa" titolo={dato.passate ? t("Nessuna attività in programma.") : t("Nessuna attività.")} /> : null}
       {dato && (elenco.length > 0 || mieiViaggi.length > 0 || dato.passate) && !ricerca.viaggio ? (
         <div className="mt-4 flex rounded-full border border-line p-1" role="group" aria-label={t("Attività")}>
           <button

@@ -9,7 +9,7 @@ import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
 import { miniaturaFoto } from "@/lib/foto-mini";
-import { conferma } from "@/components/bello";
+import { conferma, FondaleVuoto } from "@/components/bello";
 import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoLocale, senzaRete, svuotaCoda, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
@@ -1751,7 +1751,7 @@ function Logbook() {
       ) : null}
       {error && !open ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Apro il logbook…")}</p> : null}
-      {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t("Nessuna immersione ancora. La prima la scrivi tu.")}</p> : null}
+      {items && items.length === 0 ? <FondaleVuoto className="mt-6" titolo={t("Nessuna immersione ancora. La prima la scrivi tu.")} /> : null}
       {rows.length >= 5 ? (
         <div className="no-print mt-4">
           <input

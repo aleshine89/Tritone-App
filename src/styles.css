@@ -294,6 +294,15 @@
   .fondale-corpo { fill: var(--color-lagoon); }
   .fondale-occhio { fill: var(--color-abyss); }
   .fondale-pesce { animation: pesce-nuota 4s ease-in-out infinite; }
+  /* Gli altri abitanti: stella, conchiglia, polpo, medusa (components/bello.tsx). */
+  @keyframes fondale-su-giu { 50% { transform: translateY(-5px); } }
+  @keyframes fondale-ciao { 50% { transform: rotate(9deg); } }
+  .fondale-dondola { animation: fondale-su-giu 4.5s ease-in-out infinite; }
+  .fondale-saluta { transform-box: fill-box; transform-origin: 50% 60%; animation: fondale-ciao 5s ease-in-out infinite; }
+  .fondale-tondo { stroke: var(--color-lagoon); stroke-width: 4; stroke-linejoin: round; }
+  .fondale-riga { fill: none; stroke: var(--color-abyss); stroke-width: 1.6; stroke-linecap: round; opacity: 0.45; }
+  .fondale-braccio { fill: none; stroke: var(--color-lagoon); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .fondale-filo { fill: none; stroke: var(--color-lagoon); stroke-width: 2.2; stroke-linecap: round; opacity: 0.75; }
   .fondale-bolla { fill: none; stroke: var(--color-mist); animation: bolla-sale 3s ease-in infinite; }
   .fondale-bolla:nth-of-type(2) { animation-delay: 1s; }
   .fondale-bolla:nth-of-type(3) { animation-delay: 2s; }
@@ -351,7 +360,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tira-giu .gira .bolle i, .apertura .logo, .apertura .acqua svg { animation: none; }
-    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-bolla, .onda-viva { animation: none; }
+    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-dondola, .fondale-saluta, .fondale-bolla, .onda-viva { animation: none; }
     .spunta path { animation: none; stroke-dashoffset: 0; }
   }
 }

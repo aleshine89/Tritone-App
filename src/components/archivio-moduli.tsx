@@ -3,6 +3,7 @@ import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
+import { FondaleVuoto } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
@@ -229,7 +230,9 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         />
       ) : null}
       {vista === "lista" && rows && visibili.length === 0 ? (
-        <p className="mt-6 text-sm text-mist">{lette ? t("Nessun modulo con questi filtri.") : t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
+        lette ? <p className="mt-6 text-sm text-mist">{t("Nessun modulo con questi filtri.")}</p>
+        : query || tipo || creato || immersione || group !== "tutti" ? <p className="mt-6 text-sm text-mist">{t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
+        : <FondaleVuoto className="mt-6" chi="polpo" titolo={t("Niente da leggere: i moduli nuovi arrivano qui.")} />
       ) : null}
 
       {vista === "lista" ? (
