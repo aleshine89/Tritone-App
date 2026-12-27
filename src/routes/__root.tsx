@@ -3,6 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { LinguaProvider } from "@/lib/i18n";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { RegisterPwa } from "@/components/pwa";
+import { SCRITTO_RIPARA } from "@/lib/ripara-pezzi";
 import "@fontsource/fraunces/latin-500.css";
 import "@fontsource/fraunces/latin-600.css";
 import "@fontsource/outfit/latin-400.css";
@@ -33,6 +34,8 @@ export const Route = createRootRoute({
   component: () => (
     <html lang="it" className="antialiased" suppressHydrationWarning>
       <head>
+        {/* Prima di tutto: se un pezzo dell'app non arriva, queste righe lo rimettono a posto e ricaricano (ripara-pezzi.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRITTO_RIPARA }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `try{if(localStorage.getItem("tritone-chiara")==="1"){document.documentElement.classList.add("chiara");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f4f7f5")}}catch(e){}`,

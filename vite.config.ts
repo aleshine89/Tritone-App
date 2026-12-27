@@ -175,22 +175,20 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
+            // 27/12/2026 — GUASTO DOPO UNA PUBBLICAZIONE. Di suo, qui ogni risposta sotto /assets/ parte con «ricordala
+            // per un anno»: anche il «non c'è» di un pezzo che manca. Nei secondi in cui una versione nuova va online
+            // una parte delle richieste finisce ancora alla versione di prima, che i pezzi nuovi non li ha: il telefono
+            // (e la memoria di Vercel) si tenevano quel «non c'è» e l'app restava bloccata, anche riaprendola.
+            // Con questa regola ogni risposta sotto /assets/ si ricontrolla col server: un «non c'è» non resta più.
+            // I pezzi li tiene comunque il telefono, divisi per versione (public/sw.js), quindi l'app non rallenta.
+            // NON togliere questa regola e NON rimettere una memoria lunga su indirizzi che possono rispondere «non c'è»
+            // (per lo stesso motivo non c'è più quella di un giorno su /brand/ e /tutorial/: li tiene sw.js).
+            routeRules: {
+              "/assets/**": { headers: { "cache-control": "public, max-age=0, must-revalidate" } },
+            },
             vercel: {
               // funzioni a Francoforte (fra1), vicino al database Neon (AWS Europe Central 1): dati in UE e meno attese
               functions: { maxDuration: 60, regions: ["fra1"] },
-              // File fissi (logo, icone, video e copertine dei tutorial): il telefono li tiene un giorno senza
-              // richiederli, poi mostra subito la copia che ha e la rinnova da solo in sottofondo.
-              // I file di /assets/ hanno già la memoria lunga. I PDF di /legali/ restano sempre ricontrollati.
-              config: {
-                routes: [
-                  {
-                    // solo i file (immagini e video), non le pagine dell'app che iniziano allo stesso modo
-                    src: "/(brand|tutorial)/(.+\\.(?:png|jpg|webp|svg|mp4))",
-                    headers: { "cache-control": "public, max-age=86400, stale-while-revalidate=2592000" },
-                    continue: true,
-                  },
-                ],
-              },
             },
           }),
         ]
