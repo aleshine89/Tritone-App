@@ -446,7 +446,7 @@ function SceltaFile({ leggendo, onFile }: { leggendo: boolean; onFile: (file: Fi
         {t("Foto dal telefono")}
       </button>
       <button type="button" disabled={leggendo} className={fileBtn} onClick={() => file.current?.click()}>
-        {t("Scansiona file")}
+        {t("Scegli un file")}
       </button>
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={preso} />
       <input ref={galleria} type="file" accept="image/*" className="hidden" onChange={preso} />

@@ -82,7 +82,7 @@ const T = {
   ],
   mancano: ["File non inclusi", "Files not included"],
   chiusa: ["Questa sezione è chiusa con la tua chiave e su questo telefono la chiave non c'è. Scarica la copia dal telefono dove hai la chiave.", "This section is locked with your key, and the key isn't on this phone. Download the copy from the phone that has your key."],
-  chiusaCentro: ["chiusa con la chiave del centro, che su questo telefono non c'è", "locked with the centre's key, which isn't on this phone"],
+  chiusaCentro: ["chiusa con la chiave del diving, che su questo telefono non c'è", "locked with the dive centre key, which isn't on this phone"],
   vuoto: ["Niente.", "Nothing."],
 } as const;
 

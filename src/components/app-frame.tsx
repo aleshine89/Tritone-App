@@ -244,7 +244,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             setSession((current) => current ?? salvata);
             setLenta(true);
             tentativo = window.setTimeout(() => prova(Math.min(ritardo * 2, 60000)), ritardo);
-          } else setError(messaggioErrore(reason, "Non riesco ad aprire il quaderno."));
+          } else setError(messaggioErrore(reason, "Non riesco ad aprire Tritone."));
         })
         .finally(() => window.clearTimeout(slow));
     };
@@ -389,7 +389,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
           onClick={() => {
             setError(null);
-            void refresh().catch(() => setError("Non riesco ad aprire il quaderno. Controlla la rete e riprova."));
+            void refresh().catch(() => setError("Non riesco ad aprire Tritone. Controlla la rete e riprova."));
           }}
         >
           {t("Riprova")}
@@ -414,7 +414,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   if (session.sospesa) {
     return (
-      <Splash label="Questa scuola è sospesa. Il gestore della piattaforma può riattivarla.">
+      <Splash label="Questo diving è sospeso. Il gestore di Tritone può riattivarlo.">
         <button
           type="button"
           className="mt-4 min-h-11 rounded-full border border-line px-4 text-sm"
@@ -513,7 +513,7 @@ function Curiosita({ oggi }: { oggi: string }) {
         onClick={(event) => event.stopPropagation()}
       >
         <p className="text-xs uppercase tracking-widest text-brass">
-          {t("Popup curiosità · {tema} · {n} di {totale}", { tema: t(nota.tema), n: vista + 1, totale: AL_GIORNO })}
+          {t("Curiosità · {tema} · {n} di {totale}", { tema: t(nota.tema), n: vista + 1, totale: AL_GIORNO })}
         </p>
         <h2 id="curiosita-titolo" className="mt-2 text-3xl">{t("Prima di entrare in acqua")}</h2>
         <p className="mt-3 text-sm leading-relaxed text-foam">{t(nota.testo)}</p>
@@ -568,7 +568,7 @@ function Shell({ children }: { children: ReactNode }) {
         : staff
           ? [
               { to: "/", label: "Home", icon: Waves, exact: true },
-              { to: "/uscite", label: frame.club.mezzoNautico ? "Registro" : "Attività", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile"] },
+              { to: "/uscite", label: "Registro", icon: frame.club.mezzoNautico ? Ship : Anchor, exact: false, also: ["/smile"] },
               { to: "/moduli", label: "Moduli", icon: ClipboardList, exact: false, also: ["/nuova", "/scheda", "/archivio"] },
             ]
           : [
@@ -820,7 +820,7 @@ function RiquadroPiano() {
   }
   if (!daRinnovare(frame)) return null;
   const testo = abb.tolleranzaFino
-    ? t(prova ? "La prova gratuita è finita il {data}. Fino al {fino} vedete tutto e ricevete le schede, ma non potete creare uscite nuove." : "Il piano è scaduto il {data}. Fino al {fino} vedete tutto e ricevete le schede, ma non potete creare uscite nuove.", { data: formatDay(abb.scadenzaScuola ?? ""), fino: formatDay(abb.tolleranzaFino) })
+    ? t(prova ? "La prova gratuita è finita il {data}. Fino al {fino} vedete tutto e ricevete i moduli, ma non potete creare uscite nuove." : "Il piano è scaduto il {data}. Fino al {fino} vedete tutto e ricevete i moduli, ma non potete creare uscite nuove.", { data: formatDay(abb.scadenzaScuola ?? ""), fino: formatDay(abb.tolleranzaFino) })
     : t(prova ? "La prova gratuita del diving finisce il {data}. Attiva il piano per continuare senza fermarti." : "Il piano del diving scade il {data}. Rinnovalo per continuare senza fermarti.", { data: formatDay(abb.scadenzaScuola ?? "") });
   return (
     <div className="mx-4 mt-3 rounded-2xl border border-brass bg-brass/10 p-4 text-sm md:mx-8">

@@ -115,7 +115,7 @@ export function AreaSoci() {
       await decidiSocio({ data: { submissionId, azione, nota, numeroScelta } });
       await carica();
     } catch (reason) {
-      setErrore(messaggioErrore(reason, "Non riesco a chiudere la scheda."));
+      setErrore(messaggioErrore(reason, "Non riesco a chiudere il modulo."));
     } finally {
       setBusy(false);
     }
@@ -292,7 +292,7 @@ export function AreaSoci() {
                   setVista("attivi");
                   await carica();
                 } catch (reason) {
-                  setErrore(messaggioErrore(reason, "Non riesco a chiudere la scheda."));
+                  setErrore(messaggioErrore(reason, "Non riesco a chiudere il modulo."));
                 } finally {
                   setBusy(false);
                 }
@@ -789,7 +789,7 @@ export function IMieiDiving() {
                   </Link>
                 </div>
                 <div className="mt-3 border-t border-line pt-3">
-                  <p className="text-sm font-medium">{row.mezzoNautico ? t("Comunicazioni del Diving") : t("Comunicazioni della scuola")}</p>
+                  <p className="text-sm font-medium">{t("Comunicazioni")}</p>
                   {row.comunicazioni.length === 0 ? <p className="mt-1 text-sm text-mist">{t("Nessuna comunicazione, per ora.")}</p> : (
                     <ul className="mt-2 space-y-3">
                       {row.comunicazioni.map((voce) => (
@@ -868,7 +868,7 @@ export function DecisioneSocio({
   const tessera = stato.stato === "accettato" && stato.numero && !stato.rimosso ? <TesseraScheda submissionId={submissionId} /> : null;
   if (!banco) {
     if (stato.stato === "in-attesa") return <p className="mt-3 text-sm text-mist">{t("In attesa di accettazione dal diving.")} {stato.anno ? t("Anno {anno}", { anno: stato.anno }) : ""}</p>;
-    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-brass">{t("Il diving non ha accettato la scheda.")}</p>;
+    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-brass">{t("Il diving non ha accettato il modulo.")}</p>;
     if (stato.rimosso) return <p className="mt-3 text-sm text-mist">{t("Non sei più socio di questo diving per l'anno in corso.")}</p>;
     return (
       <>
@@ -915,7 +915,7 @@ export function DecisioneSocio({
                 setStato({ stato: "accettato", numero: esito.numero, nota, anno: stato.anno, rimosso: false, numeroPrecedente: null });
                 if (esito.numero) onNumero(String(esito.numero));
               })
-              .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a chiudere la scheda.")))
+              .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a chiudere il modulo.")))
               .finally(() => setBusy(false));
           }}
         >
@@ -932,7 +932,7 @@ export function DecisioneSocio({
               setErrore(null);
               void decidiSocio({ data: { submissionId, azione: "rifiuta", nota: "", numeroScelta: "nuovo" } })
                 .then(() => setStato({ stato: "rifiutato", numero: null, nota: "", anno: stato.anno, rimosso: false, numeroPrecedente: stato.numeroPrecedente }))
-                .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a chiudere la scheda.")))
+                .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Non riesco a chiudere il modulo.")))
                 .finally(() => setBusy(false));
             }}
           >

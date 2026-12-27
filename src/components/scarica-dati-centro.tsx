@@ -32,7 +32,7 @@ export function ScaricaDatiCentro() {
       );
       const nome = (frame.club.nome || "centro").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
       scaricaZip(zip, `tritone-${nome}-${frame.oggi}.zip`);
-      if (mancanti.length) setNote(t("Copia scaricata. {n} file chiusi non sono inclusi: su questo telefono manca la chiave del centro. L'elenco è nella pagina Leggimi.", { n: mancanti.length }));
+      if (mancanti.length) setNote(t("Copia scaricata. {n} file chiusi non sono inclusi: su questo telefono manca la chiave del diving. L'elenco è nella pagina Leggimi.", { n: mancanti.length }));
     } catch (reason) {
       setNote(messaggioErrore(reason, "Download non riuscito."));
     } finally {
@@ -43,10 +43,10 @@ export function ScaricaDatiCentro() {
 
   return (
     <div className="mt-4 rounded-2xl border border-line p-4">
-      <p className="text-sm font-medium">{t("Scarica i dati del centro")}</p>
-      <p className="mt-1 text-sm text-mist">{t("Una cartella con persone, schede ricevute, registro uscite, attrezzatura, soci e viaggi, con i file. Le parti riservate si aprono con la chiave del centro di questo telefono.")}</p>
+      <p className="text-sm font-medium">{t("Scarica i dati del diving")}</p>
+      <p className="mt-1 text-sm text-mist">{t("Una cartella con persone, moduli ricevuti, registro uscite, attrezzatura, soci e viaggi, con i file. Le parti riservate si aprono con la chiave del diving che c'è su questo telefono.")}</p>
       <button type="button" disabled={busy} onClick={() => void scarica()} className="mt-3 min-h-11 w-full rounded-full border border-line px-4 text-sm disabled:opacity-60">
-        {busy ? (avanti && avanti.totale ? t("Preparo la copia… {fatti} di {totale} file", { fatti: avanti.fatti, totale: avanti.totale }) : t("Preparo la copia…")) : t("Scarica i dati del centro")}
+        {busy ? (avanti && avanti.totale ? t("Preparo la copia… {fatti} di {totale} file", { fatti: avanti.fatti, totale: avanti.totale }) : t("Preparo la copia…")) : t("Scarica i dati del diving")}
       </button>
       {note ? <p className="mt-2 text-sm text-brass">{note}</p> : null}
     </div>

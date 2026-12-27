@@ -84,7 +84,7 @@ function RichiestaStaffInCorso() {
     <div className="mt-4 space-y-2">
       {attese.map((item) => (
         <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
-          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva una notifica.", { nome: item.nome })}
+          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva un avviso.", { nome: item.nome })}
         </p>
       ))}
       {invito && !attese.length ? (
@@ -227,7 +227,7 @@ function HomeBody() {
             { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
             { nome: "MOD & CNS", riga: "Calcolatori", icona: FileText, to: "/personale" as const, voce: "mod" as const },
             { nome: "Checklist", riga: "Prima di entrare", icona: ListChecks, to: "/personale" as const, voce: "checklist" as const },
-            { nome: "Cerca Diving", riga: "Trova un centro", icona: Search, to: "/cerca-diving" as const },
+            { nome: "Cerca Diving", riga: "Trova un diving", icona: Search, to: "/cerca-diving" as const },
             { nome: "Ritocca una foto", riga: "Colori, sospensione, rumore", icona: ImagePlus, to: "/ritocca" as const },
             { nome: "Emergenze", riga: "Numeri utili", icona: Phone, to: "/personale" as const, voce: "emergenze" as const },
           ]

@@ -49,7 +49,7 @@ function NoteLegali() {
         </div>
       </SezionePubblica>
 
-      <SezionePubblica titolo={t("Documenti legali")}>
+      <SezionePubblica titolo={t("Termini e privacy")}>
         <p className="mt-2 text-sm text-mist">{t("Sono i documenti in vigore. Si aprono in PDF.")}</p>
         <ul className="mt-4 space-y-3">
           {documenti.map((voce) => (

@@ -167,7 +167,9 @@ function ProfilePage() {
             <Input label="Telefono" value={telClub} onChange={setTelClub} />
           </Pair>
           <Input label="Email" value={email} onChange={setEmail} />
-          <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
+          <div id="staff" className="scroll-mt-24">
+            <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
+          </div>
           {frame.club.inProva ? (
             <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
           ) : (
@@ -359,7 +361,7 @@ function ProfilePage() {
       </form>
       {profile?.role === "subacqueo" && !frame.owner && !frame.platform && frame.wizardOk === false ? (
         <Link to="/inizia" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
-          {t("Completa i tuoi dati")}
+          {t("Completa i tuoi documenti")}
         </Link>
       ) : null}
       </details>
@@ -369,7 +371,7 @@ function ProfilePage() {
         <details className="porta" open={search.apri === "diving" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "diving" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
           <Titolo uso="staff"
             testo="Diving e staff"
-            sotto={owner ? "Il tuo diving, lascialo o chiudilo" : "Entra nello staff, apri un'attività, abbandona il diving"}
+            sotto={owner ? "Il tuo diving, lascialo o chiudilo" : "Entra nello staff, apri un diving o un club, abbandona il diving"}
           />
           <div className="porta-dentro">
             {owner ? null : <CodiceStaff onDone={() => frame.refresh()} />}
@@ -444,14 +446,14 @@ function ProfilePage() {
             <h2 className="text-2xl">{t("Segnala un problema")}</h2>
             <p className="text-sm text-mist">{t("Qualcosa non va o manca? Scrivici: leggiamo tutto.")}</p>
             <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
-              {t("Segnala un miglioramento o un bug")}
+              {t("Segnala un problema o un'idea")}
             </a>
           </section>
         </div>
       </details>
 
       <details className="porta">
-        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice di recupero, documenti legali, scarica o elimina l'account" />
+        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice di recupero, termini e privacy, scarica o elimina l'account" />
         <div className="porta-dentro">
           <CodiceCrittografia />
           <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
@@ -666,7 +668,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   }
 
   async function ricomincia() {
-    const scritto = window.prompt(t("Chiave persa davvero? Ne creo una nuova: le schede mediche ricevute finora NON si apriranno più, quelle nuove sì. Lo staff riceve la chiave nuova da solo. Per confermare scrivi RICOMINCIA."));
+    const scritto = window.prompt(t("Chiave persa davvero? Ne creo una nuova: i moduli sanitari ricevuti finora NON si apriranno più, quelli nuovi sì. Lo staff riceve la chiave nuova da solo. Per confermare scrivi RICOMINCIA."));
     if (scritto == null) return;
     if (scritto.trim().toUpperCase() !== "RICOMINCIA") {
       setNote("Non hai scritto RICOMINCIA: non ho cambiato niente.");
@@ -683,7 +685,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
       const pair = await creaCoppia();
       await ricominciaChiaveScuola({ data: { pubblica: pair.pubblica, conferma: "RICOMINCIA" } });
       salvaChiaveSulTelefono(pair.privata, frame.club.id ?? undefined);
-      setNote("Chiave nuova creata. Le schede nuove si aprono con questa.");
+      setNote("Chiave nuova creata. I moduli nuovi si aprono con questa.");
       await onDone();
     } catch (reason) {
       setNote(messaggioErrore(reason, "Chiave non creata."));
@@ -695,22 +697,22 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   function importa() {
     const text = normalizzaPrivata(codice);
     if (text.length < 40) {
-      setNote("Incolla la chiave della scuola, quella del primo titolare. Non il codice crittografia dei file.");
+      setNote("Incolla la chiave del diving, quella del primo titolare. Non il tuo codice di recupero.");
       return;
     }
     salvaChiaveSulTelefono(text);
-    setNote("Codice salvato su questo telefono.");
+    setNote("Chiave salvata su questo telefono.");
   }
 
   return (
-    <section className="mt-6 space-y-3 border-t border-line pt-4">
+    <section id="chiave-diving" className="mt-6 scroll-mt-24 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Chiave del diving")}</h3>
       <p className="text-sm text-mist">{t("Serve ad aprire le risposte sanitarie. Resta su questo telefono. Copiala e tienila anche su carta.")}</p>
       <p className="text-sm text-mist">{t("Lo staff la riceve da solo sul suo telefono, appena crea il suo codice di recupero. Copiarla a mano serve solo se qualcosa non va.")}</p>
       {presente && !nuovo ? <p className="text-sm">{t("Su questo telefono la chiave c'è.")}</p> : null}
       {presente && !copiaLocale(frame.profile?.userId ?? "") ? (
         <div className="rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
-          <p>{t("Non hai ancora salvato il tuo codice di recupero: se perdi questo telefono, le schede mediche non si aprono più.")}</p>
+          <p>{t("Non hai ancora salvato il tuo codice di recupero: se perdi questo telefono, i moduli sanitari non si aprono più.")}</p>
           <button type="button" className="mt-2 min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
             {t("Salva il codice di recupero")}
           </button>
@@ -728,9 +730,9 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
                 void navigator.clipboard.writeText(nuovo).then(
                   () => {
                     setCopiata(true);
-                    setNote("Codice copiato. Conferma solo quando l'hai messo al sicuro.");
+                    setNote("Chiave copiata. Conferma solo quando l'hai messa al sicuro.");
                   },
-                  () => setNote("Seleziona il codice e copialo a mano. Poi conferma."),
+                  () => setNote("Seleziona la chiave e copiala a mano. Poi conferma."),
                 );
               }}
             >
@@ -747,8 +749,8 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
           className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
           onClick={() => {
             void navigator.clipboard.writeText(chiaveSulTelefono()).then(
-              () => setNote("Codice copiato. Tienilo anche su carta."),
-              () => setNote("Seleziona il codice e copialo a mano."),
+              () => setNote("Chiave copiata. Tienila anche su carta."),
+              () => setNote("Seleziona la chiave e copiala a mano."),
             );
           }}
         >
@@ -768,9 +770,9 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
             importa();
           }}
         >
-          <textarea value={codice} onChange={(event) => setCodice(event.target.value)} placeholder={t("Codice di recupero")} className="min-h-24 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
+          <textarea value={codice} onChange={(event) => setCodice(event.target.value)} placeholder={t("Incolla qui la chiave del diving")} className="min-h-24 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
           <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
-            {t("Salva il codice su questo telefono")}
+            {t("Salva la chiave su questo telefono")}
           </button>
         </form>
       ) : null}
@@ -823,7 +825,7 @@ function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   async function chiudi() {
-    const scritto = window.prompt(t("Chiudere {diving}? Il gestore cancella il diving con schede, uscite e avvisi; per 30 giorni può ancora rimetterlo com'era. Il piano del diving finisce con la chiusura. Tu resti subacqueo, con logbook e documenti. Per confermare scrivi CHIUDI.", { diving }));
+    const scritto = window.prompt(t("Chiudere {diving}? Il gestore cancella il diving con moduli, uscite e avvisi; per 30 giorni può ancora rimetterlo com'era. Il piano del diving finisce con la chiusura. Tu resti subacqueo, con logbook e documenti. Per confermare scrivi CHIUDI.", { diving }));
     if (scritto == null) return;
     if (scritto.trim().toUpperCase() !== "CHIUDI") {
       setNote("Non hai scritto CHIUDI: non ho chiesto niente.");
@@ -893,7 +895,7 @@ function SecondoTitolare() {
     <section className="mt-6 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Secondo titolare")}</h3>
       <p className="text-sm text-mist">
-        {t("Un diving può avere due titolari. Il secondo ha gli stessi poteri. Sul suo telefono deve inserire il codice di recupero del diving.")}
+        {t("Un diving può avere due titolari. Il secondo ha gli stessi poteri. La chiave del diving gli arriva da sola sul telefono, appena salva il suo codice di recupero.")}
       </p>
       {secondo ? (
         <>
@@ -994,7 +996,7 @@ async function preparaRichiusura(): Promise<{ pubblica: string; privata: string;
   const buste = await listaBusteScuola();
   const altreBuste = await listaBusteAltreScuola();
   if ((buste.length > 0 || altreBuste.length > 0) && !chiaviCentro().length) {
-    throw new Error("Su questo telefono non c'è la chiave del diving. Senza, le schede già chiuse non si possono richiudere.");
+    throw new Error("Su questo telefono non c'è la chiave del diving. Senza, i moduli già chiusi non si possono richiudere.");
   }
   const pair = await creaCoppia();
   const nuove: { id: number; cifrato: string }[] = [];
@@ -1080,7 +1082,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
         <span className="shrink-0 text-2xl leading-none text-mist transition-transform group-open:rotate-90">›</span>
       </summary>
       <div className="mt-2 space-y-3">
-      <p className="text-sm text-mist">{t("Una persona dello staff diventa titolare al posto tuo. Le schede si richiudono con una chiave nuova, che arriva da sola sul telefono del nuovo titolare. Prima deve aver salvato il suo codice di recupero.")}</p>
+      <p className="text-sm text-mist">{t("Una persona dello staff diventa titolare al posto tuo. I moduli si richiudono con una chiave nuova, che arriva da sola sul telefono del nuovo titolare. Prima deve aver salvato il suo codice di recupero.")}</p>
       <select
         value={userId}
         onChange={(event) => setUserId(event.target.value)}
@@ -1139,7 +1141,7 @@ function DatiPersonali() {
       setNote("Sei titolare di un diving: prima chiudilo o passalo a qualcuno dello staff (Profilo, Diving e staff). Poi puoi eliminare l'account.");
       return;
     }
-    const scritto = window.prompt(t("Eliminare l'account per sempre? Logbook, documenti e foto si cancellano e non si recuperano. Le schede già inviate restano ai diving, senza più il tuo accesso. Scarica prima i tuoi dati se ti servono. Per confermare scrivi ELIMINA."));
+    const scritto = window.prompt(t("Eliminare l'account per sempre? Logbook, documenti e foto si cancellano e non si recuperano. I moduli già inviati restano ai diving, senza più il tuo accesso. Scarica prima i tuoi dati se ti servono. Per confermare scrivi ELIMINA."));
     if (scritto == null) return;
     if (scritto.trim().toUpperCase() !== "ELIMINA") {
       setNote("Non hai scritto ELIMINA: l'account resta.");
@@ -1249,7 +1251,7 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
 
   return (
     <details className="mt-10 border-t border-line pt-6">
-      <summary className="min-h-11 cursor-pointer text-2xl">{t("Documenti legali")}</summary>
+      <summary className="min-h-11 cursor-pointer text-2xl">{t("Termini e privacy")}</summary>
       <ul className="mt-4 space-y-3">
         {voci.map((voce) => (
           <li key={voce.href} className="rounded-2xl border border-line px-4 py-3">
@@ -1298,7 +1300,7 @@ function PopupCuriosita() {
 
   return (
     <section className="mt-10 space-y-3 border-t border-line pt-6">
-      <h2 className="text-2xl">{t("Popup curiosità")}</h2>
+      <h2 className="text-2xl">{t("Curiosità all'avvio")}</h2>
       <p className="text-sm text-mist">{t("All'avvio, una nozione su immersione, biologia o fisiologia. Si possono spegnere solo questi.")}</p>
       <button
         type="button"
@@ -1309,7 +1311,7 @@ function PopupCuriosita() {
           setOn(next);
         }}
       >
-        {on ? t("Popup curiosità accesi") : t("Popup curiosità spenti")}
+        {on ? t("Curiosità all'avvio: accese") : t("Curiosità all'avvio: spente")}
       </button>
     </section>
   );
@@ -1353,7 +1355,7 @@ function CodiceCrittografia() {
       setNote(
         diversa
           ? "Questo codice è diverso da quello di questo telefono: li tengo tutti e due, e il telefono prova entrambi."
-          : "Codice salvato su questo apparecchio. Da qui apre gli stessi file.",
+          : "Codice salvato su questo telefono. Da qui apri gli stessi documenti.",
       );
     } catch {
       setNote("Codice non valido. Incolla tutto il testo copiato, da { fino a }.");
@@ -1409,7 +1411,7 @@ function CodiceCrittografia() {
           }}
         >
           <label className="block text-sm">
-            <span className="mb-1 block text-mist">{t("Incolla il codice di un altro apparecchio")}</span>
+            <span className="mb-1 block text-mist">{t("Il codice lungo che avevi salvato")}</span>
             <textarea
               value={presa}
               onChange={(event) => setPresa(event.target.value)}
@@ -1418,7 +1420,7 @@ function CodiceCrittografia() {
             />
           </label>
           <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
-            {t("Salva su questo apparecchio")}
+            {t("Salva su questo telefono")}
           </button>
         </form>
       </details>
@@ -1505,7 +1507,7 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
       <h2 className="text-2xl">{t("Staff")}</h2>
       {inAttesa.map((item) => (
         <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
-          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva una notifica.", { nome: item.nome })}
+          {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva un avviso.", { nome: item.nome })}
         </p>
       ))}
       {invitoDi ? (
@@ -1624,7 +1626,7 @@ function Imbarcazioni() {
   }, []);
 
   return (
-    <section className="mt-6 space-y-3 border-t border-line pt-4">
+    <section id="imbarcazioni" className="mt-6 scroll-mt-24 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Imbarcazioni")}</h3>
       <p className="text-sm text-mist">{t("Il registro le mostra quando apri un'uscita. Da riva c'è già, non va aggiunta.")}</p>
       <ul className="space-y-2">
@@ -1736,16 +1738,16 @@ function AffiliaDiving({
 
   return (
     <section className="mt-10 space-y-3 border-t border-line pt-6">
-      <h2 className="text-2xl">{t("Apri un'attività")}</h2>
+      <h2 className="text-2xl">{t("Apri un diving o un club")}</h2>
       <p className="text-sm text-mist">
-        {t("Dal profilo puoi chiedere di aprire un'attività. Il gestore riceve i dati e ti manda un codice. Con quel codice diventi titolare.")}
+        {t("Dal Profilo puoi chiedere di aprire un diving o un club. Il gestore riceve i dati e ti manda un codice. Con quel codice diventi titolare.")}
       </p>
       {giaTitolare ? (
         <div className="rounded-card border border-line bg-surface p-4 text-sm">
           <p>
             {mezzoNautico
-              ? t("Sei già titolare di un diving{nome}. Non puoi aprirne un'altra.", { nome: nomeAttivita ? `: ${nomeAttivita}` : "" })
-              : t("Sei già titolare di una scuola/club{nome}. Non puoi aprirne un'altra.", { nome: nomeAttivita ? `: ${nomeAttivita}` : "" })}
+              ? t("Sei già titolare di un diving{nome}. Non puoi aprirne un altro.", { nome: nomeAttivita ? `: ${nomeAttivita}` : "" })
+              : t("Sei già titolare di un club{nome}. Non puoi aprirne un altro.", { nome: nomeAttivita ? `: ${nomeAttivita}` : "" })}
           </p>
         </div>
       ) : aperta ? (
@@ -1753,7 +1755,7 @@ function AffiliaDiving({
           <p>{richiesta.stato === "codice-inviato" ? t("Il gestore ha preparato il codice. Inseriscilo qui.") : t("Richiesta inviata. Il gestore la sta leggendo.")}</p>
           <p className="mt-2 text-mist">
             {richiesta.divingNome} · {richiesta.sede}
-            {richiesta.mezzoNautico == null ? "" : ` · ${richiesta.mezzoNautico ? t("Attività con mezzo nautico (Diving)") : t("Attività senza mezzo nautico (Club / Scuola)")}`}
+            {richiesta.mezzoNautico == null ? "" : ` · ${richiesta.mezzoNautico ? t("Diving, con mezzo nautico") : t("Club o scuola, senza mezzo nautico")}`}
           </p>
         </div>
       ) : (
@@ -1770,7 +1772,7 @@ function AffiliaDiving({
               return;
             }
             if (mezzo == null) {
-              setNote("Scegli il tipo di attività.");
+              setNote("Scegli cosa vuoi aprire.");
               setBusy(false);
               return;
             }
@@ -1798,26 +1800,26 @@ function AffiliaDiving({
           }}
         >
           <fieldset className="space-y-2">
-            <legend className="text-sm">{t("Che attività vuoi aprire?")}</legend>
+            <legend className="text-sm">{t("Cosa vuoi aprire?")}</legend>
             <button
               type="button"
               className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === true ? "bg-lagoon font-medium" : "border border-line"}`}
               onClick={() => setMezzo(true)}
             >
-              {t("Attività con mezzo nautico (Diving)")}
+              {t("Diving, con mezzo nautico")}
             </button>
             <button
               type="button"
               className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === false ? "bg-lagoon font-medium" : "border border-line"}`}
               onClick={() => setMezzo(false)}
             >
-              {t("Attività senza mezzo nautico (Club / Scuola)")}
+              {t("Club o scuola, senza mezzo nautico")}
             </button>
           </fieldset>
           {mezzo == null ? null : inProva ? (
             <div className="rounded-card border border-line bg-surface p-4 text-sm">
               <p className="font-medium">{t("Periodo di prova gratuito")}</p>
-              <p className="mt-2">{t("Fino al {data} l'attivazione dell'attività è gratuita.", { data: giornoPerEsteso(FINE_PROVA) })}</p>
+              <p className="mt-2">{t("Fino al {data} l'attivazione è gratuita.", { data: giornoPerEsteso(FINE_PROVA) })}</p>
               <p className="mt-2">{t("Dopo questa data sarà richiesto il pagamento annuale.")}</p>
               <p className="mt-2">{t("Puoi procedere con l'apertura.")}</p>
             </div>
@@ -2053,7 +2055,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
         )}
         {daTogliere === person.userId ? (
           <div className="mt-3 rounded-xl border border-brass/40 p-3">
-            <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. Le schede e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
+            <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. I moduli e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
             <div className="mt-3 flex gap-2">
               <button type="button" disabled={busy} className="min-h-11 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => togli(person)}>
                 {busy ? t("Tolgo…") : t("Sì, togli")}
@@ -2104,7 +2106,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
       ) : null}
       {cambioChiave ? (
         <div className="mt-3 rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
-          <p>{t("Chi hai tolto potrebbe avere ancora la chiave del diving sul suo telefono. Se vuoi essere sicuro, cambia la chiave: le schede si richiudono con una nuova e lo staff che resta la riceve da solo.")}</p>
+          <p>{t("Chi hai tolto potrebbe avere ancora la chiave del diving sul suo telefono. Se vuoi essere sicuro, cambia la chiave: i moduli si richiudono con una chiave nuova e lo staff che resta la riceve da solo.")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void cambiaChiave()}>
               {busy ? t("Cambio…") : t("Cambia la chiave del diving")}
@@ -2118,7 +2120,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
       <h3 className="mt-4 text-lg">{t("Guide e istruttori")}</h3>
       <p className="text-xs text-mist">{t("Compaiono tra le guide del registro e dei viaggi.")}</p>
       <ul className="mt-2 space-y-2">{guide.map(riga)}</ul>
-      {people && guide.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida ancora. Dai il codice staff e registra la scheda.")}</p> : null}
+      {people && guide.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida ancora. Dai il codice staff: chi entra compila la sua Scheda guida da «Moduli».")}</p> : null}
       <h3 className="mt-5 text-lg">{t("Staff a terra")}</h3>
       <p className="text-xs text-mist">{t("Segreteria, skipper, aiuto in banchina: usano registro, appello, moduli e soci, ma non fanno da guida.")}</p>
       <ul className="mt-2 space-y-2">{terra.map(riga)}</ul>

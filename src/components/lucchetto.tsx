@@ -34,7 +34,7 @@ export function ScuolaChiusa() {
     <section className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Diving non in regola")}</h1>
       <p className="mt-3 text-sm text-mist">
-        {t("L'area della scuola, le anagrafiche e i moduli ricevuti si aprono solo se il diving è in prova valida oppure attivo. Login, profilo e moduli già inviati restano consultabili.")}
+        {t("L'area del diving si apre solo con la prova valida o con il piano attivo. Il Profilo e i moduli già inviati restano visibili.")}
       </p>
       {/* 25/12/2026: dalla schermata di blocco si paga in un tocco. */}
       {titolare && frame.club.piano !== "sospeso" ? (
@@ -46,8 +46,8 @@ export function ScuolaChiusa() {
       ) : null}
       {frame.club.piano === "sospeso" && titolare ? <p className="mt-3 text-sm">{t("Il diving è sospeso: scrivi a tritone.app@gmail.com.")}</p> : null}
       {staff ? (
-        <Link to="/archivio" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
-          {t("Archivio moduli")}
+        <Link to="/moduli" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
+          {t("Moduli ricevuti")}
         </Link>
       ) : null}
     </section>

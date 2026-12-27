@@ -38,7 +38,7 @@ export async function chiudiModuloViaggio(
     if (prima.cifrato) aperti.completo = opzioni.completo || prima.completo === "si" ? "si" : "";
     return aperti;
   }
-  if (!chiavi.organizzatore) throw new Error("Il titolare del club non ha ancora creato la chiave del centro: i dati sanitari e riservati non si possono salvare.");
+  if (!chiavi.organizzatore) throw new Error("Il titolare non ha ancora creato la chiave: i dati sanitari e riservati non si possono salvare.");
   const testo = JSON.stringify(chiusi);
   aperti.cifrato = await cifra(chiavi.organizzatore, testo);
   if (chiavi.ospite) aperti.cifratoOspite = await cifra(chiavi.ospite, testo);
@@ -90,7 +90,7 @@ export function completoDalClub(formKey: string, campi: Record<string, string>):
 /** La foto del modulo firmato su carta: chiusa per il club e, se c'è, per il diving ospite. */
 export async function chiudiFotoViaggio(foto: string, chiavi: ChiaviViaggio): Promise<string> {
   if (!foto) return "";
-  if (!chiavi.organizzatore) throw new Error("Il titolare del club non ha ancora creato la chiave del centro: la foto non si può salvare.");
+  if (!chiavi.organizzatore) throw new Error("Il titolare non ha ancora creato la chiave: la foto non si può salvare.");
   const o = await cifra(chiavi.organizzatore, foto);
   const h = chiavi.ospite ? await cifra(chiavi.ospite, foto) : "";
   return JSON.stringify(h ? { o, h } : { o });

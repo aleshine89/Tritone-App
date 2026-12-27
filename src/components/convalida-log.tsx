@@ -60,7 +60,7 @@ function Scheda({ riga, onFatta }: { riga: { id: number; da: string; testo: stri
       await firmaConvalida({ data: { id: riga.id, firma } });
       onFatta();
     } catch (reason) {
-      setErrore(messaggioErrore(reason, "Non validata."));
+      setErrore(messaggioErrore(reason, "Non convalidata."));
     } finally {
       setBusy(false);
     }

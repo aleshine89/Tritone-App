@@ -28,6 +28,8 @@ export const NOMI_INSIEME = [
   "listUscite",
   "listaViaggi",
   "listaSoci",
+  "moduliDiOggi",
+  "preparaDiving",
 ] as const;
 export type NomeInsieme = (typeof NOMI_INSIEME)[number];
 /** Quello che torna da una funzione: dati semplici, come li manda ogni funzione del server. */
@@ -88,6 +90,10 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
           return viaggi.listaViaggi();
         case "listaSoci":
           return fondale.listaSoci();
+        case "moduliDiOggi":
+          return fondale.moduliDiOggi();
+        case "preparaDiving":
+          return fondale.preparaDiving();
         default:
           return null;
       }

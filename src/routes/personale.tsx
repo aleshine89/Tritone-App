@@ -370,7 +370,7 @@ function Area() {
       {ritaglio.pannello}
       {conChiave && !chiaveMia() ? <ChiaveFile /> : null}
       {permission === "denied" ? (
-        <p className="mt-2 text-xs text-mist">{t("Sono bloccati. Sbloccali dalle impostazioni del telefono, alla voce Tritone.")}</p>
+        <p className="mt-2 text-xs text-mist">{t("Le notifiche di Tritone sono bloccate. Sbloccale dalle impostazioni del telefono, alla voce Tritone.")}</p>
       ) : null}
       {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
       {leggendo ? <LetturaInCorso /> : saved && !error ? <p className="mt-3 text-sm text-foam">{saved}</p> : null}
@@ -424,7 +424,7 @@ function Area() {
                 {t("Foto dal telefono")}
               </button>
               <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
-                {t("Scansiona file")}
+                {t("Scegli un file")}
               </button>
               {card.hasFile && !card.clearFile ? (
                 <button
@@ -1063,7 +1063,7 @@ function DocBlock({
               {t("Foto dal telefono")}
             </button>
             <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
-              {t("Scansiona file")}
+              {t("Scegli un file")}
             </button>
             {draft.hasFile && !draft.clearFile ? (
               <button
@@ -1261,7 +1261,7 @@ function BrevettoVista({ item, oggi, onBack, onEdit }: { item: Brevetto; oggi: s
             )}
           </button>
         ) : (
-          <p className="mt-3 text-sm text-mist">{failed ? t("Su questo telefono non c'è la chiave dei file. Incollala qui sopra.") : t("Apro la foto…")}</p>
+          <p className="mt-3 text-sm text-mist">{failed ? t("Su questo telefono mancano le chiavi dei tuoi file. Guarda qui sopra.") : t("Apro la foto…")}</p>
         )
       ) : (
         <p className="mt-3 text-sm text-mist">{t("Nessuna foto allegata.")}</p>
@@ -1324,7 +1324,7 @@ function DocVista({ item, oggi, onBack, onEdit }: { item: Documento; oggi: strin
             )}
           </button>
         ) : (
-          <p className="mt-3 text-sm text-mist">{failed ? t("Su questo telefono non c'è la chiave dei file. Incollala qui sopra.") : t("Apro la foto…")}</p>
+          <p className="mt-3 text-sm text-mist">{failed ? t("Su questo telefono mancano le chiavi dei tuoi file. Guarda qui sopra.") : t("Apro la foto…")}</p>
         )
       ) : (
         <p className="mt-3 text-sm text-mist">{t("Nessuna foto allegata.")}</p>
@@ -1398,10 +1398,10 @@ function ChiaveFile() {
         }
       }}
     >
-      <p className="text-sm text-mist">{t("Su questo telefono manca il codice dei file. Incolla quello che hai salvato, oppure copialo da Profilo, Sicurezza e privacy, sul telefono vecchio.")}</p>
-      <textarea value={presa} onChange={(event) => setPresa(event.target.value)} placeholder={t("Codice di un altro telefono")} className="min-h-20 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
+      <p className="text-sm text-mist">{t("Su questo telefono mancano le chiavi dei tuoi file. Scrivi il codice di recupero nel Profilo, in «Sicurezza e privacy». Se hai ancora il codice lungo di prima, incollalo qui.")}</p>
+      <textarea value={presa} onChange={(event) => setPresa(event.target.value)} placeholder={t("Il codice lungo di prima")} className="min-h-20 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
       <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
-        {t("Salva il codice su questo telefono")}
+        {t("Salva su questo telefono")}
       </button>
       {note ? <p className="text-xs text-brass">{note}</p> : null}
     </form>

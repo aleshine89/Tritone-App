@@ -241,7 +241,7 @@ export function normalizzaPrivata(codice: string): string {
 
 export async function decifra(privata: string, busta: string): Promise<string> {
   const parsed = JSON.parse(busta) as { e?: string; i?: string; c?: string };
-  if (!parsed.e || !parsed.i || !parsed.c) throw new Error("Scheda illeggibile.");
+  if (!parsed.e || !parsed.i || !parsed.c) throw new Error("Modulo illeggibile.");
   const mine = await importaPrivata(normalizzaPrivata(privata));
   const eph = await importaPubblica(parsed.e);
   const aes = await chiaveAes(mine, eph);
@@ -335,16 +335,16 @@ async function provaTutte(chiavi: string[], busta: string, messaggio: string): P
 export async function decifraFile(busta: string): Promise<string> {
   if (!busta.startsWith("{")) return busta;
   const mie = chiaviMie();
-  if (!mie.length) throw new Error("Su questo telefono non c'è la chiave dei file.");
+  if (!mie.length) throw new Error("Su questo telefono mancano le chiavi dei tuoi documenti.");
   const altre = tutteLeChiavi().map((item) => item.privata).filter((item) => !mie.includes(item));
-  return provaTutte([...mie, ...altre], busta, "Su questo telefono non c'è la chiave dei file.");
+  return provaTutte([...mie, ...altre], busta, "Su questo telefono mancano le chiavi dei tuoi documenti.");
 }
 
 /** Apre una busta del diving con le chiavi del centro che ci sono sul telefono (anche quelle vecchie). */
 export async function decifraConCentro(busta: string): Promise<string> {
   const centro = chiaviCentro();
   if (!centro.length) throw new Error("Su questo telefono non c'è la chiave del diving.");
-  return provaTutte(centro, busta, "Su questo telefono la chiave non apre la scheda.");
+  return provaTutte(centro, busta, "Su questo telefono la chiave del diving non apre questi dati.");
 }
 
 /**

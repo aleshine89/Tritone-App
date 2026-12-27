@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Tritone" },
-      { name: "description", content: "Quaderno di bordo per le scuole subacquee: ogni scuola ha la sua area, i subacquei inviano i moduli solo a lei." },
+      { name: "description", content: "Il logbook del subacqueo e i moduli per il diving, in un'app sola." },
       { name: "theme-color", content: "#050d12" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },

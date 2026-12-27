@@ -12,6 +12,7 @@ import { SceltaDiving } from "@/components/scelta-diving";
 import { SOCIO, STAFF, giornoLocale, leggiQuando, perQuando, ricordaQuando, valePer } from "@/lib/moduli-oggi";
 import { giorniTra, spostaGiorno, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { CalendarioGiorni } from "@/components/calendario-giorni";
+import { ArchivioModuli } from "@/components/archivio-moduli";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -84,6 +85,8 @@ function Catalog() {
   // chi è staff (o titolare) trova la sua scheda istruttore/guida anche nell'area subacqueo, solo per il suo diving
   // lo staff a terra non fa da guida: niente scheda istruttore/guida (20/12/2026)
   const schedaStaff = !latoScuola && frame.desk && !frame.staffTerra ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
+  // il diving apre «Moduli» sui moduli ricevuti; quelli in bianco stanno in «Compila un modulo» (27/12/2026)
+  if (latoScuola && frame.desk) return <ArchivioModuli compila={<ModuliInBianco forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} />} />;
   return latoScuola ? <CatalogoScuola forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
 }
 
@@ -346,6 +349,15 @@ function CatalogoScuola({ forms, mioDiving }: { forms: FormDef[]; mioDiving: num
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
       <p className="mt-2 text-sm text-mist">{forms.length === 1 ? t("1 modulo") : t("{n} moduli", { n: forms.length })}</p>
+      <ModuliInBianco forms={forms} mioDiving={mioDiving} />
+    </div>
+  );
+}
+
+/** I moduli in bianco che il diving può compilare: vanno al proprio centro, senza scelta del diving. */
+function ModuliInBianco({ forms, mioDiving }: { forms: FormDef[]; mioDiving: number | null }) {
+  return (
+    <>
       <ul className="mt-5 grid gap-2.5">
         {forms.map((form) => (
           <li key={form.key}>
@@ -355,7 +367,7 @@ function CatalogoScuola({ forms, mioDiving }: { forms: FormDef[]; mioDiving: num
         ))}
       </ul>
       <Avvertenza />
-    </div>
+    </>
   );
 }
 

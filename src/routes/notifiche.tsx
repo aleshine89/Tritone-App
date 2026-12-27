@@ -198,7 +198,7 @@ function Notices() {
     setError(null);
     try {
       const { tolti } = await pulisciAvvisiLetti();
-      setPulito(tolti === 1 ? t("Cancellata 1 notifica vecchia.") : tolti ? t("Cancellate {n} notifiche vecchie.", { n: tolti }) : t("Niente da cancellare: le notifiche lette hanno meno di 30 giorni."));
+      setPulito(tolti === 1 ? t("Cancellato 1 avviso vecchio.") : tolti ? t("Cancellati {n} avvisi vecchi.", { n: tolti }) : t("Niente da cancellare: gli avvisi letti hanno meno di 30 giorni."));
       await carica();
     } catch (reason) {
       setError(messaggioErrore(reason, "Non riesco a pulire gli avvisi."));
@@ -248,7 +248,7 @@ function Notices() {
       await navigate({ to: "/catalogo-foto" });
       return;
     }
-    if (item.title === "Immersione validata" || item.title === "Immersione condivisa") {
+    if (item.title === "Immersione convalidata" || item.title === "Immersione validata" || item.title === "Immersione condivisa") {
       await navigate({ to: "/logbook", search: { nuova: undefined, condivisione: undefined } });
       return;
     }
@@ -308,8 +308,8 @@ function Notices() {
       ? "Richieste di apertura diving, iscrizioni nuove, punti da controllare e foto candidate per il catalogo."
       : vista === "scuola"
         ? "Moduli nuovi, staff, iscrizioni alle attività e immersioni da convalidare."
-        : "Immersioni condivise e da convalidare, schede lette, viaggi, comunicazioni del diving e scadenze.";
-  const vuoto = vista === "gestore" ? "Nessuna richiesta e nessuna iscrizione." : vista === "scuola" ? "Nessuna registrazione nuova." : "Nessun avviso, per ora.";
+        : "Immersioni condivise e da convalidare, moduli letti, viaggi, comunicazioni del diving e scadenze.";
+  const vuoto = vista === "gestore" ? "Nessuna richiesta e nessuna iscrizione." : "Nessun avviso, per ora.";
 
   if (!allowed) {
     return (
@@ -390,7 +390,7 @@ function Notices() {
                   setItems((current) => current?.map((row) => (row.id === item.id ? { ...row, read: true, shareStato: "firmata" } : row)) ?? current);
                   await frame.refresh();
                 } catch (reason) {
-                  setError(messaggioErrore(reason, "Non validata."));
+                  setError(messaggioErrore(reason, "Non convalidata."));
                 } finally {
                   setShareBusy(null);
                 }
@@ -454,7 +454,7 @@ function Notices() {
       <div className="mt-3 flex items-center gap-2">
         {items && items.length ? (
           <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-50" onClick={() => void pulisci()}>
-            {t("Cancella notifiche vecchie")}
+            {t("Cancella avvisi vecchi")}
           </button>
         ) : null}
         <Link
@@ -467,7 +467,7 @@ function Notices() {
           <span aria-hidden>⚙</span>
         </Link>
       </div>
-      {items && items.length ? <p className="mt-1 text-xs text-mist">{pulito ?? t("Toglie dalla lista le notifiche già lette più vecchie di 30 giorni.")}</p> : null}
+      {items && items.length ? <p className="mt-1 text-xs text-mist">{pulito ?? t("Toglie dalla lista gli avvisi già letti più vecchi di 30 giorni.")}</p> : null}
       {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Controllo gli avvisi…")}</p> : null}
       {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t(vuoto)}</p> : null}
@@ -500,7 +500,7 @@ function FirmaConvalida({ item, busy, onFatta }: { item: Notice; busy: boolean; 
   return (
     <div>
       <p className="mt-1 text-sm">{item.body}</p>
-      {item.shareStato === "firmata" ? <p className="mt-2 text-sm text-lagoon">{t("Validata")}</p> : item.shareStato === "sostituita" ? <p className="mt-2 text-sm text-mist">{t("Questa richiesta non è più in attesa.")}</p> : attesa ? (
+      {item.shareStato === "firmata" ? <p className="mt-2 text-sm text-lagoon">{t("Convalidata")}</p> : item.shareStato === "sostituita" ? <p className="mt-2 text-sm text-mist">{t("Questa richiesta non è più in attesa.")}</p> : attesa ? (
         <>
           <TappetoAvviso onChange={(data, n) => { setFirma(data); setTratti(n); }} />
           <button
