@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { GeoJSONSource, Map as MappaLibre, Marker } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
@@ -515,7 +516,7 @@ function Punti() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Punti d'immersione")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Dove scendere: fondale, profondità e chi ci va.")}</p>
 
@@ -538,21 +539,21 @@ function Punti() {
         />
         {risultatiAperti && trovati && !vediLista ? (
           <div className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-2xl border border-line bg-deep p-1 shadow-2xl">
-            {trovati.regioni.length ? <p className="px-3 pb-1 pt-2 text-[11px] uppercase tracking-wide text-mist">{t("Regioni")}</p> : null}
+            {trovati.regioni.length ? <p className="px-3 pb-1 pt-2 text-xs uppercase tracking-wide text-mist">{t("Regioni")}</p> : null}
             {trovati.regioni.map((r) => (
               <button key={r.chiave} type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-surface" onClick={() => { setTesto(""); setRisultatiAperti(false); scegliArea({ tipo: "regione", chiave: r.chiave, nome: r.nome }); }}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-lagoon">⌖</span>
                 <span>{r.nome}<span className="block text-xs text-mist">{t("{n} punti", { n: r.n })}</span></span>
               </button>
             ))}
-            {trovati.diving.length ? <p className="px-3 pb-1 pt-2 text-[11px] uppercase tracking-wide text-mist">{t("Diving")}</p> : null}
+            {trovati.diving.length ? <p className="px-3 pb-1 pt-2 text-xs uppercase tracking-wide text-mist">{t("Diving")}</p> : null}
             {trovati.diving.map((d) => (
               <button key={d.id} type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-surface" onClick={() => { setTesto(""); setRisultatiAperti(false); scegliArea({ tipo: "diving", chiave: String(d.id), nome: d.nome }); }}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-xs font-semibold text-lagoon">{d.nome.slice(0, 2).toUpperCase()}</span>
                 <span>{d.nome}<span className="block text-xs text-mist">{[d.citta, t("ci va in {n} punti", { n: d.n })].filter(Boolean).join(" · ")}</span></span>
               </button>
             ))}
-            {trovati.punti.length && (trovati.regioni.length || trovati.diving.length) ? <p className="px-3 pb-1 pt-2 text-[11px] uppercase tracking-wide text-mist">{t("Punti")}</p> : null}
+            {trovati.punti.length && (trovati.regioni.length || trovati.diving.length) ? <p className="px-3 pb-1 pt-2 text-xs uppercase tracking-wide text-mist">{t("Punti")}</p> : null}
             {trovati.punti.slice(0, 8).map((p) => (
               <button key={p.id} type="button" className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-surface" onClick={() => { setTesto(""); setRisultatiAperti(false); vai(p); }}>
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: COLORI[p.forma] }} />
@@ -568,28 +569,28 @@ function Punti() {
 
       <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {area ? (
-          <button type="button" className="flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-lagoon px-3 text-sm font-medium text-ink" onClick={() => scegliArea(null)}>
+          <button type="button" className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-lagoon px-3 text-sm font-medium text-ink" onClick={() => scegliArea(null)}>
             <X className="size-3.5" aria-hidden />
             {area.tipo === "diving" ? t("Diving: {nome}", { nome: area.nome }) : area.nome}
           </button>
         ) : null}
         {FILTRI.map((f) => (
-          <button key={f.forma} type="button" aria-pressed={forma === f.forma} className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${forma === f.forma ? "border-lagoon bg-lagoon/20" : "border-line bg-deep"}`} onClick={() => setForma(forma === f.forma ? null : f.forma)}>
+          <button key={f.forma} type="button" aria-pressed={forma === f.forma} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${forma === f.forma ? "border-lagoon bg-lagoon/20" : "border-line bg-deep"}`} onClick={() => setForma(forma === f.forma ? null : f.forma)}>
             <span className="size-2 rounded-full" style={{ background: COLORI[f.forma] }} />
             {t(f.nome)}
           </button>
         ))}
         {[18, 30].map((m) => (
-          <button key={m} type="button" aria-pressed={maxProf === m} className={`min-h-9 shrink-0 rounded-full border px-3 text-sm ${maxProf === m ? "border-lagoon bg-lagoon/20" : "border-line bg-deep"}`} onClick={() => setMaxProf(maxProf === m ? null : m)}>
+          <button key={m} type="button" aria-pressed={maxProf === m} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${maxProf === m ? "border-lagoon bg-lagoon/20" : "border-line bg-deep"}`} onClick={() => setMaxProf(maxProf === m ? null : m)}>
             {t("Fino a {m} m", { m })}
           </button>
         ))}
-        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
+        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
           <Star className={`size-3.5 ${soloPreferiti ? "fill-brass text-brass" : ""}`} aria-hidden />
           {t("Preferiti")}
         </button>
         {(vistaDiving || vistaGestore) && dati ? (
-          <button type="button" aria-pressed={soloNascosti} className={`min-h-9 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
+          <button type="button" aria-pressed={soloNascosti} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
             {t(vistaGestore ? "Nascosti ({n})" : "Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
           </button>
         ) : null}
@@ -597,10 +598,10 @@ function Punti() {
 
       {vistaDiving && dati?.mioClub ? (
         <div className="mt-2 flex gap-2">
-          <button type="button" className="flex min-h-10 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm" onClick={() => dati.mioClub && scegliArea({ tipo: "diving", chiave: String(dati.mioClub.id), nome: dati.mioClub.nome })}>
+          <button type="button" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm" onClick={() => dati.mioClub && scegliArea({ tipo: "diving", chiave: String(dati.mioClub.id), nome: dati.mioClub.nome })}>
             {t("I nostri punti ({n})", { n: dati.punti.filter((p) => dati.mioClub && p.diving.includes(dati.mioClub.id)).length })}
           </button>
-          <button type="button" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
+          <button type="button" className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
             <Plus className="size-4" aria-hidden />
             {t("Nuovo punto")}
           </button>
@@ -609,10 +610,10 @@ function Punti() {
 
       {vistaGestore && dati ? (
         <div className="mt-2 flex gap-2">
-          <Link to="/punti-gestore" className="flex min-h-10 flex-1 items-center justify-center rounded-full border border-brass/60 bg-deep px-3 text-sm text-brass">
+          <Link to="/punti-gestore" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-brass/60 bg-deep px-3 text-sm text-brass">
             {t("Pagina del gestore")}
           </Link>
-          <button type="button" className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
+          <button type="button" className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
             <Plus className="size-4" aria-hidden />
             {t("Nuovo punto")}
           </button>
@@ -651,14 +652,14 @@ function Punti() {
               </p>
               {sposta.gps ? <p className="mt-1 text-xs text-lagoon">{t("✓ posizione dal GPS")}</p> : null}
               {sposta.modo !== "segnala" ? (
-                <button type="button" className="mt-2 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-lagoon/60 px-3 text-lagoon" onClick={posizioneGps}>
+                <button type="button" className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-lagoon/60 px-3 text-lagoon" onClick={posizioneGps}>
                   <LocateFixed className="size-4" aria-hidden />
                   {t("Sono sopra il punto")}
                 </button>
               ) : null}
               <div className="mt-2 flex gap-2">
-                <button type="button" className="min-h-10 flex-1 rounded-full border border-line px-3" onClick={chiudiSposta}>{t("Annulla")}</button>
-                <button type="button" className="min-h-10 flex-1 rounded-full bg-lagoon px-3 font-medium text-ink" onClick={() => void confermaSposta()}>
+                <button type="button" className="min-h-11 flex-1 rounded-full border border-line px-3" onClick={chiudiSposta}>{t("Annulla")}</button>
+                <button type="button" className="min-h-11 flex-1 rounded-full bg-lagoon px-3 font-medium text-ink" onClick={() => void confermaSposta()}>
                   {sposta.modo === "segnala" ? t("Invia") : sposta.modo === "nuovo" ? t("Avanti") : t("Salva posizione")}
                 </button>
               </div>
@@ -797,7 +798,7 @@ function DaRicerca({ campi }: { campi: readonly string[] }) {
     note: t("note"),
   };
   return (
-    <p className="mt-2 px-1 text-[11px] leading-snug text-mist">
+    <p className="mt-2 px-1 text-xs leading-snug text-mist">
       {t("Trovati in rete con l'aiuto dell'intelligenza artificiale e controllati da un diving: {campi}.", { campi: voci.map((voce) => nomi[voce]).join(", ") })}
     </p>
   );
@@ -853,7 +854,7 @@ function SchedaPunto({
       <div className="mt-3 overflow-hidden rounded-2xl border border-line">
         <svg viewBox="0 0 340 150" className="block h-auto w-full" role="img" aria-label={t("Disegno del fondale, indicativo")} dangerouslySetInnerHTML={{ __html: svg }} />
       </div>
-      <p className="mt-1 px-1 text-[11px] text-mist">{t("Disegno indicativo, non in scala.")}</p>
+      <p className="mt-1 px-1 text-xs text-mist">{t("Disegno indicativo, non in scala.")}</p>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
         <span className="rounded-full border border-lagoon/60 px-2.5 py-1 text-lagoon">{profondita(p, t)}</span>
         <span className="rounded-full border border-line px-2.5 py-1">{t(TIPO[p.forma])}</span>
@@ -900,7 +901,7 @@ function SchedaPunto({
         </div>
       )}
       {mare && mare !== "attesa" && mare !== "niente" && mare.giudizio ? (
-        <p className="mt-1 px-1 text-[11px] text-mist">{t("È un'indicazione: decide la guida.")}</p>
+        <p className="mt-1 px-1 text-xs text-mist">{t("È un'indicazione: decide la guida.")}</p>
       ) : null}
 
       {p.specieTipiche.length ? <SpecieDelPunto ids={p.specieTipiche} /> : null}
@@ -911,7 +912,7 @@ function SchedaPunto({
         <div className="mt-1 grid gap-1.5">
           {diving.map((d) => (
             <div key={d.id} className="flex min-h-11 items-center gap-2.5 rounded-2xl border border-line px-3 text-sm">
-              <span className="grid size-7 place-items-center rounded-lg bg-surface text-[11px] font-semibold text-brass">{d.nome.slice(0, 2).toUpperCase()}</span>
+              <span className="grid size-7 place-items-center rounded-lg bg-surface text-xs font-semibold text-brass">{d.nome.slice(0, 2).toUpperCase()}</span>
               <span>{d.nome}</span>
               {d.citta ? <span className="text-mist">{d.citta}</span> : null}
             </div>
@@ -951,10 +952,10 @@ function SchedaPunto({
             <input inputMode="numeric" value={prof.max} onChange={(e) => setProf({ ...prof, max: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder={t("Massima, m")} className="min-h-11 rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon" />
           </div>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="min-h-10 flex-1 rounded-full border border-line text-sm" onClick={() => setProf(null)}>{t("Annulla")}</button>
+            <button type="button" className="min-h-11 flex-1 rounded-full border border-line text-sm" onClick={() => setProf(null)}>{t("Annulla")}</button>
             <button
               type="button"
-              className="min-h-10 flex-1 rounded-full bg-lagoon text-sm font-medium text-ink disabled:opacity-50"
+              className="min-h-11 flex-1 rounded-full bg-lagoon text-sm font-medium text-ink disabled:opacity-50"
               disabled={!prof.min && !prof.max}
               onClick={() => {
                 const nota = prof.min && prof.max ? `${prof.min}–${prof.max} m` : prof.max ? `fino a ${prof.max} m` : `da ${prof.min} m`;
@@ -1025,7 +1026,7 @@ function ParteDiving({
       {nostro ? (
         <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-lagoon/60 bg-lagoon/10 px-3 text-sm">
           <span className="flex-1 font-medium text-lagoon">{t("✓ Ci andiamo")}</span>
-          <button type="button" className="min-h-10 px-2 text-xs text-mist underline underline-offset-4" onClick={() => onCiAndiamo(false)}>
+          <button type="button" className="min-h-11 px-2 text-xs text-mist underline underline-offset-4" onClick={() => onCiAndiamo(false)}>
             {t("Non ci andiamo più")}
           </button>
         </div>
@@ -1045,8 +1046,8 @@ function ParteDiving({
           <div className="rounded-2xl border border-danger/60 p-3 text-sm">
             <p>{t("Eliminare «{nome}»? Sparisce per tutti.", { nome: p.nome })}</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" className="min-h-10 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
-              <button type="button" className="min-h-10 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
+              <button type="button" className="min-h-11 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
+              <button type="button" className="min-h-11 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
             </div>
           </div>
         ) : (
@@ -1170,7 +1171,7 @@ function ModuloPunto({
     }
   }
 
-  const chip = (acceso: boolean) => `min-h-10 rounded-full border px-3 text-sm ${acceso ? "border-lagoon bg-lagoon/20" : "border-line"}`;
+  const chip = (acceso: boolean) => `min-h-11 rounded-full border px-3 text-sm ${acceso ? "border-lagoon bg-lagoon/20" : "border-line"}`;
   const campo = "min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon";
 
   if (doppioni) {
@@ -1203,7 +1204,7 @@ function ModuloPunto({
         {nomeLibero ? (
           <input value={nome} onChange={(e) => setNome(e.target.value.slice(0, 80))} placeholder={t("Es. Secca della Madonna")} className={campo} />
         ) : (
-          <span className="px-1 text-sm text-current">{p?.nome} <span className="block text-[11px] text-mist">{t("Il nome lo cambia solo il diving che ha creato il punto.")}</span></span>
+          <span className="px-1 text-sm text-current">{p?.nome} <span className="block text-xs text-mist">{t("Il nome lo cambia solo il diving che ha creato il punto.")}</span></span>
         )}
       </label>
       {titolare ? (
@@ -1212,7 +1213,7 @@ function ModuloPunto({
             <Search className="size-4" aria-hidden />
             {cerco ? t("Cerco in rete…") : t("Cerca info in rete")}
           </button>
-          {trovate ? <p className="mt-1 px-1 text-xs text-brass">{trovate}</p> : <p className="mt-1 px-1 text-[11px] text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
+          {trovate ? <p className="mt-1 px-1 text-xs text-brass">{trovate}</p> : <p className="mt-1 px-1 text-xs text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
         </div>
       ) : null}
       <div>
@@ -1321,7 +1322,7 @@ function ParteGestore({
       {p.nascosto ? (
         <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-brass/60 bg-brass/10 px-3 text-sm">
           <span className="flex-1 text-brass">{t("Nascosto ai sub")}</span>
-          <button type="button" className="min-h-10 rounded-full bg-lagoon px-3 text-xs font-semibold text-ink" onClick={() => onVisibile(true)}>{t("Mostralo")}</button>
+          <button type="button" className="min-h-11 rounded-full bg-lagoon px-3 text-xs font-semibold text-ink" onClick={() => onVisibile(true)}>{t("Mostralo")}</button>
         </div>
       ) : (
         <button type="button" className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-3 text-left text-sm" onClick={() => onVisibile(false)}>
@@ -1341,8 +1342,8 @@ function ParteGestore({
         <div className="rounded-2xl border border-danger/60 p-3 text-sm">
           <p>{t("Eliminare «{nome}»? Sparisce per tutti. Potrai rimetterlo dallo storico.", { nome: p.nome })}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="min-h-10 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
-            <button type="button" className="min-h-10 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
+            <button type="button" className="min-h-11 flex-1 rounded-full border border-line" onClick={() => setElimina(false)}>{t("Annulla")}</button>
+            <button type="button" className="min-h-11 flex-1 rounded-full bg-danger font-medium text-white" onClick={onElimina}>{t("Elimina")}</button>
           </div>
         </div>
       ) : (
@@ -1387,11 +1388,11 @@ function SpecieTipiche({ scelte, onCambia }: { scelte: string[]; onCambia: (ids:
   return (
     <div>
       <p className="px-1 text-xs text-mist">{t("Specie tipiche (fino a 5)")}</p>
-      <p className="px-1 text-[11px] leading-relaxed text-mist">{t("Quelle che i sub trovano quasi sempre. Poi le specie vere arriveranno dai logbook dei sub.")}</p>
+      <p className="px-1 text-xs leading-relaxed text-mist">{t("Quelle che i sub trovano quasi sempre. Poi le specie vere arriveranno dai logbook dei sub.")}</p>
       {scelte.length ? (
         <div className="mt-1 flex flex-wrap gap-1.5">
           {scelte.map((id) => (
-            <button key={id} type="button" className="min-h-10 rounded-full border border-lagoon bg-lagoon/20 px-3 text-sm" aria-label={t("Togli {nome}", { nome: scheda(id)?.nomeComune ?? id })} onClick={() => onCambia(scelte.filter((s) => s !== id))}>
+            <button key={id} type="button" className="min-h-11 rounded-full border border-lagoon bg-lagoon/20 px-3 text-sm" aria-label={t("Togli {nome}", { nome: scheda(id)?.nomeComune ?? id })} onClick={() => onCambia(scelte.filter((s) => s !== id))}>
               {scheda(id)?.nomeComune ?? id} <span aria-hidden>✕</span>
             </button>
           ))}

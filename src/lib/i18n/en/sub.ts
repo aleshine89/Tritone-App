@@ -1735,7 +1735,7 @@ export const EN_SUB: Record<string, string> = {
   "Cancellata 1 notifica vecchia.": "Deleted 1 old notification.",
   "Niente da cancellare: le notifiche lette hanno meno di 30 giorni.": "Nothing to delete: read notifications are less than 30 days old.",
   "Un solo permesso per tutta l'app. Qui sotto scegli cosa ti arriva e quando il telefono sta zitto.": "One permission for the whole app. Below, choose what you receive and when your phone stays quiet.",
-  "Cosa ti arriva, ore di silenzio, lingua, modalità chiara": "What you receive, quiet hours, language, light mode",
+  "Cosa ti arriva, ore di silenzio, modalità chiara, testo grande, lingua": "What you receive, quiet hours, light mode, large text, language",
   "Schede nuove, lette o rifiutate": "New, read or rejected forms",
   "Sul telefono": "On your phone",
   "Toglie dalla lista gli avvisi già letti più vecchi di 30 giorni.": "Removes read notices older than 30 days from the list.",

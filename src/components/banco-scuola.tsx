@@ -35,7 +35,7 @@ function TappeHome({ fase }: { fase: UscitaHome["fase"] }) {
           <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-brass" : "bg-surface"}`} />
         ))}
       </span>
-      <span className="mt-1 grid grid-cols-3 gap-1 text-[11px]">
+      <span className="mt-1 grid grid-cols-3 gap-1 text-xs">
         {nomi.map((nome, i) => (
           <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-brass" : "text-mist"}>
             {nome}
@@ -186,15 +186,15 @@ export function BancoScuola() {
             {/* I numeri portano dove sono le cose (sua scelta del 15/12/2026): con una sola uscita oggi si apre quella. */}
             <Link to="/uscite" search={{ id: diOggi.length === 1 ? diOggi[0].id : undefined }} className={`${numero} block active:scale-[0.97]`}>
               <p className="font-display text-3xl leading-none text-lagoon"><Conta n={diOggi.length} /></p>
-              <p className="mt-1 text-xs text-mist">{diOggi.length === 1 ? t("uscita oggi") : t("uscite oggi")} ›</p>
+              <p className="mt-1 text-xs text-mist">{diOggi.length === 1 ? t("uscita oggi") : t("uscite oggi")}{"\u00a0›"}</p>
             </Link>
             <Link to="/uscite" search={{ id: diOggi.length === 1 ? diOggi[0].id : undefined }} className={`${numero} block active:scale-[0.97]`}>
               <p className="font-display text-3xl leading-none text-lagoon"><Conta n={aBordo} /></p>
-              <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")} ›</p>
+              <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")}{"\u00a0›"}</p>
             </Link>
             <button type="button" className={`${numero} text-left active:scale-[0.97]`} onClick={() => document.getElementById("da-sistemare")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               <p className={`font-display text-3xl leading-none ${daSistemare ? "text-brass" : "text-lagoon"}`}><Conta n={daSistemare} /></p>
-              <p className="mt-1 text-xs text-mist">{t("da sistemare")} ›</p>
+              <p className="mt-1 text-xs text-mist">{t("da sistemare")}{"\u00a0›"}</p>
             </button>
           </div>
         ) : (
@@ -272,7 +272,7 @@ export function BancoScuola() {
                 <span className="block font-medium">{t("È arrivato un viaggio")}</span>
                 <span className="mt-0.5 block text-xs text-mist">{`${viaggio.titolo} · ${viaggio.club}`}</span>
               </span>
-              <button type="button" disabled={busy} onClick={() => accetta(viaggio.id)} className="min-h-10 shrink-0 rounded-full bg-brass px-4 text-sm font-semibold text-ink disabled:opacity-60">
+              <button type="button" disabled={busy} onClick={() => accetta(viaggio.id)} className="min-h-11 shrink-0 rounded-full bg-brass px-4 text-sm font-semibold text-ink disabled:opacity-60">
                 {busy ? t("Accetto…") : t("Accetta")}
               </button>
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { graficiScuola, type GraficiScuola } from "@/lib/fondale.functions";
@@ -60,8 +61,8 @@ function Grafici() {
   }
 
   const inchiostro = chiara ? "#4e6168" : "#d5e2e8";
-  const barra = chiara ? "#0f766e" : "#5eead4";
-  const tecnica = chiara ? "#8a5610" : "#e8b86d";
+  const barra = chiara ? "#0b645d" : "#5eead4";
+  const tecnica = chiara ? "#7b4b0a" : "#e8b86d";
   const tooltip = {
     background: chiara ? "#ffffff" : "#0c1a22",
     border: chiara ? "1px solid rgba(16,32,40,.16)" : "1px solid rgba(255,255,255,.24)",
@@ -72,7 +73,7 @@ function Grafici() {
 
   return (
     <div className="mx-auto max-w-3xl pb-28">
-      <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Statistiche")}</h1>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {PERIODI.map((voce) => (
@@ -110,8 +111,8 @@ function Grafici() {
               <div className="mt-3 h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dato.sociAnni.map((row) => ({ nome: String(row.anno), n: row.n }))}>
-                    <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                     <Bar dataKey="n" name={t("Soci")} fill={tecnica} radius={[6, 6, 0, 0]} maxBarSize={36} />
                   </BarChart>
@@ -124,8 +125,8 @@ function Grafici() {
             <div className="mt-3 h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dato.sociMesi.map((row) => ({ ...row, nome: t(row.chiave).replace(/\.$/, "") }))}>
-                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
-                  <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} interval={0} />
+                  <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                   <Bar dataKey="n" name={t("Soci")} fill={barra} radius={[6, 6, 0, 0]} maxBarSize={22} />
                 </BarChart>
@@ -138,7 +139,7 @@ function Grafici() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dato.barre.map((row) => ({ ...row, nome: t(row.chiave).replace(/\.$/, "") }))}>
                   <XAxis dataKey="nome" tick={{ fill: inchiostro, fontSize: periodo === "anno" ? 10 : 11 }} axisLine={false} tickLine={false} interval={periodo === "mese" ? 2 : 0} />
-                  <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} width={28} tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                   <Bar dataKey="uscite" fill={barra} radius={[6, 6, 0, 0]} maxBarSize={28} />
                 </BarChart>
@@ -199,7 +200,7 @@ function Grafici() {
               <div className="mt-3" style={{ height: Math.max(160, dato.guide.length * 36) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dato.guide} layout="vertical" margin={{ left: 8, right: 8 }}>
-                    <XAxis type="number" allowDecimals={false} tick={{ fill: inchiostro, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <XAxis type="number" allowDecimals={false} tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
                     <YAxis type="category" dataKey="nome" width={108} tick={{ fill: inchiostro, fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: "transparent" }} contentStyle={tooltip} />
                     <Bar dataKey="immersioni" fill={barra} radius={[0, 6, 6, 0]} maxBarSize={18} />

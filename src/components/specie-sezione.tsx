@@ -475,13 +475,13 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
         <dl className="mt-5 grid gap-4">
           {campi.map(([etichetta, valore]) => valore ? (
             <div key={etichetta}>
-              <dt className="text-[11px] uppercase tracking-wide text-mist">{t(etichetta)}</dt>
+              <dt className="text-xs uppercase tracking-wide text-mist">{t(etichetta)}</dt>
               <dd className="mt-1 text-sm leading-relaxed">{valore}</dd>
             </div>
           ) : null)}
         </dl>
         {fonte ? (
-          <p className="mt-5 text-[11px] text-mist">
+          <p className="mt-5 text-xs text-mist">
             {t("Testi da")}{" "}
             <a className="underline" href={`https://it.wikipedia.org/wiki/${encodeURIComponent(fonte.replace(/ /g, "_"))}`} target="_blank" rel="noreferrer">
               Wikipedia

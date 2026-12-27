@@ -1,4 +1,5 @@
 import { TappetoFirmaDito } from "@/components/firma-dito";
+import { IndietroHome } from "@/components/indietro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -313,7 +314,8 @@ function Notices() {
   if (!allowed) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl">{t("Avvisi")}</h1>
+        <IndietroHome />
+        <h1 className="mt-2 text-3xl">{t("Avvisi")}</h1>
         <p className="mt-3 text-sm text-mist">{t("Questi avvisi non sono i tuoi.")}</p>
       </div>
     );
@@ -334,7 +336,7 @@ function Notices() {
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className={`text-sm ${item.read ? "" : "font-medium"}`}>{extra ?? (item.title ? t(item.title) : "")}</span>
-          <span className="shrink-0 text-[11px] text-mist">{orario(item, adesso)}</span>
+          <span className="shrink-0 text-xs text-mist">{orario(item, adesso)}</span>
         </span>
         {!item.read ? <span className="sr-only">{t("nuovo")}</span> : null}
       </span>
@@ -442,7 +444,8 @@ function Notices() {
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl">{t("Avvisi")}</h1>
+          <IndietroHome />
+          <h1 className="mt-2 text-3xl">{t("Avvisi")}</h1>
           <p className="mt-2 text-sm text-mist">{t(intro)}</p>
         </div>
       </div>

@@ -2034,10 +2034,13 @@ function CondividiCompagni({
                   <button
                     type="button"
                     aria-pressed={attivo}
-                    className={`grid size-7 shrink-0 place-items-center rounded-full border-2 border-lagoon ${attivo ? "bg-lagoon" : ""}`}
+                    aria-label={nome}
+                    className="-mr-2 grid size-11 shrink-0 place-items-center"
                     onClick={() => conferma(persona)}
                   >
-                    {attivo ? <span className="size-2.5 rounded-full bg-deep" /> : null}
+                    <span className={`grid size-7 place-items-center rounded-full border-2 border-lagoon ${attivo ? "bg-lagoon" : ""}`}>
+                      {attivo ? <span className="size-2.5 rounded-full bg-deep" /> : null}
+                    </span>
                   </button>
                 </div>
               </li>
@@ -2262,11 +2265,11 @@ function VistaImmersione({
                   <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => onApriFoto(shot)}>
                     <img src={shot.data} alt={shot.name || t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
                   </button>
-                  <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-line text-xs disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => onCosE({ data, id: shot.id }))}>
+                  <button type="button" className="mt-1 min-h-11 w-full rounded-full border border-line text-xs disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => onCosE({ data, id: shot.id }))}>
                     {t("Cos'è questa?")}
                   </button>
                   {shot.id > 0 ? (
-                    <button type="button" className="mt-1 min-h-10 w-full rounded-full border border-brass/50 text-xs text-brass disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => setCandida({ data, id: shot.id }))}>
+                    <button type="button" className="mt-1 min-h-11 w-full rounded-full border border-brass/50 text-xs text-brass disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => setCandida({ data, id: shot.id }))}>
                       {t("Candida per il catalogo")}
                     </button>
                   ) : null}
@@ -2387,7 +2390,7 @@ function GraficoProfilo({ foto, punti, metri, minuti }: { foto?: string; punti: 
       {haPunti ? <QuadroProfilo punti={punti} metri={metri} minuti={minuti} /> : null}
       {foto ? (
         <figure className={haPunti ? "mt-3 border-t border-line pt-3" : ""}>
-          <figcaption className="mb-2 text-[11px] uppercase tracking-wide text-mist">
+          <figcaption className="mb-2 text-xs uppercase tracking-wide text-mist">
             {haPunti ? t("Come sullo schermo") : t("Schermo del computer")}
           </figcaption>
           {!haPunti && (metri || minuti) ? (
@@ -2431,14 +2434,14 @@ function QuadroProfilo({ punti, metri, minuti }: { punti: LogEntry["profilo"]; m
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-[11px] uppercase tracking-wide text-mist">{t("Profondità nel tempo")}</p>
-        <span className="inline-flex items-center gap-1 rounded-full bg-abyss px-2 py-1 text-[11px] text-foam">
+        <p className="text-xs uppercase tracking-wide text-mist">{t("Profondità nel tempo")}</p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-abyss px-2 py-1 text-xs text-foam">
           <span className="size-1.5 rounded-full bg-lagoon" />
           {t("Profondità")}
         </span>
         <button
           type="button"
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${mediaAccesa ? "bg-amber text-brass" : "border border-line text-mist"}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs ${mediaAccesa ? "bg-amber text-brass" : "border border-line text-mist"}`}
           onClick={() => setMediaAccesa((accesa) => !accesa)}
           aria-pressed={mediaAccesa}
         >
@@ -2472,7 +2475,7 @@ function QuadroProfilo({ punti, metri, minuti }: { punti: LogEntry["profilo"]; m
         ) : null}
       </svg>
       <p className="text-sm text-foam">{frase}</p>
-      <p className="mt-1 text-[11px] text-mist">
+      <p className="mt-1 text-xs text-mist">
         {t("Massima {max} m", { max: metri ? metriIt(Number(String(metri).replace(",", "."))) || metri : metriIt(maxD) })}
         {" · "}
         {t("{n} min", { n: minuti || String(minutiTotali) })}

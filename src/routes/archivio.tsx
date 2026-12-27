@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -93,7 +94,8 @@ function Archive() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl">{t("Archivio moduli")}</h1>
+          <IndietroHome />
+          <h1 className="mt-2 text-3xl">{t("Archivio moduli")}</h1>
           <p className="mt-2 text-sm text-mist">
             {rows === null ? "…" : rows.length === 1 ? t("1 scheda") : t("{n} schede", { n: rows.length })}
           </p>
@@ -101,7 +103,7 @@ function Archive() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="no-print inline-flex items-center gap-1 text-xs text-mist"
+          className="no-print inline-flex min-h-11 items-center gap-1 text-xs text-mist"
         >
           <Printer className="size-3.5" />
           {t("Stampa schede")}
@@ -123,7 +125,7 @@ function Archive() {
             placeholder={t("Cerca per cognome o nome")}
             className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-brass"
           />
-          <button type="button" className="shrink-0 text-sm text-lagoon" aria-expanded={filtri} onClick={() => setFiltri((aperto) => !aperto)}>
+          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" aria-expanded={filtri} onClick={() => setFiltri((aperto) => !aperto)}>
             {t("Filtri")}
           </button>
         </div>
@@ -139,7 +141,7 @@ function Archive() {
                 key={id}
                 type="button"
                 aria-pressed={attivo}
-                className={`min-h-10 rounded-full px-4 text-sm ${attivo ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                className={`min-h-11 rounded-full px-4 text-sm ${attivo ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
                 onClick={() => {
                   if (id === "cal") setVista("calendario");
                   else {
@@ -200,7 +202,7 @@ function Archive() {
                   key={item}
                   type="button"
                   onClick={() => setGroup(item)}
-                  className={`min-h-9 shrink-0 rounded-full px-2.5 text-xs ${group === item ? "bg-lagoon/15 text-lagoon" : "text-mist"}`}
+                  className={`min-h-11 shrink-0 rounded-full px-2.5 text-xs ${group === item ? "bg-lagoon/15 text-lagoon" : "text-mist"}`}
                 >
                   {t(GROUP_LABEL[item])}
                 </button>
@@ -252,7 +254,7 @@ function Archive() {
               return (
               <tr key={row.id} className="border-b border-rule last:border-0">
                 <td className="px-3 py-3">
-                  <Link to="/scheda/$id" params={{ id: String(row.id) }} className="font-medium">
+                  <Link to="/scheda/$id" params={{ id: String(row.id) }} className="-my-3 inline-flex min-h-11 items-center font-medium">
                     {row.subjectName}
                   </Link>
                   <div className="text-xs text-ink-soft">{row.extra}</div>
@@ -356,7 +358,7 @@ function Calendario({
           ›
         </button>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-[11px] text-mist">
+      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs text-mist">
         {GIORNI.map((nome) => (
           <span key={nome}>{t(nome)}</span>
         ))}

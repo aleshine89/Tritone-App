@@ -156,7 +156,7 @@ export function RitoccaFoto({
             </div>
           ) : null}
         </div>
-        <p className="mb-1 mt-2 text-center text-[12.5px] text-mist/70">{t("Tieni premuto sulla foto per vedere l'originale")}</p>
+        <p className="mb-1 mt-2 text-center text-[12.5px] text-mist">{t("Tieni premuto sulla foto per vedere l'originale")}</p>
 
         {aperto ? (
           <div className="px-[18px] pt-1.5">

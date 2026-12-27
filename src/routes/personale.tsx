@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { conferma, Sagome } from "@/components/bello";
 import { annunciaCestino } from "@/components/cestino";
-import { ArrowLeft } from "lucide-react";
-import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
+import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { AnteprimaFile, AnteprimaLocale, FotoPiena, useAllegato } from "@/components/foto-vista";
 import { ChecklistPanel, ToolsPanel } from "@/components/mio-panels";
@@ -29,8 +29,7 @@ import {
   type Brevetto,
   type Documento,
   type DocumentoKind,
-  type Pezzo,
-} from "@/lib/fondale.functions";
+  type Pezzo } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -365,10 +364,7 @@ function Area() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
-        <ArrowLeft className="size-4" />
-        {t("Home")}
-      </Link>
+      <IndietroHome />
       {voce === "mod" ? <h1 className="mt-2 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
       {voce === "specie" ? <h1 className="mt-2 text-3xl leading-none">{t("Specie")}</h1> : null}
       {ritaglio.pannello}
@@ -1234,7 +1230,7 @@ function BrevettoRiga({ item, oggi, onOpen }: { item: Brevetto; oggi: string; on
   return (
     <button type="button" className="flex min-h-24 w-full gap-3 rounded-2xl border border-line bg-surface p-3 text-left" onClick={onOpen}>
       <span className="grid h-20 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-deep">
-        {file?.type.startsWith("image/") ? <img src={file.data} alt="" className="h-full w-full object-cover" /> : item.hasFile ? <span className="px-1 text-center text-[10px] text-mist">{file ? "PDF" : "…"}</span> : <span className="text-[10px] text-mist">{t("Niente foto")}</span>}
+        {file?.type.startsWith("image/") ? <img src={file.data} alt="" className="h-full w-full object-cover" /> : item.hasFile ? <span className="px-1 text-center text-xs text-mist">{file ? "PDF" : "…"}</span> : <span className="text-xs text-mist">{t("Niente foto")}</span>}
       </span>
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo || item.livello}</span>
@@ -1297,7 +1293,7 @@ function DocRiga({ item, oggi, onOpen }: { item: Documento; oggi: string; onOpen
   return (
     <button type="button" className="flex min-h-24 w-full gap-3 rounded-2xl border border-line bg-surface p-3 text-left" onClick={onOpen}>
       <span className="grid h-20 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-deep">
-        {file?.type.startsWith("image/") ? <img src={file.data} alt="" className="h-full w-full object-cover" /> : item.hasFile ? <span className="px-1 text-center text-[10px] text-mist">{file ? "PDF" : "…"}</span> : <span className="text-[10px] text-mist">{t("Niente foto")}</span>}
+        {file?.type.startsWith("image/") ? <img src={file.data} alt="" className="h-full w-full object-cover" /> : item.hasFile ? <span className="px-1 text-center text-xs text-mist">{file ? "PDF" : "…"}</span> : <span className="text-xs text-mist">{t("Niente foto")}</span>}
       </span>
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo}</span>

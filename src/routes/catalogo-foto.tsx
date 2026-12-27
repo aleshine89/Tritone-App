@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { CLASSE_INDIETRO, FrecciaIndietro } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { Sagome } from "@/components/bello";
@@ -65,7 +66,7 @@ function CatalogoFoto() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/" search={{ sezione: "contenuti" }} className="text-sm text-mist underline underline-offset-4">‹ {t("Pannello gestore")}</Link>
+      <Link to="/" search={{ sezione: "contenuti" }} className={CLASSE_INDIETRO}><FrecciaIndietro />{t("Pannello gestore")}</Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Foto per il catalogo")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Le foto candidate dai sub, specie per specie. Al massimo {n} foto per specie: la prima approvata diventa la principale.", { n: FOTO_PER_SPECIE })}</p>
       {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}
@@ -137,13 +138,13 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
           {specie.approvate.map((a) => (
             <div key={a.id} className={`overflow-hidden rounded-lg border ${sostituisce === a.id ? "border-danger" : a.principale ? "border-brass" : "border-line"}`}>
               <img src={a.mini} alt="" className="aspect-square w-full object-cover" />
-              <p className="truncate px-1 text-[10px] text-mist">{a.autore}</p>
+              <p className="truncate px-1 text-xs text-mist">{a.autore}</p>
               {completa ? (
-                <button type="button" className="w-full py-1 text-[10px] text-danger" onClick={() => setSostituisce(sostituisce === a.id ? null : a.id)}>
+                <button type="button" className="w-full py-1 text-xs text-danger" onClick={() => setSostituisce(sostituisce === a.id ? null : a.id)}>
                   {sostituisce === a.id ? t("✓ da sostituire") : t("Sostituisci")}
                 </button>
               ) : (
-                <div className="flex text-[10px]">
+                <div className="flex text-xs">
                   {!a.principale ? <button type="button" disabled={busy} className="flex-1 py-1 text-brass" onClick={() => void fai("principale", a.id)}>{t("Principale")}</button> : <span className="flex-1 py-1 text-center text-brass">★</span>}
                   <button type="button" disabled={busy} className="flex-1 py-1 text-danger" onClick={() => void fai("togli", a.id)}>{t("Togli")}</button>
                 </div>
@@ -158,7 +159,7 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
       <p className="mt-4 text-xs text-mist">{t("Candidate ({n})", { n: specie.candidate.length })}</p>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {specie.candidate.map((c) => (
-          <button key={c.id} type="button" aria-pressed={scelta === c.id} className={`min-h-10 rounded-full border px-3 text-xs ${scelta === c.id ? "border-lagoon bg-lagoon/15" : "border-line"}`} onClick={() => setScelta(c.id)}>
+          <button key={c.id} type="button" aria-pressed={scelta === c.id} className={`min-h-11 rounded-full border px-3 text-xs ${scelta === c.id ? "border-lagoon bg-lagoon/15" : "border-line"}`} onClick={() => setScelta(c.id)}>
             {c.autore} · {c.data.slice(8, 10)}/{c.data.slice(5, 7)}
           </button>
         ))}

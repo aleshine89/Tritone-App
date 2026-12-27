@@ -1007,7 +1007,7 @@ export function SchedaEditor({
                     <span className="block text-sm font-medium text-ink">{bloccato.nome}</span>
                     <span className="block text-xs text-ink-soft">{t(guidaDelMioDiving ? "Il tuo diving" : "Scelto in Moduli")}</span>
                   </span>
-                  {guidaDelMioDiving ? null : <Link to="/moduli" className="shrink-0 text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>}
+                  {guidaDelMioDiving ? null : <Link to="/moduli" className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>}
                 </div>
               ) : (
               <SceltaDiving

@@ -222,7 +222,7 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
               {pronto ? t("Tutto pronto. Buona immersione!") : t("{fatte} di {totale} pronte", { fatte: done, totale })}
             </p>
             {done ? (
-              <button type="button" disabled={busy} className="min-h-9 text-xs text-lagoon underline underline-offset-4" onClick={() => void run(() => clearChecklist())}>
+              <button type="button" disabled={busy} className="min-h-11 text-xs text-lagoon underline underline-offset-4" onClick={() => void run(() => clearChecklist())}>
                 {t("Ricomincia")}
               </button>
             ) : null}
@@ -333,7 +333,7 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
         </ul>
         {compagno.length === CONTROLLO_COMPAGNO.length ? <p className="mt-1 px-1 text-sm text-brass">{t("Controllo fatto. Buona immersione!")}</p> : null}
         {compagno.length ? (
-          <button type="button" className="mt-1 min-h-9 px-1 text-xs text-mist underline underline-offset-4" onClick={() => setCompagno([])}>{t("Rifai il controllo")}</button>
+          <button type="button" className="mt-1 min-h-11 px-1 text-xs text-mist underline underline-offset-4" onClick={() => setCompagno([])}>{t("Rifai il controllo")}</button>
         ) : null}
       </div>
     </section>

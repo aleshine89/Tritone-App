@@ -235,7 +235,7 @@ function Splash({ label, children }: { label: string; children?: ReactNode }) {
           <path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9 V18 H0Z" />
         </svg>
       </div>
-      <img src="/brand/mark-384.webp" alt="" className="logo h-28 w-28 object-contain" />
+      <img src="/brand/mark-384.webp" alt="" className="logo logo-accesso h-28 w-28 rounded-[22%] object-contain" />
       <div className="etichetta flex flex-col items-center">
         {label ? <p className="mt-6 text-sm text-mist">{t(label)}</p> : null}
         {children}
@@ -734,7 +734,7 @@ function Shell({ children }: { children: ReactNode }) {
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main><AvvisoCestino />
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-xs leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main><AvvisoCestino />
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">
@@ -753,7 +753,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
                   <Icon className="size-6 shrink-0" strokeWidth={active ? 2 : 1.6} />
                   {segno(link.to) ? (
-                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
+                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
                       {segno(link.to)}
                     </span>
                   ) : null}
@@ -1151,7 +1151,7 @@ function NavLink({
     >
       <Icon className="size-5 shrink-0" strokeWidth={1.75} />
       {t(label)}
-      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink">{segno}</span> : null}
+      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink">{segno}</span> : null}
     </Link>
   );
 }

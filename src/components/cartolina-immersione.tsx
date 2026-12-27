@@ -70,7 +70,7 @@ export function CartolinaImmersione({
       type="button"
       aria-pressed={formato === valore}
       onClick={() => setFormato(valore)}
-      className={`min-h-10 rounded-full border px-4 text-sm ${formato === valore ? "border-lagoon/60 bg-lagoon/15 text-lagoon" : "border-line text-mist"}`}
+      className={`min-h-11 rounded-full border px-4 text-sm ${formato === valore ? "border-lagoon/60 bg-lagoon/15 text-lagoon" : "border-line text-mist"}`}
     >
       {etichetta}
     </button>

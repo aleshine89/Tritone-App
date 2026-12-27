@@ -3,6 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { LinguaProvider } from "@/lib/i18n";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { RegisterPwa } from "@/components/pwa";
+import { TemaTelefono } from "@/components/tema-telefono";
 import { SCRITTO_RIPARA } from "@/lib/ripara-pezzi";
 import "@fontsource/fraunces/latin-500.css";
 import "@fontsource/fraunces/latin-600.css";
@@ -38,7 +39,9 @@ export const Route = createRootRoute({
         <script dangerouslySetInnerHTML={{ __html: SCRITTO_RIPARA }} />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("tritone-chiara")==="1"){document.documentElement.classList.add("chiara");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f4f7f5")}}catch(e){}`,
+            // Chiara o scura e testo grande, prima che la pagina si disegni (le stesse chiavi di lib/tema.ts).
+            // Chi apre l'app per la prima volta segue il telefono; chi la usava già resta in scura finché non sceglie.
+            __html: `try{var d=document.documentElement,L=localStorage,v=L.getItem("tritone-chiara");if(v===null){v=L.length?"0":"auto";L.setItem("tritone-chiara",v)}if(v==="1"||(v==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)){d.classList.add("chiara");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f4f7f5")}if(L.getItem("tritone-testo-grande")==="1")d.classList.add("grande")}catch(e){}`,
           }}
         />
         <HeadContent />
@@ -46,6 +49,7 @@ export const Route = createRootRoute({
       <body>
         <PreviewHostBridge />
         <RegisterPwa />
+        <TemaTelefono />
         <AuthProvider>
           <LinguaProvider>
             <Outlet />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { listaAccettazioniLegali, type AccettazioneLegale } from "@/lib/fondale.functions";
 import { scriviPdfBlocchi } from "@/lib/foglio-pdf";
@@ -125,7 +126,7 @@ function Elenco() {
 
   return (
     <div className="mx-auto max-w-3xl pb-28">
-      <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Accettazioni legali")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Data e ora sono quelle di Roma, al secondo.")}</p>
       <input

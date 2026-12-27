@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -144,7 +145,7 @@ function Condizioni() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Condizioni marine")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Onde, acqua e trasparenza del punto che scegli.")}</p>
       <Link to="/punti" className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl border border-lagoon/50 bg-deep px-3 text-sm">
@@ -213,7 +214,7 @@ function Condizioni() {
           )}
           {pro ? (
           <>
-          <p className="mt-4 flex items-center justify-between text-[11px] text-mist">
+          <p className="mt-4 flex items-center justify-between text-xs text-mist">
             <span className="inline-flex items-center">{t("Voto del giorno, da 0 a 10")}<SegnoPro className="ml-1 size-4" /></span>
             <span className="text-brass">{t("★ il giorno migliore")}</span>
           </p>
@@ -230,8 +231,8 @@ function Condizioni() {
                   onClick={() => setScelto(voce.giorno)}
                   className={`relative rounded-2xl border px-0.5 py-2 text-center transition duration-200 ${attivo ? "-translate-y-1 border-lagoon bg-deep shadow-[0_16px_24px_-16px_rgba(94,234,212,0.7),inset_0_1px_0_rgba(255,255,255,0.2)]" : migliore ? "border-brass/70 bg-brass/10" : "border-line bg-deep/50 shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)]"}`}
                 >
-                  {migliore ? <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-brass px-1 text-[10px] leading-4 text-ink" aria-label={t("il giorno migliore")}>★</span> : null}
-                  <span className="block text-[10px] uppercase tracking-wide text-mist">{etichettaGiorno(voce.giorno)}</span>
+                  {migliore ? <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-brass px-1 text-xs leading-4 text-ink" aria-label={t("il giorno migliore")}>★</span> : null}
+                  <span className="block text-xs uppercase tracking-wide text-mist">{etichettaGiorno(voce.giorno)}</span>
                   <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio ?? "—"}</span>
                   <span className="mx-auto mt-1 flex h-8 w-1.5 items-end overflow-hidden rounded-full bg-abyss">
                     <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-brass" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
@@ -248,7 +249,7 @@ function Condizioni() {
         </div>
       ) : null}
 
-      <footer className="mt-8 border-t border-line/60 pt-3 text-[10px] leading-relaxed text-mist/70">
+      <footer className="mt-8 border-t border-line/60 pt-3 text-xs leading-relaxed text-mist">
         <p>Generated using E.U. Copernicus Marine Service Information</p>
         <p className="mt-0.5 break-words">
           {(lettura?.doi ?? ["10.48670/mds-00373", "10.48670/mds-00359", "10.48670/moi-00279", "10.48670/mds-00358"]).map((doi) => (
@@ -306,7 +307,7 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
           </p>
           <p className="mt-1 text-xs leading-snug text-mist">{pro ? t("Il voto mette insieme onda, corrente e visibilità. Non è un via libera: decidi tu sul posto.") : t("Il mare di oggi. Non è un via libera: decidi tu sul posto.")}</p>
           {pro && giorno.vista != null ? <p className="mt-2 font-display text-4xl leading-none text-lagoon drop-shadow-[0_0_16px_rgba(94,234,212,0.45)]">~{giorno.vista} m</p> : null}
-          {pro ? <p className="mt-1 text-[11px] text-mist">{t("Stima: parte dal satellite e cambia con l'onda prevista. Non è ciò che vedi sott'acqua.")}</p> : null}
+          {pro ? <p className="mt-1 text-xs text-mist">{t("Stima: parte dal satellite e cambia con l'onda prevista. Non è ciò che vedi sott'acqua.")}</p> : null}
         </div>
       </div>
       <div className="relative">
@@ -357,7 +358,7 @@ function Dettaglio({ giorno, pro }: { giorno: GiornoMare; pro: boolean }) {
           </Cella>
         ) : null}
       </div>
-      {pro ? <p className="mt-2 text-[11px] leading-relaxed text-mist">{t("Nei giorni avanti è una stima, non una misura.")}</p> : null}
+      {pro ? <p className="mt-2 text-xs leading-relaxed text-mist">{t("Nei giorni avanti è una stima, non una misura.")}</p> : null}
     </>
   );
 }
@@ -367,7 +368,7 @@ function Memoria({ lettura }: { lettura: LetturaMare }) {
   if (lettura.memoriaN > 0 && lettura.memoriaMedia != null) {
     return <p className="mt-3 text-sm text-foam">{t("Le tue immersioni qui, media {m} m su {n}, correggono la stima.", { m: lettura.memoriaMedia, n: lettura.memoriaN })}</p>;
   }
-  return <p className="mt-3 text-[11px] leading-relaxed text-mist">{t("Se nel logbook segni visibilità e punto, la stima successiva qui ne tiene conto.")}</p>;
+  return <p className="mt-3 text-xs leading-relaxed text-mist">{t("Se nel logbook segni visibilità e punto, la stima successiva qui ne tiene conto.")}</p>;
 }
 
 function Cielo({ lat, lon, giorno }: { lat: string; lon: string; giorno: GiornoMare }) {
@@ -414,11 +415,11 @@ function Cella({ icona: Icon, titolo, valore, nota, children, pro = false }: { i
         <span className="flex size-7 items-center justify-center rounded-full border border-lagoon/30 bg-abyss shadow-[0_0_12px_rgba(94,234,212,0.18)]">
           <Icon className="size-3.5 text-lagoon" strokeWidth={1.6} />
         </span>
-        <h2 className="inline-flex items-center text-[11px] uppercase tracking-[0.14em]">{titolo}{pro ? <SegnoPro className="ml-1 size-4" /> : null}</h2>
+        <h2 className="inline-flex items-center text-xs uppercase tracking-[0.14em]">{titolo}{pro ? <SegnoPro className="ml-1 size-4" /> : null}</h2>
       </div>
       <p className="mt-2 font-display text-lg leading-tight">{valore}</p>
       {children}
-      {nota ? <p className="mt-1 text-[11px] leading-snug text-mist">{nota}</p> : null}
+      {nota ? <p className="mt-1 text-xs leading-snug text-mist">{nota}</p> : null}
     </article>
   );
 }
@@ -427,7 +428,7 @@ function OndaSfondo({ metri }: { metri: number | null }) {
   const amp = metri == null ? 6 : Math.min(16, 4 + metri * 5);
   const d = `M0 28 Q 40 ${28 - amp} 80 28 T 160 28 T 240 28 T 320 28 T 400 28 V 80 H 0 Z`;
   return (
-    <svg viewBox="0 0 400 80" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full text-lagoon/25" aria-hidden>
+    <svg viewBox="0 0 400 80" className="onda-sfondo pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full text-lagoon/25" aria-hidden>
       <path d={d} fill="currentColor" />
     </svg>
   );
@@ -463,11 +464,12 @@ function ColonnaAcqua({ superficie, metri18, metri40 }: { superficie: number | n
       {righe.map((riga, i) => (
         <div
           key={riga.nome}
-          className="flex items-center justify-between px-2 py-1 text-[11px]"
-          style={{ background: `color-mix(in srgb, var(--color-lagoon) ${Math.round(12 + tepore(riga.valore) * 45 - i * 4)}%, #071a2a)` }}
+          className="flex items-center justify-between px-2 py-1 text-xs"
+          style={{ background: `color-mix(in srgb, var(--color-lagoon) ${Math.round(12 + tepore(riga.valore) * 28 - i * 4)}%, #071a2a)` }}
         >
-          <span className="text-mist">{riga.nome}</span>
-          <span className="font-semibold tabular-nums text-foam">{riga.valore} °C</span>
+          {/* Il fondo è sempre scuro (anche col tema chiaro): le scritte sono chiare fisse, e il fondo non sale oltre il 40% per restare leggibile con l'acqua calda. */}
+          <span className="text-[#dfe8e6]">{riga.nome}</span>
+          <span className="font-semibold tabular-nums text-[#f4f1ea]">{riga.valore} °C</span>
         </div>
       ))}
     </div>

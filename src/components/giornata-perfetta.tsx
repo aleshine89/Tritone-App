@@ -53,7 +53,7 @@ export function GiornataPerfetta() {
         <input type="checkbox" className="size-5 accent-lagoon disabled:opacity-40" disabled={!pro || !g} checked={pro && !!g?.acceso} onChange={() => { if (g) void salva({ ...g, acceso: !g.acceso }); }} />
       </label>
       {!pro ? (
-        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mb-3 ml-9 inline-flex min-h-9 items-center rounded-full border border-brass/60 px-3 text-xs text-brass">
+        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mb-3 ml-9 inline-flex min-h-11 items-center rounded-full border border-brass/60 px-3 text-xs text-brass">
           {t("Disponibile con Pro")}
         </Link>
       ) : g ? (
@@ -72,7 +72,7 @@ export function GiornataPerfetta() {
                     className={`min-h-14 rounded-2xl border px-2 py-2 text-sm ${g.voto === voce.v ? "border-lagoon bg-lagoon/10 text-lagoon" : "border-line"}`}
                   >
                     {t(voce.nome)}
-                    <span className="block text-[11px] text-mist">{t(voce.spiega)}</span>
+                    <span className="block text-xs text-mist">{t(voce.spiega)}</span>
                   </button>
                 ))}
               </div>

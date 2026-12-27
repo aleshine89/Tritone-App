@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { PannelloCestino } from "@/components/cestino";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
@@ -22,7 +23,7 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
 import { RecessoOnline } from "@/components/recesso";
 import { impostaPopupCuriosita, popupCuriositaAccesi } from "@/lib/curiosita";
-import { impostaTemaChiaro, temaChiaro } from "@/lib/tema";
+import { impostaTema, impostaTestoGrande, temaScelto, testoGrande, type Tema } from "@/lib/tema";
 import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
@@ -229,7 +230,7 @@ function ProfilePage() {
   if (search.scuola) {
     return (
       <div className="mx-auto max-w-xl">
-        <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+        <IndietroHome />
         <h1 className="mt-2 text-3xl leading-none">{t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}</h1>
         {sezioneScuola}
         {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
@@ -254,6 +255,7 @@ function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-xl">
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Profilo")}</h1>
       {/* In prova gratuita il Pro c'è già: il tasto compare solo quando la prova è finita (dal 1° aprile 2027). */}
       {frame.abbonamento.ruolo === "sub" && !(frame.profile?.pianoAbb === "trial" && frame.oggi <= FINE_PROVA && entroProva(frame.oggi, frame.profile.provaFino)) ? (
@@ -414,11 +416,11 @@ function ProfilePage() {
       ) : null}
 
       <details className="porta" open={search.apri === "notifiche" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "notifiche" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
-        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, lingua, modalità chiara" />
+        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, modalità chiara, testo grande, lingua" />
         <div className="porta-dentro">
           <ImpostazioniAvvisi />
+          <ChiaraScura />
           <LinguaAccount semplice />
-          <TemaChiaro />
           <PopupCuriosita />
         </div>
       </details>
@@ -1156,28 +1158,56 @@ function DatiPersonali() {
   );
 }
 
-function TemaChiaro() {
+/** Chiara, scura o come il telefono; e il testo grande. Valgono su questo telefono, in tutta l'app. */
+function ChiaraScura() {
   const t = useT();
-  const [on, setOn] = useState(false);
+  const [tema, setTema] = useState<Tema>("scura");
+  const [grande, setGrande] = useState(false);
 
   useEffect(() => {
-    setOn(temaChiaro());
+    setTema(temaScelto());
+    setGrande(testoGrande());
   }, []);
 
+  const voci: { valore: Tema; nome: string }[] = [
+    { valore: "auto", nome: "Come il telefono" },
+    { valore: "chiara", nome: "Chiara" },
+    { valore: "scura", nome: "Scura" },
+  ];
+
   return (
-    <section className="mt-6 space-y-3">
-      <h2 className="text-2xl">{t("Modalità chiara")}</h2>
-      <p className="text-sm text-mist">{t("Sfondo chiaro e testo scuro. Vale su tutta l'app, anche al prossimo accesso.")}</p>
+    <section className="mt-10 space-y-3 border-t border-line pt-6">
+      <h2 className="text-2xl">{t("Chiara o scura")}</h2>
+      <p className="text-sm text-mist">{t("Al sole la chiara si legge meglio. Vale su tutta l'app, anche al prossimo accesso.")}</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Chiara o scura")}>
+        {voci.map((voce) => (
+          <button
+            key={voce.valore}
+            type="button"
+            aria-pressed={tema === voce.valore}
+            className={`min-h-11 rounded-full border px-4 text-sm ${tema === voce.valore ? "border-lagoon bg-lagoon font-semibold text-ink" : "border-line"}`}
+            onClick={() => {
+              impostaTema(voce.valore);
+              setTema(voce.valore);
+            }}
+          >
+            {t(voce.nome)}
+          </button>
+        ))}
+      </div>
+      <h2 className="pt-4 text-2xl">{t("Testo grande")}</h2>
+      <p className="text-sm text-mist">{t("Scritte più grandi in tutta l'app, per leggere senza occhiali.")}</p>
       <button
         type="button"
-        className={`min-h-11 rounded-full px-5 text-sm font-medium ${on ? "bg-lagoon text-ink" : "border border-line"}`}
+        aria-pressed={grande}
+        className={`min-h-11 rounded-full px-5 text-sm font-medium ${grande ? "bg-lagoon text-ink" : "border border-line"}`}
         onClick={() => {
-          const next = !on;
-          impostaTemaChiaro(next);
-          setOn(next);
+          const next = !grande;
+          impostaTestoGrande(next);
+          setGrande(next);
         }}
       >
-        {on ? t("Modalità chiara accesa") : t("Accendi la modalità chiara")}
+        {grande ? t("Testo grande acceso") : t("Accendi il testo grande")}
       </button>
     </section>
   );
@@ -1581,7 +1611,7 @@ function Imbarcazioni() {
             <span>{barca.nome}</span>
             <button
               type="button"
-              className="min-h-11 shrink-0 text-danger"
+              className="min-h-11 min-w-11 shrink-0 text-danger"
               onClick={() => {
                 setBusy(true);
                 setNote(null);
@@ -1963,7 +1993,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
             </p>
           </div>
           {daTogliere === person.userId || person.titolare ? null : (
-            <button type="button" className="shrink-0 text-xs text-mist underline" onClick={() => setDaTogliere(person.userId)}>
+            <button type="button" className="inline-flex min-h-11 shrink-0 items-center text-xs text-mist underline" onClick={() => setDaTogliere(person.userId)}>
               {t("Togli dallo staff")}
             </button>
           )}
