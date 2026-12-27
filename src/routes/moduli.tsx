@@ -5,11 +5,13 @@ import { useDatiCompleti } from "@/lib/dati-completi";
 import { Award, BadgeCheck, ClipboardList, HeartPulse, PenLine, UserRound, Waves, Wrench, type LucideIcon } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { useT } from "@/lib/i18n";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatGiornoLungo, formatGiornoMese } from "@/lib/format";
 import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
 import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
-import { SOCIO, STAFF, giornoLocale, valeOggi } from "@/lib/moduli-oggi";
+import { SOCIO, STAFF, giornoLocale, leggiQuando, perQuando, ricordaQuando, valePer } from "@/lib/moduli-oggi";
+import { giorniTra, spostaGiorno, tipoQuando, type Quando } from "@/lib/moduli-quando";
+import { CalendarioGiorni } from "@/components/calendario-giorni";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -127,20 +129,38 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
     return out;
   }, [mie, scelto]);
   const oggi = giornoLocale(new Date().toISOString());
+  // «Per quando?»: oggi, domani o altri giorni. Vale per il conto, per gli stati e per tutto il giro dei moduli.
+  const [quando, setQuando] = useState<Quando>({ dal: oggi, al: oggi });
+  const [altroGiorno, setAltroGiorno] = useState(false);
+  // Il calendario si apre toccando «Altro giorno» e si richiude da solo quando il periodo è fatto;
+  // tornando in Moduli resta chiuso, con i giorni scritti in una riga.
+  const [calendario, setCalendario] = useState(false);
+  useEffect(() => {
+    const ricordato = leggiQuando(oggi);
+    setQuando(ricordato);
+    setAltroGiorno(tipoQuando(ricordato, oggi) === "giorno" || tipoQuando(ricordato, oggi) === "periodo");
+  }, [oggi]);
+  const tipo = tipoQuando(quando, oggi);
+  const scegliQuando = (nuovo: Quando, altro: boolean) => {
+    setQuando(nuovo);
+    setAltroGiorno(altro);
+    setCalendario(altro && nuovo.dal === nuovo.al);
+    ricordaQuando(nuovo);
+  };
   const stato = useMemo(() => {
     const out = new Map<string, SubmissionListItem>();
     if (!club) return out;
     for (const item of mie) {
       if (item.clubId !== club.id) continue;
       const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
-      // la scheda socio vale l'anno: conta l'ultima; gli altri moduli valgono solo il giorno in cui si mandano
-      if (key !== SOCIO && key !== STAFF && !valeOggi(item, oggi)) continue;
+      // la scheda socio vale l'anno: conta l'ultima; gli altri moduli valgono per i giorni dell'uscita scritti dentro
+      if (key !== SOCIO && key !== STAFF && !valePer(item, quando)) continue;
       const prima = out.get(key);
       // l'inviato vale più della bozza; tra due uguali, il più recente
       if (!prima || (prima.status !== "inviato" && item.status === "inviato") || (prima.status === item.status && item.createdAt > prima.createdAt)) out.set(key, item);
     }
     return out;
-  }, [mie, club, oggi]);
+  }, [mie, club, quando]);
   // la scheda socio solo per i diving che tesserano i soci (lo decide il titolare nei Dati del diving)
   const socio = club && club.tesseraSoci ? (forms.find((form) => form.key === SOCIO) ?? null) : null;
   const delGiorno = forms.filter((form) => form.key !== SOCIO && form.key !== STAFF);
@@ -157,10 +177,16 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
       return { testo: t("Valida fino al {data}", { data: formatDay(fino) }), fatto: true };
     }
     if (riga?.status === "inviato") {
-      return { testo: form.key === SOCIO || form.key === STAFF ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : t("Inviato per oggi"), fatto: true };
+      return { testo: form.key === SOCIO || form.key === STAFF ? t("Inviata il {data}", { data: formatDay(giornoLocale(riga.createdAt)) }) : tipo === "oggi" ? t("Inviato per oggi") : t("Inviato"), fatto: true };
     }
-    return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO || form.key === STAFF ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
+    return { testo: riga?.status === "bozza" ? t("Bozza") : form.key === SOCIO || form.key === STAFF || tipo !== "oggi" ? t("Da inviare") : t("Da inviare oggi"), fatto: false };
   };
+  // La bozza già salvata per questi giorni si riapre: toccando il modulo non ne nasce uno nuovo.
+  const bozzaDi = (form: FormDef): number | undefined => {
+    const riga = stato.get(form.key);
+    return riga?.status === "bozza" ? riga.id : undefined;
+  };
+  const perQuandoTesto = perQuando(quando, oggi, t);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -182,6 +208,60 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
             ricorda(id);
           }}
         />
+      </div>
+      <div className="mt-5">
+        <p className="text-xs uppercase tracking-widest text-mist">{t("Per quando?")}</p>
+        <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("Per quando?")}>
+          {(
+            [
+              { nome: "Oggi", acceso: !altroGiorno && tipo === "oggi", tocca: () => scegliQuando({ dal: oggi, al: oggi }, false) },
+              { nome: "Domani", acceso: !altroGiorno && tipo === "domani", tocca: () => scegliQuando({ dal: spostaGiorno(oggi, 1), al: spostaGiorno(oggi, 1) }, false) },
+              {
+                nome: "Altro giorno",
+                acceso: altroGiorno,
+                tocca: () => {
+                  setCalendario(!(altroGiorno && calendario));
+                  setAltroGiorno(true);
+                },
+              },
+            ] as const
+          ).map((voce) => (
+            <button
+              key={voce.nome}
+              type="button"
+              aria-pressed={voce.acceso}
+              onClick={voce.tocca}
+              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-lagoon font-semibold text-ink" : "border-line bg-deep"}`}
+            >
+              {t(voce.nome)}
+            </button>
+          ))}
+        </div>
+        {altroGiorno ? (
+          <div className="mt-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium first-letter:uppercase">
+                  {tipo === "periodo" ? t("Dal {inizio} al {fine}", { inizio: formatGiornoMese(quando.dal), fine: formatGiornoMese(quando.al) }) : formatGiornoLungo(quando.dal)}
+                </p>
+                <p className="text-sm text-mist">{tipo === "periodo" ? t("{n} giorni", { n: giorniTra(quando.dal, quando.al) + 1 }) : t("Solo questo giorno")}</p>
+              </div>
+              {calendario ? null : (
+                <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" onClick={() => setCalendario(true)}>
+                  {t("Cambia giorno")}
+                </button>
+              )}
+            </div>
+            {calendario ? (
+              <>
+                <p className="mt-1 text-xs text-mist">{t("Tocca un giorno. Tocca un altro giorno per il periodo.")}</p>
+                <div className="mt-2">
+                  <CalendarioGiorni quando={quando} minimo={oggi} onScegli={(nuovo) => scegliQuando(nuovo, true)} />
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {socio ? (
         <div className="mt-5">
@@ -208,7 +288,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           </svg>
           <div>
             <p className="font-display text-2xl leading-none">{t("{n} di {totale}", { n: inviati, totale: delGiorno.length })}</p>
-            <p className="mt-1 text-sm text-mist">{t("inviati per oggi a {nome}", { nome: club.nome })}</p>
+            <p className="mt-1 text-sm text-mist">{tipo === "oggi" ? t("inviati per oggi a {nome}", { nome: club.nome }) : t("inviati {quando} a {nome}", { quando: perQuandoTesto, nome: club.nome })}</p>
           </div>
         </div>
       ) : (
@@ -219,19 +299,38 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           type="button"
           className="mt-4 flex min-h-14 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium text-ink"
           onClick={() => {
-            const daFare = delGiorno.filter((form) => stato.get(form.key)?.status !== "inviato").map((form) => form.key);
-            iniziaGiro(club.id, daFare);
-            void navigate({ to: "/nuova/$formKey", params: { formKey: daFare[0] }, search: { diving: club.id } });
+            const daFare = delGiorno.filter((form) => stato.get(form.key)?.status !== "inviato");
+            const bozze: Record<string, number> = {};
+            for (const form of daFare) {
+              const id = bozzaDi(form);
+              if (id) bozze[form.key] = id;
+            }
+            iniziaGiro(club.id, daFare.map((form) => form.key), { quando, bozze });
+            const prima = daFare[0];
+            const bozza = bozze[prima.key];
+            if (bozza) void navigate({ to: "/scheda/$id", params: { id: String(bozza) } });
+            else void navigate({ to: "/nuova/$formKey", params: { formKey: prima.key }, search: { diving: club.id, dal: quando.dal, al: quando.al } });
           }}
         >
-          {inviati ? t("Continua i moduli di oggi ({n})", { n: delGiorno.length - inviati }) : t("Compila i moduli di oggi ({n})", { n: delGiorno.length })}
+          {tipo === "oggi"
+            ? inviati
+              ? t("Continua i moduli di oggi ({n})", { n: delGiorno.length - inviati })
+              : t("Compila i moduli di oggi ({n})", { n: delGiorno.length })
+            : tipo === "domani"
+              ? inviati
+                ? t("Continua i moduli {quando} ({n})", { quando: perQuandoTesto, n: delGiorno.length - inviati })
+                : t("Compila i moduli {quando} ({n})", { quando: perQuandoTesto, n: delGiorno.length })
+              : // un altro giorno o un periodo: i giorni sono scritti nella riga sopra, il bottone resta su una riga
+                inviati
+                ? t("Continua i moduli ({n})", { n: delGiorno.length - inviati })
+                : t("Compila i moduli ({n})", { n: delGiorno.length })}
         </button>
       ) : null}
       {club && inviati < delGiorno.length ? <p className="mt-1 text-center text-xs text-mist">{t("Uno dopo l'altro, già compilati con i tuoi dati: controlli e invii.")}</p> : null}
       <ul className="mt-5 grid gap-2.5">
         {delGiorno.map((form) => (
           <li key={form.key}>
-            <SchedaModulo form={form} diving={club?.id} stato={statoDi(form)} />
+            <SchedaModulo form={form} diving={club?.id} stato={statoDi(form)} quando={quando} bozza={bozzaDi(form)} />
           </li>
         ))}
       </ul>
@@ -260,17 +359,42 @@ function CatalogoScuola({ forms, mioDiving }: { forms: FormDef[]; mioDiving: num
   );
 }
 
-function SchedaModulo({ form, diving, stato }: { form: FormDef; diving?: number; stato: { testo: string; fatto: boolean } | null }) {
+function SchedaModulo({
+  form,
+  diving,
+  stato,
+  quando,
+  bozza,
+}: {
+  form: FormDef;
+  diving?: number;
+  stato: { testo: string; fatto: boolean } | null;
+  /** i giorni scelti in «Per quando?»: il modulo del giorno si apre già con quelli */
+  quando?: Quando;
+  /** la bozza già salvata per quei giorni: si riapre quella */
+  bozza?: number;
+}) {
+  const classe = `flex items-center gap-3 rounded-2xl border px-3 py-3 ${stato?.fatto ? "border-lagoon/50" : "border-line"} bg-deep`;
+  if (bozza) {
+    return (
+      <Link to="/scheda/$id" params={{ id: String(bozza) }} className={classe}>
+        <CorpoModulo form={form} stato={stato} />
+      </Link>
+    );
+  }
+  return (
+    <Link to="/nuova/$formKey" params={{ formKey: form.key }} search={{ ...(diving ? { diving } : {}), ...(quando ? { dal: quando.dal, al: quando.al } : {}) }} className={classe}>
+      <CorpoModulo form={form} stato={stato} />
+    </Link>
+  );
+}
+
+function CorpoModulo({ form, stato }: { form: FormDef; stato: { testo: string; fatto: boolean } | null }) {
   const t = useT();
   const Icona = ICONE[form.key] ?? ClipboardList;
   const fonte = fonteModulo(form.key);
   return (
-    <Link
-      to="/nuova/$formKey"
-      params={{ formKey: form.key }}
-      search={diving ? { diving } : {}}
-      className={`flex items-center gap-3 rounded-2xl border px-3 py-3 ${stato?.fatto ? "border-lagoon/50" : "border-line"} bg-deep`}
-    >
+    <>
       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-lagoon">
         <Icona className="size-5" strokeWidth={1.7} aria-hidden />
       </span>
@@ -284,7 +408,7 @@ function SchedaModulo({ form, diving, stato }: { form: FormDef; diving?: number;
       {stato ? (
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-brass/15 text-brass"}`}>{stato.testo}</span>
       ) : null}
-    </Link>
+    </>
   );
 }
 

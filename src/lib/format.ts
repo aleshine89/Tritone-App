@@ -16,6 +16,20 @@ export function formatDay(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(localeData, { dateStyle: "medium" }).format(date);
 }
 
+/** «sabato 2 gennaio»: il giorno per esteso, senza l'anno. Per le frasi come «inviati per sabato 2 gennaio». */
+export function formatGiornoLungo(iso: string): string {
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(localeData, { weekday: "long", day: "numeric", month: "long" }).format(date);
+}
+
+/** «2 gennaio»: giorno e mese, per i periodi («dal 2 al 4 gennaio»). */
+export function formatGiornoMese(iso: string): string {
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(localeData, { day: "numeric", month: "long" }).format(date);
+}
+
 /**
  * Data e ora sempre nell'ora italiana, anche su un telefono con un altro fuso (18/12/2026).
  * Con il fuso (…Z o +01:00) si converte all'ora di Roma, ora legale compresa;

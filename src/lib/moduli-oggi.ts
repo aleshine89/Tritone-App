@@ -1,5 +1,8 @@
 import { FORMS, type FormDef } from "@/lib/forms";
 import type { SubmissionListItem } from "@/lib/fondale.functions";
+import { formatGiornoLungo, formatGiornoMese } from "@/lib/format";
+import type { Traduci } from "@/lib/i18n";
+import { copreQuando, quandoAncoraBuono, quandoValido, tipoQuando, type Quando } from "@/lib/moduli-quando";
 
 export const SOCIO = "scheda-socio";
 export const STAFF = "scheda-istruttore";
@@ -15,6 +18,45 @@ export function giornoLocale(iso: string): string {
 export function valeOggi(item: SubmissionListItem, oggi: string): boolean {
   if (item.periodoDal && item.periodoAl) return item.periodoDal <= oggi && oggi <= item.periodoAl;
   return giornoLocale(item.createdAt) === oggi;
+}
+
+/** Un modulo del giorno vale per i giorni scelti in «Per quando?» se li copre tutti. */
+export function valePer(item: SubmissionListItem, quando: Quando): boolean {
+  return copreQuando({ periodoDal: item.periodoDal, periodoAl: item.periodoAl, giornoInvio: giornoLocale(item.createdAt) }, quando);
+}
+
+/** «per oggi», «per domani», «per sabato 2 gennaio», «dal 2 al 4 gennaio»: il pezzo da mettere dentro una frase. */
+export function perQuando(quando: Quando, oggi: string, t: Traduci): string {
+  switch (tipoQuando(quando, oggi)) {
+    case "oggi":
+      return t("per oggi");
+    case "domani":
+      return t("per domani");
+    case "giorno":
+      return t("per {giorno}", { giorno: formatGiornoLungo(quando.dal) });
+    default:
+      return t("dal {inizio} al {fine}", { inizio: formatGiornoMese(quando.dal), fine: formatGiornoMese(quando.al) });
+  }
+}
+
+const RICORDA_QUANDO = "tritone-moduli-quando";
+
+/** La scelta di «Per quando?» fatta in questa scheda del browser, finché non è passata. Altrimenti oggi. */
+export function leggiQuando(oggi: string): Quando {
+  try {
+    const letto = JSON.parse(sessionStorage.getItem(RICORDA_QUANDO) ?? "null") as { dal?: unknown; al?: unknown } | null;
+    return quandoAncoraBuono(quandoValido(letto?.dal, letto?.al), oggi) ?? { dal: oggi, al: oggi };
+  } catch {
+    return { dal: oggi, al: oggi };
+  }
+}
+
+export function ricordaQuando(quando: Quando) {
+  try {
+    sessionStorage.setItem(RICORDA_QUANDO, JSON.stringify(quando));
+  } catch {
+    /* va bene anche senza */
+  }
 }
 
 /** I moduli del giorno del subacqueo (fuori la scheda socio e la scheda staff, che valgono un anno). */

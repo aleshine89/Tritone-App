@@ -1,8 +1,11 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
-import { avanzaGiro, chiudiGiro, postoNelGiro } from "@/lib/giro-moduli";
+import { avanzaGiro, bozzaNelGiro, chiudiGiro, giroConfermato, postoNelGiro, quandoDelGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
+import { giorniTra, oggiLocale, tipoQuando, type Quando } from "@/lib/moduli-quando";
+import { perQuando } from "@/lib/moduli-oggi";
+import { CalendarioGiorni } from "@/components/calendario-giorni";
 import { useFondale } from "@/components/app-frame";
 import { DecisioneSocio } from "@/components/area-soci";
 import { DocumentiSocio } from "@/components/documenti-socio";
@@ -17,9 +20,9 @@ import { emptyData, campiMancanti, spunteMaiViste, fonteModulo, formByKey, haCam
 import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
 import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
-import { formatDay, formatWhen } from "@/lib/format";
+import { formatDay, formatGiornoLungo, formatWhen } from "@/lib/format";
 import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
-import { linguaAttuale, messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
+import { messaggioErrore, tScelta, useT, type Traduci } from "@/lib/i18n";
 import { segnaLavoro } from "@/lib/lavoro-aperto";
 import { annunciaCestino } from "@/components/cestino";
 import type { VersionePrima } from "@/lib/scheda-versioni";
@@ -56,10 +59,13 @@ export function SchedaEditor({
   soloLettura = false,
   viaggio,
   divingFisso,
+  periodoFisso,
 }: {
   formKey: string;
   /** diving scelto nella pagina Moduli: dentro il modulo non si cambia */
   divingFisso?: number;
+  /** giorni scelti in «Per quando?» nella pagina Moduli: il modulo nuovo parte con quelli */
+  periodoFisso?: Quando;
   existing?: {
     id: number;
     status: "bozza" | "inviato";
@@ -112,15 +118,36 @@ export function SchedaEditor({
   const [nelGiro, setNelGiro] = useState<{ numero: number; totale: number } | null>(null);
   const [dopoGiro, setDopoGiro] = useState<{ prossimo: string | null; fatti: number; totale: number } | null>(null);
   const giroAvanzato = useRef(false);
+  // I giorni per cui si compila («Per quando?»): servono alle scritte del giro e al modulo che viene dopo.
+  const [quandoGiro, setQuandoGiro] = useState<Quando | null>(periodoFisso ?? null);
+  // La bozza già salvata del prossimo modulo del giro: si riapre quella, non un modulo nuovo.
+  const [bozzaProssima, setBozzaProssima] = useState<number | null>(null);
+  // Nel giro il diving si conferma al primo modulo; dopo, il bottone dice già a chi va.
+  const [giaConfermato, setGiaConfermato] = useState(false);
   useEffect(() => {
-    if (!existing) setNelGiro(postoNelGiro(formKey));
+    // anche la bozza riaperta dal giro ha il suo cartellino
+    if (existing && existing.status !== "bozza") return;
+    const posto = postoNelGiro(formKey);
+    setNelGiro(posto);
+    if (!posto) return;
+    setQuandoGiro((current) => current ?? quandoDelGiro());
+    setGiaConfermato(giroConfermato(existing?.clubId ?? divingFisso ?? ""));
   }, [formKey, existing]);
-  useEffect(() => {
+  // prima che lo schermo si ridisegni: così tra il modulo e «Inviato a …» non passa un fotogramma di lettura
+  useLayoutEffect(() => {
     if (!inviatoA || giroAvanzato.current) return;
     giroAvanzato.current = true;
-    setDopoGiro(avanzaGiro(formKey));
+    // i giorni scritti nel modulo appena mandato: il resto del giro li segue
+    const inviatoPer = form?.fields.some((field) => field.type === "periodo") ? quandoDeiDati(existing?.payload ?? data) : null;
+    setQuandoGiro(inviatoPer ?? periodoFisso ?? quandoDelGiro());
+    const esito = avanzaGiro(formKey, inviatoPer);
+    setBozzaProssima(esito?.prossimo ? bozzaNelGiro(esito.prossimo) : null);
+    setDopoGiro(esito);
   }, [inviatoA, formKey]);
-  const [passo, setPasso] = useState(salta ? 1 : 0);
+  // Diving già scelto in Moduli: il passo «Destinazione» non si mostra, si parte dal primo passo vero.
+  const fissoNuovo = divingFisso != null && !existing && !viaggio;
+  const [passo, setPasso] = useState(salta || fissoNuovo ? 1 : 0);
+  const [scuoleLette, setScuoleLette] = useState(false);
   const [pronto, setPronto] = useState(!viaggio);
   const [modifica, setModifica] = useState(false);
   const [modifiche, setModifiche] = useState<{ nome: string; modifiedAt: string }[]>(existing?.modifiche ?? []);
@@ -207,16 +234,20 @@ export function SchedaEditor({
       return;
     }
     let live = true;
-    const base = applicaAnagrafica(
-      emptyData(form, {
-        cognome: frame.profile.cognome,
-        nome: frame.profile.nome,
-        telefono: frame.profile.telefono,
-        email: frame.email ?? "",
-        centro: frame.club.nome,
-        oggi: frame.oggi,
-      }),
-      leggiAnagraficaLocale(),
+    const base = conGiorniScelti(
+      form,
+      applicaAnagrafica(
+        emptyData(form, {
+          cognome: frame.profile.cognome,
+          nome: frame.profile.nome,
+          telefono: frame.profile.telefono,
+          email: frame.email ?? "",
+          centro: frame.club.nome,
+          oggi: frame.oggi,
+        }),
+        leggiAnagraficaLocale(),
+      ),
+      periodoFisso,
     );
     setData(base);
     void getAnagrafica()
@@ -315,7 +346,8 @@ export function SchedaEditor({
     const copia = leggiCopiaModulo(chiaveCopia);
     if (!copia) return;
     if (copia.codice) codiceInvio.current = copia.codice;
-    setData((current) => ({ ...current, ...copia.data }));
+    // i giorni scelti adesso in Moduli valgono più di quelli rimasti nella copia di un altro giorno
+    setData((current) => (form && !existing ? conGiorniScelti(form, { ...current, ...copia.data }, periodoFisso) : { ...current, ...copia.data }));
     toccato.current = true;
     segnaLavoro(LAVORO_MODULO, true);
     if (!prima) return;
@@ -368,16 +400,23 @@ export function SchedaEditor({
   }, [sulCampoUltima]);
 
   useEffect(() => {
-    if (viaggio) return;
+    // «Inviato a …» lo mostra solo la pagina del modulo appena salvato. Il modulo nuovo, che durante il passaggio
+    // di pagina può ripartire per un attimo, non deve consumare il segno: altrimenti la schermata non compare
+    // e il giro dei moduli avanza a vuoto.
+    if (viaggio || !existing) return;
     const raw = sessionStorage.getItem("diving-hub-inviato");
     if (!raw) return;
-    sessionStorage.removeItem("diving-hub-inviato");
     try {
-      const parsed = JSON.parse(raw) as { nome?: string; id?: number | null; hasLogo?: boolean };
+      const parsed = JSON.parse(raw) as { nome?: string; id?: number | null; hasLogo?: boolean; scheda?: number; alle?: number };
+      if (typeof parsed?.scheda === "number" && parsed.scheda !== existing.id) return;
+      sessionStorage.removeItem("diving-hub-inviato");
+      // un segno rimasto lì da un invio di minuti fa (pagina mai arrivata) non vale più
+      if (typeof parsed?.alle === "number" && Date.now() - parsed.alle > 120_000) return;
       if (parsed && typeof parsed.nome === "string") {
         setInviatoA({ nome: parsed.nome, id: typeof parsed.id === "number" ? parsed.id : null, hasLogo: Boolean(parsed.hasLogo) });
       }
     } catch {
+      sessionStorage.removeItem("diving-hub-inviato");
       setInviatoA({ nome: raw, id: null, hasLogo: false });
     }
   }, []);
@@ -393,6 +432,12 @@ export function SchedaEditor({
       .then((items) => {
         if (!live) return;
         setScuole(items);
+        setScuoleLette(true);
+        if (fissoNuovo && form) {
+          const fisso = items.find((item) => item.id === divingFisso);
+          const puoRicevere = Boolean(fisso) && (Boolean(fisso?.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form)));
+          if (!puoRicevere) setPasso((current) => (current === 1 ? 0 : current));
+        }
         let pre: number | null = null;
         try {
           const raw = sessionStorage.getItem("tritone-diving-scelto");
@@ -417,6 +462,8 @@ export function SchedaEditor({
       .catch((reason: unknown) => {
         if (!live) return;
         setScuole([]);
+        setScuoleLette(true);
+        if (fissoNuovo) setPasso((current) => (current === 1 ? 0 : current));
         setError(messaggioErrore(reason, "Non riesco a leggere i diving affiliati."));
       });
     return () => {
@@ -441,6 +488,63 @@ export function SchedaEditor({
       </div>
     );
   }
+  // Le scritte del giro restano quelle di sempre quando si compila per oggi.
+  const giroDiOggi = !quandoGiro || tipoQuando(quandoGiro, oggiLocale()) === "oggi";
+
+  // «Inviato a …»: nel giro viene prima di ogni lettura del modulo (anche del questionario con le risposte chiuse),
+  // così dopo ogni invio c'è sempre «Avanti».
+  const schermataInviato = (a: { nome: string; id: number | null; hasLogo: boolean }) => (
+      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col items-center justify-center px-4 text-center">
+        {a.id != null ? (
+          <ClubLogo
+            id={a.id}
+            hasLogo={a.hasLogo}
+            name={a.nome}
+            className="h-24 w-24 rounded-3xl bg-white object-contain"
+          />
+        ) : null}
+        <h1 className="mt-6 text-4xl leading-none">{t("Inviato a {nome}", { nome: a.nome })}</h1>
+        {dopoGiro?.prossimo && formByKey(dopoGiro.prossimo) ? (
+          <>
+            <p className="mt-3 text-sm text-mist">
+              {giroDiOggi ? t("Moduli di oggi: {n} di {totale} inviati.", { n: dopoGiro.fatti, totale: dopoGiro.totale }) : t("Moduli {quando}: {n} di {totale} inviati.", { quando: perQuando(quandoGiro!, oggiLocale(), t), n: dopoGiro.fatti, totale: dopoGiro.totale })}
+            </p>
+            {bozzaProssima != null ? (
+              <Link to="/scheda/$id" params={{ id: String(bozzaProssima) }} className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
+                {t("Avanti: {titolo}", { titolo: t(formByKey(dopoGiro.prossimo)!.title) })}
+              </Link>
+            ) : (
+              <Link
+                to="/nuova/$formKey"
+                params={{ formKey: dopoGiro.prossimo }}
+                search={{ ...(a.id != null ? { diving: a.id } : {}), ...(quandoGiro ? { dal: quandoGiro.dal, al: quandoGiro.al } : {}) }}
+                className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium"
+              >
+                {t("Avanti: {titolo}", { titolo: t(formByKey(dopoGiro.prossimo)!.title) })}
+              </Link>
+            )}
+            <Link to="/moduli" onClick={() => chiudiGiro()} className="mt-3 inline-flex min-h-11 items-center text-sm text-mist underline underline-offset-4">
+              {t("Mi fermo qui")}
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-sm text-mist">
+              {!dopoGiro
+                ? t("Lo staff ha la scheda. Puoi chiudere.")
+                : giroDiOggi
+                  ? t("Hai mandato tutti i moduli di oggi. Buona immersione!")
+                  : t("Hai mandato tutti i moduli {quando}. Buona immersione!", { quando: perQuando(quandoGiro!, oggiLocale(), t) })}
+            </p>
+            <Link to="/" className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
+              {t("Torna alla Home")}
+            </Link>
+          </>
+        )}
+      </div>
+  );
+  if (inviatoA && dopoGiro) return schermataInviato(inviatoA);
+
   const arrivata = Boolean(existing && existing.status === "inviato" && MODULI_LETTURA.has(form.key));
   const latoScuola = frame.desk && !frame.comeCliente;
   function apriModifica(dati?: Record<string, string>) {
@@ -563,6 +667,8 @@ export function SchedaEditor({
   const bloccato = !existing && !viaggio && divingFisso ? (scuole.find((item) => item.id === divingFisso && riceve(item)) ?? null) : null;
   // scheda guida aperta dal proprio diving («Apri una guida»): va solo lì, niente «Cambia diving»
   const guidaDelMioDiving = bloccato != null && form.key === "scheda-istruttore" && frame.club?.id === bloccato.id;
+  // Il passo «Destinazione» non c'è quando il diving è già fissato (finché l'elenco arriva si dà per buono quello scelto).
+  const senzaDestinazione = salta || bloccato != null || (fissoNuovo && !scuoleLette);
 
   const alert = form.key === "questionario-medico" && medicalAlert(data);
   const vuotiOra = viaggio ? mancaFirmaViaggio(form, data) : [...(scuolaId === "" ? ["Diving di destinazione"] : []), ...campiMancanti(form, data, undefined, esenti)];
@@ -595,7 +701,8 @@ export function SchedaEditor({
       setMessage(null);
       return;
     }
-    if (soloMio) {
+    // nel giro il diving si conferma al primo modulo: dopo, il bottone dice già «Invia a …»
+    if (soloMio || (nelGiro && giroConfermato(scuolaId))) {
       void persist("inviato");
       return;
     }
@@ -771,7 +878,7 @@ export function SchedaEditor({
         setModifica(false);
         return;
       }
-      if (status === "inviato") sessionStorage.setItem("diving-hub-inviato", JSON.stringify(destinazione));
+      if (status === "inviato") sessionStorage.setItem("diving-hub-inviato", JSON.stringify({ ...destinazione, scheda: saved.id, alle: Date.now() }));
       if (!existing) {
         await navigate({ to: "/scheda/$id", params: { id: String(saved.id) }, replace: true });
         return;
@@ -789,44 +896,7 @@ export function SchedaEditor({
     }
   }
 
-  if (inviatoA) {
-    return (
-      <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col items-center justify-center px-4 text-center">
-        {inviatoA.id != null ? (
-          <ClubLogo
-            id={inviatoA.id}
-            hasLogo={inviatoA.hasLogo}
-            name={inviatoA.nome}
-            className="h-24 w-24 rounded-3xl bg-white object-contain"
-          />
-        ) : null}
-        <h1 className="mt-6 text-4xl leading-none">{t("Inviato a {nome}", { nome: inviatoA.nome })}</h1>
-        {dopoGiro?.prossimo && formByKey(dopoGiro.prossimo) ? (
-          <>
-            <p className="mt-3 text-sm text-mist">{t("Moduli di oggi: {n} di {totale} inviati.", { n: dopoGiro.fatti, totale: dopoGiro.totale })}</p>
-            <Link
-              to="/nuova/$formKey"
-              params={{ formKey: dopoGiro.prossimo }}
-              search={inviatoA.id != null ? { diving: inviatoA.id } : {}}
-              className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium"
-            >
-              {t("Avanti: {titolo}", { titolo: t(formByKey(dopoGiro.prossimo)!.title) })}
-            </Link>
-            <Link to="/moduli" onClick={() => chiudiGiro()} className="mt-3 inline-flex min-h-11 items-center text-sm text-mist underline underline-offset-4">
-              {t("Mi fermo qui")}
-            </Link>
-          </>
-        ) : (
-          <>
-            <p className="mt-3 text-sm text-mist">{dopoGiro ? t("Hai mandato tutti i moduli di oggi. Buona immersione!") : t("Lo staff ha la scheda. Puoi chiudere.")}</p>
-            <Link to="/" className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
-              {t("Torna alla Home")}
-            </Link>
-          </>
-        )}
-      </div>
-    );
-  }
+  if (inviatoA) return schermataInviato(inviatoA);
 
   if (!form) return null;
   const scheda = form;
@@ -883,7 +953,7 @@ export function SchedaEditor({
       {existing && form.key === "scheda-socio" ? <DocumentiSocio submissionId={existing.id} puoCaricare={existing.mine} /> : null}
       {nelGiro ? (
         <p className="no-print mb-3 rounded-full bg-lagoon/15 px-4 py-2 text-center text-sm text-lagoon">
-          {t("Moduli di oggi: {n} di {totale}", { n: nelGiro.numero, totale: nelGiro.totale })}
+          {giroDiOggi ? t("Moduli di oggi: {n} di {totale}", { n: nelGiro.numero, totale: nelGiro.totale }) : t("Moduli {quando}: {n} di {totale}", { quando: perQuando(quandoGiro!, oggiLocale(), t), n: nelGiro.numero, totale: nelGiro.totale })}
         </p>
       ) : null}
       <article
@@ -902,7 +972,14 @@ export function SchedaEditor({
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t(form.kicker)}</p>
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
-            <p className="mt-1 text-sm text-ink-soft">{viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : scelto?.nome || t("Scegli il diving destinatario")}</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              {viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : bloccato ? t("Va a {nome}", { nome: bloccato.nome }) : scelto?.nome || t("Scegli il diving destinatario")}
+            </p>
+            {bloccato && !guidaDelMioDiving && !modifica ? (
+              <Link to="/moduli" className="no-print -mb-3 inline-flex min-h-11 items-center text-sm font-medium text-lagoon underline underline-offset-4">
+                {t("Cambia diving")}
+              </Link>
+            ) : null}
           </div>
           {fonteModulo(form.key).legge ? (
             <div className="grid h-16 w-16 shrink-0 rotate-6 place-items-center rounded-full border-2 border-danger text-center text-xs font-medium leading-tight text-danger">
@@ -913,7 +990,7 @@ export function SchedaEditor({
           ) : null}
         </header>
         <p className={`no-print border-b border-rule px-5 py-3 text-sm text-ink-soft ${modifica ? "hidden" : ""}`}>
-          {t("Passo {n} di {totale}", { n: salta ? passo : passo + 1, totale: salta ? sezioni.length : sezioni.length + 1 })}
+          {t("Passo {n} di {totale}", { n: senzaDestinazione ? passo : passo + 1, totale: senzaDestinazione ? sezioni.length : sezioni.length + 1 })}
           {" · "}
           {t(titoloPasso)}
           {/* al primo passo (scelta del diving) il conto dei campi spaventa e basta */}
@@ -1086,14 +1163,14 @@ export function SchedaEditor({
             onClick={chiediInvio}
             className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink disabled:opacity-60"
           >
-            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna scheda") : t("Invia allo staff")}
+            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna scheda") : nelGiro && giaConfermato && scelto ? t("Invia a {nome}", { nome: scelto.nome }) : t("Invia allo staff")}
           </button>
         ) : (
           <button type="button" onClick={avanti} className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink">
             {t("Avanti")}
           </button>
         )}
-        {!modifica && passo > (salta ? 1 : 0) ? (
+        {!modifica && passo > (senzaDestinazione ? 1 : 0) ? (
           <button type="button" onClick={() => setPasso((current) => current - 1)} className="min-h-11 rounded-full border border-line px-4 text-sm">
             {t("Indietro")}
           </button>
@@ -1149,6 +1226,10 @@ export function SchedaEditor({
               className="mt-4 min-h-11 w-full rounded-full bg-lagoon text-sm font-medium disabled:opacity-60"
               onClick={() => {
                 setConfermaInvio(false);
+                if (nelGiro) {
+                  segnaGiroConfermato(scuolaId);
+                  setGiaConfermato(true);
+                }
                 void persist("inviato");
               }}
             >
@@ -1855,36 +1936,34 @@ function testoPeriodo(dati: Record<string, string>, t: Traduci): string {
   return t("Dal {inizio} al {fine}", { inizio: formatDay(inizio), fine: formatDay(fine) });
 }
 
-const GIORNI_CORTI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-
-function oggiLocale(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
 function isoGiorno(value: string | undefined): string {
   const day = (value ?? "").slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
 }
 
-function spostaMesePeriodo(mese: string, delta: number): string {
-  const [anno, numero] = mese.split("-").map(Number);
-  const data = new Date(anno, numero - 1 + delta, 1);
-  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}`;
+/** I giorni dell'uscita scritti nel modulo, se ci sono. */
+function quandoDeiDati(dati: Record<string, string>): Quando | null {
+  const inizio = isoGiorno(dati.data_inizio) || isoGiorno(dati.data_immersione);
+  if (!inizio) return null;
+  const fine = isoGiorno(dati.data_fine) || inizio;
+  return { dal: inizio, al: fine < inizio ? inizio : fine };
 }
 
-function cellePeriodo(mese: string): (string | null)[] {
-  const [anno, numero] = mese.split("-").map(Number);
-  const primo = new Date(anno, numero - 1, 1);
-  const vuoti = (primo.getDay() + 6) % 7;
-  const giorni = new Date(anno, numero, 0).getDate();
-  const celle: (string | null)[] = Array.from({ length: vuoti }, () => null);
-  for (let giorno = 1; giorno <= giorni; giorno += 1) {
-    celle.push(`${anno}-${String(numero).padStart(2, "0")}-${String(giorno).padStart(2, "0")}`);
-  }
-  return celle;
+/** I giorni scelti in «Per quando?» entrano nel modulo nuovo, se il modulo ha i giorni dell'uscita. */
+function conGiorniScelti(form: FormDef, dati: Record<string, string>, quando?: Quando): Record<string, string> {
+  if (!quando || !form.fields.some((field) => field.type === "periodo")) return dati;
+  return { ...dati, data_immersione: quando.dal, data_inizio: quando.dal, data_fine: quando.al };
 }
 
+/** «sabato 2 gennaio» con la maiuscola, quando apre la riga. */
+function maiuscola(testo: string): string {
+  return testo ? testo[0].toUpperCase() + testo.slice(1) : testo;
+}
+
+/**
+ * I giorni dell'uscita. Con i giorni già scelti (in Moduli, o perché si parte da oggi) basta una riga:
+ * il calendario si apre con «Cambia giorno». Senza giorni il calendario è già aperto.
+ */
 function CalendarioPeriodo({
   label,
   required,
@@ -1897,29 +1976,19 @@ function CalendarioPeriodo({
   onChange: (key: string, value: string) => void;
 }) {
   const t = useT();
-  const inizio = isoGiorno(data.data_inizio) || isoGiorno(data.data_immersione);
-  const fine = isoGiorno(data.data_fine) || inizio;
-  const [mese, setMese] = useState(() => (inizio || oggiLocale()).slice(0, 7));
-  const [anno, numero] = mese.split("-").map(Number);
-  const titolo = new Intl.DateTimeFormat(linguaAttuale() === "en" ? "en-GB" : "it-IT", { month: "long", year: "numeric" }).format(new Date(anno, numero - 1, 1));
-  const oggi = oggiLocale();
-  const periodo = Boolean(inizio && fine && inizio !== fine);
-
-  function scegli(giorno: string) {
-    const a = isoGiorno(data.data_inizio);
-    const b = isoGiorno(data.data_fine);
-    if (a && b && a === b && giorno !== a) {
-      const dal = giorno < a ? giorno : a;
-      const al = giorno < a ? a : giorno;
-      onChange("data_inizio", dal);
-      onChange("data_fine", al);
-      onChange("data_immersione", dal);
-      return;
-    }
-    onChange("data_inizio", giorno);
-    onChange("data_fine", giorno);
-    onChange("data_immersione", giorno);
-  }
+  const quando = quandoDeiDati(data);
+  const [voluto, setVoluto] = useState(false);
+  const aperto = voluto || !quando;
+  const tipo = quando ? tipoQuando(quando, oggiLocale()) : null;
+  const testo = !quando
+    ? ""
+    : tipo === "periodo"
+      ? t("Dal {inizio} al {fine}", { inizio: formatDay(quando.dal), fine: formatDay(quando.al) })
+      : tipo === "oggi"
+        ? `${t("Oggi")}, ${formatGiornoLungo(quando.dal)}`
+        : tipo === "domani"
+          ? `${t("Domani")}, ${formatGiornoLungo(quando.dal)}`
+          : maiuscola(formatGiornoLungo(quando.dal));
 
   return (
     <div className="sm:col-span-2">
@@ -1927,44 +1996,41 @@ function CalendarioPeriodo({
         {label}
         {required ? " *" : ""}
       </p>
-      <p className="mt-1 text-sm text-ink-soft">{t("Tocca un giorno. Tocca un altro giorno per il periodo.")}</p>
-      <div className="mt-3 rounded-2xl border border-rule bg-paper-2 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" className="grid size-11 place-items-center rounded-full text-xl text-ink" aria-label={t("Mese precedente")} onClick={() => setMese((current) => spostaMesePeriodo(current, -1))}>
-            ‹
-          </button>
-          <p className="text-base capitalize text-ink">{titolo}</p>
-          <button type="button" className="grid size-11 place-items-center rounded-full text-xl text-ink" aria-label={t("Mese successivo")} onClick={() => setMese((current) => spostaMesePeriodo(current, 1))}>
-            ›
-          </button>
-        </div>
-        <div className="mt-2 grid grid-cols-7 gap-1 text-center text-[11px] text-ink-soft">
-          {GIORNI_CORTI.map((nome) => (
-            <span key={nome}>{t(nome)}</span>
-          ))}
-        </div>
-        <div className="mt-1 grid grid-cols-7 gap-1">
-          {cellePeriodo(mese).map((giorno, index) => {
-            if (!giorno) return <span key={`vuoto-${index}`} />;
-            const estremi = giorno === inizio || giorno === fine;
-            const dentro = Boolean(inizio && fine && giorno > inizio && giorno < fine);
-            return (
-              <button
-                key={giorno}
-                type="button"
-                onClick={() => scegli(giorno)}
-                className={`min-h-12 rounded-xl border text-sm ${estremi ? "border-tide bg-tide font-medium text-white" : dentro ? "border-transparent bg-lagoon/25 text-ink" : "border-rule bg-paper text-ink"} ${giorno === oggi && !estremi ? "ring-1 ring-lagoon" : ""}`}
-              >
-                {Number(giorno.slice(8))}
+      {quando ? (
+        <div className="mt-1">
+          <p className="no-print text-base font-medium text-ink">{testo}</p>
+          {/* sulla carta la data intera con l'anno: «oggi» e «domani» lì non dicono niente */}
+          <p className="print-only text-base font-medium text-ink">{testoPeriodo(data, t)}</p>
+          <div className="no-print flex min-h-11 items-center justify-between gap-3">
+            <p className="text-sm text-ink-soft">{tipo === "periodo" ? t("{n} giorni", { n: giorniTra(quando.dal, quando.al) + 1 }) : t("Solo questo giorno")}</p>
+            {aperto ? null : (
+              <button type="button" className="min-h-11 shrink-0 rounded-full border border-rule px-4 text-sm text-ink" onClick={() => setVoluto(true)}>
+                {t("Cambia giorno")}
               </button>
-            );
-          })}
+            )}
+          </div>
         </div>
-      </div>
-      {inizio ? (
-        <p className="mt-2 text-sm font-medium text-ink">
-          {periodo ? t("Dal {inizio} al {fine}", { inizio: formatDay(inizio), fine: formatDay(fine) }) : `${formatDay(inizio)} · ${t("Solo questo giorno")}`}
-        </p>
+      ) : (
+        // modulo in bianco stampato: una riga dove scrivere il giorno a mano
+        <p className="print-only mt-8 border-b border-rule" aria-hidden />
+      )}
+      {aperto ? (
+        <div className="no-print">
+          <p className="mt-1 text-sm text-ink-soft">{t("Tocca un giorno. Tocca un altro giorno per il periodo.")}</p>
+          <div className="mt-3">
+            <CalendarioGiorni
+              stile="carta"
+              quando={quando}
+              onScegli={(nuovo) => {
+                // dopo il primo tocco il calendario resta aperto: il secondo fa il periodo e lo richiude
+                setVoluto(nuovo.dal === nuovo.al);
+                onChange("data_inizio", nuovo.dal);
+                onChange("data_fine", nuovo.al);
+                onChange("data_immersione", nuovo.dal);
+              }}
+            />
+          </div>
+        </div>
       ) : null}
     </div>
   );
