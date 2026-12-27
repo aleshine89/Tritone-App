@@ -186,7 +186,8 @@
     cursor: default;
     opacity: 0.45;
   }
-  html.chiara input:is([type="checkbox"], [type="radio"]) { background: var(--color-surface); }
+  html.chiara input:is([type="checkbox"], [type="radio"]) { border-color: #6a7b82; background: var(--color-surface); }
+  html.chiara input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--color-lagoon); }
   html.chiara input[type="checkbox"]:checked { background: var(--color-lagoon); }
   html.chiara input[type="checkbox"]::before { background: #f7fffc; }
   /* Sul foglio di carta (chiaro anche col tema scuro) la casella prende l'inchiostro del foglio. */
@@ -472,7 +473,7 @@ html:not(.chiara) .logo-accesso {
 button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide),
 html.chiara button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide) {
   background-color: var(--color-surface);
-  color: color-mix(in srgb, var(--color-mist) 70%, transparent);
+  color: var(--color-mist);
   opacity: 1;
   box-shadow: inset 0 0 0 1px var(--color-line);
   cursor: default;
