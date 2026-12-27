@@ -167,7 +167,9 @@ function ProfilePage() {
             <Input label="Telefono" value={telClub} onChange={setTelClub} />
           </Pair>
           <Input label="Email" value={email} onChange={setEmail} />
-          <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
+          <div id="staff" className="scroll-mt-24">
+            <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
+          </div>
           {frame.club.inProva ? (
             <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
           ) : (
@@ -703,7 +705,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
   }
 
   return (
-    <section className="mt-6 space-y-3 border-t border-line pt-4">
+    <section id="chiave-diving" className="mt-6 scroll-mt-24 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Chiave del diving")}</h3>
       <p className="text-sm text-mist">{t("Serve ad aprire le risposte sanitarie. Resta su questo telefono. Copiala e tienila anche su carta.")}</p>
       <p className="text-sm text-mist">{t("Lo staff la riceve da solo sul suo telefono, appena crea il suo codice di recupero. Copiarla a mano serve solo se qualcosa non va.")}</p>
@@ -1624,7 +1626,7 @@ function Imbarcazioni() {
   }, []);
 
   return (
-    <section className="mt-6 space-y-3 border-t border-line pt-4">
+    <section id="imbarcazioni" className="mt-6 scroll-mt-24 space-y-3 border-t border-line pt-4">
       <h3 className="text-xl">{t("Imbarcazioni")}</h3>
       <p className="text-sm text-mist">{t("Il registro le mostra quando apri un'uscita. Da riva c'è già, non va aggiunta.")}</p>
       <ul className="space-y-2">

@@ -8400,40 +8400,68 @@ async function loadUscita(sql: Sql, clubId: number, id: number): Promise<UscitaG
   };
 }
 
+/** Titolari e staff che possono fare da guida, con il motivo se non sono in regola (certificato medico e polizza). */
+async function guideInRegolaDelDiving(sql: Sql, clubId: number | string | null): Promise<GuidaUscita[]> {
+  const people = await sql<{ user_id: string; nome: string; cognome: string }>`
+    select p.user_id, p.nome, p.cognome
+    from profiles p
+    where p.user_id in (
+        select owner_user_id from club where id = ${clubId}
+        union
+        select co_owner_user_id from club where id = ${clubId}
+      )
+       or p.user_id in (select user_id from staff_membri where club_id = ${clubId} and ruolo <> 'terra')
+    order by p.cognome, p.nome
+  `;
+  const ids = people.map((person) => person.user_id);
+  const docs = ids.length
+    ? await sql.query<DocRow>(
+        `select user_id, kind, scadenza::text as scadenza from documenti_personali where user_id = any($1::text[]) and kind in ('medico', 'assicurazione')`,
+        [ids],
+      )
+    : [];
+  const oggi = todayRome();
+  return people.map((person) => {
+    const motivo = motivoGuida(docs, person.user_id, oggi);
+    return {
+      userId: person.user_id,
+      nome: person.nome,
+      cognome: person.cognome,
+      puoUscire: motivo === "",
+      motivo,
+    };
+  });
+}
+
 export const listGuideUscita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<GuidaUscita[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
-    const people = await sql<{ user_id: string; nome: string; cognome: string }>`
-      select p.user_id, p.nome, p.cognome
-      from profiles p
-      where p.user_id in (
-          select owner_user_id from club where id = ${profile.clubId}
-          union
-          select co_owner_user_id from club where id = ${profile.clubId}
-        )
-         or p.user_id in (select user_id from staff_membri where club_id = ${profile.clubId} and ruolo <> 'terra')
-      order by p.cognome, p.nome
+    return guideInRegolaDelDiving(sql, profile.clubId);
+  });
+
+export type PreparaDiving = { barche: number; guidaInRegola: boolean; staff: number };
+
+/** Home del titolare: a che punto sono i primi passi (lista «Prepara il diving»). Solo conti, nessun nome. */
+export const preparaDiving = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<PreparaDiving> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    const conti = await sql<{ barche: number; staff: number }>`
+      select
+        (select count(*)::int from imbarcazioni where club_id = ${profile.clubId}) as barche,
+        (select count(*)::int from staff_membri m join club c on c.id = m.club_id
+          where m.club_id = ${profile.clubId}
+            and m.user_id is distinct from c.owner_user_id and m.user_id is distinct from c.co_owner_user_id) as staff
     `;
-    const ids = people.map((person) => person.user_id);
-    const docs = ids.length
-      ? await sql.query<DocRow>(
-          `select user_id, kind, scadenza::text as scadenza from documenti_personali where user_id = any($1::text[]) and kind in ('medico', 'assicurazione')`,
-          [ids],
-        )
-      : [];
-    const oggi = todayRome();
-    return people.map((person) => {
-      const motivo = motivoGuida(docs, person.user_id, oggi);
-      return {
-        userId: person.user_id,
-        nome: person.nome,
-        cognome: person.cognome,
-        puoUscire: motivo === "",
-        motivo,
-      };
-    });
+    const guide = await guideInRegolaDelDiving(sql, profile.clubId);
+    return {
+      barche: Number(conti[0]?.barche ?? 0),
+      guidaInRegola: guide.some((guida) => guida.puoUscire),
+      staff: Number(conti[0]?.staff ?? 0),
+    };
   });
 
 type VoceBrevetto = {
@@ -9214,24 +9242,30 @@ export const listUscite = createServerFn({ method: "POST" })
 
 export type ModuliUscita = { chiavi: string[]; persone: { userId: string; mancanti: string[] }[] };
 
-async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number): Promise<ModuliUscita & { data: string }> {
-  const uscite = await sql<{ data: string }>`select data::text as data from uscite where id = ${uscitaId} and club_id = ${clubId}`;
-  if (!uscite[0]) throw new Error("Uscita non trovata.");
-  const giorno = uscite[0].data.slice(0, 10);
-  const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
-  const chiavi = moduliDelGiornoSub().map((form) => form.key);
-  const righe = await sql<{ user_id: string }>`
-    select distinct user_id from uscita_righe where uscita_id = ${uscitaId} and user_id is not null
-  `;
-  const ids = righe.map((r) => r.user_id).filter(Boolean);
-  if (!ids.length) return { data: giorno, chiavi, persone: [] };
-  const inviate = await sql.query<{ user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null }>(
-    // qui servono solo periodo e giorno d'immersione: bastano quelli del riassunto (migrazione 0104)
-    `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
-     from submissions
-     where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
-    [clubId, ids, giorno],
-  );
+type ModuloInviato = { user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null };
+
+/**
+ * I moduli del giorno che valgono per quel giorno, persona per persona.
+ * Con `ids` guarda solo quelle persone (l'uscita); senza, tutto il diving (la home).
+ */
+async function moduliValidiNelGiorno(sql: Sql, clubId: number, giorno: string, ids: string[] | null): Promise<Map<string, Set<string>>> {
+  // qui servono solo periodo e giorno d'immersione: bastano quelli del riassunto (migrazione 0104)
+  const inviate = ids
+    ? await sql.query<ModuloInviato>(
+        `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+         from submissions
+         where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
+        [clubId, ids, giorno],
+      )
+    : // tutto il diving: il database scarta già i moduli che di sicuro non valgono per quel giorno
+      await sql.query<ModuloInviato>(
+        `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+         from submissions
+         where club_id = $1 and status = 'inviato' and user_id is not null and created_at > $2::date - interval '60 days'
+           and (riassunto->>'data_fine' >= $3 or left(dive_date::text, 10) = $3 or left(riassunto->>'data_immersione', 10) = $3
+                or to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') = $3)`,
+        [clubId, giorno, giorno],
+      );
   const fatte = new Map<string, Set<string>>();
   for (const row of inviate) {
     const key = row.form_key === "scheda-cliente" ? "registro-immersione" : row.form_key;
@@ -9245,11 +9279,90 @@ async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number):
     set.add(key);
     fatte.set(row.user_id, set);
   }
+  return fatte;
+}
+
+async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number): Promise<ModuliUscita & { data: string }> {
+  const uscite = await sql<{ data: string }>`select data::text as data from uscite where id = ${uscitaId} and club_id = ${clubId}`;
+  if (!uscite[0]) throw new Error("Uscita non trovata.");
+  const giorno = uscite[0].data.slice(0, 10);
+  const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
+  const chiavi = moduliDelGiornoSub().map((form) => form.key);
+  const righe = await sql<{ user_id: string }>`
+    select distinct user_id from uscita_righe where uscita_id = ${uscitaId} and user_id is not null
+  `;
+  const ids = righe.map((r) => r.user_id).filter(Boolean);
+  if (!ids.length) return { data: giorno, chiavi, persone: [] };
+  const fatte = await moduliValidiNelGiorno(sql, clubId, giorno, ids);
   return {
     data: giorno,
     chiavi,
     persone: ids.map((userId) => ({ userId, mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) })),
   };
+}
+
+export type ModuliDiOggi = { giorno: string; chiavi: string[]; persone: { userId: string; nome: string; mancanti: string[] }[] };
+
+/**
+ * Home del diving (27/12/2026): chi ha i moduli a posto per oggi, anche prima di comporre la barca.
+ * Conta chi ha mandato al diving almeno un modulo per oggi e chi è già in un'uscita di oggi.
+ */
+async function moduliMancantiOggi(sql: Sql, clubId: number): Promise<ModuliDiOggi> {
+  const giorno = todayRome();
+  const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
+  const chiavi = moduliDelGiornoSub().map((form) => form.key);
+  const fatte = await moduliValidiNelGiorno(sql, clubId, giorno, null);
+  const aBordo = await sql<{ user_id: string }>`
+    select distinct r.user_id
+    from uscita_righe r join uscite u on u.id = r.uscita_id
+    where u.club_id = ${clubId} and u.data::text = ${giorno} and r.user_id is not null
+  `;
+  const ids = new Set<string>(aBordo.map((r) => r.user_id).filter(Boolean));
+  for (const [userId, set] of fatte) if (chiavi.some((k) => set.has(k))) ids.add(userId);
+  if (!ids.size) return { giorno, chiavi, persone: [] };
+  const nomi = await sql.query<{ user_id: string; nome: string; cognome: string }>(
+    `select user_id, nome, cognome from profiles where user_id = any($1::text[])`,
+    [[...ids]],
+  );
+  const nomeDi = new Map(nomi.map((r) => [r.user_id, `${r.cognome ?? ""} ${r.nome ?? ""}`.trim()]));
+  const persone = [...ids]
+    .map((userId) => ({ userId, nome: nomeDi.get(userId) || "—", mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "it"));
+  return { giorno, chiavi, persone };
+}
+
+/** Avviso sul telefono a chi non ha ancora mandato i moduli. Al massimo uno ogni 2 ore a persona. */
+async function mandaPromemoriaModuli(
+  sql: Sql,
+  clubId: number,
+  persone: { userId: string; mancanti: string[] }[],
+  perQuando: string,
+): Promise<{ avvisati: number; giaAvvisati: number }> {
+  const club = await loadClubById(sql, clubId);
+  let avvisati = 0;
+  let giaAvvisati = 0;
+  for (const persona of persone) {
+    if (!persona.mancanti.length) continue;
+    const titoli = persona.mancanti.map((k) => formByKey(k)?.title ?? k).join(", ");
+    const corpo = `${club?.nome ?? "Il diving"}: ${perQuando} ${persona.mancanti.length === 1 ? "manca" : "mancano"} ${titoli}.`;
+    const recente = await sql<{ id: number }>`
+      select id from notifications
+      where user_id = ${persona.userId} and audience = 'sub' and title = 'Moduli da inviare' and club_id = ${clubId}
+        and created_at > now() - interval '2 hours'
+      limit 1
+    `;
+    if (recente[0]) {
+      giaAvvisati += 1;
+      continue;
+    }
+    await sql`
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, 'Moduli da inviare', ${corpo}, 'sub', ${clubId}, ${persona.userId}, '/moduli')
+    `;
+    await pushUsers(sql, [persona.userId], "Moduli da inviare", corpo, "/moduli");
+    avvisati += 1;
+  }
+  return { avvisati, giaAvvisati };
 }
 
 export const moduliUscita = createServerFn({ method: "POST" })
@@ -9281,32 +9394,31 @@ export const promemoriaModuliUscita = createServerFn({ method: "POST" })
     await requireScuolaAperta(sql, profile);
     const clubId = Number(profile.clubId);
     const stato = await moduliMancantiUscita(sql, clubId, data.id);
-    const club = await loadClubById(sql, clubId);
     const [a, m, g] = stato.data.split("-");
-    let avvisati = 0;
-    let giaAvvisati = 0;
-    for (const persona of stato.persone) {
-      if (!persona.mancanti.length) continue;
-      const titoli = persona.mancanti.map((k) => formByKey(k)?.title ?? k).join(", ");
-      const corpo = `${club?.nome ?? "Il diving"}: per l'uscita del ${g}/${m}/${a} ${persona.mancanti.length === 1 ? "manca" : "mancano"} ${titoli}.`;
-      const recente = await sql<{ id: number }>`
-        select id from notifications
-        where user_id = ${persona.userId} and audience = 'sub' and title = 'Moduli da inviare' and club_id = ${clubId}
-          and created_at > now() - interval '2 hours'
-        limit 1
-      `;
-      if (recente[0]) {
-        giaAvvisati += 1;
-        continue;
-      }
-      await sql`
-        insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
-        values (null, 'Moduli da inviare', ${corpo}, 'sub', ${clubId}, ${persona.userId}, '/moduli')
-      `;
-      await pushUsers(sql, [persona.userId], "Moduli da inviare", corpo, "/moduli");
-      avvisati += 1;
-    }
-    return { avvisati, giaAvvisati };
+    return mandaPromemoriaModuli(sql, clubId, stato.persone, `per l'uscita del ${g}/${m}/${a}`);
+  });
+
+/** Home del diving: chi ha mandato i moduli per oggi e chi no. */
+export const moduliDiOggi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<ModuliDiOggi> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    return moduliMancantiOggi(sql, Number(profile.clubId));
+  });
+
+/** Dalla home del diving: avviso a chi oggi non ha ancora mandato tutti i moduli. Al massimo uno ogni 2 ore a persona. */
+export const promemoriaModuliOggi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ avvisati: number; giaAvvisati: number }> => {
+    const sql = await getSql();
+    const profile = await requireStaff(sql, context.userId);
+    await requireScuolaAperta(sql, profile);
+    const clubId = Number(profile.clubId);
+    const stato = await moduliMancantiOggi(sql, clubId);
+    const [a, m, g] = stato.giorno.split("-");
+    return mandaPromemoriaModuli(sql, clubId, stato.persone, `per oggi, ${g}/${m}/${a},`);
   });
 
 export type LuogoDiving = { id: number; tipo: "partenza" | "punto"; nome: string };

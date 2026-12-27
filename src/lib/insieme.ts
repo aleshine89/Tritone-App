@@ -11,6 +11,8 @@ import {
   listaSoci,
   mieRichiesteStaff,
   mieiDiving,
+  moduliDiOggi,
+  preparaDiving,
   riepilogoLogbook,
   scadenzeDelDiving,
   segnaPresenza,
@@ -65,4 +67,6 @@ export const insieme = {
   listUscite: senza("listUscite", () => listUscite()),
   listaViaggi: senza("listaViaggi", () => listaViaggi()),
   listaSoci: senza("listaSoci", () => listaSoci()),
+  moduliDiOggi: senza("moduliDiOggi", () => moduliDiOggi()),
+  preparaDiving: senza("preparaDiving", () => preparaDiving()),
 };

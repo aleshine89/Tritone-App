@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronRight, ClipboardList, FolderOpen, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
 import { daRinnovare, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
-import { reportControlli, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
+import { reportControlli, type ModuliDiOggi, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
+import { ModuliOggiHome } from "@/components/moduli-pontile";
+import { PreparaDiving } from "@/components/prepara-diving";
 import { insieme } from "@/lib/insieme";
 import { formatDay } from "@/lib/format";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
@@ -59,6 +61,7 @@ export function BancoScuola() {
   const [scuolaAperta, setScuolaAperta] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
+  const [moduliOggi, setModuliOggi] = useState<ModuliDiOggi | null>(null);
 
   function carica() {
     // 27/12/2026: le cinque domande viaggiano in una richiesta sola (insieme.ts)
@@ -69,13 +72,16 @@ export function BancoScuola() {
       insieme.listUscite(),
       insieme.listaViaggi(),
       insieme.listaSoci(),
-    ]).then(([daLeggere, inScadenza, uscite, viaggi, soci]) => {
+      // «Moduli di oggi»: se non arriva, la Home si apre lo stesso senza quella riga
+      insieme.moduliDiOggi().catch(() => null),
+    ]).then(([daLeggere, inScadenza, uscite, viaggi, soci, moduliGiorno]) => {
       setDaLeggereN(daLeggere);
       setScadenze(inScadenza);
       setAperte(uscite.filter((item) => item.fase !== "chiusa"));
       setChiuseOggi(uscite.filter((item) => item.fase === "chiusa" && item.data.slice(0, 10) === frame.oggi));
       setArrivi(viaggi.filter((item) => item.mio === "ospito" && item.stato === "inviato"));
       setInAttesa(soci.inAttesa.map((socio) => `${socio.nome} ${socio.cognome}`.trim()));
+      setModuliOggi(moduliGiorno);
     });
   }
 
@@ -130,8 +136,8 @@ export function BancoScuola() {
       n: moduli,
       tono: "oro",
       titolo: moduli === 1 ? t("1 modulo da leggere") : t("{n} moduli da leggere", { n: moduli }),
-      dettaglio: t("Sono nell'archivio."),
-      vai: () => void navigate({ to: "/archivio" }),
+      dettaglio: t("Sono in «Moduli»."),
+      vai: () => void navigate({ to: "/moduli" }),
     });
   }
   if (scadenze.length) {
@@ -147,7 +153,7 @@ export function BancoScuola() {
           ? void navigate({ to: "/attrezzatura" })
           : scadenze.length === 1
             ? void navigate({ to: "/scheda/$id", params: { id: String(scadenze[0].id) } })
-            : void navigate({ to: "/archivio" }),
+            : void navigate({ to: "/moduli" }),
     });
   }
   if (inAttesa.length) {
@@ -177,6 +183,7 @@ export function BancoScuola() {
     <div className="entra mx-auto max-w-3xl">
       <TiraGiu onAggiorna={carica} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <ConvalideInAttesa />
+      <PreparaDiving />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>
         <h1 className="mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
@@ -201,6 +208,8 @@ export function BancoScuola() {
           <p className="mt-1 text-sm text-mist">{riassunto}</p>
         )}
       </div>
+
+      {pronta ? <ModuliOggiHome dati={moduliOggi} onAggiorna={setModuliOggi} /> : null}
 
       {!pronta ? <Sagome className="mt-6" righe={3} /> : null}
 
@@ -292,9 +301,9 @@ export function BancoScuola() {
           <span className="text-sm font-medium">{t("Soci")}</span>
           {inAttesa.length ? <span className="absolute right-3 top-3 rounded-full bg-brass px-2 text-xs font-semibold text-ink">{inAttesa.length}</span> : null}
         </Link>
-        <Link to="/archivio" className={riquadro}>
-          <FolderOpen className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
-          <span className="text-sm font-medium">{t("Archivio moduli")}</span>
+        <Link to="/attivita-soci" search={{ id: undefined, club: undefined, socio: false, viaggio: undefined, invio: false }} className={riquadro}>
+          <CalendarDays className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="text-sm font-medium">{t("Attività e viaggi")}</span>
         </Link>
         <Link to="/grafici" className={riquadro}>
           <BarChart3 className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />

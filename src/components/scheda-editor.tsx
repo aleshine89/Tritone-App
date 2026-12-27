@@ -627,7 +627,7 @@ export function SchedaEditor({
           modifiche={modifiche}
           prima={prima}
           aperture={existing.aperture ?? []}
-          indietro={latoScuola ? "/archivio" : "/moduli"}
+          indietro="/moduli"
           onModifica={!soloLettura && latoScuola ? () => apriModifica() : undefined}
           logbookId={!soloLettura && latoScuola && form.key === "brevetto-esperienza" ? existing.id : undefined}
         />
@@ -1197,7 +1197,7 @@ export function SchedaEditor({
                 .then(async (via) => {
                   annunciaCestino(via.cestino, t("Il modulo"), () => void frame.refresh());
                   await frame.refresh();
-                  await navigate({ to: frame.desk && !frame.comeCliente ? "/archivio" : "/moduli" });
+                  await navigate({ to: "/moduli" });
                 })
                 .catch((reason: unknown) => {
                   setError(messaggioErrore(reason, "Eliminazione non riuscita."));
@@ -1565,7 +1565,7 @@ function LetturaScheda({
   modifiche: { nome: string; modifiedAt: string }[];
   prima?: VersioniDiPrima;
   aperture: { nome: string; openedAt: string }[];
-  indietro: "/archivio" | "/moduli";
+  indietro: "/moduli";
   onModifica?: () => void;
   logbookId?: number;
 }) {
@@ -1575,7 +1575,7 @@ function LetturaScheda({
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         <Link to={indietro} className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
           <ArrowLeft className="size-4" />
-          {t(indietro === "/archivio" ? "Archivio moduli" : "Moduli")}
+          {t("Moduli")}
         </Link>
         <div className="flex items-center gap-2">
           {onModifica ? (

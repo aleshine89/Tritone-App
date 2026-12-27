@@ -46,8 +46,8 @@ export function ScuolaChiusa() {
       ) : null}
       {frame.club.piano === "sospeso" && titolare ? <p className="mt-3 text-sm">{t("Il diving è sospeso: scrivi a tritone.app@gmail.com.")}</p> : null}
       {staff ? (
-        <Link to="/archivio" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
-          {t("Archivio moduli")}
+        <Link to="/moduli" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
+          {t("Moduli ricevuti")}
         </Link>
       ) : null}
     </section>

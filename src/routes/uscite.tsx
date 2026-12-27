@@ -559,8 +559,8 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       ) : null}
 
       {error && !aperta ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
-      <Link to="/archivio" className="mt-6 inline-flex min-h-11 items-center text-sm text-lagoon">
-        {t("Archivio moduli")}
+      <Link to="/moduli" className="mt-6 inline-flex min-h-11 items-center text-sm text-lagoon">
+        {t("Moduli ricevuti")}
       </Link>
 
       <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep px-4 py-3 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
@@ -1821,7 +1821,7 @@ function SchedaUscita({ id }: { id: number }) {
         </form>
       ) : null}
 
-      {fase === "prima" ? <ModuliPontile uscitaId={giornata.id} righe={giornata.righe} /> : null}
+      {fase === "prima" ? <ModuliPontile uscitaId={giornata.id} righe={giornata.righe} giorno={giornata.data.slice(0, 10)} oggi={frame.oggi} /> : null}
 
       {fase === "prima" ? (
         <div className="no-print mt-5 space-y-4">
