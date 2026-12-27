@@ -21,6 +21,7 @@ import { entroUnMese } from "@/lib/prezzi";
 import { createProfile, getSessionContext, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, type SessionContext } from "@/lib/fondale.functions";
 import { insieme } from "@/lib/insieme";
 import { senzaRete } from "@/lib/logbook-offline";
+import { preparaLogbook } from "@/lib/logbook-pronto";
 import { segnaRete } from "@/lib/rete-vista";
 import { EVENTO_DENTRO } from "@/lib/versione-pagina";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
@@ -306,6 +307,15 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session?.lingua === "en" || session?.lingua === "it") setLingua(session.lingua);
   }, [session?.lingua, setLingua]);
+
+  // Il logbook pronto anche senza rete: se su questo telefono non è mai stato aperto, il suo elenco si prende
+  // una volta, a telefono fermo (logbook-pronto.ts). Non quando si sta già lavorando con i dati del telefono.
+  const idProfilo = session?.profile?.userId;
+  useEffect(() => {
+    if (!idProfilo || lenta) return;
+    const dopo = window.setTimeout(() => void preparaLogbook(idProfilo), 10000);
+    return () => window.clearTimeout(dopo);
+  }, [idProfilo, lenta]);
 
   async function refresh() {
     const next = await getSessionContext();
@@ -758,14 +768,25 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Rete lenta: si lavora con i dati del telefono, e lo si dice (gruppo 3, C1). */
+/** Rete lenta o assente: si lavora con i dati del telefono, e lo si dice (gruppo 3, C1). */
 function ConnessioneLenta() {
   const t = useT();
   const frame = useFondale();
   const [busy, setBusy] = useState(false);
+  // Il telefono sa quando la rete manca del tutto (modalità aereo, nessun segnale): in quel caso lo si dice chiaro.
+  const [spenta, setSpenta] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const guarda = () => setSpenta(navigator.onLine === false);
+    window.addEventListener("online", guarda);
+    window.addEventListener("offline", guarda);
+    return () => {
+      window.removeEventListener("online", guarda);
+      window.removeEventListener("offline", guarda);
+    };
+  }, []);
   return (
     <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-brass/40 bg-brass/10 px-4 py-2 text-sm md:px-8">
-      <span className="text-brass">{t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
+      <span className="text-brass">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
       <button
         type="button"
         disabled={busy}

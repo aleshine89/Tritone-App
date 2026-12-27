@@ -149,6 +149,7 @@ export const EN_SHELL: Record<string, string> = {
   "Chi sei?": "Who are you?",
   "Come trattiamo i tuoi dati (informativa)": "How we handle your data (privacy notice)",
   "Connessione lenta… Vedi i dati salvati sul telefono.": "Slow connection… You're seeing the data saved on this phone.",
+  "Sei senza rete. Vedi i dati salvati sul telefono.": "You're offline. You're seeing the data saved on this phone.",
   "Li hai già scritti. Se vuoi cambiarli, vai nel Profilo.": "You've already entered these. To change them, go to Profile.",
   "Questa mail entra con Google. Tocca il tasto qui sotto: la password non serve.": "This email signs in with Google. Tap the button below: no password needed.",
   "Riprovo…": "Retrying…",
