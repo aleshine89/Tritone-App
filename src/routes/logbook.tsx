@@ -9,7 +9,7 @@ import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
 import { miniaturaFoto } from "@/lib/foto-mini";
-import { conferma, FondaleVuoto } from "@/components/bello";
+import { conferma, Conta, FondaleVuoto } from "@/components/bello";
 import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoLocale, senzaRete, svuotaCoda, togliDallaCoda, type ImmersioneInCoda } from "@/lib/logbook-offline";
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
@@ -1263,9 +1263,9 @@ function Logbook() {
       </FoglioBasso>
 
       <dl className="mt-6 grid grid-cols-3 gap-2">
-        <Stat label={t("Immersioni")} value={items === null ? "…" : String(totale)} />
-        <Stat label={t("Minuti")} value={items === null ? "…" : String(minutes)} />
-        <Stat label={t("Max metri")} value={items === null ? "…" : deepest ? String(deepest) : "—"} />
+        <Stat label={t("Immersioni")} value={items === null ? "…" : <Conta n={totale} />} />
+        <Stat label={t("Minuti")} value={items === null ? "…" : <Conta n={minutes} />} />
+        <Stat label={t("Max metri")} value={items === null ? "…" : deepest ? <Conta n={deepest} decimali={Math.min(2, (String(deepest).split(".")[1] ?? "").length)} /> : "—"} />
       </dl>
 
       {scambio === "importa" && !frame.abbonamento.proAperto ? <div className="no-print mt-4"><Lucchetto chiusura={frame.abbonamento.chiusura} /></div> : null}
@@ -3051,7 +3051,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-3 py-3">
       <dt className="text-xs text-mist">{label}</dt>

@@ -283,6 +283,25 @@
   .onda-acqua { fill: color-mix(in srgb, var(--color-lagoon) 22%, transparent); }
   .onda-linea { fill: none; stroke: var(--color-lagoon); stroke-width: 1.5; opacity: 0.7; }
 
+  /* L'onda piccola sotto ogni titolo di pagina: la firma di Tritone. Si disegna una volta, quando la pagina entra.
+     Non va sui fogli di carta (titolo in inchiostro) né dove c'è già l'onda larga (classe senza-onda). */
+  @keyframes onda-titolo { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @supports ((mask-image: url("")) or (-webkit-mask-image: url(""))) {
+    .pagina h1:not(.sr-only):not(.text-ink):not(.senza-onda)::after {
+      content: "";
+      display: block;
+      width: 3rem;
+      height: 0.5rem;
+      margin-top: 0.625rem;
+      background: var(--color-lagoon);
+      opacity: 0.9;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 8'%3E%3Cpath d='M1.5 5 Q7 0.5 12.5 4 T24 4 T35.5 4 T46.5 3.2' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left center / 100% 100%;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 8'%3E%3Cpath d='M1.5 5 Q7 0.5 12.5 4 T24 4 T35.5 4 T46.5 3.2' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left center / 100% 100%;
+      animation: onda-titolo 700ms 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .pagina h1.text-center:not(.sr-only):not(.text-ink):not(.senza-onda)::after { margin-inline: auto; }
+  }
+
   /* Fondale delle schermate vuote. */
   @keyframes pesce-nuota { 50% { transform: translate(8px, -3px); } }
   @keyframes bolla-sale {
@@ -361,6 +380,7 @@
   @media (prefers-reduced-motion: reduce) {
     .tira-giu .gira .bolle i, .apertura .logo, .apertura .acqua svg { animation: none; }
     .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-dondola, .fondale-saluta, .fondale-bolla, .onda-viva { animation: none; }
+    .pagina h1::after { animation: none !important; }
     .spunta path { animation: none; stroke-dashoffset: 0; }
   }
 }

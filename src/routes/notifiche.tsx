@@ -4,7 +4,7 @@ import { IndietroHome } from "@/components/indietro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
-import { FondaleVuoto } from "@/components/bello";
+import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { NotaRichiesta } from "@/components/gestione";
 import { listNotices, markNoticeRead, markNoticesSeen, accettaCondivisione, rifiutaCondivisione, firmaConvalida, type Notice } from "@/lib/fondale.functions";
 import { pulisciAvvisiLetti } from "@/lib/avvisi.functions";
@@ -444,6 +444,7 @@ function Notices() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <TiraGiu onAggiorna={carica} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <IndietroHome />

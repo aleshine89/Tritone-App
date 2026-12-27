@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { numero } from "@/lib/format";
 
 /** Vibrazione breve di conferma (solo dove il telefono la permette, di solito Android). */
 export function vibra(schema: number | number[] = [18, 40, 28]) {
@@ -13,8 +14,9 @@ function senzaMovimento() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Un numero che sale da zero al valore, la prima volta che compare. */
-export function Conta({ n, durata = 900 }: { n: number; durata?: number }) {
+/** Un numero che sale da zero al valore, la prima volta che compare. Con «decimali» scrive anche i mezzi (18,5), nella lingua dell'app. */
+export function Conta({ n, durata = 900, decimali = 0 }: { n: number; durata?: number; decimali?: number }) {
+  const scala = 10 ** decimali;
   const [valore, setValore] = useState(n);
   useEffect(() => {
     if (senzaMovimento() || n <= 0) {
@@ -25,14 +27,15 @@ export function Conta({ n, durata = 900 }: { n: number; durata?: number }) {
     const inizio = performance.now();
     const passo = (ora: number) => {
       const k = Math.min(1, (ora - inizio) / durata);
-      setValore(Math.round(n * (1 - Math.pow(1 - k, 3))));
+      setValore(k < 1 ? Math.round(n * (1 - Math.pow(1 - k, 3)) * scala) / scala : n);
       if (k < 1) frame = requestAnimationFrame(passo);
     };
     setValore(0);
     frame = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(frame);
-  }, [n, durata]);
-  return <span className="tabular-nums">{valore}</span>;
+  }, [n, durata, scala]);
+  // un valore tondo si conta a numeri tondi; uno coi decimali li tiene anche mentre sale, così non balla
+  return <span className="tabular-nums">{decimali === 0 || Number.isInteger(n) ? Math.round(valore) : numero(valore, decimali)}</span>;
 }
 
 /** Sagome grigie con la luce che scorre, al posto di «Carico…». */
@@ -221,6 +224,9 @@ export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unkno
     radice.style.overscrollBehaviorY = "contain";
     const giu = (e: TouchEvent) => {
       if (stato.current.gira || window.scrollY > 0 || e.touches.length !== 1) return;
+      // non mentre si firma col dito, si scrive, si muove una mappa o si usa un foglio aperto
+      const dove = e.target instanceof Element ? e.target : null;
+      if (dove?.closest("canvas, input, textarea, select, [contenteditable], .foglio-basso, [role=dialog], .maplibregl-map")) return;
       stato.current.y0 = e.touches[0].clientY;
     };
     const muovi = (e: TouchEvent) => {

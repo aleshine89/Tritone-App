@@ -3,7 +3,7 @@ import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
-import { FondaleVuoto } from "@/components/bello";
+import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
@@ -58,10 +58,13 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [q]);
 
+  /** L'elenco con i filtri scelti: lo chiede la pagina quando cambia un filtro e il gesto «tira giù per aggiornare». */
+  const chiediElenco = () => listSubmissions({ data: { sort, group, formKey: tipo || undefined, q: query, archivio: true, creato, immersione } });
+
   useEffect(() => {
     if (!frame.pronta || !frame.desk || frame.comeCliente) return;
     let live = true;
-    listSubmissions({ data: { sort, group, formKey: tipo || undefined, q: query, archivio: true, creato, immersione } })
+    chiediElenco()
       .then((items) => {
         if (live) setRows(items);
       })
@@ -84,6 +87,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
 
   return (
     <div className="mx-auto max-w-5xl">
+      <TiraGiu onAggiorna={() => chiediElenco().then(setRows)} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl leading-none">{t("Moduli")}</h1>

@@ -1,4 +1,4 @@
-import { numero } from "@/lib/format";
+import { Conta } from "@/components/bello";
 import { Children, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, ChevronDown, ClipboardList, Fish, ImagePlus, ListChecks, MapPinned, Phone, Plus, Waves } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -191,12 +191,12 @@ function HomeBody() {
           <Link to="/logbook" search={{ nuova: anno && anno.immersioni === 0 ? 1 : undefined, condivisione: undefined }} className="flex min-w-0 flex-1 flex-col justify-center py-1">
             <span className="text-sm text-mist">{t("Ore in acqua in totale")}</span>
             <span className="mt-1 font-display leading-none">
-              <span className="text-5xl">{anno ? oreNumero(anno.minuti) : "—"}</span>
+              <span className="text-5xl">{anno ? <Conta n={Math.round(anno.minuti / 6) / 10} decimali={1} /> : "—"}</span>
               {anno ? <span className="ml-1 text-2xl">h</span> : null}
             </span>
             <span className="my-3 block border-t border-line/80" />
             <span className="text-sm text-mist">{t("Media")}</span>
-            <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? `${anno.media} m` : "—"}</span>
+            <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? <><Conta n={anno.media} /> m</> : "—"}</span>
           </Link>
         </div>
         <Link to="/logbook" search={{ nuova: undefined, condivisione: undefined }} className="mt-3 block px-1 pb-1">
@@ -345,10 +345,6 @@ function BannerViaggi() {
   );
 }
 
-function oreNumero(minuti: number): string {
-  const ore = Math.round(minuti / 6) / 10;
-  return Number.isInteger(ore) ? String(ore) : numero(ore, 1);
-}
 
 function FotoProfilo() {
   const t = useT();

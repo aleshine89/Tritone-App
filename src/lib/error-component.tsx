@@ -127,17 +127,12 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
   }
 
   return (
-    <main
-      className={
-        "flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center " +
-        "bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50"
-      }
-    >
-      <span className="text-red-500" aria-hidden="true">
-        <TriangleAlert className="size-10" strokeWidth={2} />
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
+      <span className="text-danger" aria-hidden="true">
+        <TriangleAlert className="size-10" strokeWidth={1.75} />
       </span>
-      <h1 className="text-lg font-semibold">{t("Qualcosa è andato storto")}</h1>
-      <p className="max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400">
+      <h1 className="text-2xl">{t("Qualcosa è andato storto")}</h1>
+      <p className="max-w-md text-sm break-words text-mist">
         {t(errorMessage(error))}
       </p>
       <button
@@ -147,7 +142,27 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       >
         {t("Ricarica")}
       </button>
+      <a href="/" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm">
+        {t("Torna alla Home")}
+      </a>
     </main>
+  );
+}
+
+/** Il fondale col pesce delle pagine vuote (components/bello.tsx), ridisegnato qui: questa pagina non deve dipendere da altri pezzi dell'app. */
+function PesceSulFondale() {
+  return (
+    <svg viewBox="0 0 170 120" className="h-28 w-40" aria-hidden="true">
+      <path d="M0 100 Q30 90 60 100 T120 100 T170 100 V120 H0Z" className="fondale-sabbia" />
+      <path d="M30 100 q-4-18 2-30 M36 100 q4-14-2-24 M140 100 q-3-14 3-22" className="fondale-alga" />
+      <g className="fondale-pesce">
+        <path d="M70 55 q18-14 36 0 q-18 14-36 0z M106 55 l12-8 v16z" className="fondale-corpo" />
+        <circle cx="78" cy="53" r="2" className="fondale-occhio" />
+      </g>
+      <circle className="fondale-bolla" cx="66" cy="48" r="3" />
+      <circle className="fondale-bolla" cx="62" cy="40" r="2" />
+      <circle className="fondale-bolla" cx="68" cy="34" r="2.5" />
+    </svg>
   );
 }
 
@@ -155,7 +170,8 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
 export function PaginaNonTrovata() {
   const t = useT();
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
+      <PesceSulFondale />
       <h1 className="text-2xl">{t("Pagina non trovata")}</h1>
       <p className="max-w-md text-sm text-mist">{t("Il link è sbagliato o la pagina non c'è più.")}</p>
       <a href="/" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-lagoon px-5 text-sm font-medium text-ink">

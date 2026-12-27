@@ -189,7 +189,7 @@ export function BancoScuola() {
       <PreparaDiving />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-lagoon">{t("Oggi")}</p>
-        <h1 className="mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
+        <h1 className="senza-onda mt-1 text-3xl leading-tight first-letter:uppercase">{giornoLungo(frame.oggi)}</h1>
         <Onda className="-mx-4 mt-1" />
         {pronta ? (
           <div className="mt-2 grid grid-cols-3 gap-2" aria-label={riassunto}>
