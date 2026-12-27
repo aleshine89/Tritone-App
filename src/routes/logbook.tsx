@@ -2,7 +2,7 @@ import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
 import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Ellipsis, FileDown, FileUp, ImagePlus, Plus, Printer } from "lucide-react";
+import { ChevronDown, Ellipsis, FileDown, FileUp, Plus, Printer } from "lucide-react";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { chiedi } from "@/components/chiedi";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -1259,13 +1259,6 @@ function Logbook() {
             <FileUp className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
             {t("Esporta logbook")}
           </button>
-          <Link to="/ritocca" className={rigaAltro}>
-            <ImagePlus className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
-            <span>
-              <span className="block">{t("Ritocca una foto")}</span>
-              <span className="block text-xs text-mist">{t("Colori, sospensione, rumore")}</span>
-            </span>
-          </Link>
         </div>
       </FoglioBasso>
 
