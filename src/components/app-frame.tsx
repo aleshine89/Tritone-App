@@ -18,7 +18,8 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, segnaleNovita, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, type SessionContext } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
@@ -391,7 +392,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     const presenza = () => {
       if (Date.now() - ultimaPresenza < OGNI_PRESENZA) return;
       ultimaPresenza = Date.now();
-      void segnaPresenza().catch(() => undefined);
+      void insieme.segnaPresenza().catch(() => undefined);
     };
     const rileggi = () => {
       ultimaLettura = Date.now();
@@ -409,7 +410,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
         rileggi();
         return;
       }
-      void segnaleNovita()
+      void insieme
+        .segnaleNovita()
         .then((nuovo) => {
           if (segno && nuovo !== segno) {
             ultimaNovita = Date.now();
@@ -420,7 +422,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         .catch(() => undefined);
     };
     presenza();
-    void segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
+    void insieme.segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
     const timer = window.setInterval(() => controlla(), OGNI_CONTROLLO);
     const tornata = () => {
       if (document.visibilityState !== "visible") return;
@@ -469,7 +471,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session?.profile) return;
     let live = true;
-    listScadenze()
+    insieme
+      .listScadenze()
       .then((items) => {
         if (live) return avvisaScadenze(items, session.oggi);
       })

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { aGruppi } from "@/lib/a-gruppi";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
@@ -755,22 +756,32 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
   const staff = isStaff(profile?.role) || owns;
   const owner = owns;
   const mode = !clubRow || (platform && !owns) ? "none" : owner ? "owner" : staff ? "staff" : "diver";
-  const unread = staff && clubRow ? await unreadFor(sql, userId, Number(clubRow.id), owner) : { n: 0, avviso: "" };
-  if (staff) {
-    const convalide = await contaConvalide(sql, userId);
+  const tipoLegale = profile ? tipoLegaleDi(profile, clubRow, userId) : "subacqueo";
+  // Una copia: senza diving toClub dà l'oggetto vuoto comune a tutti, e scrivendoci sopra i posti staff
+  // di un diving restavano attaccati anche a chi apriva l'app dopo (27/12/2026).
+  const club = { ...toClub(clubRow, mode) };
+  // 27/12/2026 (pacchetto B): queste letture non dipendono l'una dall'altra. Prima andavano in fila, una dopo l'altra;
+  // ora partono insieme, al massimo 4 per volta. Le risposte sono le stesse di prima.
+  const nessuno = { n: 0, avviso: "" };
+  const [unread, convalide, gestore, esito, accettati, posti, staffTerra, allievi, wizardOk] = await aGruppi(
+    [
+      async () => (staff && clubRow ? unreadFor(sql, userId, Number(clubRow.id), owner) : { ...nessuno }),
+      async () => (staff ? contaConvalide(sql, userId) : null),
+      async () => (platform ? unreadPiattaforma(sql, userId) : { ...nessuno }),
+      async () => unreadEsito(sql, userId),
+      async () => (profile ? legaliAccettati(sql, userId) : []),
+      async () => (clubRow ? sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubRow.id} and ruolo = 'staff'` : null),
+      async () => (clubRow && profile && staff && !owner ? eStaffTerra(sql, Number(clubRow.id), userId) : false),
+      async () => (clubRow ? countAllievi(sql, Number(clubRow.id)) : 0),
+      async () => (profile?.role === "subacqueo" ? subHaWizard(sql, userId) : true),
+    ],
+    4,
+  );
+  if (convalide) {
     unread.n += convalide.n;
     if (convalide.n > 0 && convalide.avviso) unread.avviso = convalide.avviso;
   }
-  const gestore = platform ? await unreadPiattaforma(sql, userId) : { n: 0, avviso: "" };
-  const esito = await unreadEsito(sql, userId);
-  const tipoLegale = profile ? tipoLegaleDi(profile, clubRow, userId) : "subacqueo";
-  const accettati = profile ? await legaliAccettati(sql, userId) : [];
-  const club = toClub(clubRow, mode);
-  if (clubRow) {
-    const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubRow.id} and ruolo = 'staff'`;
-    club.postiStaff = Number(conta[0]?.n ?? 0);
-  }
-  const staffTerra = Boolean(clubRow && profile && staff && !owner) && (await eStaffTerra(sql, Number(clubRow!.id), userId));
+  if (posti) club.postiStaff = Number(posti[0]?.n ?? 0);
   return {
     profile,
     club,
@@ -780,7 +791,7 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
     staffTerra,
     platform,
     sospesa: Boolean(clubRow && clubRow.stato === "sospesa" && !platform),
-    allievi: clubRow ? await countAllievi(sql, Number(clubRow.id)) : 0,
+    allievi,
     unread: unread.n,
     avviso: unread.avviso,
     unreadGestore: gestore.n,
@@ -793,7 +804,7 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
     guidaOk: profile?.guidaOk === true,
     legaliOk: profile ? copreLegali(accettati, tipoLegale) : false,
     tipoLegale,
-    wizardOk: profile?.role === "subacqueo" ? await subHaWizard(sql, userId) : true,
+    wizardOk,
     abbonamento: abbonamentoDi(profile, clubRow, todayRome()),
     lingua: profile?.lingua === "en" ? "en" : "it",
   };

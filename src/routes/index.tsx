@@ -7,7 +7,8 @@ import { DocumentiHome } from "@/components/documenti-home";
 import { IMieiDiving } from "@/components/area-soci";
 import { InstallApp } from "@/components/pwa";
 import { annoDaRaccontare } from "@/lib/anno-da-raccontare";
-import { getFotoProfilo, listSubmissions, mieRichiesteStaff, riepilogoLogbook, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { getFotoProfilo, setFotoProfilo, type SubmissionListItem } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 import { invitoSalvato } from "@/lib/invito-staff";
 import { isStaff } from "@/lib/forms";
 import { giornoIniziato, giornoLocale, type GiornoIniziato } from "@/lib/moduli-oggi";
@@ -15,7 +16,7 @@ import { prepareFotoProfilo } from "@/lib/prepare-file";
 import { useT, messaggioErrore } from "@/lib/i18n";
 import { SegnoPro } from "@/components/segno-pro";
 import { ConvalideInAttesa } from "@/components/convalida-log";
-import { viaggiDaCompilare, type ViaggioDaCompilare } from "@/lib/viaggi.functions";
+import type { ViaggioDaCompilare } from "@/lib/viaggi.functions";
 
 // Tre pezzi che il subacqueo non usa (o usa due mesi l'anno) si scaricano solo quando servono:
 // il pannello del gestore, il banco del diving e l'invito «Il tuo anno sott'acqua».
@@ -61,7 +62,8 @@ function RichiestaStaffInCorso() {
 
   useEffect(() => {
     let live = true;
-    mieRichiesteStaff()
+    insieme
+      .mieRichiesteStaff()
       .then((items) => {
         if (live) setAttese(items);
       })
@@ -102,14 +104,16 @@ function HomeBody() {
   useEffect(() => {
     if (!profile || ((frame.platform || isStaff(profile.role)) && !cliente)) return;
     let live = true;
-    listSubmissions({ data: { sort: "created", personali: true } })
+    insieme
+      .listSubmissions({ data: { sort: "created", personali: true } })
       .then((items) => {
         if (live) setRows(items);
       })
       .catch(() => {
         if (live) setRows([]);
       });
-    riepilogoLogbook({ data: { anno: Number(frame.oggi.slice(0, 4)) } })
+    insieme
+      .riepilogoLogbook({ data: { anno: Number(frame.oggi.slice(0, 4)) } })
       .then((numeri) => {
         if (live) setAnno(numeri);
       })
@@ -259,7 +263,8 @@ function BannerViaggi() {
 
   useEffect(() => {
     let live = true;
-    viaggiDaCompilare()
+    insieme
+      .viaggiDaCompilare()
       .then((rows) => {
         if (live) setViaggi(rows);
       })

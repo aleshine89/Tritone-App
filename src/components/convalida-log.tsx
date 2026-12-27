@@ -1,7 +1,8 @@
 import { TappetoFirmaDito } from "@/components/firma-dito";
 import { useEffect, useState } from "react";
 import { useFondale } from "@/components/app-frame";
-import { convalideInAttesa, firmaConvalida } from "@/lib/fondale.functions";
+import { firmaConvalida } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 export function ConvalideInAttesa() {
@@ -10,7 +11,8 @@ export function ConvalideInAttesa() {
 
   useEffect(() => {
     let live = true;
-    void convalideInAttesa()
+    void insieme
+      .convalideInAttesa()
       .then((rows) => {
         if (live) setRighe(rows);
       })

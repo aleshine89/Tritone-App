@@ -11,7 +11,6 @@ import {
   aggiornaNotaSocio,
   decidiSocio,
   listaSoci,
-  mieiDiving,
   rimuoviSocio,
   rigeneraTessera,
   annullaSocioAnnoDopo,
@@ -24,6 +23,7 @@ import {
   type TesseraSocioDato,
 } from "@/lib/fondale.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
+import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 type SceltaNumero = "nuovo" | "precedente";
@@ -708,7 +708,8 @@ export function IMieiDiving() {
 
   useEffect(() => {
     let live = true;
-    mieiDiving()
+    insieme
+      .mieiDiving()
       .then((value) => {
         if (live) setRighe(value);
       })

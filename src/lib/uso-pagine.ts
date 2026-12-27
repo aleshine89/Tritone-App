@@ -1,4 +1,4 @@
-import { contaPagina } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 
 /** Statistiche d'uso anonime: si manda solo il nome della pagina e se chi la apre è un subacqueo o un diving. */
 type TipoUso = "subacqueo" | "diving";
@@ -16,7 +16,7 @@ export function contaUso(pagina: string) {
   const chiave = `${tipoAttuale}|${pagina}`;
   if (ultimo.chiave === chiave && adesso - ultimo.quando < 1500) return;
   ultimo = { chiave, quando: adesso };
-  void contaPagina({ data: { pagina, tipo: tipoAttuale } }).catch(() => undefined);
+  void insieme.contaPagina({ data: { pagina, tipo: tipoAttuale } }).catch(() => undefined);
 }
 
 const NON_CONTARE = new Set(["login", "auth", "api", "accettazioni", "inizia", "condizioni", "tessera"]);
