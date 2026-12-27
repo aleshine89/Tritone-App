@@ -16,6 +16,7 @@ import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import type { LetturaComputer } from "@/lib/leggi-computer";
 import { haFirma, leggiPesantiLocali, miniaturaProfilo, salvaPesantiLocali, unisciPesanti, type PezziPesanti } from "@/lib/logbook-pesanti";
+import { cercaNelLogbook } from "@/lib/logbook-cerca";
 import { CHIAVE_PIANO_LOGBOOK } from "@/lib/piano-logbook";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
@@ -211,6 +212,8 @@ function Logbook() {
   const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  // «Cerca posto o compagno»: stringe l'elenco a schermo; numeri, conti e stampa restano quelli di tutto il logbook
+  const [cerca, setCerca] = useState("");
   const [modifica, setModifica] = useState(false);
   // L'immersione che si sta scrivendo resta sul telefono ogni pochi secondi: se l'app si chiude si riprende (25/12/2026).
   const chiaveBozza = frame.profile?.userId ? `tritone-logbook-bozza-${frame.profile.userId}` : "";
@@ -1133,7 +1136,8 @@ function Logbook() {
   }
 
   const rows = items ?? [];
-  const gruppi = gruppiAnno(rows);
+  const trovate = cercaNelLogbook(rows, cerca);
+  const gruppi = gruppiAnno(trovate);
   const numeri = numeriLogbook(rows);
   // Offline o prima che il server risponda: si conta dall'elenco del telefono.
   const totale = riepilogo && !senzaSegnale ? riepilogo.immersioni : rows.length;
@@ -1658,6 +1662,27 @@ function Logbook() {
       {error && !open ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
       {items === null ? <p className="mt-6 text-sm text-mist">{t("Apro il logbook…")}</p> : null}
       {items && items.length === 0 ? <p className="mt-6 text-sm text-mist">{t("Nessuna immersione ancora. La prima la scrivi tu.")}</p> : null}
+      {rows.length >= 5 ? (
+        <div className="no-print mt-4">
+          <input
+            type="search"
+            value={cerca}
+            onChange={(event) => setCerca(event.target.value)}
+            aria-label={t("Cerca posto o compagno")}
+            placeholder={t("Cerca posto o compagno")}
+            enterKeyHint="search"
+            className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon"
+          />
+          {cerca.trim() ? (
+            <p className="mt-2 flex items-center justify-between gap-3 text-sm text-mist" aria-live="polite">
+              <span>{trovate.length === 0 ? t("Nessuna immersione trovata.") : trovate.length === 1 ? t("1 immersione trovata") : t("{n} immersioni trovate", { n: trovate.length })}</span>
+              <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm text-foam" onClick={() => setCerca("")}>
+                {t("Togli la ricerca")}
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <ul className="no-print mt-4 space-y-6">
         {gruppi.map((gruppo) => (

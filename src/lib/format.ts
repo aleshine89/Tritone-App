@@ -8,6 +8,11 @@ export function localeFormato(): "it-IT" | "en-GB" {
   return localeData;
 }
 
+/** Il giorno scritto per esteso: «31 marzo 2027» in italiano, «31 March 2027» in inglese. */
+export function giornoPerEsteso(iso: string): string {
+  return new Intl.DateTimeFormat(localeFormato(), { dateStyle: "long" }).format(new Date(`${iso}T12:00:00`));
+}
+
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return "—";
   const day = iso.slice(0, 10);

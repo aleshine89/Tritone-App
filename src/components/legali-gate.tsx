@@ -55,6 +55,7 @@ export function LegaliGate({ tipo, onDone, onEsci }: { tipo: TipoLegale; onDone:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tutte = tutteSpuntate(tipo, spunte);
+  const mancanti = dichiarazioniDi(tipo).filter((voce) => !spunte[voce.chiave]).length;
 
   return (
     <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))]">
@@ -62,10 +63,12 @@ export function LegaliGate({ tipo, onDone, onEsci }: { tipo: TipoLegale; onDone:
       <p className="mt-3 mb-5 text-sm text-mist">{t("Per usare Tritone apri i documenti e spunta ogni dichiarazione. Se li aggiorniamo, te li chiediamo di nuovo.")}</p>
       <DichiarazioniLegali tipo={tipo} spunte={spunte} onChange={setSpunte} />
       {error ? <p className="mt-3 text-sm text-brass">{t(error)}</p> : null}
+      {/* sopra il bottone spento: si legge insieme al bottone */}
+      {mancanti ? <p className="mt-4 text-center text-xs text-mist">{mancanti === 1 ? t("Manca una spunta.") : t("Mancano {n} spunte.", { n: mancanti })}</p> : null}
       <button
         type="button"
         disabled={!tutte || busy}
-        className="mt-5 min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60"
+        className={`${mancanti ? "mt-2" : "mt-5"} min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60`}
         onClick={() => {
           setBusy(true);
           setError(null);

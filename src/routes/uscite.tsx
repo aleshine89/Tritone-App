@@ -150,6 +150,16 @@ function Tappe({ fase }: { fase: FaseUscita }) {
 }
 
 /** Foglio che sale dal basso, con il velo scuro. */
+/** Un campo con il suo nome scritto sopra: resta a schermo anche mentre scrivi (il segnaposto spariva alla prima lettera). */
+function CampoNome({ nome, className, children }: { nome: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={`block ${className ?? ""}`}>
+      <span className="mb-1 block text-xs text-mist">{nome}</span>
+      {children}
+    </label>
+  );
+}
+
 function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => void }) {
   return (
     <div
@@ -372,6 +382,15 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
   // senza guide scelte, serve il nome del responsabile (legge 70, art. 12 c.3)
   const serveResponsabile = scelte.length === 0 && (riva || passaggio);
   const pronta = Boolean(data && localita.trim() && /^\d{2}:\d{2}$/.test(ora) && (riva || (barca && (scelte.length || passaggio))) && (!serveResponsabile || responsabile.trim().length >= 3));
+  // cosa manca per aprire l'uscita: si legge sotto il bottone spento
+  const mancaPerAprire = [
+    !data ? t("la data") : "",
+    !localita.trim() ? t("la località") : "",
+    !/^\d{2}:\d{2}$/.test(ora) ? t("l'ora") : "",
+    !riva && !barca ? t("la barca") : "",
+    !riva && barca && !(scelte.length || passaggio) ? t("la guida") : "",
+    serveResponsabile && responsabile.trim().length < 3 ? t("il nome del responsabile") : "",
+  ].filter(Boolean);
 
   function cardUscita(row: RigaElenco, conData: boolean) {
     const aperta = row.fase !== "chiusa";
@@ -451,13 +470,24 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
             >
               <span className={`text-xs uppercase tracking-wide ${scelto ? "text-ink" : "text-mist"}`}>{nomeGiorno(iso, "short").replace(".", "")}</span>
               <span className="text-lg tabular-nums">{Number(iso.slice(8))}</span>
-              <span className={`size-1.5 rounded-full ${punto}`} />
+              {/* il viaggio ha anche una forma diversa (un rombo), non solo un altro colore */}
+              <span aria-hidden className={`size-1.5 ${conViaggi.has(iso) ? "rotate-45" : "rounded-full"} ${punto}`} />
+              {conViaggi.has(iso) || conUscite.has(iso) ? <span className="sr-only">{conViaggi.has(iso) ? t("viaggio") : t("uscita")}</span> : null}
             </button>
           );
         })}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-mist">{t("Turchese: uscita. Ottone: viaggio.")}</p>
+        <p className="flex items-center gap-3 text-xs text-mist">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-1.5 rounded-full bg-lagoon" />
+            {t("uscita")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-1.5 rotate-45 bg-brass" />
+            {t("viaggio")}
+          </span>
+        </p>
         <div className="flex gap-2">
           {giorno !== frame.oggi ? (
             <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setGiorno(frame.oggi)}>
@@ -584,11 +614,11 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                 <p className="mb-2 text-xs text-mist">{t("Barca")}</p>
                 <div className="flex flex-wrap gap-2">
                   {(barche ?? []).map((item) => (
-                    <button key={item.id} type="button" className={chipClass(barca === String(item.id))} onClick={() => setBarca(String(item.id))}>
+                    <button key={item.id} type="button" className={chipClass(barca === String(item.id))} aria-pressed={barca === String(item.id)} onClick={() => setBarca(String(item.id))}>
                       {item.nome}
                     </button>
                   ))}
-                  <button type="button" className={chipClass(barca === "riva")} onClick={() => setBarca("riva")}>
+                  <button type="button" className={chipClass(barca === "riva")} aria-pressed={barca === "riva"} onClick={() => setBarca("riva")}>
                     {t("Da riva")}
                   </button>
                 </div>
@@ -620,7 +650,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               <p className="mb-2 text-xs text-mist">{t("Orario di inizio immersione")}</p>
               <div className="flex flex-wrap items-center gap-2">
                 {orari.map((voce) => (
-                  <button key={voce} type="button" className={chipClass(ora === voce)} onClick={() => setOra(voce)}>
+                  <button key={voce} type="button" className={chipClass(ora === voce)} aria-pressed={ora === voce} onClick={() => setOra(voce)}>
                     {voce}
                   </button>
                 ))}
@@ -665,6 +695,8 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
               </div>
             )}
             {error ? <p className="text-sm text-brass">{error}</p> : null}
+            {/* sopra il bottone spento: si legge insieme al bottone, senza scorrere fino in fondo */}
+            {!busy && mancaPerAprire.length ? <p className="text-center text-xs text-mist">{t("Manca: {cosa}.", { cosa: mancaPerAprire.join(", ") })}</p> : null}
             <button type="submit" disabled={busy || !pronta} className="min-h-12 w-full rounded-full bg-lagoon px-5 font-medium disabled:opacity-50">
               {busy ? t("Apro…") : t("Apri l'uscita")}
             </button>
@@ -1707,7 +1739,12 @@ function SchedaUscita({ id }: { id: number }) {
             {t("Modifica data, barca, località o ora")}
           </button>
         ) : null}
-        {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+        {/* a registro aperto l'errore si legge nella barra fissa in basso, sopra il bottone: lì è sempre a schermo */}
+        {error && fase === "chiusa" ? (
+          <p className="mt-3 text-sm text-brass" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       {modifica && !chiusaDopo ? (
@@ -2082,7 +2119,7 @@ function SchedaUscita({ id }: { id: number }) {
             className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
             onClick={() => setRiapri(true)}
           >
-            {t("Modifica")}
+            {t("Riapri il registro")}
           </button>
           {frame.owner && !(giornata.viaggioId && !mesiCompiuti(giornata.data, frame.oggi)) ? (
             <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
@@ -2170,6 +2207,11 @@ function SchedaUscita({ id }: { id: number }) {
       {fase !== "chiusa" ? (
         <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep/90 px-4 py-3 backdrop-blur-md bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
           <div className="mx-auto max-w-3xl space-y-1.5">
+            {error ? (
+              <p className="text-center text-sm text-brass" role="alert">
+                {error}
+              </p>
+            ) : null}
             {fase === "prima" ? (
               <>
                 <p className="text-center text-xs text-mist">{t("{n} a bordo", { n: totale })}</p>
@@ -2347,11 +2389,21 @@ function SchedaUscita({ id }: { id: number }) {
               {modo === "brevetto" ? (
                 <>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <input placeholder={t("Cognome")} value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Nome")} value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Didattica")} value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Livello")} value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Numero brevetto")} value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+                    <CampoNome nome={t("Cognome")}>
+                      <input value={manuale.cognome} onChange={(event) => setManuale({ ...manuale, cognome: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Nome")}>
+                      <input value={manuale.nome} onChange={(event) => setManuale({ ...manuale, nome: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Didattica")}>
+                      <input value={manuale.didattica} onChange={(event) => setManuale({ ...manuale, didattica: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Livello")}>
+                      <input value={manuale.livello} onChange={(event) => setManuale({ ...manuale, livello: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Numero brevetto")} className="sm:col-span-2">
+                      <input value={manuale.numero} onChange={(event) => setManuale({ ...manuale, numero: event.target.value })} className={inputClass} />
+                    </CampoNome>
                   </div>
                   <button
                     type="button"
@@ -2378,9 +2430,15 @@ function SchedaUscita({ id }: { id: number }) {
               ) : (
                 <>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <input placeholder={t("Cognome")} value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Nome")} value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
-                    <input placeholder={t("Corso, se lo sai")} value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={`${inputClass} sm:col-span-2`} />
+                    <CampoNome nome={t("Cognome")}>
+                      <input value={allievo.cognome} onChange={(event) => setAllievo({ ...allievo, cognome: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Nome")}>
+                      <input value={allievo.nome} onChange={(event) => setAllievo({ ...allievo, nome: event.target.value })} className={inputClass} />
+                    </CampoNome>
+                    <CampoNome nome={t("Corso, se lo sai")} className="sm:col-span-2">
+                      <input value={allievo.corso} onChange={(event) => setAllievo({ ...allievo, corso: event.target.value })} className={inputClass} />
+                    </CampoNome>
                   </div>
                   <button
                     type="button"
@@ -2786,7 +2844,7 @@ function VerbaleFoglio({
               );
             })}
           </div>
-          <input value={extra} onChange={(event) => setExtra(event.target.value)} placeholder={t("Aggiungi un nome")} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-abyss px-3" />
+          <input value={extra} onChange={(event) => setExtra(event.target.value)} aria-label={t("Aggiungi un nome")} placeholder={t("Aggiungi un nome")} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-abyss px-3" />
         </div>
         <div>
           <p className="text-sm">{t("Cosa avete fatto")}</p>

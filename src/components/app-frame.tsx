@@ -11,6 +11,8 @@ import { RedirectToSignIn } from "@/lib/auth/gates";
 import { esci as signOut } from "@/lib/esci";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { dimenticaUtenteNoto, useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
+import { nomeDaAccount } from "@/lib/nome-account";
+import { FoglioBasso } from "@/components/foglio-basso";
 import { avvisaScadenze } from "@/lib/avvisi-scadenza";
 import { segnaAppAperta } from "@/lib/error-component";
 import { contaUso, impostaTipoUso, nomePagina } from "@/lib/uso-pagine";
@@ -18,18 +20,15 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, accettaLegali, type SessionContext } from "@/lib/fondale.functions";
 import { insieme } from "@/lib/insieme";
 import { senzaRete } from "@/lib/logbook-offline";
 import { preparaLogbook } from "@/lib/logbook-pronto";
 import { segnaRete } from "@/lib/rete-vista";
 import { EVENTO_DENTRO } from "@/lib/versione-pagina";
-import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
-import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
 import { GuardianoChiavi } from "@/components/guardiano-chiavi";
 import { dichiarazioniDi } from "@/lib/legali";
-import { ACCORDO } from "@/lib/accordo";
 import { AL_GIORNO, curiositaDelGiorno, curiositaDiAvvio, letteOggi, salvaLette } from "@/lib/curiosita";
 import {
   collegaPushProprietario,
@@ -102,128 +101,6 @@ export function clearFondaleCache() {
     // niente da fare
   }
   dimenticaUtenteNoto();
-}
-
-function AccordoGate({ nome, onDone }: { nome: string; onDone: (next: SessionContext) => void }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))]">
-      <h1 className="text-3xl leading-none">{t("Accordo con {nome}", { nome: nome || t("la scuola") })}</h1>
-      <div className="mt-5 space-y-3 text-sm leading-relaxed text-mist">
-        {ACCORDO.map((paragraph) => (
-          <p key={paragraph}>{t(paragraph)}</p>
-        ))}
-      </div>
-      {error ? <p className="mt-4 text-sm text-brass">{t(error)}</p> : null}
-      <button
-        type="button"
-        disabled={busy}
-        className="mt-6 min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60"
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void accettaAccordo()
-            .then(onDone)
-            .catch((reason: unknown) => {
-              setError(messaggioErrore(reason, "Non salvato."));
-              setBusy(false);
-            });
-        }}
-      >
-        {busy ? t("Salvo…") : t("Accetto per la scuola")}
-      </button>
-    </main>
-  );
-}
-
-function ResponsabilitaGate({ onDone }: { onDone: (next: SessionContext) => void }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))]">
-      <h1 className="text-3xl leading-none">{t("Responsabilità")}</h1>
-      <p className="mt-2 text-sm text-mist">{t("Al primo accesso, per usare Tritone, leggi e accetta.")}</p>
-      <div className="mt-5 space-y-3 text-sm leading-relaxed">
-        {TESTO_RESPONSABILITA.map((paragraph) => (
-          <p key={paragraph}>{t(paragraph)}</p>
-        ))}
-      </div>
-      {error ? <p className="mt-4 text-sm text-brass">{t(error)}</p> : null}
-      <button
-        type="button"
-        disabled={busy}
-        className="mt-6 min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60"
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void accettaResponsabilita()
-            .then(onDone)
-            .catch((reason: unknown) => {
-              setError(messaggioErrore(reason, "Non salvato."));
-              setBusy(false);
-            });
-        }}
-      >
-        {busy ? t("Salvo…") : t("Accetto")}
-      </button>
-      <button
-        type="button"
-        className="mt-3 min-h-11 w-full text-sm text-mist"
-        onClick={() => {
-          clearFondaleCache();
-          signOut().catch(() => undefined);
-        }}
-      >
-        {t("Esci")}
-      </button>
-    </main>
-  );
-}
-
-function InformativaGate({ onDone }: { onDone: (next: SessionContext) => void }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))]">
-      <h1 className="text-3xl leading-none">{t("Informativa")}</h1>
-      <p className="mt-2 text-sm text-mist">{t("Per usare Tritone serve accettarla. La versione è del 5 ottobre 2026.")}</p>
-      <div className="mt-5">
-        <TestoInformativa />
-      </div>
-      {error ? <p className="mt-4 text-sm text-brass">{t(error)}</p> : null}
-      <button
-        type="button"
-        disabled={busy}
-        className="mt-6 min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60"
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void accettaInformativa()
-            .then(onDone)
-            .catch((reason: unknown) => {
-              setError(messaggioErrore(reason, "Non salvato."));
-              setBusy(false);
-            });
-        }}
-      >
-        {busy ? t("Salvo…") : t("Accetto")}
-      </button>
-      <button
-        type="button"
-        className="mt-3 min-h-11 w-full text-sm text-mist"
-        onClick={() => {
-          clearFondaleCache();
-          signOut().catch(() => undefined);
-        }}
-      >
-        {t("Esci")}
-      </button>
-    </main>
-  );
 }
 
 function Splash({ label, children }: { label: string; children?: ReactNode }) {
@@ -734,7 +611,7 @@ function Shell({ children }: { children: ReactNode }) {
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div>{path === "/" ? <p className="mt-8 text-center text-xs leading-snug text-mist">{t("Software registrato SIAE – Registro Pubblico Speciale per i programmi per elaboratore")}<br />TRITONE - LA VOCE DEL MARE · Numero di registrazione: D000030864 – 27/10/2026 · Numero progressivo: D000032389 · Pubblicazione: 07/10/2026</p> : null}<Copyright className={path === "/" ? "mt-3" : "mt-10"} /></main><AvvisoCestino />
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div><Copyright className="mt-10" /></main><AvvisoCestino />
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">
@@ -842,8 +719,8 @@ function PrimaVolta() {
         </>
       ) : (
         <>
-          <p className="text-sm leading-relaxed text-foam">{t("Sei un subacqueo. Compili i moduli e scegli la scuola.")}</p>
-          <p className="mt-1 text-sm leading-relaxed text-foam">{t("Se ti danno un codice, dal Profilo diventi staff o titolare.")}</p>
+          <p className="text-sm leading-relaxed text-foam">{t("Per mandare i moduli al diving apri «Moduli».")}</p>
+          <p className="mt-1 text-sm leading-relaxed text-foam">{t("Hai un codice staff o titolare? Lo inserisci dal Profilo.")}</p>
         </>
       )}
       <button type="button" className="mt-3 min-h-11 text-sm text-lagoon" onClick={chiudi}>
@@ -968,22 +845,19 @@ function AvvisoRinnovo() {
     sessionStorage.setItem(chiave, "1");
     setAperto(true);
   }, [mostra, scadenza]);
-  if (!aperto) return null;
+  // Il foglio condiviso: si chiude con Esc o toccando fuori, e chi usa un lettore di schermo lo sente come finestra.
   return (
-    <div className="fixed inset-0 z-40 grid place-items-end bg-ink/70 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:place-items-center">
-      <div className="w-full max-w-md rounded-2xl border border-brass bg-deep p-4">
-        <h2 className="text-2xl">{t("Rinnova piano")}</h2>
-        <p className="mt-2 text-sm text-mist">{t(frame.club.piano === "trial" ? "La prova gratuita del diving finisce il {data}." : "Il piano annuale scade il {data}.", { data: formatDay(scadenza) })}</p>
-        <div className="mt-4 flex gap-2">
-          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">
-            {t("Rinnova piano")}
-          </Link>
-          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setAperto(false)}>
-            {t("Chiudi")}
-          </button>
-        </div>
+    <FoglioBasso aperto={aperto} onChiudi={() => setAperto(false)} titolo={t("Rinnova piano")}>
+      <p className="px-1 text-sm text-mist">{t(frame.club.piano === "trial" ? "La prova gratuita del diving finisce il {data}." : "Il piano annuale scade il {data}.", { data: formatDay(scadenza) })}</p>
+      <div className="mt-4 flex gap-2">
+        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "struttura" }} className="inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => setAperto(false)}>
+          {t("Rinnova piano")}
+        </Link>
+        <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setAperto(false)}>
+          {t("Chiudi")}
+        </button>
       </div>
-    </div>
+    </FoglioBasso>
   );
 }
 
@@ -1203,8 +1077,19 @@ function ProfileChip({ gate }: { gate: boolean }) {
  */
 function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   const t = useT();
-  const [nome, setNome] = useState("");
-  const [cognome, setCognome] = useState("");
+  // si parte dal nome dell'account (di solito quello di Google): chi entra lo controlla, non lo riscrive
+  const current = useCurrentUser();
+  const daAccount = current && !current.isDevFallback ? nomeDaAccount(current.displayName) : { nome: "", cognome: "" };
+  const [nome, setNome] = useState(daAccount.nome);
+  const [cognome, setCognome] = useState(daAccount.cognome);
+  // se il nome dell'account arriva un attimo dopo, riempie i due campi solo se sono ancora vuoti
+  const ancoraVuoti = !nome && !cognome;
+  useEffect(() => {
+    if (!ancoraVuoti || !daAccount.nome) return;
+    setNome(daAccount.nome);
+    setCognome(daAccount.cognome);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo quando arriva il nome: se lui svuota i campi non li riempio di nuovo
+  }, [daAccount.nome, daAccount.cognome]);
   const [telefono, setTelefono] = useState("");
   const [spunte, setSpunte] = useState<SpunteLegali>({});
   const [error, setError] = useState<string | null>(null);

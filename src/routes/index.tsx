@@ -337,7 +337,12 @@ function FotoProfilo() {
   }
 
   return (
-    <button type="button" onClick={() => input.current?.click()} className="relative aspect-square w-1/2 shrink-0 overflow-hidden rounded-2xl bg-surface text-left">
+    <button
+      type="button"
+      aria-label={src ? t("Cambia la tua foto") : t("Aggiungi la tua foto")}
+      onClick={() => input.current?.click()}
+      className="relative aspect-square w-1/2 shrink-0 overflow-hidden rounded-2xl bg-surface text-left"
+    >
       {src ? <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <span className="p-3 text-sm text-mist">{t("La tua foto")}</span>}
       <input
         ref={input}

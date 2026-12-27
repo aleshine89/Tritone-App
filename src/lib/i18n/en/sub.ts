@@ -2007,5 +2007,12 @@ export const EN_SUB: Record<string, string> = {
   "Corretta dopo una firma il {quando}.": "Corrected after a signature on {quando}.",
   "Riconoscimento con l'IA di Google: la foto viene inviata a Google. Può sbagliare.": "Identification uses Google's AI: the photo is sent to Google. It can be wrong.",
   "Riconosciuto con IA": "Identified with AI",
+  "Cerca posto o compagno": "Search site or buddy",
+  "Nessuna immersione trovata.": "No dives found.",
+  "1 immersione trovata": "1 dive found",
+  "{n} immersioni trovate": "{n} dives found",
+  "Togli la ricerca": "Clear search",
+  "Cambia la tua foto": "Change your photo",
+  "Aggiungi la tua foto": "Add your photo",
   "Le foto prese da iNaturalist hanno licenza CC0 o CC BY. Tocca una specie per vedere l'autore.": "Photos taken from iNaturalist are under a CC0 or CC BY licence. Tap a species to see the author.",
 };

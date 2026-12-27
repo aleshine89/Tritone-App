@@ -28,6 +28,7 @@ import { prepareLogo } from "@/lib/prepare-file";
 import { LinguaAccount } from "@/components/lingua-account";
 import { VideoTutorial } from "@/components/video-tutorial";
 import { contaUso } from "@/lib/uso-pagine";
+import { FoglioBasso } from "@/components/foglio-basso";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { copiaMieiDati, fileCopiaDati } from "@/lib/copia-dati.functions";
@@ -35,6 +36,8 @@ import { preparaCopia, scaricaZip } from "@/lib/copia-dati";
 import { ScaricaDatiCentro } from "@/components/scarica-dati-centro";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
+import { giornoPerEsteso } from "@/lib/format";
+import { NotaSiae } from "@/components/copyright";
 import { PREZZO_DIVING_CENT, PREZZO_POSTO_CENT, PREZZO_SCUOLA_CENT, euro } from "@/lib/prezzi";
 import { SCARICO_DATA, SCARICO_TITOLO, SCARICO_VERSIONE } from "@/lib/scarico-pianificatore";
 
@@ -66,6 +69,7 @@ function ProfilePage() {
   const frame = useFondale();
   const search = Route.useSearch();
   const [cestinoAperto, setCestinoAperto] = useState(false);
+  const [chiediEsci, setChiediEsci] = useState(false);
   const profile = frame.profile;
   const [nome, setNome] = useState(profile?.nome ?? "");
   const [cognome, setCognome] = useState(profile?.cognome ?? "");
@@ -481,14 +485,31 @@ function ProfilePage() {
         <button
           type="button"
           className="mt-8 min-h-11 w-full rounded-full border border-line px-4 text-sm text-mist"
-          onClick={() => {
-            clearFondaleCache();
-            signOut().catch(() => undefined);
-          }}
+          onClick={() => setChiediEsci(true)}
         >
           {t("Esci dall'account")}
         </button>
       ) : null}
+      {/* un tocco per sbaglio non deve far uscire: prima si chiede */}
+      <FoglioBasso aperto={chiediEsci} onChiudi={() => setChiediEsci(false)} titolo={t("Vuoi uscire dall'account?")}>
+        <p className="px-1 text-sm text-mist">{t("Per rientrare ti servirà di nuovo l'accesso, con Google o con mail e password.")}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" className="min-h-12 rounded-full border border-line px-4 text-sm" onClick={() => setChiediEsci(false)}>
+            {t("Resta")}
+          </button>
+          <button
+            type="button"
+            className="min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium"
+            onClick={() => {
+              setChiediEsci(false);
+              clearFondaleCache();
+              signOut().catch(() => undefined);
+            }}
+          >
+            {t("Esci")}
+          </button>
+        </div>
+      </FoglioBasso>
     </div>
   );
 }
@@ -1260,6 +1281,7 @@ function DocumentiLegali({ diving }: { diving: boolean }) {
           {t("Crediti e licenze")}
         </Link>
       </p>
+      <NotaSiae className="mt-2" />
       {pdf ? <FotoPiena src={pdf.href} alt={pdf.titolo} onClose={() => setPdf(null)} /> : null}
       {testo ? <ScaricoDocumento onClose={() => setTesto(false)} /> : null}
     </details>
@@ -1795,7 +1817,7 @@ function AffiliaDiving({
           {mezzo == null ? null : inProva ? (
             <div className="rounded-card border border-line bg-surface p-4 text-sm">
               <p className="font-medium">{t("Periodo di prova gratuito")}</p>
-              <p className="mt-2">{t("Fino al 31 marzo 2027 l'attivazione dell'attività è gratuita.")}</p>
+              <p className="mt-2">{t("Fino al {data} l'attivazione dell'attività è gratuita.", { data: giornoPerEsteso(FINE_PROVA) })}</p>
               <p className="mt-2">{t("Dopo questa data sarà richiesto il pagamento annuale.")}</p>
               <p className="mt-2">{t("Puoi procedere con l'apertura.")}</p>
             </div>

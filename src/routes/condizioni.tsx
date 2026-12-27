@@ -167,7 +167,7 @@ function Condizioni() {
         <input
           value={testo}
           onChange={(event) => setTesto(event.target.value)}
-          placeholder={t("Spiaggia, città o coordinate")}
+          aria-label={t("Spiaggia, città o coordinate")} placeholder={t("Spiaggia, città o coordinate")}
           className="min-h-11 flex-1 bg-transparent px-4 text-sm outline-none placeholder:text-mist"
         />
         <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{t("Cerca")}</button>

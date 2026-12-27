@@ -282,7 +282,7 @@ function Registro() {
             </div>
             <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4">
               <Search className="size-4 text-mist" aria-hidden />
-              <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
+              <input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca per matricola, marca o tipo")} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
             </label>
             <ul className="mt-4 grid gap-2.5">
               {visibili.map((pezzo) => (
