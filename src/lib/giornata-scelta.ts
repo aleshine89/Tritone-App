@@ -20,6 +20,33 @@ export function weekendDa(oggi: string): { sabato: string; domenica: string } {
   return { sabato, domenica: piuGiorni(sabato, 1) };
 }
 
+/** Il giovedì del giro in corso: oggi se è giovedì, altrimenti il giovedì appena passato. */
+export function giovediDelGiro(oggi: string): string {
+  const dow = new Date(`${oggi}T12:00:00Z`).getUTCDay(); // 4 giovedì
+  return piuGiorni(oggi, -((dow - 4 + 7) % 7));
+}
+
+/**
+ * Quali punti leggere in questo giro, seguendo l'ordine degli iscritti e senza superare `massimo` punti diversi.
+ * Un punto preferito da più persone si legge una volta sola. Chi non ci sta per intero aspetta il giro dopo:
+ * guardare solo una parte dei suoi punti darebbe una risposta sbagliata.
+ */
+export function pianoLetture(iscritti: { userId: string; punti: number[] }[], massimo: number): { daLeggere: number[]; dentro: string[]; fuori: string[] } {
+  const scelti = new Set<number>();
+  const dentro: string[] = [];
+  const fuori: string[] = [];
+  for (const iscritto of iscritti) {
+    const nuovi = new Set(iscritto.punti.filter((id) => !scelti.has(id)));
+    if (scelti.size + nuovi.size > massimo) {
+      fuori.push(iscritto.userId);
+      continue;
+    }
+    for (const id of nuovi) scelti.add(id);
+    dentro.push(iscritto.userId);
+  }
+  return { daLeggere: [...scelti], dentro, fuori };
+}
+
 export type Scelta = { puntoId: number; nome: string; lat: number; lon: number; giorno: GiornoMare; sabato: boolean };
 
 /** Il giorno migliore del weekend tra i punti, se arriva al voto minimo. A parità vince il sabato. */

@@ -1,6 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sceltaMigliore, testoAvviso, weekendDa } from "./giornata-scelta.ts";
+import { giovediDelGiro, pianoLetture, sceltaMigliore, testoAvviso, weekendDa } from "./giornata-scelta.ts";
+
+test("giornata perfetta: il giovedì del giro", () => {
+  assert.equal(giovediDelGiro("2026-12-17"), "2026-12-17"); // giovedì
+  assert.equal(giovediDelGiro("2026-12-18"), "2026-12-17"); // venerdì
+  assert.equal(giovediDelGiro("2026-12-19"), "2026-12-17"); // sabato
+  assert.equal(giovediDelGiro("2026-12-23"), "2026-12-17"); // mercoledì dopo
+  assert.equal(giovediDelGiro("2026-12-24"), "2026-12-24"); // giovedì dopo
+  assert.equal(giovediDelGiro("2027-01-01"), "2026-12-31"); // a cavallo dell'anno
+});
+
+test("giornata perfetta: un punto di più persone si legge una volta, chi non ci sta intero aspetta", () => {
+  const piano = pianoLetture(
+    [
+      { userId: "a", punti: [1, 2, 3] },
+      { userId: "b", punti: [2, 3, 4] },
+      { userId: "c", punti: [5, 6, 7] }, // porterebbe a 7 punti: resta fuori
+      { userId: "d", punti: [1, 4] }, // tutti già scelti: entra senza letture nuove
+      { userId: "e", punti: [8] }, // un punto nuovo: ci sta ancora
+    ],
+    5,
+  );
+  assert.deepEqual(piano.daLeggere, [1, 2, 3, 4, 8]);
+  assert.deepEqual(piano.dentro, ["a", "b", "d", "e"]);
+  assert.deepEqual(piano.fuori, ["c"]);
+  assert.deepEqual(pianoLetture([], 5), { daLeggere: [], dentro: [], fuori: [] });
+  assert.deepEqual(pianoLetture([{ userId: "a", punti: [1, 1, 1] }], 1), { daLeggere: [1], dentro: ["a"], fuori: [] });
+});
 
 const giorno = (g: string, punteggio: number | null, giudizio: "entra" | "limite" | "no" | null = "entra") => ({
   giorno: g, punteggio, giudizio, onda: 0.3, periodo: 5, direzione: 90, acqua: 15.4, acqua18: null, acqua40: null,

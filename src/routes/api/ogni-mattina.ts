@@ -3,6 +3,10 @@ import { getSql } from "@/lib/db";
 import { giroAvvisiPiano } from "@/lib/avvisi-piano.server";
 import { giroAvvisiScadenze } from "@/lib/avvisi-scadenze.server";
 import { resocontoSettimana, segnalaErrore } from "@/lib/errori.server";
+import { giroGiornataPerfetta } from "@/lib/giornata.server";
+
+/** La funzione ha 60 secondi: i giri di questa chiamata, tutti insieme, si fermano prima. */
+const TEMPO_CHIAMATA = 52_000;
 
 // Lo chiama Vercel Cron ogni mattina alle 7 (vercel.json). Con CRON_SECRET impostato su Vercel serve quella chiave;
 // senza, passa solo la chiamata di Vercel Cron. Rifarlo non fa danni: ogni avviso parte una volta sola.
@@ -21,6 +25,7 @@ export const Route = createFileRoute("/api/ogni-mattina")({
     handlers: {
       GET: async ({ request }) => {
         if (!ammesso(request)) return new Response("Non autorizzato", { status: 401 });
+        const partenza = Date.now();
         const sql = await getSql();
         const oggi = oggiRoma();
         const esito: Record<string, unknown> = {};
@@ -48,6 +53,20 @@ export const Route = createFileRoute("/api/ogni-mattina")({
             esito.resoconto = true;
           } catch (reason) {
             await segnalaErrore(reason, "resoconto della settimana");
+          }
+        }
+        // Venerdì: «Giornata perfetta» guarda chi giovedì non è stato guardato (giro fermato dal tempo, o iscritto dopo).
+        if (new Date(`${oggi}T12:00:00Z`).getUTCDay() === 5) {
+          try {
+            const resta = Math.max(3_000, TEMPO_CHIAMATA - (Date.now() - partenza));
+            const ripresa = await giroGiornataPerfetta(sql, new Date(), { tempo: resta });
+            esito.giornata = ripresa;
+            if (ripresa.rimandati > 0) {
+              await segnalaErrore(new Error(`Giornata perfetta: ${ripresa.rimandati} persone non guardate questa settimana.`), "giornata perfetta", true);
+            }
+          } catch (reason) {
+            await segnalaErrore(reason, "giornata perfetta");
+            esito.giornata = "errore";
           }
         }
         return Response.json(esito);
