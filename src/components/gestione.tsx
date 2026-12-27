@@ -142,7 +142,7 @@ export function Gestione() {
       onClick={() => vai(chiave)}
     >
       {etichetta}
-      {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold text-ink">{conto}</span> : null}
+      {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink">{conto}</span> : null}
     </button>
   );
 
@@ -160,7 +160,7 @@ export function Gestione() {
   const numero = (valore: ReactNode, etichetta: string, alto = false) => (
     <div className="min-w-0 rounded-2xl border border-line bg-deep px-2.5 py-2.5">
       <div className={`font-display text-2xl leading-none ${alto ? "text-brass" : "text-lagoon"}`}>{valore}</div>
-      <p className="mt-1 text-[11px] leading-tight text-mist">{etichetta}</p>
+      <p className="mt-1 text-xs leading-tight text-mist">{etichetta}</p>
     </div>
   );
 
@@ -187,7 +187,7 @@ export function Gestione() {
         {numero(rows ? attive : "…", rows ? t("scuole attive su {n}", { n: rows.length }) : t("scuole attive"))}
         <div className="min-w-0 rounded-2xl border border-line bg-deep px-2.5 py-2.5">
           <CollegatiOra />
-          <p className="mt-1 text-[11px] leading-tight text-mist">{t("collegati ora")}</p>
+          <p className="mt-1 text-xs leading-tight text-mist">{t("collegati ora")}</p>
         </div>
         {numero(riepilogo ? riepilogo.iscritti : "…", t("iscritti"))}
         {numero(
@@ -1116,7 +1116,7 @@ function RipristinoModuli() {
                 <h2 className="text-sm font-medium">{t("Moduli mancanti")}</h2>
                 <button
                   type="button"
-                  className="text-sm text-lagoon"
+                  className="-my-3 inline-flex min-h-11 items-center text-sm text-lagoon"
                   onClick={() => setScelti(tutti ? [] : mancanti.map((item) => item.chiave))}
                 >
                   {t("Seleziona tutti")}

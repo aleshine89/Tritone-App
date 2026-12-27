@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { NotaSiae } from "@/components/copyright";
 import { FotoPiena } from "@/components/foto-vista";
 import { PaginaPubblica, SezionePubblica } from "@/components/pagina-pubblica";
 import { useT } from "@/lib/i18n";
@@ -115,6 +116,8 @@ function NoteLegali() {
           ›
         </span>
       </Link>
+
+      <NotaSiae className="mt-8 text-center" />
 
       {pdf ? <FotoPiena src={pdf.href} alt={pdf.titolo} onClose={() => setPdf(null)} /> : null}
     </PaginaPubblica>

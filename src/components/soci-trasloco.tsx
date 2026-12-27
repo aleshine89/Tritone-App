@@ -197,7 +197,7 @@ export function TraslocoSoci() {
                           : t("Da invitare")}
                     </p>
                   </div>
-                  {p.entrato ? <span className="shrink-0 rounded-full bg-lagoon/15 px-2 py-1 text-[11px] font-medium text-lagoon">✓</span> : null}
+                  {p.entrato ? <span className="shrink-0 rounded-full bg-lagoon/15 px-2 py-1 text-xs font-medium text-lagoon">✓</span> : null}
                 </div>
                 {!p.entrato ? (
                   <div className="mt-2 flex flex-wrap gap-2">

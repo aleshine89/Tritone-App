@@ -460,7 +460,7 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
         </button>
       </div>
       {!fatto ? (
-        <button type="button" className="mt-3 self-start text-sm text-mist underline underline-offset-4" onClick={() => setFatto(true)}>
+        <button type="button" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-mist underline underline-offset-4" onClick={() => setFatto(true)}>
           {t("L'ho scritto a mano")}
         </button>
       ) : null}
@@ -586,11 +586,11 @@ function Recupera({
           </button>
         </div>
       ) : (
-        <button type="button" className="mt-6 self-start text-sm text-mist underline underline-offset-4" onClick={() => setPerso(true)}>
+        <button type="button" className="mt-3 inline-flex min-h-11 items-center self-start text-sm text-mist underline underline-offset-4" onClick={() => setPerso(true)}>
           {t("Non ho più il codice")}
         </button>
       )}
-      <button type="button" className="mt-4 self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
+      <button type="button" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
         {t("Più tardi")}
       </button>
     </Pagina>
@@ -636,7 +636,7 @@ function Controllo({ stato, userId, onGiusto, onNuovo, onDopo }: { stato: StatoC
       </button>
       <button
         type="button"
-        className={`mt-6 self-start text-sm underline underline-offset-4 ${sbagliato ? "text-brass" : "text-mist"}`}
+        className={`mt-3 inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4 ${sbagliato ? "text-brass" : "text-mist"}`}
         onClick={() => {
           setBusy(true);
           void onNuovo()
@@ -646,7 +646,7 @@ function Controllo({ stato, userId, onGiusto, onNuovo, onDopo }: { stato: StatoC
       >
         {t("Non lo trovo: fammi un codice nuovo")}
       </button>
-      <button type="button" className="mt-4 self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
+      <button type="button" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
         {t("Più tardi")}
       </button>
     </Pagina>
@@ -679,7 +679,7 @@ function CreaCodice({ staff, onCrea, onDopo }: { staff: boolean; onCrea: () => P
       >
         {busy ? t("Creo…") : t("Crea il codice")}
       </button>
-      <button type="button" className="mt-4 self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
+      <button type="button" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-mist underline underline-offset-4" onClick={onDopo}>
         {t("Più tardi")}
       </button>
     </Pagina>

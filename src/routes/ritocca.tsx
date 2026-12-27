@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { IndietroHome } from "@/components/indietro";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { RitoccaFoto } from "@/components/ritocca-foto";
 import { inJpeg, leggiFoto } from "@/lib/ritocco";
@@ -89,7 +90,7 @@ function Ritocca() {
 
   return (
     <div className="pagina mx-auto max-w-md">
-      <Link to="/" className="text-sm text-lagoon">{t("Home")}</Link>
+      <IndietroHome />
       {finita ? (
         <>
           <h1 className="mt-2 text-4xl leading-none">{t("Foto pronta")}</h1>

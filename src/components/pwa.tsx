@@ -267,7 +267,7 @@ export function RegisterPwa() {
       <div className="no-print fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4" role="status">
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-deep py-2 pl-4 pr-2 text-sm text-foam shadow-lg">
           <span>{t("Sei senza rete: quella pagina si apre quando torna il segnale.")}</span>
-          <button type="button" className="min-h-9 shrink-0 rounded-full border border-line px-3 text-xs" onClick={() => setNonAperta(false)}>
+          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-xs" onClick={() => setNonAperta(false)}>
             {t("Chiudi")}
           </button>
         </div>
@@ -279,7 +279,7 @@ export function RegisterPwa() {
     <div className="no-print fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4" role="status">
       <div className="flex items-center gap-3 rounded-full border border-line bg-deep/95 py-1 pl-4 pr-1 text-xs text-mist shadow-lg">
         <span>{t("Aggiornamento pronto: arriva quando salvi.")}</span>
-        <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs text-foam" onClick={() => window.location.reload()}>
+        <button type="button" className="min-h-11 rounded-full border border-line px-3 text-xs text-foam" onClick={() => window.location.reload()}>
           {t("Aggiorna ora")}
         </button>
       </div>

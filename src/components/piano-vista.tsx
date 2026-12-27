@@ -98,7 +98,7 @@ export function Lavagnetta({ principale, riserve, stili, azioni }: { principale:
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-right tabular-nums">
           <thead>
-            <tr className="text-[11px] text-mist">
+            <tr className="text-xs text-mist">
               <th className="py-1.5 pr-2 text-left font-normal">{t("Quota")}</th>
               <th className="px-1.5 py-1.5 font-normal">{t("Min")}</th>
               <th className="px-1.5 py-1.5 font-normal">{t("Run")}</th>
@@ -159,11 +159,11 @@ export function Riepilogo({ numeri }: { numeri: NumeroRiepilogo[] }) {
         {numeri.map((numero, index) => (
           <div key={numero.label} className="min-w-0">
             <dd className={`truncate text-xl font-semibold tabular-nums ${numero.tono === "rosso" ? "text-danger" : numero.tono === "ambra" ? "text-brass" : index < 2 ? "text-lagoon" : ""}`}>{numero.value}</dd>
-            <dt className="mt-0.5 truncate text-[11px] text-mist">{numero.label}</dt>
+            <dt className="mt-0.5 truncate text-xs text-mist">{numero.label}</dt>
           </div>
         ))}
       </dl>
-      <button type="button" onClick={() => setSpiega((cur) => !cur)} aria-expanded={spiega} className="no-print mx-auto mt-1 flex min-h-9 items-center gap-1.5 px-3 text-xs text-mist">
+      <button type="button" onClick={() => setSpiega((cur) => !cur)} aria-expanded={spiega} className="no-print mx-auto mt-1 flex min-h-11 items-center gap-1.5 px-3 text-xs text-mist">
         <Info className="size-3.5" aria-hidden />
         {spiega ? t("Chiudi la spiegazione") : t("Cosa vogliono dire?")}
       </button>
@@ -189,7 +189,7 @@ export function Schede<K extends string>({ voci, scelta, onScegli }: { voci: { i
           role="tab"
           aria-selected={voce.id === scelta}
           onClick={() => onScegli(voce.id)}
-          className={`min-h-10 truncate rounded-full px-1 text-sm ${voce.id === scelta ? "bg-surface font-semibold text-foam shadow-[inset_0_0_0_1px_var(--color-lagoon)]" : "text-mist"}`}
+          className={`min-h-11 truncate rounded-full px-1 text-sm ${voce.id === scelta ? "bg-surface font-semibold text-foam shadow-[inset_0_0_0_1px_var(--color-lagoon)]" : "text-mist"}`}
         >
           {voce.label}
         </button>
@@ -389,7 +389,7 @@ export function GraficoPiano({
 function Dato({ label, valore, tono: livello, colore }: { label: string; valore: string; tono?: "ambra" | "rosso"; colore?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-[11px] text-mist">{label}</dt>
+      <dt className="truncate text-xs text-mist">{label}</dt>
       <dd className={`truncate font-semibold tabular-nums ${livello === "rosso" ? "text-danger" : livello === "ambra" ? "text-brass" : ""}`} style={colore ? { color: colore } : undefined}>{valore}</dd>
     </div>
   );

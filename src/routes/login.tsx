@@ -52,16 +52,18 @@ function Login() {
   useEffect(() => {
     if (user && !isPending) salvaAttesa(null);
   }, [user, isPending]);
+  // Le due schermate col solo logo hanno sempre lo sfondo scuro del logo (#050e12), anche col tema chiaro:
+  // così il logo non mostra il suo rettangolo.
   if (logo) {
     return (
-      <main className="grid min-h-dvh place-items-center bg-abyss px-4 text-foam">
+      <main className="grid min-h-dvh place-items-center bg-[#050e12] px-4">
         <img src="/brand/logo-1152.webp" alt="Tritone" className="w-[min(94vw,760px)] max-h-[82vh] object-contain" />
       </main>
     );
   }
   if (isPending && !caricato) {
     return (
-      <main className="grid min-h-dvh place-items-center bg-abyss px-4 py-10 text-foam">
+      <main className="grid min-h-dvh place-items-center bg-[#050e12] px-4 py-10">
         <img src="/brand/mark-384.webp" alt="" className="mx-auto h-24 w-24 object-contain" />
       </main>
     );
@@ -453,7 +455,7 @@ function LoginCard() {
     const posta = postaDi(email.trim());
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
-        <img src="/brand/mark-384.webp" alt="" className="logo-accesso mx-auto h-16 w-16 object-contain" />
+        <img src="/brand/mark-384.webp" alt="" className="logo-accesso mx-auto h-16 w-16 rounded-2xl object-contain" />
         <h1 className="mt-4 text-center text-3xl leading-none">{nuova ? t("Nuova password") : t("Controlla la posta")}</h1>
         <p className="mt-4 text-center text-base leading-relaxed text-mist">
           {nuova ? t("Se l'account esiste, abbiamo mandato un codice di 6 cifre a") : t("Abbiamo mandato un codice di 6 cifre a")}
@@ -589,7 +591,7 @@ function LoginCard() {
     <main className="min-h-dvh bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2 md:items-center">
         <section>
-          <img src="/brand/logo-1152.webp" alt="Tritone" className="logo-accesso mx-auto h-44 w-auto max-w-full object-contain md:h-56" />
+          <img src="/brand/logo-1152.webp" alt="Tritone" className="logo-accesso mx-auto h-44 w-auto max-w-full rounded-3xl object-contain md:h-56" />
           <h1 className="sr-only">Tritone</h1>
           <p className="mx-auto mt-2 max-w-md text-center text-base text-mist md:mx-0 md:text-left">
             {t("Il tuo logbook e i moduli per il diving, in un'app sola.")}

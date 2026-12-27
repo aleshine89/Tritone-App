@@ -16,7 +16,7 @@ import { giaTroppi, segnaTentativo } from "@/lib/tentativi.server";
 import { annoMinimoSocio } from "@/lib/soci-regola";
 import { chiaveQuando, scriviUddf, type PuntoProfilo, type UddfRiga } from "@/lib/uddf";
 import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnagrafica } from "@/lib/anagrafica";
-import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
+import { mesiCompiuti } from "@/lib/format";
 import { campiCambiati, datiFirmati } from "@/lib/firme-logbook";
 import { datiDaRiga, leggiRigaFirmata, registraFirma, togliFirmaPerCorrezione } from "@/lib/firme-logbook.server";
 import { conservaVersione, contenutoVersione, registraVersione, versioniPrima } from "@/lib/scheda-versioni.server";
@@ -667,40 +667,7 @@ async function unreadPiattaforma(sql: Sql, userId: string): Promise<{ n: number;
   return { n: Number(rows[0]?.n ?? 0), avviso: rows[0]?.avviso ?? "" };
 }
 
-let convalidePronte = false;
-let librettoPronto = false;
-
-async function assicuraLibretto(sql: Sql) {
-  if (librettoPronto) return;
-  await sql`alter table logbook_entries add column if not exists autorespiratore text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists brevetto text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists avg_m text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists acqua text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists muta text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists sottomuta text not null default ''`;
-  await sql`alter table logbook_entries add column if not exists pesi text not null default ''`;
-  librettoPronto = true;
-}
-
-async function assicuraConvalide(sql: Sql) {
-  if (convalidePronte) return;
-  await sql`
-    create table if not exists logbook_convalide (
-      id serial primary key,
-      entry_id integer not null,
-      from_user_id text not null,
-      to_user_id text not null,
-      from_name text not null,
-      stato text not null default 'inviata',
-      notification_id integer,
-      created_at timestamptz not null default now()
-    )
-  `;
-  convalidePronte = true;
-}
-
 async function contaConvalide(sql: Sql, userId: string): Promise<{ n: number; avviso: string }> {
-  await assicuraConvalide(sql);
   const rows = await sql<{ n: number; avviso: string }>`
     select count(*)::int as n,
       coalesce((
@@ -955,16 +922,6 @@ async function uniqueCode(sql: Sql, prefix: string): Promise<string> {
     if (Number(rows[0]?.n ?? 0) === 0) return code;
   }
   throw new Error("Non riesco a generare un codice. Riprova.");
-}
-
-async function findByAllievi(sql: Sql, code: string): Promise<ClubRow | null> {
-  const given = code.trim();
-  if (given.length < 4) return null;
-  const rows = await sql.query<ClubRow>(
-    `select ${CLUB_FIELDS} from club where lower(codice_allievi) = lower($1) limit 1`,
-    [given],
-  );
-  return rows[0] ?? null;
 }
 
 /** Codici staff: dopo 5 sbagliati in 15 minuti si aspetta (sua scelta del 18/12/2026). */
@@ -1822,18 +1779,6 @@ export const accettaResponsabilita = createServerFn({ method: "POST" })
       insert into responsabilita_accettazioni (user_id, version)
       values (${context.userId}, ${RESPONSABILITA_VERSION})
       on conflict (user_id) do update set version = ${RESPONSABILITA_VERSION}, accepted_at = now()
-    `;
-    return pack(sql, context.userId);
-  });
-
-export const accettaGuida = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<SessionContext> => {
-    const sql = await getSql();
-    await sql`
-      insert into guida_accettazioni (user_id)
-      values (${context.userId})
-      on conflict (user_id) do nothing
     `;
     return pack(sql, context.userId);
   });
@@ -3195,7 +3140,6 @@ export const listNotices = createServerFn({ method: "POST" })
   .validator((input: unknown) => ({ vista: vistaAvviso(input) }))
   .handler(async ({ context, data }): Promise<{ allowed: boolean; items: Notice[] }> => {
     const sql = await getSql();
-    await assicuraConvalide(sql);
     const profile = await loadProfile(sql, context.userId);
     if (!profile) return { allowed: false, items: [] };
     if (data.vista === "gestore") {
@@ -3442,66 +3386,6 @@ export const markNoticesSeen = createServerFn({ method: "POST" })
       segnati += 1;
     }
     return { segnati };
-  });
-
-export const markAllNoticesRead = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => ({ vista: vistaAvviso(input) }))
-  .handler(async ({ context, data }): Promise<{ ok: true }> => {
-    const sql = await getSql();
-    const profile = await loadProfile(sql, context.userId);
-    if (!profile) throw new Error("Completa prima il profilo.");
-    if (data.vista === "gestore") {
-      if (profile.role !== "piattaforma") throw new Error("Solo il gestore della piattaforma può farlo.");
-      await sql`
-        insert into notification_reads (notification_id, user_id)
-        select n.id, ${context.userId}
-        from notifications n
-        left join affiliazioni a on a.id = n.affiliazione_id
-        where n.audience = 'piattaforma'
-          and (
-            (a.id is not null and a.stato <> 'accettata')
-            or (n.affiliazione_id is null and n.title in ('Nuova iscrizione', 'Titolare ha abbandonato', 'Richiesta di chiusura', 'Richiesta mezzo nautico', 'Punto da controllare', 'Foto candidata per il catalogo', 'Bonifico da controllare', 'Pagamento con carta riuscito', 'Errore in Tritone', 'Resoconto della settimana'))
-          )
-          and not exists (
-            select 1 from notification_reads r
-            where r.notification_id = n.id and r.user_id = ${context.userId}
-          )
-        on conflict (notification_id, user_id) do nothing
-      `;
-      return { ok: true };
-    }
-    if (data.vista === "sub") {
-      await sql`
-        insert into notification_reads (notification_id, user_id)
-        select n.id, ${context.userId}
-        from notifications n
-        where n.audience = 'sub'
-          and n.user_id = ${context.userId}
-          and not exists (
-            select 1 from notification_reads r
-            where r.notification_id = n.id and r.user_id = ${context.userId}
-          )
-        on conflict (notification_id, user_id) do nothing
-      `;
-      return { ok: true };
-    }
-    const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!club || !deskOf(profile, club)) throw new Error("Solo la scuola può farlo.");
-    const owner = eTitolare(club, profile.userId);
-    await sql`
-      insert into notification_reads (notification_id, user_id)
-      select n.id, ${context.userId}
-      from notifications n
-      where n.club_id = ${club.id}
-        and (n.audience = 'staff' or (${owner} and n.audience = 'owner'))
-        and not exists (
-          select 1 from notification_reads r
-          where r.notification_id = n.id and r.user_id = ${context.userId}
-        )
-      on conflict (notification_id, user_id) do nothing
-    `;
-    return { ok: true };
   });
 
 export type LogEntry = {
@@ -3809,8 +3693,6 @@ export const listLogbook = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    await assicuraConvalide(sql);
-    await assicuraLibretto(sql);
     const rows = await sql<{
       id: number;
       dive_date: string;
@@ -3951,7 +3833,6 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (data.decompressione !== "si" && data.decompressione !== "no") throw new Error("Scegli se c'è stata decompressione.");
-    await assicuraLibretto(sql);
     // Il punto della mappa: solo se esiste davvero, altrimenti l'immersione resta senza punto.
     const puntoId = data.puntoId
       ? Number((await sql<{ id: number }>`select id from punti_immersione where id = ${data.puntoId}`)[0]?.id ?? 0) || null
@@ -4011,7 +3892,6 @@ export const saveLogbook = createServerFn({ method: "POST" })
         where id = ${data.id} and user_id = ${context.userId}
       `;
       if (data.guidaFirma && !giaFirmata) {
-        await assicuraConvalide(sql);
         await sql`update logbook_convalide set stato = 'sostituita' where entry_id = ${data.id} and stato = 'inviata'`;
         // Firma col dito sul telefono del sub: nessun account della guida, quindi «Firma sul posto».
         await registraFirma(sql, { entryId: data.id, tipo: "sul_posto", guidaUserId: null });
@@ -4315,7 +4195,6 @@ export const chiediConvalida = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ guida: string }> => {
     const sql = await getSql();
-    await assicuraConvalide(sql);
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     if (data.guidaUserId === context.userId) throw new Error("Scegli un'altra persona.");
@@ -4357,7 +4236,6 @@ export const convalideInAttesa = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<{ id: number; da: string; testo: string }[]> => {
     const sql = await getSql();
-    await assicuraConvalide(sql);
     const rows = await sql<{ id: number; from_name: string; body: string | null; dive_date: string; site: string; point: string }>`
       select v.id, v.from_name, n.body, e.dive_date::text as dive_date, e.site, e.point
       from logbook_convalide v
@@ -4386,7 +4264,6 @@ export const firmaConvalida = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
-    await assicuraConvalide(sql);
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
     const rows = await sql<{ entry_id: number; from_user_id: string }>`
@@ -4435,7 +4312,6 @@ export const correggiImmersioneFirmata = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     if (!profile) throw new Error("Completa prima il profilo.");
-    await assicuraConvalide(sql);
     const tolta = await togliFirmaPerCorrezione(sql, data.id, context.userId);
     if (!tolta) throw new Error("Questa immersione non è firmata.");
     return { ok: true };
@@ -5871,26 +5747,6 @@ export type Allievo = {
   telefono: string;
 };
 
-export const listAllievi = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<Allievo[]> => {
-    const sql = await getSql();
-    const profile = await requireStaff(sql, context.userId);
-    const rows = await sql<{ user_id: string; nome: string; cognome: string; telefono: string }>`
-      select distinct p.user_id, p.nome, p.cognome, p.telefono
-      from submissions s
-      join profiles p on p.user_id = s.user_id
-      where s.club_id = ${profile.clubId} and s.status = 'inviato' and p.role = 'subacqueo'
-      order by p.cognome, p.nome
-    `;
-    return rows.map((row) => ({
-      userId: row.user_id,
-      nome: row.nome,
-      cognome: row.cognome,
-      telefono: row.telefono,
-    }));
-  });
-
 export type ScuolaAffiliata = {
   id: number;
   nome: string;
@@ -6054,33 +5910,6 @@ export const setClubLogo = createServerFn({ method: "POST" })
     const club = await requireOwner(sql, context.userId);
     await sql`update club set logo_data = ${data.logo || null} where id = ${club.id}`;
     return pack(sql, context.userId);
-  });
-
-export type PersonaScuola = Allievo & { titolare: boolean };
-
-export const listaPersoneScuola = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<PersonaScuola[]> => {
-    const sql = await getSql();
-    const profile = await requireStaff(sql, context.userId);
-    if (!profile.clubId) throw new Error("Questa utenza non è collegata a una scuola.");
-    const rows = await sql<{ user_id: string; nome: string; cognome: string; telefono: string; titolare: boolean | string | null }>`
-      select p.user_id, p.nome, p.cognome, p.telefono,
-        (p.user_id = c.owner_user_id or p.user_id = c.co_owner_user_id) as titolare
-      from profiles p
-      join club c on c.id = ${profile.clubId}
-      where p.user_id = c.owner_user_id
-         or p.user_id = c.co_owner_user_id
-         or exists (select 1 from staff_membri m where m.club_id = c.id and m.user_id = p.user_id)
-      order by titolare desc, p.cognome, p.nome
-    `;
-    return rows.map((row) => ({
-      userId: row.user_id,
-      nome: row.nome,
-      cognome: row.cognome,
-      telefono: row.telefono,
-      titolare: asBool(row.titolare),
-    }));
   });
 
 export type ReportSub = {
@@ -6324,58 +6153,6 @@ export const reportControlli = createServerFn({ method: "POST" })
     return { centro: club.nome, dal: data.dal, al: data.al, oggi, uscite: reportUscite, staff };
   });
 
-export type StatoStaffHome = {
-  userId: string;
-  problemi: string[];
-  medico: (string | null)[];
-  assicurazione: (string | null)[];
-  brevetto: (string | null)[];
-};
-
-export const statoDocumentiStaff = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<StatoStaffHome[]> => {
-    const sql = await getSql();
-    const profile = await requireStaff(sql, context.userId);
-    const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!club) throw new Error("Questa utenza non è collegata a una scuola.");
-    const people = await sql<{ user_id: string }>`
-      select p.user_id
-      from profiles p
-      where p.user_id = ${club.owner_user_id}
-         or p.user_id = ${club.co_owner_user_id}
-         or exists (select 1 from staff_membri m where m.club_id = ${club.id} and m.user_id = p.user_id and m.ruolo <> 'terra')
-    `;
-    const ids = people.map((person) => person.user_id).filter(Boolean);
-    if (!ids.length) return [];
-    const placeholders = ids.map((_, index) => `$${index + 1}`).join(", ");
-    const docs = await sql.query<DocRow>(
-      `select user_id, kind, scadenza::text as scadenza
-       from documenti_personali
-       where kind in ('medico', 'assicurazione') and user_id in (${placeholders})`,
-      ids,
-    );
-    const brevetti = await sql.query<{ user_id: string; scadenza: string | null }>(
-      `select user_id, scadenza::text as scadenza from brevetti where user_id in (${placeholders})`,
-      ids,
-    );
-    const oggi = todayRome();
-    return people.map((person) => {
-      const suoi = (row: { user_id: string }) => row.user_id === person.user_id;
-      const medico = elencoScadenze(docs.filter((row) => suoi(row) && row.kind === "medico"));
-      const assicurazione = elencoScadenze(docs.filter((row) => suoi(row) && row.kind === "assicurazione"));
-      const brevetto = elencoScadenze(brevetti.filter(suoi));
-      const documenti = { medico, assicurazione, brevetto };
-      return {
-        userId: person.user_id,
-        medico,
-        assicurazione,
-        brevetto,
-        problemi: problemiDocumenti(documenti, oggi),
-      };
-    });
-  });
-
 export const listStaff = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<MembroStaff[]> => {
@@ -6504,33 +6281,6 @@ export const togliDalloStaff = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export type CopiaGestore = {
-  esportatoIl: string;
-  conteggi: {
-    account: number;
-    diving: number;
-    staff: number;
-    collegamenti: number;
-    moduli: number;
-    moduliInviati: number;
-  };
-  account: {
-    id: string;
-    email: string;
-    emailVerificata: boolean;
-    creato: string;
-    nome: string;
-    cognome: string;
-    telefono: string;
-    ruolo: string;
-    clubId: number | null;
-  }[];
-  diving: { [key: string]: string | number | boolean | null }[];
-  staff: { userId: string; clubId: number | null }[];
-  collegamenti: { tipo: string; userId: string; clubId: number | null; dettaglio: string }[];
-  moduli: { [key: string]: string | number | boolean | null }[];
-};
-
 const NASCONDI_COPIA = new Set(["password", "token", "accessToken", "refreshToken", "idToken"]);
 
 function citaTabella(table: string) {
@@ -6566,104 +6316,6 @@ async function leggiTabella(
 function testoCopia(value: unknown) {
   return value == null ? "" : String(value);
 }
-
-export const scaricaCopiaGestore = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<CopiaGestore> => {
-    const sql = await getSql();
-    await requirePlatform(sql, context.userId);
-    const [utenti, profili, diving, staff, affiliazioni, moduli] = await Promise.all([
-      leggiTabella(sql, "user"),
-      leggiTabella(sql, "profiles"),
-      leggiTabella(sql, "club"),
-      leggiTabella(sql, "staff_membri"),
-      leggiTabella(sql, "affiliazioni"),
-      leggiTabella(sql, "submissions"),
-    ]);
-    const profiloDi = new Map(profili.map((row) => [testoCopia(row.user_id), row]));
-    const visti = new Set(utenti.map((row) => testoCopia(row.id)));
-    const account = utenti.map((row) => {
-      const profilo = profiloDi.get(testoCopia(row.id));
-      return {
-        id: testoCopia(row.id),
-        email: testoCopia(row.email),
-        emailVerificata: row.emailVerified === true,
-        creato: testoCopia(row.createdAt),
-        nome: testoCopia(profilo?.nome),
-        cognome: testoCopia(profilo?.cognome),
-        telefono: testoCopia(profilo?.telefono),
-        ruolo: testoCopia(profilo?.role),
-        clubId: profilo?.club_id == null || profilo.club_id === "" ? null : Number(profilo.club_id) || null,
-      };
-    });
-    for (const profilo of profili) {
-      const id = testoCopia(profilo.user_id);
-      if (!id || visti.has(id)) continue;
-      account.push({
-        id,
-        email: "",
-        emailVerificata: false,
-        creato: testoCopia(profilo.created_at),
-        nome: testoCopia(profilo.nome),
-        cognome: testoCopia(profilo.cognome),
-        telefono: testoCopia(profilo.telefono),
-        ruolo: testoCopia(profilo.role),
-        clubId: profilo.club_id == null || profilo.club_id === "" ? null : Number(profilo.club_id) || null,
-      });
-    }
-    const collegamenti: CopiaGestore["collegamenti"] = [];
-    for (const row of staff) {
-      collegamenti.push({
-        tipo: "staff",
-        userId: testoCopia(row.user_id),
-        clubId: Number(row.club_id) || null,
-        dettaglio: "",
-      });
-    }
-    for (const row of diving) {
-      const clubId = Number(row.id) || null;
-      if (row.owner_user_id) {
-        collegamenti.push({ tipo: "titolare", userId: testoCopia(row.owner_user_id), clubId, dettaglio: testoCopia(row.nome) });
-      }
-      if (row.co_owner_user_id) {
-        collegamenti.push({ tipo: "secondo-titolare", userId: testoCopia(row.co_owner_user_id), clubId, dettaglio: testoCopia(row.nome) });
-      }
-    }
-    for (const row of profili) {
-      if (row.club_id == null || row.club_id === "") continue;
-      collegamenti.push({
-        tipo: "profilo",
-        userId: testoCopia(row.user_id),
-        clubId: Number(row.club_id) || null,
-        dettaglio: testoCopia(row.role),
-      });
-    }
-    for (const row of affiliazioni) {
-      collegamenti.push({
-        tipo: "affiliazione",
-        userId: testoCopia(row.user_id),
-        clubId: null,
-        dettaglio: `${testoCopia(row.stato)} ${testoCopia(row.diving_nome)}`.trim(),
-      });
-    }
-    const moduliInviati = moduli.filter((row) => row.status === "inviato").length;
-    return {
-      esportatoIl: new Date().toISOString(),
-      conteggi: {
-        account: account.length,
-        diving: diving.length,
-        staff: staff.length,
-        collegamenti: collegamenti.length,
-        moduli: moduli.length,
-        moduliInviati,
-      },
-      account,
-      diving,
-      staff: staff.map((row) => ({ userId: testoCopia(row.user_id), clubId: Number(row.club_id) || null })),
-      collegamenti,
-      moduli,
-    };
-  });
 
 const TABELLE_DATABASE = [
   "user",
@@ -7755,91 +7407,6 @@ export const updateCodiceGestore = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const seedExamples = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ inserted: number }> => {
-    const sql = await getSql();
-    const profile = await requireStaff(sql, context.userId);
-    const existing = await sql<{ n: number }>`
-      select count(*)::int as n from submissions
-      where payload->>'esempio' = 'si' and club_id = ${profile.clubId}
-    `;
-    if (Number(existing[0]?.n ?? 0) > 0) return { inserted: 0 };
-    const author = `${profile.cognome} ${profile.nome}`.trim();
-    const oggi = todayRome();
-    const samples: { key: string; payload: Record<string, string> }[] = [
-      {
-        key: "registro-immersione",
-        payload: {
-          esempio: "si",
-          cognome: "Rossi",
-          nome: "Giulia",
-          codice_fiscale: "RSSGLI90A41H501X",
-          data_nascita: "1990-01-01",
-          luogo_nascita: "Genova",
-          indirizzo: "Via del Molo 3",
-          citta: "Genova",
-          telefono: "3330000000",
-          email: "giulia.rossi.esempio@email.it",
-          tipo_documento: "Carta di identità",
-          numero_documento: "CA00000ES",
-          data_immersione: oggi,
-          tipo_attivita: "Immersione guidata",
-          didattica: "PADI",
-          livello: "Open Water",
-          numero_brevetto: "OW-000000",
-          autorespiratore: "ARA monobombola",
-          miscela: "Aria",
-          buddy: "Marco Bianchi",
-          emergenza_nome: "Luca Rossi",
-          emergenza_telefono: "3330000001",
-          consenso_privacy: "si",
-          firma: "Giulia Rossi",
-        },
-      },
-      {
-        key: "registro-attrezzatura",
-        payload: {
-          esempio: "si",
-          categoria: "Bombola",
-          marca: "Faber",
-          modello: "12 L",
-          matricola: "ESEMPIO-12L",
-          proprieta: "ASD",
-          data_intervento: oggi,
-          tipo_intervento: "Controllo visivo",
-          esito: "Idoneo",
-          prossima_scadenza: oggi,
-          officina: "Officina interna",
-          firma: author,
-        },
-      },
-    ];
-    let inserted = 0;
-    for (const sample of samples) {
-      const form = formByKey(sample.key);
-      if (!form) continue;
-      const payload = cleanPayload(form, sample.payload);
-      payload.esempio = "si";
-      const subject = `${subjectOf(form, payload)} (esempio)`;
-      await sql`
-        insert into submissions (user_id, author_name, form_key, subject_name, dive_date, status, payload, club_id)
-        values (
-          ${context.userId},
-          ${author},
-          ${form.key},
-          ${subject},
-          ${referenceDate(form, payload)},
-          ${"inviato"},
-          ${JSON.stringify(payload)}::jsonb,
-          ${profile.clubId}
-        )
-      `;
-      inserted += 1;
-    }
-    return { inserted };
-  });
-
 export type Affiliazione = {
   id: number;
   nome: string;
@@ -8576,13 +8143,6 @@ function statoCaricato(
 ): "ok" | "assente" | "scaduto" {
   if (!rows.length) return "assente";
   return rows.some((row) => documentoAncoraValido(row.scadenza, oggi)) ? "ok" : "scaduto";
-}
-
-function elencoScadenze(rows: { scadenza: string | null }[]): (string | null)[] {
-  return rows.map((row) => {
-    const day = (row.scadenza ?? "").slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
-  });
 }
 
 export type GuidaUscita = {
@@ -9341,89 +8901,6 @@ function boundsSettimana(oggi: string): { dal: string; al: string } {
   const iso = (value: Date) => value.toISOString().slice(0, 10);
   return { dal: iso(monday), al: iso(sunday) };
 }
-
-export type RiepilogoSettimana = {
-  uscite: { data: string; titolo: string; persone: number }[];
-  senzaBrevetto: { cognome: string; nome: string }[];
-  moduli: { nome: string; modulo: string; creato: string }[];
-};
-
-export const riepilogoSettimana = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<RiepilogoSettimana> => {
-    const sql = await getSql();
-    const profile = await loadProfile(sql, context.userId);
-    const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare vede il riepilogo.");
-    const { dal, al } = boundsSettimana(todayRome());
-    const uscite = await sql<{ data: string; localita: string; imbarcazione: string; persone: number }>`
-      select u.data::text as data, u.localita, u.imbarcazione,
-             (select count(*)::int from uscita_righe r where r.uscita_id = u.id) as persone
-      from uscite u
-      where u.club_id = ${club.id} and u.data between ${dal}::date and ${al}::date
-      order by u.data, u.id
-    `;
-    const sulFoglio = await sql<{ cognome: string; nome: string }>`
-      select distinct r.cognome, r.nome
-      from uscita_righe r
-      join uscite u on u.id = r.uscita_id
-      where u.club_id = ${club.id}
-        and u.data between ${dal}::date and ${al}::date
-        and (r.allievo or btrim(r.numero_brevetto) = '')
-    `;
-    const senzaModulo = await sql<{ cognome: string; nome: string }>`
-      select distinct p.cognome, p.nome
-      from submissions s
-      join profiles p on p.user_id = s.user_id
-      where s.club_id = ${club.id}
-        and s.status = 'inviato'
-        and s.form_key in ('registro-immersione', 'scheda-cliente')
-        and s.dive_date between ${dal}::date and ${al}::date
-        and not exists (
-          select 1 from brevetti b
-          where b.user_id = p.user_id and btrim(coalesce(b.numero, '')) <> ''
-        )
-        and not exists (
-          select 1 from submissions m
-          where m.user_id = p.user_id
-            and m.club_id = s.club_id
-            and m.status = 'inviato'
-            and m.form_key = 'brevetto-esperienza'
-            and btrim(coalesce(m.payload->>'numero_brevetto', '')) <> ''
-        )
-    `;
-    const moduli = await sql<{ subject_name: string; form_key: string; creato: string }>`
-      select subject_name, form_key, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as creato
-      from submissions
-      where club_id = ${club.id}
-        and status = 'inviato'
-        and letto_il is null
-        and (created_at at time zone 'Europe/Rome')::date between ${dal}::date and ${al}::date
-      order by created_at desc
-    `;
-    const visti = new Set<string>();
-    const senzaBrevetto: { cognome: string; nome: string }[] = [];
-    for (const row of [...sulFoglio, ...senzaModulo]) {
-      const chiave = `${row.cognome} ${row.nome}`.trim().toLowerCase();
-      if (!chiave || visti.has(chiave)) continue;
-      visti.add(chiave);
-      senzaBrevetto.push({ cognome: row.cognome, nome: row.nome });
-    }
-    senzaBrevetto.sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it"));
-    return {
-      uscite: uscite.map((row) => ({
-        data: row.data.slice(0, 10),
-        titolo: [row.imbarcazione, row.localita].filter(Boolean).join(" · "),
-        persone: Number(row.persone) || 0,
-      })),
-      senzaBrevetto,
-      moduli: moduli.map((row) => ({
-        nome: row.subject_name,
-        modulo: formByKey(row.form_key)?.title ?? "",
-        creato: row.creato,
-      })),
-    };
-  });
 
 const GIORNI_CORTI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"] as const;
 const MESI_CORTI = ["Gen", "Feb", "Mar.", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"] as const;

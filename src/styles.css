@@ -11,7 +11,7 @@
   --color-amber: #3a2e14;
   --color-lagoon: #5eead4;
   --color-lagoon-2: #5eead4;
-  --color-tide: #1f8f84;
+  --color-tide: #1c8379;
   --color-danger: #e07a5f;
   --color-danger-soft: #e07a5f;
   --color-paper: #f7f1e6;
@@ -129,9 +129,12 @@
   p { text-wrap: pretty; }
   input, select, textarea {
     font: inherit;
-    font-size: 16px;
+    /* mai sotto 16px (sull'iPhone lo schermo si ingrandirebbe da solo); col testo grande cresce anche questo */
+    font-size: max(16px, 1rem);
   }
-  :is(a, button).bg-lagoon {
+  /* «Testo grande» (Profilo): tutte le misure dell'app seguono questa. */
+  html.grande { font-size: 112.5%; }
+  :is(a, button, label).bg-lagoon {
     color: var(--color-ink);
   }
   :is(a, button).border-line {
@@ -146,11 +149,11 @@
     --color-line: rgb(16 32 40 / 16%);
     --color-foam: #122028;
     --color-mist: #4e6168;
-    --color-brass: #8a5610;
+    --color-brass: #7b4b0a;
     --color-amber: #f4e7c8;
-    --color-lagoon: #0f766e;
-    --color-lagoon-2: #0f766e;
-    --color-tide: #0f766e;
+    --color-lagoon: #0b645d;
+    --color-lagoon-2: #0b645d;
+    --color-tide: #0b645d;
     --color-danger: #b42318;
     --color-danger-soft: #b42318;
     --color-ink: #122028;
@@ -314,6 +317,34 @@ html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
   color: #f7fffc;
 }
+/* In chiaro l'ottone e il rosso sono scuri: sopra ci va il testo chiaro (era scuro su scuro, 2,7 a 1). */
+html.chiara .bg-brass,
+html.chiara .bg-danger {
+  color: #fffaf2;
+}
+/* …e le scritte scure dentro un fondo turchese pieno (il giorno scelto nel registro) diventano chiare anche loro. */
+html.chiara :is(.bg-lagoon, .bg-tide).text-ink,
+html.chiara :is(.bg-lagoon, .bg-tide) .text-ink {
+  color: #f7fffc;
+}
+html.chiara .bg-lagoon .bg-ink {
+  background-color: #f7fffc;
+}
+
+/* Condizioni, tema chiaro: l'onda dietro al voto è più tenue, così le scritte che ci finiscono sopra si leggono (4,6 a 1). */
+html.chiara .onda-sfondo {
+  color: color-mix(in srgb, var(--color-lagoon) 12%, transparent);
+}
+
+/* Chi ha chiesto al telefono meno movimento: niente animazioni né scivolamenti, in tutta l'app. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 @media print {
   .plan-sheet,
@@ -341,6 +372,20 @@ html.chiara :is(a, button).bg-tide {
   .paper.foglio-schermo .text-ink { color: var(--color-foam); }
   .paper.foglio-schermo .text-ink-soft { color: var(--color-mist); }
   .paper.foglio-schermo .border-rule { border-color: var(--color-line); }
+}
+/* Il foglio di carta resta chiaro anche col tema scuro: lì il turchese, l'ottone e il rosso dell'app non si leggono
+   (1,3 a 1), quindi prendono il tono scuro del tema chiaro. In stampa vale per ogni foglio. */
+@media screen {
+  .paper:not(.foglio-schermo) .text-lagoon { color: #0b645d; }
+  .paper:not(.foglio-schermo) .text-brass { color: #7b4b0a; }
+  .paper:not(.foglio-schermo) .text-danger { color: #b42318; }
+  .paper:not(.foglio-schermo) .border-danger { border-color: #b42318; }
+}
+@media print {
+  .paper .text-lagoon { color: #0b645d !important; }
+  .paper .text-brass { color: #7b4b0a !important; }
+  .paper .text-danger { color: #b42318 !important; }
+  .paper .border-danger { border-color: #b42318 !important; }
 }
 /* I titolini sotto la scheda (chi l'ha aperta, chi l'ha modificata, com'era prima): color nebbia sulla pagina,
    che si legge sul fondo scuro e su quello chiaro; color inchiostro quando stanno sul foglio di carta. */

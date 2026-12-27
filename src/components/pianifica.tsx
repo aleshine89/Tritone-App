@@ -554,7 +554,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         <h2 className="text-xl">{t("Pianificatore tecnico")}<SegnoPro /></h2>
       </div>
       <details className="mt-4 rounded-card border border-line bg-deep px-4 py-2">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-medium">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
           <BookmarkPlus className="size-4 text-brass" aria-hidden />
           {t("Modelli salvati")}{modelli.length ? ` · ${modelli.length}` : ""}
           <ChevronDown className="ml-auto size-4 text-brass" aria-hidden />
@@ -1140,23 +1140,23 @@ function Piano({
           {voce.intervallo != null ? <p className="mt-0.5 text-sm text-mist">{t("Dopo {min} min in superficie.", { min: voce.intervallo })}</p> : null}
         </div>
         <div className="no-print flex shrink-0 gap-2">
-          <button type="button" onClick={onEdit} className="min-h-10 rounded-full border border-brass px-4 text-sm text-brass">{t("Modifica")}</button>
-          <button type="button" onClick={() => setAltro((cur) => !cur)} aria-expanded={altro} aria-label={t("Altre azioni")} className="min-h-10 rounded-full border border-line px-3 text-sm">⋯</button>
+          <button type="button" onClick={onEdit} className="min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{t("Modifica")}</button>
+          <button type="button" onClick={() => setAltro((cur) => !cur)} aria-expanded={altro} aria-label={t("Altre azioni")} className="min-h-11 rounded-full border border-line px-3 text-sm">⋯</button>
         </div>
       </div>
       {altro ? (
         <div className="no-print mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onRegistra} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-brass px-4 text-sm text-brass">
+          <button type="button" onClick={onRegistra} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-brass px-4 text-sm text-brass">
             <BookOpen className="size-4" aria-hidden />
             {t("Registra come immersione")}
           </button>
-          <button type="button" onClick={() => scaricaPdfPiano(voce, t)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-4 text-sm">
+          <button type="button" onClick={() => scaricaPdfPiano(voce, t)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm">
             <FileDown className="size-4" aria-hidden />
             {t("Esporta PDF")}
           </button>
-          <button type="button" onClick={onCopy} className="min-h-10 rounded-full border border-line px-4 text-sm">{copied ? t("Copiato") : t("Copia")}</button>
-          <button type="button" onClick={() => window.print()} className="min-h-10 rounded-full border border-line px-4 text-sm">{t("Stampa tutto")}</button>
-          <button type="button" onClick={onDelete} className="min-h-10 rounded-full border border-line px-4 text-sm text-danger">{t("Elimina")}</button>
+          <button type="button" onClick={onCopy} className="min-h-11 rounded-full border border-line px-4 text-sm">{copied ? t("Copiato") : t("Copia")}</button>
+          <button type="button" onClick={() => window.print()} className="min-h-11 rounded-full border border-line px-4 text-sm">{t("Stampa tutto")}</button>
+          <button type="button" onClick={onDelete} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger">{t("Elimina")}</button>
         </div>
       ) : null}
 
@@ -1192,8 +1192,8 @@ function Piano({
               stili={stili}
               azioni={
                 <>
-                  <button type="button" onClick={stampaLavagnetta} className="min-h-10 flex-1 rounded-full bg-tide px-4 text-sm font-medium text-white">{t("Stampa lavagnetta")}</button>
-                  <button type="button" onClick={() => void salvaImmagine()} className="min-h-10 flex-1 rounded-full border border-line px-4 text-sm">{t("Salva immagine")}</button>
+                  <button type="button" onClick={stampaLavagnetta} className="min-h-11 flex-1 rounded-full bg-tide px-4 text-sm font-medium text-white">{t("Stampa lavagnetta")}</button>
+                  <button type="button" onClick={() => void salvaImmagine()} className="min-h-11 flex-1 rounded-full border border-line px-4 text-sm">{t("Salva immagine")}</button>
                 </>
               }
             />
@@ -1242,7 +1242,7 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
   const ndl = voce.ndlOltre ? t("{n} min o più", { n: voce.ndl }) : t("{n} min", { n: voce.ndl });
   return (
     <details className="mt-3 rounded-2xl border border-line bg-deep px-3 py-2">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm">
         {t("Altri numeri")}
         <ChevronDown className="size-4 text-brass" aria-hidden />
       </summary>
@@ -1293,8 +1293,8 @@ function SchedaGrafico({ voce, serie, input, campioni, stili }: { voce: VocePian
       {!vpm ? (
         <div className="no-print mt-3">
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfronta(false)} className={`min-h-10 rounded-xl border text-sm ${!confronta ? "border-foam" : "border-line text-mist"}`}>{t("Solo questo piano")}</button>
-            <button type="button" onClick={() => setConfronta(true)} className={`min-h-10 rounded-xl border text-sm ${confronta ? "border-foam" : "border-line text-mist"}`}>
+            <button type="button" onClick={() => setConfronta(false)} className={`min-h-11 rounded-xl border text-sm ${!confronta ? "border-foam" : "border-line text-mist"}`}>{t("Solo questo piano")}</button>
+            <button type="button" onClick={() => setConfronta(true)} className={`min-h-11 rounded-xl border text-sm ${confronta ? "border-foam" : "border-line text-mist"}`}>
               <GitCompare className="mr-1.5 inline size-4" aria-hidden />
               {t("Confronta i GF")}
             </button>
@@ -1564,7 +1564,7 @@ function CampiDeco({ deco, setDeco, titolo, nota }: { deco: DecoDraft[]; setDeco
               key={index}
               type="button"
               onClick={() => setDeco((rows) => rows.map((row, i) => (i === index ? { ...row, on: true } : row)))}
-              className="min-h-10 rounded-full border border-dashed border-lagoon/60 px-3 text-sm text-lagoon"
+              className="min-h-11 rounded-full border border-dashed border-lagoon/60 px-3 text-sm text-lagoon"
             >
               + {nomeGas(Number(gas.o2), Number(gas.he))} · {t("Da {m} m", { m: gas.switchM || "—" })}
             </button>
@@ -1581,7 +1581,7 @@ function Spiega({ className = "mt-2", children }: { className?: string; children
   const [aperta, setAperta] = useState(false);
   return (
     <div className={className}>
-      <button type="button" onClick={() => setAperta((cur) => !cur)} aria-expanded={aperta} className="inline-flex min-h-8 items-center gap-1.5 text-xs text-mist">
+      <button type="button" onClick={() => setAperta((cur) => !cur)} aria-expanded={aperta} className="inline-flex min-h-11 items-center gap-1.5 text-xs text-mist">
         <Info className="size-3.5" aria-hidden />
         {aperta ? t("Chiudi") : t("Come funziona")}
       </button>
@@ -1712,7 +1712,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
               <input id="scarico-pianificatore" type="checkbox" className="mt-1" checked={spunta} onChange={(event) => setSpunta(event.target.checked)} />
               <p>
                 <label htmlFor="scarico-pianificatore">{t("Ho letto e accetto lo")}</label>{" "}
-                <button type="button" className="text-lagoon underline" onClick={() => setDocumento(true)}>
+                <button type="button" className="-my-3 inline-flex min-h-11 items-center text-lagoon underline" onClick={() => setDocumento(true)}>
                   {t(SCARICO_LINK)}
                 </button>
                 <label htmlFor="scarico-pianificatore">{t(". I calcoli sono solo di supporto e non sostituiscono la mia verifica e responsabilità.")}</label>

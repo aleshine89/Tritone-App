@@ -8,12 +8,31 @@ export function localeFormato(): "it-IT" | "en-GB" {
   return localeData;
 }
 
+/** Il giorno scritto per esteso: «31 marzo 2027» in italiano, «31 March 2027» in inglese. */
+export function giornoPerEsteso(iso: string): string {
+  return new Intl.DateTimeFormat(localeFormato(), { dateStyle: "long" }).format(new Date(`${iso}T12:00:00`));
+}
+
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return "—";
   const day = iso.slice(0, 10);
   const date = new Date(`${day}T12:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat(localeData, { dateStyle: "medium" }).format(date);
+}
+
+/** «sabato 2 gennaio»: il giorno per esteso, senza l'anno. Per le frasi come «inviati per sabato 2 gennaio». */
+export function formatGiornoLungo(iso: string): string {
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(localeData, { weekday: "long", day: "numeric", month: "long" }).format(date);
+}
+
+/** «2 gennaio»: giorno e mese, per i periodi («dal 2 al 4 gennaio»). */
+export function formatGiornoMese(iso: string): string {
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(localeData, { day: "numeric", month: "long" }).format(date);
 }
 
 /**

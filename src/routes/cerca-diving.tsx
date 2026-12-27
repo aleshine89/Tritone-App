@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { ClubLogo } from "@/components/club-logo";
@@ -56,7 +57,8 @@ function Cerca() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl leading-none">{t("Cerca Diving")}</h1>
+      <IndietroHome />
+      <h1 className="mt-2 text-3xl leading-none">{t("Cerca Diving")}</h1>
       <p className="mt-2 text-sm text-mist">{t("I diving, i club e le scuole che usano Tritone.")}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">

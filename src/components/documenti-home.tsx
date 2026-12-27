@@ -115,7 +115,7 @@ export function DocumentiHome() {
         })}
       </ul>
     </section>
-    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-mist">
+    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-mist">
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-400" />{t("a posto")}</span>
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brass" />{t("scade entro 30 giorni")}</span>
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />{t("scaduto")}</span>

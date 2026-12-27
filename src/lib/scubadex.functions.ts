@@ -54,17 +54,6 @@ async function segna(userId: string, id: string, giorno: string) {
   `;
 }
 
-export const listVisteScubadex = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<string[]> => {
-    const sql = await getSql();
-    await requireSpeciePro(sql, context.userId);
-    const rows = await sql<{ specie_id: string }>`
-      select specie_id from scubadex_viste where user_id = ${context.userId}
-    `;
-    return rows.map((row) => row.specie_id);
-  });
-
 export const toggleVistaScubadex = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: { id: string }) => ({ id: idSpecie(data?.id) }))

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Plus, Printer, Search } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -123,7 +124,8 @@ function Registro() {
   if (!staff) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl">{t("Registro attrezzatura")}</h1>
+        <IndietroHome />
+        <h1 className="mt-2 text-3xl">{t("Registro attrezzatura")}</h1>
         <p className="mt-3 text-sm text-mist">{t("Il registro di collaudo e manutenzione è riservato a istruttori e guide.")}</p>
       </div>
     );
@@ -196,7 +198,7 @@ function Registro() {
     <button
       type="button"
       onClick={() => setFiltro(valore)}
-      className={`min-h-9 rounded-full border px-3 text-sm ${filtro === valore ? "border-lagoon bg-lagoon/15 text-ink" : "border-line text-mist"}`}
+      className={`min-h-11 rounded-full border px-3 text-sm ${filtro === valore ? "border-lagoon bg-lagoon/15 text-ink" : "border-line text-mist"}`}
     >
       {t(etichetta)}
       {n ? <span className="ml-1.5 tabular-nums">{n}</span> : null}
@@ -206,10 +208,8 @@ function Registro() {
   return (
     <div className="mx-auto max-w-3xl">
       <div>
-        <Link to="/" className="text-sm text-mist">
-          ← {t("Home")}
-        </Link>
-        <h1 className="mt-3 text-3xl leading-none">{t("Registro attrezzatura")}</h1>
+        <IndietroHome />
+        <h1 className="mt-2 text-3xl leading-none">{t("Registro attrezzatura")}</h1>
         <p className="mt-2 text-sm text-mist">{t("Collaudo e manutenzione (art. 11 L. 70/2026). Un modulo per ogni intervento, qui tutti insieme pezzo per pezzo.")}</p>
 
         {dati ? (
@@ -282,7 +282,7 @@ function Registro() {
             </div>
             <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4">
               <Search className="size-4 text-mist" aria-hidden />
-              <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
+              <input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca per matricola, marca o tipo")} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
             </label>
             <ul className="mt-4 grid gap-2.5">
               {visibili.map((pezzo) => (

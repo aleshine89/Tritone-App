@@ -254,7 +254,7 @@ export function AreaSoci() {
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">{row.brevetto || t("Brevetto non indicato")}</span>
                     </span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
                       {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                     </span>
                     <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm" onClick={() => setApertoId(row.id)}>
@@ -313,7 +313,7 @@ export function AreaSoci() {
                         {row.rifiutatoIl ? ` · ${formatDay(row.rifiutatoIl)}` : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-danger/15 px-2 py-1 text-[11px] font-medium text-danger">{t("Rifiutato")}</span>
+                    <span className="shrink-0 rounded-full bg-danger/15 px-2 py-1 text-xs font-medium text-danger">{t("Rifiutato")}</span>
                     <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm" onClick={() => setApertoId(row.id)}>
                       {t("Apri")}
                     </button>
@@ -418,7 +418,7 @@ function DettaglioRifiutato({
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{row.rifiutatoIl ? formatDay(row.rifiutatoIl) : ""}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-danger/15 px-2 py-1 text-[11px] font-medium text-danger">{t("Rifiutato")}</span>
+        <span className="shrink-0 rounded-full bg-danger/15 px-2 py-1 text-xs font-medium text-danger">{t("Rifiutato")}</span>
       </div>
       <label className="mt-4 block text-sm">
         <span className="mb-1 block text-mist">{t("Nota")}</span>
@@ -476,7 +476,7 @@ function DettaglioSocio({
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{t("Accettato il {data}", { data: formatDay(row.accettatoIl) })} · {t("Anno {anno}", { anno: row.anno })}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
           {daRinnovare ? t("Da rinnovare") : t("Attivo")}
         </span>
       </div>
@@ -752,7 +752,7 @@ export function IMieiDiving() {
                     <p className="truncate text-base font-medium">{row.nome}</p>
                     <p className="mt-1 text-sm text-mist">{t("N. {numero}", { numero: row.numero })} · {t("Anno {anno}", { anno: row.anno })}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
                     {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                   </span>
                 </div>
@@ -763,7 +763,7 @@ export function IMieiDiving() {
                     </p>
                     <button
                       type="button"
-                      className="min-h-11 shrink-0 rounded-full border border-line px-3 text-[13px]"
+                      className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm"
                       onClick={() => {
                         const r = row.rinnovo;
                         if (!r) return;
@@ -774,17 +774,17 @@ export function IMieiDiving() {
                     </button>
                   </div>
                 ) : null}
-                <div className="mt-3 grid grid-cols-4 gap-1.5">
-                  <button type="button" className="min-h-11 rounded-full bg-lagoon px-1 text-[13px] font-medium text-ink" onClick={() => setSchermata({ tipo: "tessera", row })}>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" className="min-h-11 rounded-full bg-lagoon px-3 text-sm font-medium text-ink" onClick={() => setSchermata({ tipo: "tessera", row })}>
                     {t("Tessera")}
                   </button>
-                  <Link to="/attivita-soci" search={{ id: undefined, club: row.clubId, socio: true, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-1 text-[13px]">
+                  <Link to="/attivita-soci" search={{ id: undefined, club: row.clubId, socio: true, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-3 text-sm">
                     {t("Attività")}
                   </Link>
-                  <button type="button" className="min-h-11 rounded-full border border-line px-1 text-[13px]" onClick={() => setSchermata({ tipo: "documenti", row })}>
+                  <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setSchermata({ tipo: "documenti", row })}>
                     {t("Documenti")}
                   </button>
-                  <Link to="/scheda/$id" params={{ id: String(row.submissionId) }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-1 text-[13px]">
+                  <Link to="/scheda/$id" params={{ id: String(row.submissionId) }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-3 text-sm">
                     {t("Scheda")}
                   </Link>
                 </div>

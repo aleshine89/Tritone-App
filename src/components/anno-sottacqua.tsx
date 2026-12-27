@@ -97,7 +97,7 @@ export function InvitoAnno({ nome }: { nome: string }) {
   return (
     <>
       <button type="button" onClick={() => setAperto(true)} className="invito-anno relative mt-4 w-full overflow-hidden rounded-2xl border border-brass/50 p-4 pr-16 text-left text-foam">
-        <span className="block text-[11px] uppercase tracking-[0.18em] text-brass">{t("Il tuo {anno}", { anno })}</span>
+        <span className="block text-xs uppercase tracking-[0.18em] text-brass">{t("Il tuo {anno}", { anno })}</span>
         <span className="mt-1 block font-display text-2xl leading-tight">{t("Il tuo anno sott'acqua")}</span>
         <span className="mt-1 block text-sm text-mist">
           {riepilogo.immersioni === 1 ? t("1 immersione. Guardala in un minuto.") : t("{n} immersioni. Guardale in un minuto.", { n: riepilogo.immersioni })}
@@ -449,7 +449,7 @@ function Racconto({ riepilogo, nome, onChiudi }: { riepilogo: Riepilogo; nome: s
         </div>
         <div className="mt-3 flex items-center justify-between">
           <span className="text-xs uppercase tracking-[0.18em] text-foam/70">Tritone · {riepilogo.anno}</span>
-          <button type="button" aria-label={t("Chiudi")} className="grid size-10 place-items-center rounded-full bg-black/25" onClick={onChiudi}>
+          <button type="button" aria-label={t("Chiudi")} className="grid size-11 place-items-center rounded-full bg-black/25" onClick={onChiudi}>
             <X className="size-5" />
           </button>
         </div>

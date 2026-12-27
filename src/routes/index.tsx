@@ -196,7 +196,7 @@ function HomeBody() {
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
             <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
           </span>
-          <span className="mt-1.5 block text-[11px] text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
+          <span className="mt-1.5 block text-xs text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>
       </div>
 
@@ -257,7 +257,7 @@ function HomeBody() {
 
       <DocumentiHome />
 
-      <p className="mt-8 text-center text-[11px] leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
+      <p className="mt-8 text-center text-xs leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
       {anno && anno.immersioni === 0 ? <InstallApp /> : null}
     </div>
   );
@@ -337,7 +337,12 @@ function FotoProfilo() {
   }
 
   return (
-    <button type="button" onClick={() => input.current?.click()} className="relative aspect-square w-1/2 shrink-0 overflow-hidden rounded-2xl bg-surface text-left">
+    <button
+      type="button"
+      aria-label={src ? t("Cambia la tua foto") : t("Aggiungi la tua foto")}
+      onClick={() => input.current?.click()}
+      className="relative aspect-square w-1/2 shrink-0 overflow-hidden rounded-2xl bg-surface text-left"
+    >
       {src ? <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <span className="p-3 text-sm text-mist">{t("La tua foto")}</span>}
       <input
         ref={input}

@@ -2,13 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
 import { FINE_PROVA } from "@/lib/abbonamento";
-import { formatDay, localeFormato } from "@/lib/format";
+import { formatDay, giornoPerEsteso } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-
-/** «31 marzo 2027» in italiano, «31 March 2027» in inglese. */
-function giornoPerEsteso(iso: string): string {
-  return new Intl.DateTimeFormat(localeFormato(), { dateStyle: "long" }).format(new Date(`${iso}T12:00:00`));
-}
 
 export function Lucchetto({ chiusura }: { chiusura: "prova" | "prezzo" }) {
   const t = useT();

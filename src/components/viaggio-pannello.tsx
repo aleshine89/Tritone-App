@@ -646,7 +646,7 @@ function StrisciaGiorni({ dal, al }: { dal: string; al: string }) {
     <div className="mt-3 flex gap-1 overflow-x-auto">
       {giorniViaggio(dal, al).map((giorno) => (
         <span key={giorno} className="flex w-11 shrink-0 flex-col items-center rounded-xl border border-brass/50 bg-abyss px-1 py-2">
-          <span className="text-[10px] uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
+          <span className="text-xs uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
           <span className="text-lg leading-none">{Number(giorno.slice(8))}</span>
         </span>
       ))}

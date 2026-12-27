@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
 import { FotoPiena } from "@/components/foto-vista";
 import { NuovoViaggio, SchedaViaggio, giorniViaggio, viaggiVisibili } from "@/components/viaggio-pannello";
@@ -14,8 +14,7 @@ import {
   listaAttivitaSoci,
   riduciImmagineAttivita,
   type AttivitaSoci,
-  type PaginaAttivitaSoci,
-} from "@/lib/fondale.functions";
+  type PaginaAttivitaSoci } from "@/lib/fondale.functions";
 import { listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
@@ -280,10 +279,7 @@ function Attivita() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
-        <ArrowLeft className="size-4" />
-        {t("Home")}
-      </Link>
+      <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{t("Attività")}</h1>
       {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
       {!ricerca.viaggio && (mieiViaggi.length > 0 || (viaggiPronti && dato?.puoCreare)) ? (
@@ -477,7 +473,7 @@ function SchedaViaggioAperta({ item, acceso, onApri }: { item: ViaggioBreve; acc
       <div className="mt-3 flex gap-1 overflow-x-auto">
         {giorni.map((giorno) => (
           <span key={giorno} className="flex w-10 shrink-0 flex-col items-center rounded-xl bg-abyss px-1 py-1.5">
-            <span className="text-[10px] uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
+            <span className="text-xs uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
             <span className="text-base leading-none">{Number(giorno.slice(8))}</span>
           </span>
         ))}
@@ -727,7 +723,7 @@ function CalendarioAttivita({
         <p className="text-sm capitalize">{titolo}</p>
         <button type="button" className="min-h-11 min-w-11 text-lg text-lagoon" aria-label={t("Mese successivo")} onClick={() => sposta(1)}>›</button>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-[11px] text-mist">
+      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs text-mist">
         {nomi.map((nome) => <span key={nome}>{t(nome)}</span>)}
       </div>
       <div className="mt-1 grid grid-cols-7 gap-1">
@@ -740,11 +736,11 @@ function CalendarioAttivita({
               key={data}
               type="button"
               onClick={() => onGiorno(data)}
-              className={`min-h-10 rounded-lg border text-sm ${data === scelto ? "border-lagoon bg-lagoon/15" : "border-line"} ${data === oggi ? "text-lagoon" : ""}`}
+              className={`min-h-11 rounded-lg border text-sm ${data === scelto ? "border-lagoon bg-lagoon/15" : "border-line"} ${data === oggi ? "text-lagoon" : ""}`}
             >
               {Number(data.slice(8))}
               {segnato || viaggio ? (
-                <span className="mt-0.5 flex justify-center gap-0.5 text-[10px] leading-none">
+                <span className="mt-0.5 flex justify-center gap-0.5 text-xs leading-none">
                   {segnato ? <span className="text-lagoon">•</span> : null}
                   {viaggio ? <span className="text-brass">•</span> : null}
                 </span>

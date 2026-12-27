@@ -44,12 +44,12 @@ export function MieFotoCatalogo() {
             <li key={f.id} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-line px-3 text-sm">
               <span className="min-w-0">
                 <span className="block truncate">{nome(f.specieId)}</span>
-                <span className="block text-[11px] text-mist">{formatDay(f.data)} · {STATI[f.stato] ?? f.stato}</span>
+                <span className="block text-xs text-mist">{formatDay(f.data)} · {STATI[f.stato] ?? f.stato}</span>
               </span>
               {f.stato === "candidata" || f.stato === "approvata" ? (
                 <button
                   type="button"
-                  className="min-h-10 shrink-0 rounded-full border border-line px-3 text-xs"
+                  className="min-h-11 shrink-0 rounded-full border border-line px-3 text-xs"
                   onClick={() => {
                     void ritiraFotoCatalogo({ data: { id: f.id } })
                       .then(() => {

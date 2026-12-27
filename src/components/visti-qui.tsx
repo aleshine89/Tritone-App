@@ -99,7 +99,7 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
             {nome(id)}
             {mie.has(id) ? <span className="ml-1 text-lagoon" aria-label={t("già nel tuo Scubadex")}>✓</span> : null}
           </span>
-          <span className="block truncate text-[11px] italic text-mist">{id}</span>
+          <span className="block truncate text-xs italic text-mist">{id}</span>
         </span>
         {destra ? <span className="shrink-0 text-xs text-mist">{destra}</span> : null}
       </button>
@@ -130,15 +130,15 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
           {dati.specie.length ? (
             <div className="mt-1 rounded-2xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
-                <button type="button" aria-label={t("Mese prima")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => setMese((m) => (m + 11) % 12)}>‹</button>
+                <button type="button" aria-label={t("Mese prima")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => setMese((m) => (m + 11) % 12)}>‹</button>
                 <p className="text-center text-sm">
                   {t("A {mese} qui si vedono", { mese: t(MESI[mese]) })}
-                  <span className="block text-[11px] text-mist">{mese === oggi ? t("questo mese") : mese === (oggi + 1) % 12 ? t("il mese prossimo") : ""}</span>
+                  <span className="block text-xs text-mist">{mese === oggi ? t("questo mese") : mese === (oggi + 1) % 12 ? t("il mese prossimo") : ""}</span>
                 </p>
-                <button type="button" aria-label={t("Mese dopo")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => setMese((m) => (m + 1) % 12)}>›</button>
+                <button type="button" aria-label={t("Mese dopo")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => setMese((m) => (m + 1) % 12)}>›</button>
               </div>
               {mese !== oggi ? (
-                <button type="button" className="mx-auto mt-1 block text-xs text-lagoon underline underline-offset-4" onClick={() => setMese(oggi)}>
+                <button type="button" className="mx-auto flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4" onClick={() => setMese(oggi)}>
                   {t("Torna a {mese}", { mese: t(MESI[oggi]) })}
                 </button>
               ) : null}
@@ -148,12 +148,12 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
                 <p className="mt-2 text-sm text-mist">{t("In questo mese nessuno ha ancora segnato specie qui.")}</p>
               )}
               {comuni.length > 5 && !tutte ? (
-                <button type="button" className="mt-2 text-xs text-lagoon underline underline-offset-4" onClick={() => setTutte(true)}>{t("Vedi tutte ({n})", { n: comuni.length })}</button>
+                <button type="button" className="inline-flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4" onClick={() => setTutte(true)}>{t("Vedi tutte ({n})", { n: comuni.length })}</button>
               ) : null}
               {rare.length ? <p className="mt-2 text-xs text-mist">{t("Più rare: {lista}", { lista: rare.map((s) => nome(s.id)).join(", ") })}</p> : null}
               {altriMesi.length ? <p className="mt-1 text-xs text-mist">{t("In altri mesi: {lista}", { lista: altriMesi.map((s) => nome(s.id)).join(", ") })}</p> : null}
               {n ? <p className="mt-2 text-xs text-mist">{n === 1 ? t("Basato su 1 immersione a {mese}", { mese: t(MESI[mese]) }) : t("Basato su {n} immersioni a {mese}", { n, mese: t(MESI[mese]) })}</p> : null}
-              <p className="mt-1 text-[11px] text-mist">{t("Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni in cui sono state segnate le specie.")}</p>
+              <p className="mt-1 text-xs text-mist">{t("Dai logbook dei sub, senza nomi. Contano le immersioni degli ultimi 3 anni in cui sono state segnate le specie.")}</p>
             </div>
           ) : null}
           {dati.inZona.length ? (
@@ -215,15 +215,15 @@ function InZona({
       {conMesi ? (
         <>
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <button type="button" aria-label={t("Mese prima")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 11) % 12)}>‹</button>
+            <button type="button" aria-label={t("Mese prima")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 11) % 12)}>‹</button>
             <p className="text-center text-sm">
               {t("Segnalate a {mese}", { mese: t(MESI[mese]) })}
-              <span className="block text-[11px] text-mist">{nelMese === 0 ? t("nessuna segnalazione in questo mese") : nelMese === 1 ? t("1 specie") : t("{n} specie", { n: nelMese })}{mese === oggi ? ` · ${t("questo mese")}` : ""}</span>
+              <span className="block text-xs text-mist">{nelMese === 0 ? t("nessuna segnalazione in questo mese") : nelMese === 1 ? t("1 specie") : t("{n} specie", { n: nelMese })}{mese === oggi ? ` · ${t("questo mese")}` : ""}</span>
             </p>
-            <button type="button" aria-label={t("Mese dopo")} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 1) % 12)}>›</button>
+            <button type="button" aria-label={t("Mese dopo")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 1) % 12)}>›</button>
           </div>
           {mese !== oggi ? (
-            <button type="button" className="mx-auto mt-1 block text-xs text-lagoon underline underline-offset-4" onClick={() => onMese(oggi)}>
+            <button type="button" className="mx-auto flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4" onClick={() => onMese(oggi)}>
               {t("Torna a {mese}", { mese: t(MESI[oggi]) })}
             </button>
           ) : null}
@@ -238,10 +238,10 @@ function InZona({
         })}
       </ul>
       {ids.length > 8 && !tutte ? (
-        <button type="button" className="mt-2 text-xs text-lagoon underline underline-offset-4" onClick={() => setTutte(true)}>{t("Vedi tutte ({n})", { n: ids.length })}</button>
+        <button type="button" className="inline-flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4" onClick={() => setTutte(true)}>{t("Vedi tutte ({n})", { n: ids.length })}</button>
       ) : null}
-      {conMesi ? <p className="mt-2 text-[11px] text-mist">{t("I mesi sono quelli delle segnalazioni registrate entro 2 km: dove ce ne sono poche, una specie può esserci anche in altri mesi.")}</p> : null}
-      <p className="mt-1 text-[11px] text-mist">{fonte}</p>
+      {conMesi ? <p className="mt-2 text-xs text-mist">{t("I mesi sono quelli delle segnalazioni registrate entro 2 km: dove ce ne sono poche, una specie può esserci anche in altri mesi.")}</p> : null}
+      <p className="mt-1 text-xs text-mist">{fonte}</p>
     </div>
   );
 }
@@ -346,7 +346,7 @@ function Dettaglio({
       {mostra && foto ? (
         <figure>
           <img src={mostra} alt={id} className="max-h-56 w-full object-cover" />
-          <figcaption className="px-2.5 pt-1 text-[10px] text-mist">
+          <figcaption className="px-2.5 pt-1 text-xs text-mist">
             {foto.tritoneId ? t("Foto di {nome} · sub di Tritone", { nome: foto.autore }) : `${foto.autore} · iNaturalist`}
           </figcaption>
         </figure>
@@ -354,8 +354,8 @@ function Dettaglio({
       <div className="p-2.5">
         {mesi ? (
           <>
-            <p className="text-[11px] text-mist">{zona ? t("Mesi in cui è stata segnalata in zona") : t("Mesi in cui i sub l'hanno vista qui")}</p>
-            <div className="mt-1 grid grid-cols-12 gap-0.5 text-center text-[10px]">
+            <p className="text-xs text-mist">{zona ? t("Mesi in cui è stata segnalata in zona") : t("Mesi in cui i sub l'hanno vista qui")}</p>
+            <div className="mt-1 grid grid-cols-12 gap-0.5 text-center text-xs">
               {INIZIALI.map((l, i) => (
                 <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-brass" : ""}`}>{l}</span>
               ))}
@@ -366,11 +366,11 @@ function Dettaglio({
           {vista ? (
             <span className="text-sm text-lagoon">{t("✓ già nel tuo Scubadex")}</span>
           ) : nelCatalogo ? (
-            <button type="button" disabled={busy || !pro} className="min-h-10 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void segna()}>
+            <button type="button" disabled={busy || !pro} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void segna()}>
               {t("L'ho vista")}<SegnoPro />
             </button>
           ) : null}
-          <Link to="/personale" search={{ voce: "specie" }} className="text-xs text-lagoon underline underline-offset-4">{t("Scheda nello Scubadex")}</Link>
+          <Link to="/personale" search={{ voce: "specie" }} className="-my-3 inline-flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4">{t("Scheda nello Scubadex")}</Link>
         </div>
         {!vista && nelCatalogo && !pro ? <p className="mt-1 text-xs text-brass">{t("Disponibile con Pro")}</p> : null}
         {errore ? <p className="mt-1 text-xs text-danger">{errore}</p> : null}
