@@ -243,7 +243,7 @@ export function RegisterPwa() {
   if (nonAperta) {
     return (
       <div className="no-print fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4" role="status">
-        <div className="flex items-center gap-3 rounded-2xl border border-line bg-deep/95 py-2 pl-4 pr-2 text-sm text-foam shadow-lg">
+        <div className="flex items-center gap-3 rounded-2xl border border-line bg-deep py-2 pl-4 pr-2 text-sm text-foam shadow-lg">
           <span>{t("Sei senza rete: quella pagina si apre quando torna il segnale.")}</span>
           <button type="button" className="min-h-9 shrink-0 rounded-full border border-line px-3 text-xs" onClick={() => setNonAperta(false)}>
             {t("Chiudi")}
