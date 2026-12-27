@@ -1,4 +1,6 @@
 import { env } from "@/lib/env.server";
+import { vesteMail } from "@/lib/mail-veste";
+import { piedeMail } from "@/lib/venditore";
 
 const MITTENTE = "noreply@tritoneapp.it";
 
@@ -80,7 +82,8 @@ async function inviaConApi(key: string, input: Mail) {
       to: [{ email: input.to }],
       subject: input.subject,
       textContent: input.text,
-      ...(input.html ? { htmlContent: input.html } : {}),
+      // chi non manda una sua impaginazione riceve la veste di Tritone attorno allo stesso testo
+      htmlContent: input.html ?? vesteMail(input.text, piedeMail()),
     }),
   });
   if (response.ok) return;
