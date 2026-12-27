@@ -54,7 +54,7 @@ export function PreparaDiving() {
   const dati = { scuola: true } as const;
   const righe = stato
     ? [
-        { id: "dati", titolo: t("Dati e logo"), nota: t("Indirizzo, contatti e logo del tuo diving."), fatto: Boolean(frame.club.sede && frame.club.hasLogo), facoltativa: false, hash: undefined },
+        { id: "dati", titolo: t("Dati e logo"), nota: t("Indirizzo, contatti e logo del tuo diving."), fatto: Boolean(frame.club.sede && frame.club.hasLogo), facoltativa: false, hash: "dati-diving" },
         ...(barca ? [{ id: "barca", titolo: t("La barca"), nota: t("Serve per aprire un'uscita in barca."), fatto: stato.barche > 0, facoltativa: false, hash: "imbarcazioni" }] : []),
         { id: "chiave", titolo: t("La chiave del diving"), nota: t("Serve ad aprire le risposte sanitarie dei moduli."), fatto: frame.club.hasChiave, facoltativa: false, hash: "chiave-diving" },
         { id: "guida", titolo: t("Una guida in regola"), nota: t("Certificato medico e assicurazione validi, nei documenti di chi fa da guida."), fatto: stato.guidaInRegola, facoltativa: !barca, hash: undefined },

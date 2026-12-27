@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { IndietroHome } from "@/components/indietro";
 import { PannelloCestino } from "@/components/cestino";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { ImpostazioniAvvisi } from "@/components/avvisi-impostazioni";
 import { AppFrame, clearFondaleCache, daRinnovare, useFondale } from "@/components/app-frame";
 import { ClubLogo, rememberLogo } from "@/components/club-logo";
@@ -64,6 +65,15 @@ function Page() {
   );
 }
 
+/** «Dati del diving»: da quale ancora del link si apre quale porta. */
+const PORTE_DIVING: Record<string, string> = {
+  "dati-diving": "dati",
+  imbarcazioni: "barche",
+  staff: "staff",
+  "chiave-diving": "chiave",
+  clausole: "chiave",
+};
+
 function ProfilePage() {
   const t = useT();
   const frame = useFondale();
@@ -88,6 +98,9 @@ function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const gate = typeof window !== "undefined" && hasGateSessionMarker();
   const owner = frame.owner;
+  // «Dati del diving»: quale porta aprire (dal link) e in quale porta mostrare l'esito del salvataggio
+  const hash = useLocation({ select: (location) => location.hash });
+  const [notaPorta, setNotaPorta] = useState<"dati" | "staff">("dati");
 
   useEffect(() => {
     setClubNome(frame.club.nome);
@@ -127,119 +140,182 @@ function ProfilePage() {
 
   if (!profile) return null;
 
-  const sezioneScuola = owner ? (
-    frame.abbonamento.scuolaAperta ? (
-      <>
-        <form
-          className="mt-4 space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(
-              () =>
-                updateClub({
-                  data: {
-                    nome: clubNome,
-                    sede,
-                    codiceFiscale: cf,
-                    email,
-                    telefono: telClub,
-                    codiceStaff: codice,
-                    citta: cittaClub,
-                    provincia: provinciaClub,
-                    sito: sitoClub,
-                  },
-                }),
-              "Dati della scuola aggiornati.",
-            );
-          }}
-        >
-          <p className="text-sm text-mist">{t("Logo, codice da dare allo staff e guide.")}</p>
-          <LogoField />
-          <Input label="Nome" value={clubNome} onChange={setClubNome} />
-          <Input label="Indirizzo" value={sede} onChange={setSede} hint="Via e numero civico." />
-          <Pair>
-            <Input label="Città" value={cittaClub} onChange={setCittaClub} />
-            <Input label="Provincia o regione" value={provinciaClub} onChange={setProvinciaClub} hint="Serve ai subacquei per trovarvi quando cercano il diving." />
-          </Pair>
-          <Input label="Sito web" value={sitoClub} onChange={setSitoClub} />
-          <Pair>
-            <Input label="Codice fiscale" value={cf} onChange={setCf} />
-            <Input label="Telefono" value={telClub} onChange={setTelClub} />
-          </Pair>
-          <Input label="Email" value={email} onChange={setEmail} />
-          <div id="staff" className="scroll-mt-24">
-            <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
-          </div>
-          {frame.club.inProva ? (
-            <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
-          ) : (
-            <>
-              <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
-              {frame.club.attivoFino && frame.club.attivoFino >= frame.oggi ? (
-                <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
-                  {t("Aggiungi posto Pro — {prezzo}, fino al {data}", { prezzo: euro(PREZZO_POSTO_CENT), data: frame.club.attivoFino.split("-").reverse().join("/") })}
-                </Link>
-              ) : null}
-            </>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
-              {t("Salva")}
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
-              onClick={() => {
-                const text = codice.trim();
-                if (!text) return;
-                void navigator.clipboard.writeText(text);
-                setNote("Codice copiato.");
-              }}
-            >
-              {t("Copia codice")}
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-full border border-lagoon px-4 text-sm text-lagoon"
-              onClick={() => {
-                const text = codice.trim();
-                if (!text) return;
-                const link = linkInvito(text);
-                const testo = t("Entra nello staff di {diving} su Tritone: {link}", { diving: clubNome || frame.club.nome, link });
-                if (typeof navigator.share === "function") {
-                  void navigator.share({ text: testo }).catch(() => undefined);
-                } else {
-                  void navigator.clipboard.writeText(testo);
-                  setNote("Link d'invito copiato: mandalo a chi deve entrare nello staff.");
-                }
-              }}
-            >
-              {t("Manda il link d'invito")}
-            </button>
-          </div>
-        </form>
-        {frame.club.mezzoNautico ? <Imbarcazioni /> : null}
-        <StaffScuola evidenzia={search.staff} />
-        {!frame.club.mezzoNautico ? <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} /> : null}
-        <SecondoTitolare />
-        <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
-        <ChiaveScuola hasChiave={frame.club.hasChiave} onDone={() => frame.refresh()} />
-        <PassaggioScuola accetta={frame.club.accettaModuli} onDone={() => frame.refresh()} />
-      </>
-    ) : (
-      <p className="mt-4 text-sm text-mist">
-        {t("L'area del diving, le anagrafiche dei moduli ricevuti e la gestione si aprono solo se il diving è in prova valida oppure attivo. Il profilo resta consultabile.")}
-      </p>
-    )
-  ) : null;
+  // «Dati del diving» (solo titolare, da «Amministrazione»): quattro porte, una per argomento (27/12/2026).
+  // Prima era un elenco unico, ed era anche una sezione del Profilo personale.
+  const salvaClub = (porta: "dati" | "staff") => {
+    setNotaPorta(porta);
+    void run(
+      () =>
+        updateClub({
+          data: {
+            nome: clubNome,
+            sede,
+            codiceFiscale: cf,
+            email,
+            telefono: telClub,
+            codiceStaff: codice,
+            citta: cittaClub,
+            provincia: provinciaClub,
+            sito: sitoClub,
+          },
+        }),
+      "Dati della scuola aggiornati.",
+    );
+  };
 
   if (search.scuola) {
+    // i link vecchi (#imbarcazioni, #chiave-diving, #staff, ?staff=…) aprono la porta giusta
+    const daAprire = search.staff ? "staff" : (PORTE_DIVING[hash] ?? "");
+    const porta = (nome: string) => ({
+      id: `porta-${nome}`,
+      className: "porta scroll-mt-24",
+      ref: (el: HTMLDetailsElement | null) => {
+        if (!el || daAprire !== nome || el.dataset.visto) return;
+        el.dataset.visto = "1";
+        el.open = true;
+        setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+      },
+    });
+    const esito = (nome: "dati" | "staff") =>
+      note && notaPorta === nome ? (
+        <p className="mt-3 text-sm text-brass" role="status">
+          {t(note)}
+        </p>
+      ) : null;
     return (
       <div className="mx-auto max-w-xl">
         <IndietroHome />
         <h1 className="mt-2 text-3xl leading-none">{t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}</h1>
-        {sezioneScuola}
-        {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
+        {!owner ? null : !frame.abbonamento.scuolaAperta ? (
+          <>
+            <p className="mt-4 text-sm text-mist">
+              {t("L'area del diving, le anagrafiche dei moduli ricevuti e la gestione si aprono solo se il diving è in prova valida oppure attivo. Il profilo resta consultabile.")}
+            </p>
+            <ClausoleFirmate />
+            <ScaricaDatiCentro />
+          </>
+        ) : (
+          <>
+            <details {...porta("dati")}>
+              <Titolo uso="diving-dati" testo="Dati e logo" sotto="Nome, indirizzo, contatti, tessera dei soci" />
+              <div className="porta-dentro">
+                <form
+                  id="dati-diving"
+                  className="scroll-mt-24 space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    salvaClub("dati");
+                  }}
+                >
+                  <LogoField />
+                  <Input label="Nome" value={clubNome} onChange={setClubNome} />
+                  <Input label="Indirizzo" value={sede} onChange={setSede} hint="Via e numero civico." />
+                  <Pair>
+                    <Input label="Città" value={cittaClub} onChange={setCittaClub} />
+                    <Input label="Provincia o regione" value={provinciaClub} onChange={setProvinciaClub} hint="Serve ai subacquei per trovarvi quando cercano il diving." />
+                  </Pair>
+                  <Input label="Sito web" value={sitoClub} onChange={setSitoClub} />
+                  <Pair>
+                    <Input label="Codice fiscale" value={cf} onChange={setCf} />
+                    <Input label="Telefono" value={telClub} onChange={setTelClub} />
+                  </Pair>
+                  <Input label="Email" value={email} onChange={setEmail} />
+                  <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium text-ink disabled:opacity-60">
+                    {t("Salva")}
+                  </button>
+                </form>
+                {esito("dati")}
+                <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
+              </div>
+            </details>
+
+            <details {...porta("barche")}>
+              <Titolo uso="diving-barche" testo="Barche" sotto={frame.club.mezzoNautico ? "Le barche che usi per le uscite" : "Il tuo club non ha un mezzo nautico"} />
+              <div className="porta-dentro">
+                {frame.club.mezzoNautico ? <Imbarcazioni /> : <PassaggioMezzo richiesto={frame.club.mezzoRichiesto} onDone={() => frame.refresh()} />}
+              </div>
+            </details>
+
+            <details {...porta("staff")}>
+              <Titolo uso="diving-staff" testo="Staff e codice" sotto="Codice per lo staff, guide e istruttori, secondo titolare" />
+              <div className="porta-dentro">
+                <form
+                  className="space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    salvaClub("staff");
+                  }}
+                >
+                  <div id="staff" className="scroll-mt-24">
+                    <Input label="Codice staff" value={codice} onChange={setCodice} hint="Da dare a istruttori e guide. Più semplice: manda il link d'invito, apre Tritone con il codice già messo." />
+                  </div>
+                  {frame.club.inProva ? (
+                    <p className="text-sm text-mist">{t("Account Pro staff: {usati}. In prova i posti extra sono gratis fino alla fine della prova.", { usati: frame.club.postiStaff })}</p>
+                  ) : (
+                    <>
+                      <p className="text-sm text-mist">{t("Account Pro staff: {usati}/{tetto}", { usati: frame.club.postiStaff, tetto: frame.club.postiTetto })}</p>
+                      {frame.club.attivoFino && frame.club.attivoFino >= frame.oggi ? (
+                        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: "posto" }} className="inline-flex min-h-11 items-center text-sm text-brass">
+                          {t("Aggiungi posto Pro — {prezzo}, fino al {data}", { prezzo: euro(PREZZO_POSTO_CENT), data: frame.club.attivoFino.split("-").reverse().join("/") })}
+                        </Link>
+                      ) : null}
+                    </>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-line px-5 text-sm disabled:opacity-60">
+                      {t("Salva")}
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink"
+                      onClick={() => {
+                        const text = codice.trim();
+                        if (!text) return;
+                        void navigator.clipboard.writeText(text);
+                        setNotaPorta("staff");
+                        setNote("Codice copiato.");
+                      }}
+                    >
+                      {t("Copia codice")}
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-full border border-lagoon px-4 text-sm text-lagoon"
+                      onClick={() => {
+                        const text = codice.trim();
+                        if (!text) return;
+                        const link = linkInvito(text);
+                        const testo = t("Entra nello staff di {diving} su Tritone: {link}", { diving: clubNome || frame.club.nome, link });
+                        if (typeof navigator.share === "function") {
+                          void navigator.share({ text: testo }).catch(() => undefined);
+                        } else {
+                          void navigator.clipboard.writeText(testo);
+                          setNotaPorta("staff");
+                          setNote("Link d'invito copiato: mandalo a chi deve entrare nello staff.");
+                        }
+                      }}
+                    >
+                      {t("Manda il link d'invito")}
+                    </button>
+                  </div>
+                </form>
+                {esito("staff")}
+                <StaffScuola evidenzia={search.staff} />
+                <SecondoTitolare />
+              </div>
+            </details>
+
+            <details {...porta("chiave")}>
+              <Titolo uso="diving-chiave" testo="Chiave e sicurezza" sotto="Chiave del diving, moduli in arrivo, cessione, clausole, scarica i dati" />
+              <div className="porta-dentro">
+                <ChiaveScuola hasChiave={frame.club.hasChiave} onDone={() => frame.refresh()} />
+                <PassaggioScuola accetta={frame.club.accettaModuli} onDone={() => frame.refresh()} />
+                <ClausoleFirmate />
+                <ScaricaDatiCentro />
+              </div>
+            </details>
+          </>
+        )}
       </div>
     );
   }
@@ -367,6 +443,57 @@ function ProfilePage() {
       </details>
       {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
 
+      <details className="porta" open={search.apri === "notifiche" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "notifiche" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
+        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, modalità chiara, testo grande, lingua" />
+        <div className="porta-dentro">
+          <ImpostazioniAvvisi />
+          <ChiaraScura />
+          <LinguaAccount semplice />
+          <PopupCuriosita />
+        </div>
+      </details>
+
+      <details className="porta" onToggle={(event) => setCestinoAperto((event.currentTarget as HTMLDetailsElement).open)}>
+        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice di recupero, termini e privacy, scarica o elimina l'account, cestino" />
+        <div className="porta-dentro">
+          <CodiceCrittografia />
+          <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
+          <DatiPersonali />
+          {/* Il Cestino era una sezione a sé (27/12/2026): si carica quando questa porta si apre. */}
+          <section className="mt-10 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Cestino")}</h2>
+            <p className="mt-1 text-sm text-mist">{t("Quello che hai eliminato negli ultimi 30 giorni")}</p>
+            <PannelloCestino aperto={cestinoAperto} />
+          </section>
+        </div>
+      </details>
+
+      <details className="porta">
+        <Titolo uso="aiuto" testo="Aiuto" sotto="Video tutorial, manuale, segnala un problema, invita un amico" />
+        <div className="porta-dentro">
+          <section>
+            <h2 className="text-2xl">{t("Video tutorial")}</h2>
+            <VideoTutorial />
+          </section>
+          <section className="mt-10 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Manuale di istruzioni")}</h2>
+            <ManualeIstruzioni />
+          </section>
+          <section className="mt-10 space-y-3 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Segnala un problema")}</h2>
+            <p className="text-sm text-mist">{t("Qualcosa non va o manca? Scrivici: leggiamo tutto.")}</p>
+            <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+              {t("Segnala un problema o un'idea")}
+            </a>
+          </section>
+          {/* «Invita un amico» era una sezione a sé (27/12/2026). */}
+          <section className="mt-10 border-t border-line pt-6">
+            <h2 className="text-2xl">{t("Invita un amico")}</h2>
+            <InvitaAmico />
+          </section>
+        </div>
+      </details>
+
       {frame.platform ? null : (
         <details className="porta" open={search.apri === "diving" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "diving" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
           <Titolo uso="staff"
@@ -374,6 +501,18 @@ function ProfilePage() {
             sotto={owner ? "Il tuo diving, lascialo o chiudilo" : "Entra nello staff, apri un diving o un club, abbandona il diving"}
           />
           <div className="porta-dentro">
+            {/* I dati del diving non stanno più nel Profilo personale (27/12/2026): da qui si va alla loro pagina, la stessa di «Amministrazione». */}
+            {owner ? (
+              <div>
+                <Link to="/profilo" search={{ scuola: true }} className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-abyss px-4 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-medium">{t(frame.club.mezzoNautico ? "Il tuo diving" : "La tua scuola")}</span>
+                    <span className="block text-xs text-mist">{t("Dati e logo, barche, staff e codice, chiave")}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-mist" aria-hidden />
+                </Link>
+              </div>
+            ) : null}
             {owner ? null : <CodiceStaff onDone={() => frame.refresh()} />}
             {profile?.role === "subacqueo" || owner ? (
               <AffiliaDiving
@@ -409,70 +548,6 @@ function ProfilePage() {
           </div>
         </details>
       )}
-      {owner ? (
-        <details className="porta">
-          <Titolo uso="diving"
-            testo={frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola"}
-            sotto="Logo, codice per lo staff, soci, chiave, imbarcazioni"
-          />
-          {sezioneScuola}
-          <ClausoleFirmate />
-          <ScaricaDatiCentro />
-        </details>
-      ) : null}
-
-      <details className="porta" open={search.apri === "notifiche" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "notifiche" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
-        <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, modalità chiara, testo grande, lingua" />
-        <div className="porta-dentro">
-          <ImpostazioniAvvisi />
-          <ChiaraScura />
-          <LinguaAccount semplice />
-          <PopupCuriosita />
-        </div>
-      </details>
-
-      <details className="porta">
-        <Titolo uso="aiuto" testo="Aiuto" sotto="Video tutorial, manuale, segnala un problema" />
-        <div className="porta-dentro">
-          <section>
-            <h2 className="text-2xl">{t("Video tutorial")}</h2>
-            <VideoTutorial />
-          </section>
-          <section className="mt-10 border-t border-line pt-6">
-            <h2 className="text-2xl">{t("Manuale di istruzioni")}</h2>
-            <ManualeIstruzioni />
-          </section>
-          <section className="mt-10 space-y-3 border-t border-line pt-6">
-            <h2 className="text-2xl">{t("Segnala un problema")}</h2>
-            <p className="text-sm text-mist">{t("Qualcosa non va o manca? Scrivici: leggiamo tutto.")}</p>
-            <a href="mailto:Tritone.app@gmail.com?subject=Segnalazione%20Tritone" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
-              {t("Segnala un problema o un'idea")}
-            </a>
-          </section>
-        </div>
-      </details>
-
-      <details className="porta">
-        <Titolo uso="privacy" testo="Sicurezza e privacy" sotto="Codice di recupero, termini e privacy, scarica o elimina l'account" />
-        <div className="porta-dentro">
-          <CodiceCrittografia />
-          <DocumentiLegali diving={Boolean(frame.owner || profile?.role === "scuola")} />
-          <DatiPersonali />
-        </div>
-      </details>
-
-      <details className="porta" onToggle={(event) => setCestinoAperto((event.currentTarget as HTMLDetailsElement).open)}>
-        <Titolo uso="cestino" testo="Cestino" sotto="Quello che hai eliminato negli ultimi 30 giorni" />
-        <div className="porta-dentro">
-          <PannelloCestino aperto={cestinoAperto} />
-        </div>
-      </details>
-
-      <details className="porta">
-        <Titolo uso="invita" testo="Invita un amico" sotto="Il QR code per fargli aprire Tritone" />
-        <InvitaAmico />
-      </details>
-
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
         <Link to="/" search={{ sezione: "oggi" }} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border border-brass/50 bg-deep px-4 py-2">
           <span className="flex-1">
@@ -1627,7 +1702,7 @@ function Imbarcazioni() {
 
   return (
     <section id="imbarcazioni" className="mt-6 scroll-mt-24 space-y-3 border-t border-line pt-4">
-      <h3 className="text-xl">{t("Imbarcazioni")}</h3>
+      <h3 className="text-xl">{t("Barche")}</h3>
       <p className="text-sm text-mist">{t("Il registro le mostra quando apri un'uscita. Da riva c'è già, non va aggiunta.")}</p>
       <ul className="space-y-2">
         {(elenco ?? []).map((barca) => (

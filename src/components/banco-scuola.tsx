@@ -176,6 +176,8 @@ export function BancoScuola() {
     .join(", ");
   const tono = { rosso: "bg-danger/15 text-danger", oro: "bg-brass/15 text-brass", verde: "bg-lagoon/15 text-lagoon" } as const;
   const riquadro = "relative flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
+  // riga larga (due colonne): icona, testo e freccia sulla stessa linea, alta quanto il suo testo
+  const rigaLarga = "relative col-span-2 flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
   const pronta = daLeggereN !== null;
   const numero = "rounded-2xl border border-line bg-deep px-3 py-2.5";
 
@@ -313,7 +315,7 @@ export function BancoScuola() {
           <Waves className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Condizioni marine")}</span>
         </Link>
-        <Link to="/punti" className={`${riquadro} col-span-2 min-h-0 flex-row items-center`}>
+        <Link to="/punti" className={rigaLarga}>
           <MapPinned className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="flex-1">
             <span className="block text-sm font-medium">{t("Punti d'immersione")}</span>
@@ -321,7 +323,7 @@ export function BancoScuola() {
           </span>
           <ChevronRight className="size-4 text-mist" aria-hidden />
         </Link>
-        <Link to="/attrezzatura" className={`${riquadro} col-span-2 min-h-0 flex-row items-center`}>
+        <Link to="/attrezzatura" className={rigaLarga}>
           <Wrench className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="flex-1">
             <span className="block text-sm font-medium">{t("Registro attrezzatura")}</span>
@@ -349,9 +351,22 @@ export function BancoScuola() {
                   <span className="mt-1 block text-xs text-mist">{rigaPiano(frame.club, frame.oggi, t)}</span>
                 </Link>
               )}
-              <Link to="/profilo" search={{ scuola: true }} className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
-                {t(frame.club.mezzoNautico ? "Dati del diving" : "Dati della scuola")}
-                <span className="mt-1 block text-xs text-mist">{t("Barche, codici e chiave")}</span>
+              {/* I dati del diving in quattro porte (27/12/2026): ogni riga apre la sua, nella pagina «Dati del diving». */}
+              <Link to="/profilo" search={{ scuola: true }} hash="dati-diving" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
+                {t("Dati e logo")}
+                <span className="mt-1 block text-xs text-mist">{t("Nome, indirizzo, contatti, tessera dei soci")}</span>
+              </Link>
+              <Link to="/profilo" search={{ scuola: true }} hash="imbarcazioni" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
+                {t("Barche")}
+                <span className="mt-1 block text-xs text-mist">{t(frame.club.mezzoNautico ? "Le barche che usi per le uscite" : "Il tuo club non ha un mezzo nautico")}</span>
+              </Link>
+              <Link to="/profilo" search={{ scuola: true }} hash="staff" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
+                {t("Staff e codice")}
+                <span className="mt-1 block text-xs text-mist">{t("Codice per lo staff, guide e istruttori, secondo titolare")}</span>
+              </Link>
+              <Link to="/profilo" search={{ scuola: true }} hash="chiave-diving" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
+                {t("Chiave e sicurezza")}
+                <span className="mt-1 block text-xs text-mist">{t("Chiave del diving, moduli in arrivo, cessione, clausole, scarica i dati")}</span>
                 {!frame.club.hasChiave ? <span className="mt-1 block text-xs text-brass">{t("Senza la chiave, i moduli sanitari non si aprono.")}</span> : null}
               </Link>
               <ReportControlli compatto />
