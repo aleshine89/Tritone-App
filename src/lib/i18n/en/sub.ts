@@ -1371,6 +1371,8 @@ export const EN_SUB: Record<string, string> = {
   "Grazie: la segnalazione arriva a chi controlla i punti.": "Thanks: your report goes to the people who check the sites.",
   "Il punto non esiste": "The site doesn't exist",
   "La mappa non si è caricata: ecco i punti più vicini. Riprovo da solo.": "The map didn't load: here are the nearest sites. I'll try again by myself.",
+  "La mappa si apre quando torna il segnale.": "The map opens when the signal is back.",
+  "Stile della mappa non arrivato": "The map style didn't load",
   "Mappa dei punti": "Dive site map",
   "Mappa © OpenStreetMap, OpenFreeMap. Punti raccolti da siti dei diving, aree marine protette e parchi: posizioni e profondità indicative, controllale col tuo diving.": "Map © OpenStreetMap, OpenFreeMap. Sites collected from dive centre websites, marine protected areas and parks: positions and depths are indicative, check them with your dive centre.",
   "Massima, m": "Maximum, m",

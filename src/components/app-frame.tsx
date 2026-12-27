@@ -20,6 +20,9 @@ import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
 import { createProfile, getSessionContext, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, type SessionContext } from "@/lib/fondale.functions";
 import { insieme } from "@/lib/insieme";
+import { senzaRete } from "@/lib/logbook-offline";
+import { segnaRete } from "@/lib/rete-vista";
+import { EVENTO_DENTRO } from "@/lib/versione-pagina";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
@@ -86,6 +89,8 @@ function ricordaSessione(next: SessionContext) {
   } catch {
     // memoria piena o bloccata: si lavora lo stesso
   }
+  // dentro l'app con il proprio profilo: da qui si prepara la copia per aprirla senza rete (pwa.tsx)
+  if (next.profile && typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_DENTRO));
 }
 
 export function clearFondaleCache() {
@@ -304,6 +309,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   async function refresh() {
     const next = await getSessionContext();
+    segnaRete(true);
     cache = next;
     ricordaSessione(next);
     setSession(next);
@@ -327,6 +333,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     const prova = (ritardo: number) => {
       getSessionContext()
         .then((next) => {
+          segnaRete(true);
           if (!live) return;
           cache = next;
           ricordaSessione(next);
@@ -342,6 +349,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
             setSignedOut(true);
             return;
           }
+          // il server non si raggiunge: finché non torna, le pagine non ancora sul telefono dicono «sei senza rete»
+          if (senzaRete(reason)) segnaRete(false);
           const salvata = leggiSessioneNota(user.id);
           if (salvata) {
             // Niente rete: si resta dentro con i dati del telefono e si riprova da soli.
@@ -508,6 +517,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <Onboarding
         onDone={(next) => {
           cache = next;
+          // subito anche nella copia sul telefono: chi perde la rete appena iscritto riapre l'app da dentro
+          ricordaSessione(next);
           setSession(next);
         }}
       />
@@ -558,6 +569,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
           tipo={session.tipoLegale}
           onDone={(next) => {
             cache = next;
+            // la copia sul telefono deve sapere che i documenti sono accettati: senza rete non li richiede
+            ricordaSessione(next);
             setSession(next);
           }}
           onEsci={() => {

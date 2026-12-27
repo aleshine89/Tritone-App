@@ -24,7 +24,13 @@ const caricaGestione = () => import("@/components/gestione");
 const caricaBanco = () => import("@/components/banco-scuola");
 const Gestione = lazy(() => caricaGestione().then((mod) => ({ default: mod.Gestione })));
 const BancoScuola = lazy(() => caricaBanco().then((mod) => ({ default: mod.BancoScuola })));
-const InvitoAnno = lazy(() => import("@/components/anno-sottacqua").then((mod) => ({ default: mod.InvitoAnno })));
+const InvitoAnno = lazy(() =>
+  import("@/components/anno-sottacqua").then(
+    (mod) => ({ default: mod.InvitoAnno }),
+    // senza rete questo pezzo può non arrivare: l'invito non si vede, ma la home resta in piedi
+    () => ({ default: (() => null) as typeof import("@/components/anno-sottacqua").InvitoAnno }),
+  ),
+);
 
 // Chi l'ultima volta ha aperto la home come diving o come gestore scarica il suo pannello subito, insieme al resto.
 const CASA = "tritone-casa";

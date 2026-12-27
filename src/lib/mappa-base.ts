@@ -17,12 +17,50 @@ export type Libre = typeof import("maplibre-gl");
 
 let caricata: Promise<Libre> | null = null;
 
+/**
+ * Il foglio di stile della mappa, se una prima volta non è arrivato (niente rete), resta rotto nella pagina e nessuno
+ * lo richiede più: senza, la mappa si vede ma tasti e segnaposto finiscono fuori posto. Dopo una prova andata male
+ * lo si richiede di nuovo (il browser non dice in modo sicuro se un foglio è arrivato: si rifà e basta).
+ */
+let stileDaRifare = false;
+function rifaiStileMappa(): Promise<unknown> {
+  if (!stileDaRifare || typeof document === "undefined") return Promise.resolve();
+  const fogli = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="maplibre-gl"]')];
+  return Promise.all(
+    fogli.map(
+      (rotto) =>
+        new Promise<void>((ok, ko) => {
+          const nuovo = document.createElement("link");
+          nuovo.rel = "stylesheet";
+          if (rotto.crossOrigin) nuovo.crossOrigin = rotto.crossOrigin;
+          nuovo.href = rotto.href;
+          nuovo.addEventListener("load", () => ok());
+          // resta nella pagina anche se non arriva: alla prossima prova lo si ritrova e lo si richiede
+          nuovo.addEventListener("error", () => ko(new Error("Stile della mappa non arrivato")));
+          rotto.replaceWith(nuovo);
+        }),
+    ),
+  ).then(() => {
+    stileDaRifare = false;
+  });
+}
+
 /** Carica MapLibre solo quando serve una mappa (pesa: non va nel primo caricamento dell'app). */
 export function caricaMappa(): Promise<Libre> {
-  caricata ??= Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([mod]) => {
-    const libre = mod as Libre & { default?: Libre };
-    return typeof libre.Map === "function" ? libre : (libre.default ?? libre);
-  });
+  if (!caricata) {
+    const prova = Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
+      .then(([mod]) => rifaiStileMappa().then(() => mod))
+      .then((mod) => {
+        const libre = mod as Libre & { default?: Libre };
+        return typeof libre.Map === "function" ? libre : (libre.default ?? libre);
+      });
+    caricata = prova;
+    // senza rete il codice della mappa non arriva: alla prossima richiesta si riprova, invece di restare fermi sull'errore
+    prova.catch(() => {
+      stileDaRifare = true;
+      if (caricata === prova) caricata = null;
+    });
+  }
   return caricata;
 }
 
