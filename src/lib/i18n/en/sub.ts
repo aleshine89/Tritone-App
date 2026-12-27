@@ -1,4 +1,6 @@
 export const EN_SUB: Record<string, string> = {
+  "La firma si vede quando torna la rete.": "The signature shows when the network is back.",
+  "Carico la firma…": "Loading the signature…",
   "Il tuo {anno}": "Your {anno}",
   "Il tuo anno sott'acqua": "Your year underwater",
   "1 immersione. Guardala in un minuto.": "1 dive. Watch it in a minute.",

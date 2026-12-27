@@ -83,7 +83,7 @@ export function InvitoAnno({ nome }: { nome: string }) {
   useEffect(() => {
     if (!anno) return;
     let live = true;
-    listLogbook()
+    listLogbook({ data: { leggero: true } })
       .then((rows) => {
         if (live) setRiepilogo(riassumi(rows, anno));
       })

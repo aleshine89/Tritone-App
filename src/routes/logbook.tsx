@@ -10,10 +10,11 @@ import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoL
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogVoice, listLogPhotos, listLogbook, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import type { LetturaComputer } from "@/lib/leggi-computer";
+import { haFirma, leggiPesantiLocali, miniaturaProfilo, salvaPesantiLocali, unisciPesanti, type PezziPesanti } from "@/lib/logbook-pesanti";
 import { CHIAVE_PIANO_LOGBOOK } from "@/lib/piano-logbook";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
@@ -109,7 +110,38 @@ const empty = {
   correttaIl: "",
   puntoId: null as number | null,
   puntoNome: "",
+  // Elenco leggero (27/12/2026): la firma e la foto del profilo arrivano quando si apre l'immersione.
+  firmata: false as boolean | undefined,
+  profiloConFoto: false as boolean | undefined,
+  profiloMini: "" as string | undefined,
+  leggera: false as boolean | undefined,
 };
+
+/**
+ * La miniatura della foto del profilo che manca ancora: il telefono legge la foto, la rimpicciolisce
+ * e la lascia al database. Una alla volta, e solo con la rete.
+ */
+let codaMiniature: Promise<unknown> = Promise.resolve();
+const miniatureInCorso = new Map<number, Promise<string>>();
+function preparaMiniatura(id: number): Promise<string> {
+  const gia = miniatureInCorso.get(id);
+  if (gia) return gia;
+  const lavoro = codaMiniature
+    .then(async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return "";
+      const pezzi = await pezziPesantiImmersione({ data: { id } });
+      const mini = pezzi.profiloFoto ? await miniaturaProfilo(pezzi.profiloFoto) : "";
+      if (mini) await salvaMiniProfilo({ data: { id, mini } });
+      return mini;
+    })
+    .catch(() => "");
+  codaMiniature = lavoro;
+  miniatureInCorso.set(id, lavoro);
+  void lavoro.then((mini) => {
+    if (!mini) miniatureInCorso.delete(id);
+  });
+  return lavoro;
+}
 
 type Shot = { key: string; id: number; name: string; type: string; data: string };
 type VoiceClip = { type: string; data: string; fresh: boolean };
@@ -204,6 +236,8 @@ function Logbook() {
   const [brevetti, setBrevetti] = useState<string[]>([]);
   const [scanAperto, setScanAperto] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
+  // L'immersione aperta di cui firma e foto del profilo non sono arrivate (niente rete, niente copia sul telefono).
+  const [pesantiMancano, setPesantiMancano] = useState(0);
   const scanCamera = useRef<HTMLInputElement>(null);
   const scanGalleria = useRef<HTMLInputElement>(null);
   const scanFile = useRef<HTMLInputElement>(null);
@@ -284,8 +318,11 @@ function Logbook() {
         setScanMsg(visto ? t("Ho visto «{testo}» ma non sono i dati dello schermo.", { testo: visto }) : t("Non ho letto lo schermo. Tieni la foto dritta e riprova."));
         return;
       }
+      const miniNuova = unito.grafico ? await miniaturaProfilo(unito.grafico).catch(() => "") : "";
       setDraft((current) => ({
         ...current,
+        profiloMini: unito.grafico ? miniNuova : current.profiloMini,
+        profiloConFoto: unito.grafico ? true : current.profiloConFoto,
         data: unito.data || current.data,
         ora: unito.ora || current.ora,
         oraFine: unito.oraFine || current.oraFine,
@@ -453,7 +490,7 @@ function Logbook() {
   async function tutteLeImmersioni(): Promise<LogEntry[]> {
     let tutte: LogEntry[] = [];
     for (let da = 0; da < 100000; da += PAGINA_LOGBOOK) {
-      const pezzo = await listLogbook({ data: { da } });
+      const pezzo = await listLogbook({ data: { da, leggero: true } });
       tutte = [...tutte, ...pezzo];
       if (pezzo.length < PAGINA_LOGBOOK) break;
     }
@@ -603,9 +640,51 @@ function Logbook() {
     setCoda(leggiCoda(uid));
   }
 
+  /** Firma della guida e foto del profilo: l'elenco non le porta, arrivano qui quando si apre l'immersione. */
+  async function caricaPesanti(entry: LogEntry) {
+    const uid = frame.profile?.userId;
+    const metti = (pezzi: PezziPesanti, copia: PezziPesanti | null) => {
+      setDraft((current) => (current.id === entry.id ? unisciPesanti(current, pezzi, copia) : current));
+      setItems((rows) => rows?.map((row) => (row.id === entry.id ? unisciPesanti(row, pezzi, copia) : row)) ?? null);
+    };
+    // Subito la copia sul telefono, se c'è; poi quella vera.
+    const copia = uid ? leggiPesantiLocali(uid, entry.id) : null;
+    if (copia) metti(copia, null);
+    try {
+      const pezzi = await pezziPesantiImmersione({ data: { id: entry.id } });
+      metti(pezzi, copia);
+      if (uid) salvaPesantiLocali(uid, entry.id, pezzi);
+      if (pezzi.profiloFoto && !entry.profiloMini) {
+        const mini = await miniaturaProfilo(pezzi.profiloFoto);
+        if (mini) {
+          await salvaMiniProfilo({ data: { id: entry.id, mini } });
+          mettiMiniatura(entry.id, mini);
+        }
+      }
+    } catch {
+      // Senza rete e senza copia sul telefono: la scheda dice che si vedono quando torna il segnale.
+      if (!copia) setPesantiMancano(entry.id);
+    }
+  }
+
+  /** La firma è appena cambiata (messa o tolta): la copia sul telefono la segue, se di quell'immersione c'è una copia. */
+  function aggiornaFirmaLocale(id: number, firma: string) {
+    const uid = frame.profile?.userId;
+    if (!uid || !id) return;
+    const copia = leggiPesantiLocali(uid, id);
+    if (copia) salvaPesantiLocali(uid, id, { guidaFirma: firma, profiloFoto: copia.profiloFoto });
+  }
+
+  function mettiMiniatura(id: number, mini: string) {
+    setItems((rows) => rows?.map((row) => (row.id === id && !row.profiloMini ? { ...row, profiloMini: mini } : row)) ?? null);
+    setDraft((current) => (current.id === id && !current.profiloMini ? { ...current, profiloMini: mini } : current));
+  }
+
   function edit(entry: LogEntry) {
     nuoviRiferimenti("");
-    setDraft(entry);
+    setDraft({ ...entry, firmata: entry.firmata, profiloConFoto: entry.profiloConFoto, profiloMini: entry.profiloMini, leggera: entry.leggera });
+    setPesantiMancano(0);
+    if (entry.leggera) void caricaPesanti(entry);
     setModifica(false);
     setOpen(true);
     setError(null);
@@ -774,6 +853,11 @@ function Logbook() {
       // Da qui l'immersione c'è: un altro «Salva» la aggiorna, non ne crea una seconda.
       if (bozza.id === 0) idSalvato.current = savedEntry.id;
       const uid = frame.profile?.userId;
+      // Una foto del profilo nuova (da «Scansiona») va anche nella copia sul telefono, al posto di quella vecchia.
+      if (uid && bozza.profiloFoto) {
+        const copia = leggiPesantiLocali(uid, savedEntry.id);
+        if (copia && copia.profiloFoto !== bozza.profiloFoto) salvaPesantiLocali(uid, savedEntry.id, { guidaFirma: copia.guidaFirma, profiloFoto: bozza.profiloFoto });
+      }
       if (daCoda.current && uid) {
         togliDallaCoda(uid, daCoda.current);
         daCoda.current = "";
@@ -850,7 +934,7 @@ function Logbook() {
     }
   }
 
-  const firmataDallaGuida = Boolean(draft.id && draft.guidaFirma);
+  const firmataDallaGuida = Boolean(draft.id && haFirma(draft));
 
   // Controlli di buon senso prima di salvare (25/12/2026): non bloccano, chiedono conferma una volta.
   const confermati = useRef("");
@@ -938,9 +1022,10 @@ function Logbook() {
     setError(null);
     try {
       await correggiImmersioneFirmata({ data: { id: draft.id } });
-      const tolta = { guidaNome: "", guidaFirma: "", firmaTipo: "" as const, firmaIl: "", correttaIl: new Date().toISOString(), convalidaGuida: "" };
+      const tolta = { guidaNome: "", guidaFirma: "", firmata: false, firmaTipo: "" as const, firmaIl: "", correttaIl: new Date().toISOString(), convalidaGuida: "" };
       setDraft((current) => ({ ...current, ...tolta }));
       setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, ...tolta } : row)) ?? null);
+      aggiornaFirmaLocale(draft.id, "");
       conferma(t("Firma tolta: ora puoi correggere. Poi falla firmare di nuovo."));
     } catch (reason) {
       setError(messaggioErrore(reason, "Non riuscito. Tocca Correggi di nuovo."));
@@ -1081,6 +1166,7 @@ function Logbook() {
         {open && draft.id && !modifica ? (
           <div className="max-h-[calc(100vh-8rem)] w-full max-w-3xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
             <VistaImmersione
+              pesantiMancano={pesantiMancano === draft.id && draft.id > 0}
               draft={draft}
               shots={shots}
               clip={clip}
@@ -1088,9 +1174,10 @@ function Logbook() {
               onCondividi={() => setCondividi(draft)}
               onChiudi={close}
               onValidata={(nome, firma) => {
-                const firmata = { guidaNome: nome, guidaFirma: firma, convalidaGuida: "", firmaTipo: "sul_posto" as const, firmaIl: new Date().toISOString() };
+                const firmata = { guidaNome: nome, guidaFirma: firma, firmata: true, convalidaGuida: "", firmaTipo: "sul_posto" as const, firmaIl: new Date().toISOString() };
                 setDraft((current) => ({ ...current, ...firmata }));
                 setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, ...firmata } : row)) ?? null);
+                aggiornaFirmaLocale(draft.id, firma);
                 setSaved(t("Immersione validata"));
               }}
               onRichiesta={(nome) => {
@@ -1148,7 +1235,7 @@ function Logbook() {
                   </div>
                 ) : null}
                 {scanMsg ? <p className="mt-2 text-sm text-mist">{scanMsg}</p> : null}
-                {draft.profiloFoto || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
+                {draft.profiloFoto || draft.profiloMini || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto || draft.profiloMini || ""} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
               </div>
             ) : null}
             <h3 className="mt-5 text-sm font-medium uppercase tracking-wide text-lagoon">{t("Obbligatori")}</h3>
@@ -1283,7 +1370,7 @@ function Logbook() {
                       }}
                     />
                   </label>
-                  {draft.profiloFoto || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
+                  {draft.profiloFoto || draft.profiloMini || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto || draft.profiloMini || ""} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
                   {fileScelte ? (
                     <ul className="mt-3 grid gap-2">
                       {fileScelte.map((riga, index) => (
@@ -1507,10 +1594,10 @@ function Logbook() {
                         <span>{deco ? "DECO" : "REC"}</span>
                       </span>
                       <span className="relative flex min-w-0 flex-1 flex-col justify-center px-3">
-                        {row.profiloFoto ? <img src={row.profiloFoto} alt="" className="pointer-events-none absolute inset-y-1 right-16 w-24 object-contain" /> : row.profilo.length > 1 ? <CurvaProfilo punti={row.profilo} /> : null}
+                        <FotoProfiloRiga row={row} onMini={mettiMiniatura} />
                         <span className="relative truncate text-sm font-medium">{row.punto || nomeSito(row.localita, t)}</span>
                         <span className="relative text-sm text-mist">{formatDay(row.data)}{row.ora ? ` ${row.ora}` : ""}</span>
-                        {row.guidaFirma ? <span className="relative text-xs text-lagoon">{row.firmaTipo === "verificata" ? t("Firma verificata") : t("Firma sul posto")}</span> : null}
+                        {haFirma(row) ? <span className="relative text-xs text-lagoon">{row.firmaTipo === "verificata" ? t("Firma verificata") : t("Firma sul posto")}</span> : null}
                       </span>
                       <span className="flex shrink-0 flex-col items-end justify-center px-3 text-sm">
                         <span>{row.profondita ? `${row.profondita} m` : "—"}</span>
@@ -1635,7 +1722,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
     };
   }, [diving]);
 
-  if (entry.guidaFirma) return null;
+  if (haFirma(entry)) return null;
   if (entry.convalidaGuida && !aperta) {
     return (
       <div>
@@ -1919,7 +2006,10 @@ function VistaImmersione({
   specie,
   numero,
   onCosE,
+  pesantiMancano,
 }: {
+  /** Firma e foto del profilo non sono arrivate: niente rete e niente copia sul telefono. */
+  pesantiMancano: boolean;
   draft: {
     id: number;
     viaggioGruppoId: number | null;
@@ -1942,6 +2032,8 @@ function VistaImmersione({
     centro: string;
     guidaNome: string;
     guidaFirma: string;
+    firmata?: boolean;
+    profiloMini?: string;
     profonditaPrevista: string;
     autorespiratore: string;
     brevetto: string;
@@ -2034,8 +2126,8 @@ function VistaImmersione({
           <span className="text-xs text-lagoon">{t("Visti qui e scheda")} ›</span>
         </Link>
       ) : null}
-      {draft.profiloFoto || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
-      {draft.guidaFirma ? (
+      {draft.profiloFoto || draft.profiloMini || draft.profilo.length > 1 ? <GraficoProfilo foto={draft.profiloFoto || draft.profiloMini || ""} punti={draft.profilo} metri={draft.profondita} minuti={draft.minuti} /> : null}
+      {haFirma(draft) ? (
         <div className="mt-4">
           <p className="text-xs text-lagoon">
             {draft.firmaTipo === "verificata" ? t("Firma verificata · {nome}", { nome: draft.guidaNome || t("la guida") }) : t("Firma sul posto · {nome}", { nome: draft.guidaNome || t("la guida") })}
@@ -2044,7 +2136,13 @@ function VistaImmersione({
             {draft.firmaTipo === "verificata" ? t("La guida ha firmato dal suo account Tritone.") : t("La guida ha firmato col dito sul telefono del sub.")}
             {draft.firmaIl ? ` ${t("Firmata il {quando}.", { quando: formatWhen(draft.firmaIl) })}` : ""}
           </p>
-          <FirmaImmagine src={draft.guidaFirma} alt={t("Firma della guida")} className="h-24 rounded-xl border border-line" />
+          {draft.guidaFirma ? (
+            <FirmaImmagine src={draft.guidaFirma} alt={t("Firma della guida")} className="h-24 rounded-xl border border-line" />
+          ) : (
+            <p className="flex h-24 items-center justify-center rounded-xl border border-line px-3 text-center text-xs text-mist">
+              {pesantiMancano ? t("La firma si vede quando torna la rete.") : t("Carico la firma…")}
+            </p>
+          )}
         </div>
       ) : !draft.viaggioGruppoId ? (
         <div className="mt-4">
@@ -2381,6 +2479,53 @@ function metriIt(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const valore = Math.round(n * 10) / 10;
   return String(valore).replace(".", ",");
+}
+
+/**
+ * Nell'elenco: la foto del profilo in piccolo. Se la miniatura manca ancora (immersioni di prima del 27/12/2026),
+ * il telefono la prepara quando la riga entra nello schermo; intanto si vede la curva, se ci sono i punti.
+ */
+function FotoProfiloRiga({ row, onMini }: { row: LogEntry; onMini: (id: number, mini: string) => void }) {
+  const src = row.profiloFoto || row.profiloMini || "";
+  const manca = !src && Boolean(row.profiloConFoto);
+  const segno = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = segno.current;
+    if (!manca || !el) return;
+    let live = true;
+    const parti = () => {
+      void preparaMiniatura(row.id).then((mini) => {
+        if (live && mini) onMini(row.id, mini);
+      });
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      parti();
+      return () => {
+        live = false;
+      };
+    }
+    const occhio = new IntersectionObserver(
+      (voci) => {
+        if (!voci.some((voce) => voce.isIntersecting)) return;
+        occhio.disconnect();
+        parti();
+      },
+      { rootMargin: "200px" },
+    );
+    occhio.observe(el);
+    return () => {
+      live = false;
+      occhio.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manca, row.id]);
+  if (src) return <img src={src} alt="" className="pointer-events-none absolute inset-y-1 right-16 w-24 object-contain" />;
+  return (
+    <>
+      {manca ? <span ref={segno} aria-hidden className="pointer-events-none absolute inset-y-1 right-16 w-24" /> : null}
+      {row.profilo.length > 1 ? <CurvaProfilo punti={row.profilo} /> : null}
+    </>
+  );
 }
 
 function CurvaProfilo({ punti }: { punti: LogEntry["profilo"] }) {

@@ -3539,6 +3539,14 @@ export type LogEntry = {
   puntoNome: string;
   /** Numero progressivo nel logbook (1 = la prima), contato dal server su tutte le immersioni. */
   numero?: number;
+  /** Elenco leggero: la guida ha firmato; l'immagine della firma arriva con pezziPesantiImmersione. */
+  firmata?: boolean;
+  /** Elenco leggero: il profilo ha una foto; l'immagine intera arriva con pezziPesantiImmersione. */
+  profiloConFoto?: boolean;
+  /** La miniatura della foto del profilo, per l'elenco (vuota finché un telefono non la prepara). */
+  profiloMini?: string;
+  /** true = in questa riga la firma e la foto del profilo non ci sono: vanno lette a parte prima di mostrarle. */
+  leggera?: boolean;
 };
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
@@ -3613,6 +3621,7 @@ function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condi
     pesi: num("pesi", 40),
     profilo: profiloDi(raw.profilo),
     profiloFoto: fotoProfilo(raw.profiloFoto),
+    profiloMini: miniProfilo(raw.profiloMini),
     puntoId: Number.isInteger(Number(raw.puntoId)) && Number(raw.puntoId) > 0 ? Number(raw.puntoId) : null,
     puntoNome: "",
   };
@@ -3781,7 +3790,8 @@ export const listLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const da = Number((input as { da?: unknown } | null)?.da ?? 0);
-    return { da: Number.isInteger(da) && da > 0 ? da : 0 };
+    // leggero: senza firma e senza foto del profilo (27/12/2026). Un'app non ancora aggiornata non lo chiede e riceve tutto come prima.
+    return { da: Number.isInteger(da) && da > 0 ? da : 0, leggero: (input as { leggero?: unknown } | null)?.leggero === true };
   })
   .handler(async ({ context, data }): Promise<LogEntry[]> => {
     const sql = await getSql();
@@ -3830,14 +3840,22 @@ export const listLogbook = createServerFn({ method: "POST" })
       firma_il: string | null;
       corretta_il: string | null;
       numero: number;
+      firmata: boolean;
+      profilo_con_foto: boolean;
+      profilo_mini: string;
     }>`
       with numeri as (
         select id, row_number() over (order by dive_date asc, dive_time asc, id asc)::int as numero
         from logbook_entries
         where user_id = ${context.userId}
       )
-      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
-        ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, decompressione,
+        case when ${data.leggero} then coalesce(profilo_punti, '[]'::jsonb)::text else dive_profile end as dive_profile,
+        ora_fine, centro, guida_nome, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+        case when ${data.leggero} then '' else guida_firma end as guida_firma,
+        (guida_firma <> '') as firmata,
+        coalesce(profilo_con_foto, false) as profilo_con_foto,
+        coalesce(profilo_mini, '') as profilo_mini,
         firma_tipo,
         (select to_char(f.firmato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.id = logbook_entries.firma_id) as firma_il,
         (select to_char(max(f.superata_il) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.entry_id = logbook_entries.id and f.motivo like 'correzione%') as corretta_il,
@@ -3857,7 +3875,54 @@ export const listLogbook = createServerFn({ method: "POST" })
       order by dive_date desc, id desc
       limit ${PAGINA_LOGBOOK} offset ${data.da}
     `;
-    return rows.map((row) => ({ ...toLog(row), numero: Number(row.numero) || undefined }));
+    return rows.map((row) => {
+      const riga = { ...toLog(row), numero: Number(row.numero) || undefined, profiloMini: row.profilo_mini ?? "" };
+      if (!data.leggero) return riga;
+      const firmata = Boolean(row.firmata);
+      const conFoto = Boolean(row.profilo_con_foto);
+      return {
+        ...riga,
+        firmaTipo: !firmata ? ("" as const) : row.firma_tipo === "verificata" ? ("verificata" as const) : ("sul_posto" as const),
+        firmata,
+        profiloConFoto: conFoto,
+        leggera: firmata || conFoto,
+      };
+    });
+  });
+
+/** La firma della guida e la foto del profilo di una sola immersione: l'elenco leggero non le porta. */
+export const pezziPesantiImmersione = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ guidaFirma: string; profiloFoto: string }> => {
+    const sql = await getSql();
+    const rows = await sql<{ dive_profile: string; guida_firma: string }>`
+      select dive_profile, guida_firma from logbook_entries where id = ${data.id} and user_id = ${context.userId}
+    `;
+    if (!rows[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+    return { guidaFirma: rows[0].guida_firma ?? "", profiloFoto: pacchettoProfilo(rows[0].dive_profile ?? "").foto };
+  });
+
+/** Il telefono ha preparato la miniatura della foto del profilo: la tiene il database, così l'elenco resta leggero. */
+export const salvaMiniProfilo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: Number(raw.id), mini: miniProfilo(raw.mini) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    if (!Number.isInteger(data.id) || data.id <= 0 || !data.mini) return { ok: false };
+    const sql = await getSql();
+    const rows = await sql<{ id: number }>`
+      update logbook_entries set profilo_mini = ${data.mini}
+      where id = ${data.id} and user_id = ${context.userId} and profilo_con_foto
+      returning id
+    `;
+    return { ok: Boolean(rows[0]) };
   });
 
 /** Il codice che il telefono dà a un'immersione nuova (vedi migrations/0089). */
@@ -3893,6 +3958,11 @@ export const saveLogbook = createServerFn({ method: "POST" })
           throw new Error("Immersione firmata dalla guida: per cambiare data, località, orari, profondità, miscela, brevetto o centro tocca «Correggi».");
         }
       }
+      // Una foto del profilo già salvata non si perde se dal telefono arriva vuota: l'elenco leggero non la porta,
+      // e nell'app non c'è un comando per toglierla (si può solo sostituire con un'altra).
+      const fotoProfiloDaTenere = data.profiloFoto
+        ? data.profiloFoto
+        : pacchettoProfilo((await sql<{ dive_profile: string }>`select dive_profile from logbook_entries where id = ${data.id}`)[0]?.dive_profile ?? "").foto;
       await sql`
         update logbook_entries
         set dive_date = ${data.data},
@@ -3911,7 +3981,8 @@ export const saveLogbook = createServerFn({ method: "POST" })
             decompressione = ${data.decompressione},
             dive_time = ${data.ora},
             ora_fine = ${data.oraFine},
-            dive_profile = ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))},
+            dive_profile = ${JSON.stringify(salvaProfilo(data.profilo, fotoProfiloDaTenere))},
+            profilo_mini = case when ${data.profiloMini} <> '' then ${data.profiloMini} else profilo_mini end,
             centro = ${data.centro},
             guida_nome = ${data.guidaNome},
             profondita_prevista = ${data.profonditaPrevista},
@@ -3938,12 +4009,12 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const inserted = await sql<{ id: number }>`
       insert into logbook_entries (
         user_id, dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, decompressione,
-        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
+        dive_time, ora_fine, dive_profile, profilo_mini, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
       ) values (
         ${context.userId}, ${data.data}, ${data.localita}, ${data.punto}, ${data.profondita},
         ${data.minuti}, ${data.buddy}, ${data.miscela}, ${data.ossigeno}, ${data.temperatura},
         ${data.visibilita}, ${data.note}, ${data.lat}, ${data.lng}, ${data.decompressione},
-        ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
+        ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.profiloMini}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
         ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}, ${data.codice}
       )
       on conflict (user_id, codice_client) where codice_client is not null do update set updated_at = logbook_entries.updated_at
@@ -4591,6 +4662,12 @@ function coordMorbida(value: unknown, min: number, max: number): string {
 function fotoProfilo(value: unknown): string {
   const text = typeof value === "string" ? value : "";
   return text.startsWith("data:image/jpeg;base64,") && text.length < 220_000 ? text : "";
+}
+
+/** La miniatura della foto del profilo: una piccola JPEG (o WebP) preparata dal telefono. */
+function miniProfilo(value: unknown): string {
+  const text = typeof value === "string" ? value : "";
+  return /^data:image\/(jpeg|webp);base64,/.test(text) && text.length < 24_000 ? text : "";
 }
 
 function pacchettoProfilo(value: string): { punti: unknown; foto: string } {
