@@ -132,6 +132,75 @@
     /* mai sotto 16px (sull'iPhone lo schermo si ingrandirebbe da solo); col testo grande cresce anche questo */
     font-size: max(16px, 1rem);
   }
+  /* Caselle di spunta e scelte tonde: una sola faccia in tutta l'app, al posto dei quadrati bianchi del browser.
+     L'input resta quello vero (tastiera, lettori di schermo, moduli): cambia solo il disegno. Le misure «size-*» restano valide. */
+  input:is([type="checkbox"], [type="radio"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-grid;
+    flex: none;
+    place-content: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    border: 1.5px solid color-mix(in srgb, var(--color-foam) 50%, transparent);
+    border-radius: 0.4rem;
+    background: var(--color-deep);
+    vertical-align: middle;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  input[type="radio"] { border-radius: 9999px; }
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    transform: scale(0);
+    transition: transform 0.12s ease-out;
+  }
+  input[type="checkbox"]::before {
+    width: 62%;
+    height: 62%;
+    min-width: 0.7rem;
+    min-height: 0.7rem;
+    background: var(--color-ink);
+    clip-path: polygon(13% 47%, 0 62%, 40% 100%, 100% 22%, 86% 9%, 39% 70%);
+  }
+  input[type="radio"]::before {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 9999px;
+    background: var(--color-lagoon);
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--color-lagoon);
+    background: var(--color-lagoon);
+  }
+  input[type="radio"]:checked { border-color: var(--color-lagoon); }
+  input:is([type="checkbox"], [type="radio"]):checked::before { transform: scale(1); }
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: 2px solid var(--color-lagoon);
+    outline-offset: 2px;
+  }
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  html.chiara input:is([type="checkbox"], [type="radio"]) { background: var(--color-surface); }
+  html.chiara input[type="checkbox"]:checked { background: var(--color-lagoon); }
+  html.chiara input[type="checkbox"]::before { background: #f7fffc; }
+  /* Sul foglio di carta (chiaro anche col tema scuro) la casella prende l'inchiostro del foglio. */
+  .paper:not(.foglio-schermo) input:is([type="checkbox"], [type="radio"]) {
+    border-color: #5c6762;
+    background: #fffaf2;
+  }
+  .paper:not(.foglio-schermo) input[type="checkbox"]:checked {
+    border-color: #0b645d;
+    background: #0b645d;
+  }
+  .paper:not(.foglio-schermo) input[type="checkbox"]::before { background: #fffaf2; }
+  .paper:not(.foglio-schermo) input[type="radio"]:checked { border-color: #0b645d; }
+  .paper:not(.foglio-schermo) input[type="radio"]::before { background: #0b645d; }
   /* «Testo grande» (Profilo): tutte le misure dell'app seguono questa. */
   html.grande { font-size: 112.5%; }
   :is(a, button, label).bg-lagoon {
@@ -302,6 +371,9 @@
     max-width: none !important;
   }
   .passo-nascosto { display: block !important; }
+  /* In stampa le caselle sono nere su bianco, e il segno si stampa anche con «grafica di sfondo» spenta. */
+  input:is([type="checkbox"], [type="radio"]) { border-color: #1c2422 !important; background: #fff !important; }
+  input:is([type="checkbox"], [type="radio"])::before { background: #1c2422 !important; }
   .firma-ink {
     background: #fff !important;
     filter: none !important;
