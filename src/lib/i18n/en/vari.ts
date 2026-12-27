@@ -61,4 +61,5 @@ export const EN_VARI: Record<string, string> = {
   "Qui si scelgono le ultime 500. Tutto il logbook scarica anche le più vecchie.": "The choice here is the latest 500. The whole logbook also downloads the older ones.",
   "Non salvate.": "Not saved.",
   "Preparo…": "Preparing…",
+  "Moduli inviati ai diving": "Forms sent to dive centres",
 };

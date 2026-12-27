@@ -289,7 +289,7 @@ export function BancoScuola() {
       <div className="mt-6 grid grid-cols-2 gap-2.5">
         <Link to="/soci" className={riquadro}>
           <Users className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
-          <span className="text-sm font-medium">{t("Persone")}</span>
+          <span className="text-sm font-medium">{t("Soci")}</span>
           {inAttesa.length ? <span className="absolute right-3 top-3 rounded-full bg-brass px-2 text-xs font-semibold text-ink">{inAttesa.length}</span> : null}
         </Link>
         <Link to="/archivio" className={riquadro}>

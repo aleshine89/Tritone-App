@@ -34,7 +34,7 @@ function Existing({ id, solaLettura, versione }: { id: string; solaLettura: bool
         if (live) setRow(item);
       })
       .catch((reason: unknown) => {
-        if (live) setError(messaggioErrore(reason, "Scheda non trovata."));
+        if (live) setError(messaggioErrore(reason, "Modulo non trovato."));
       });
     return () => {
       live = false;
@@ -49,7 +49,7 @@ function Existing({ id, solaLettura, versione }: { id: string; solaLettura: bool
       </div>
     );
   }
-  if (!row) return <p className="text-sm text-mist">{t("Apro la scheda…")}</p>;
+  if (!row) return <p className="text-sm text-mist">{t("Apro il modulo…")}</p>;
   return (
     <>
       {row.versione ? <AvvisoVersione id={id} versione={row.versione} lettura={Boolean(versione?.lettura)} /> : null}

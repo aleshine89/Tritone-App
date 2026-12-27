@@ -97,7 +97,7 @@ function Archive() {
           <IndietroHome />
           <h1 className="mt-2 text-3xl">{t("Archivio moduli")}</h1>
           <p className="mt-2 text-sm text-mist">
-            {rows === null ? "…" : rows.length === 1 ? t("1 scheda") : t("{n} schede", { n: rows.length })}
+            {rows === null ? "…" : rows.length === 1 ? t("1 modulo") : t("{n} moduli", { n: rows.length })}
           </p>
         </div>
         <button
@@ -106,14 +106,14 @@ function Archive() {
           className="no-print inline-flex min-h-11 items-center gap-1 text-xs text-mist"
         >
           <Printer className="size-3.5" />
-          {t("Stampa schede")}
+          {t("Stampa moduli")}
         </button>
       </div>
 
       <div className="print-only mt-4 text-ink">
         <p className="text-2xl">{frame.club.nome}</p>
         <p className="text-sm">
-          {t("Archivio moduli")} · {t(sortLabel(sort))} · {(rows?.length ?? 0) === 1 ? t("1 scheda") : t("{n} schede", { n: rows?.length ?? 0 })}
+          {t("Archivio moduli")} · {t(sortLabel(sort))} · {(rows?.length ?? 0) === 1 ? t("1 modulo") : t("{n} moduli", { n: rows?.length ?? 0 })}
         </p>
       </div>
 
@@ -213,7 +213,7 @@ function Archive() {
       </div>
 
       {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
-      {rows === null ? <p className="mt-6 text-sm text-mist">{t("Apro il registro…")}</p> : null}
+      {rows === null ? <p className="mt-6 text-sm text-mist">{t("Apro l'archivio…")}</p> : null}
       {vista === "calendario" && rows ? (
         <Calendario
           mese={mese || frame.oggi.slice(0, 7)}
@@ -228,7 +228,7 @@ function Archive() {
         />
       ) : null}
       {vista === "lista" && rows && visibili.length === 0 ? (
-        <p className="mt-6 text-sm text-mist">{lette ? t("Nessuna scheda con questi filtri.") : t("Niente da leggere: le schede nuove arrivano qui.")}</p>
+        <p className="mt-6 text-sm text-mist">{lette ? t("Nessun modulo con questi filtri.") : t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
       ) : null}
 
       {vista === "lista" ? (
@@ -385,7 +385,7 @@ function Calendario({
       {giorno ? (
         <div className="mt-4">
           <p className="text-sm text-mist">{formatDay(giorno)}</p>
-          {scelti.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna scheda con questi filtri.")}</p> : null}
+          {scelti.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessun modulo con questi filtri.")}</p> : null}
           <div className="mt-2 space-y-2">
             {scelti.map((row) => (
               <div key={row.id}>

@@ -422,7 +422,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       />
       <IndietroHome />
       <h1 className="mt-2 text-3xl leading-none">{riva ? t("Registro attività") : t("Registro")}</h1>
-      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località, guide e persone.") : t("Un foglio per barca. Tocca un giorno per vedere le sue uscite.")}</p>
+      <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località, guide e persone.") : t("Tocca un giorno per vedere le sue uscite. Ogni barca ha la sua.")}</p>
 
       {arrivi.map((viaggio) => (
         <div key={viaggio.id} className="mt-4 rounded-2xl border border-brass bg-deep px-4 py-3">
@@ -622,7 +622,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                     {t("Da riva")}
                   </button>
                 </div>
-                {barche && barche.length === 0 ? <p className="mt-2 text-xs text-mist">{t("Le barche si registrano nel profilo della scuola, da titolare. Da riva è per l'uscita senza barca.")}</p> : null}
+                {barche && barche.length === 0 ? <p className="mt-2 text-xs text-mist">{t("Le barche le aggiunge il titolare, in «Dati del diving». «Da riva» è per l'uscita senza barca.")}</p> : null}
               </div>
             )}
             <CampoPosti
@@ -1644,7 +1644,7 @@ function SchedaUscita({ id }: { id: number }) {
       : fase === "prima"
         ? totale === 0
           ? { n: 1, titolo: t("Aggiungi chi sale a bordo"), sotto: giornata.gruppi.length > 1 ? t("Tocca «Aggiungi» nel gruppo della guida.") : t("Tocca «Aggiungi subacquei» qui sotto.") }
-          : { n: 2, titolo: t("Controlla la lista e chiudi la verifica"), sotto: t("Quando sono tutti a bordo, tocca il tasto verde in basso.") }
+          : { n: 2, titolo: t("Controlla la lista e i brevetti"), sotto: t("Quando sono tutti a bordo, tocca il tasto verde in basso.") }
         : mancano.length
           ? { n: 3, titolo: t("Appello: segna chi risale"), sotto: t("Tocca il cerchio o scorri il nome verso destra.") }
           : { n: 4, titolo: t("Scrivi il rientro e chiudi il registro"), sotto: t("Ora di fine, profondità e gas, poi il tasto verde in basso.") };
@@ -1698,7 +1698,7 @@ function SchedaUscita({ id }: { id: number }) {
       <div className="no-print">
         <div className="flex items-center justify-between gap-3">
           <Link to="/uscite" search={{ id: undefined }} className="inline-flex min-h-11 items-center text-sm text-lagoon">
-            ‹ {riva ? t("Attività") : t("Registro")}
+            ‹ {t("Registro")}
           </Link>
           {giornata.orarioInizio ? <span className="font-medium tabular-nums text-lagoon">{giornata.orarioInizio}</span> : null}
         </div>
@@ -1770,11 +1770,11 @@ function SchedaUscita({ id }: { id: number }) {
                 sessionStorage.removeItem(`registro-modifica-${id}`);
                 setModifica(false);
               })
-              .catch((reason: unknown) => setError(messaggioErrore(reason, "Parametri non salvati.")))
+              .catch((reason: unknown) => setError(messaggioErrore(reason, "Dati dell'uscita non salvati.")))
               .finally(() => setBusy(false));
           }}
         >
-          <h2 className="text-xl">{t("Parametri dell'uscita")}</h2>
+          <h2 className="text-xl">{t("Dati dell'uscita")}</h2>
           <label className="block text-sm">
             {t("Data")}
             <input type="date" required value={testa.data} onChange={(event) => setTesta({ ...testa, data: event.target.value })} className={inputClass} />
@@ -1805,7 +1805,7 @@ function SchedaUscita({ id }: { id: number }) {
           </label>
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
-              {busy ? t("Salvo…") : t("Salva i parametri")}
+              {busy ? t("Salvo…") : t("Salva i dati dell'uscita")}
             </button>
             <button
               type="button"
@@ -1969,7 +1969,7 @@ function SchedaUscita({ id }: { id: number }) {
             {t("+ Un'altra guida su questa uscita")}
           </button>
           <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
-            {t("Elimina questo foglio")}
+            {t("Elimina questa uscita")}
           </button>
         </div>
       ) : null}
@@ -2087,7 +2087,7 @@ function SchedaUscita({ id }: { id: number }) {
           </section>
           {mesiCompiuti(giornata.data, frame.oggi) ? (
             <p className="rounded-xl bg-amber px-3 py-3 text-sm text-brass">
-              {t("Sei mesi compiuti. Puoi tenere questo registro o cancellare la giornata.")}
+              {t("Sei mesi compiuti. Puoi tenere questo registro o eliminare l'uscita.")}
             </p>
           ) : null}
           {riva ? null : (
@@ -2123,7 +2123,7 @@ function SchedaUscita({ id }: { id: number }) {
           </button>
           {frame.owner && !(giornata.viaggioId && !mesiCompiuti(giornata.data, frame.oggi)) ? (
             <button type="button" className="min-h-11 w-full text-sm text-danger" onClick={() => setConferma(true)}>
-              {mesiCompiuti(giornata.data, frame.oggi) ? t("Cancella la giornata") : t("Elimina questo foglio")}
+              {t("Elimina questa uscita")}
             </button>
           ) : null}
         </div>
@@ -2232,11 +2232,11 @@ function SchedaUscita({ id }: { id: number }) {
                         load(next);
                         window.scrollTo(0, 0);
                       })
-                      .catch((reason: unknown) => setError(messaggioErrore(reason, "Verifica non chiusa.")))
+                      .catch((reason: unknown) => setError(messaggioErrore(reason, "Partenza non segnata.")))
                       .finally(() => setBusy(false));
                   }}
                 >
-                  {t("Chiudi la verifica: tutti a bordo")}
+                  {t("Tutti a bordo: si parte")}
                 </button>
               </>
             ) : coda ? (
@@ -2638,7 +2638,7 @@ function SchedaUscita({ id }: { id: number }) {
 
       {conferma ? (
         <Foglio onChiudi={() => setConferma(false)}>
-          <h2 className="font-display text-2xl">{t("Eliminare questo foglio? Non si recupera.")}</h2>
+          <h2 className="font-display text-2xl">{t("Eliminare questa uscita? Non si recupera.")}</h2>
           <button type="button" disabled={busy} className="min-h-12 w-full rounded-full bg-danger px-4 font-medium text-ink" onClick={elimina}>
             {busy ? t("Elimino…") : t("Sì, elimina")}
           </button>
@@ -2671,7 +2671,7 @@ function SchedaUscita({ id }: { id: number }) {
           <p className="text-sm text-mist">{t("Mentre questo telefono era senza rete, il verbale è stato cambiato. Quale tieni?")}</p>
           {verbale ? <VerbaleLetto verbale={verbale} /> : null}
           <button type="button" className="min-h-12 w-full rounded-full bg-lagoon px-4 font-medium text-ink" onClick={() => setVerbaleConflitto(null)}>
-            {t("Tieni quello sul server")}
+            {t("Tieni quello già salvato")}
           </button>
           <button
             type="button"

@@ -447,7 +447,7 @@ export function Gestione() {
                 {[row.email, row.telefono].filter(Boolean).join(" · ")}
               </p>
               <p className="mt-1 text-sm text-mist">
-                {t("{n} schede inviate", { n: row.schede })}
+                {t("{n} moduli inviati", { n: row.schede })}
                 {row.creato ? ` · ${t("dal {data}", { data: formatDay(row.creato) })}` : ""}
               </p>
               <button
@@ -1196,7 +1196,7 @@ export function NotaRichiesta({ nota }: { nota: NotaAnagrafica | null }) {
 function confermaEliminaDiving(t: Traduci, scuola: string, titolare: string): boolean {
   const testo = [
     t("Eliminare {scuola}?", { scuola }),
-    t("Si cancellano anche le schede ricevute, le uscite, le barche, lo staff e gli avvisi del diving."),
+    t("Si cancellano anche i moduli ricevuti, le uscite, le barche, lo staff e gli avvisi del diving."),
     titolare ? t("{nome} resta subacqueo.", { nome: titolare }) : "",
     t("Tutto resta nel cestino del gestore per 30 giorni e si può ripristinare."),
     t("Per confermare scrivi il nome del diving:"),

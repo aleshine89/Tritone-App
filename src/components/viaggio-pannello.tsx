@@ -949,7 +949,7 @@ function ModuloViaggio({
       <p className="mt-1 text-sm text-mist">{`${persona.cognome} ${persona.nome}`.trim()}</p>
       {origine === "scansione" ? <p className="mt-2 text-sm text-brass">{t("Da scansione, controllato dal club")}</p> : null}
       {origine === "club" ? <p className="mt-2 text-sm text-mist">{t("Compilato dal club")}</p> : null}
-      {chiuso ? <p className="mt-2 text-sm text-brass">{t("I dati sanitari e riservati sono chiusi: si aprono con la chiave del centro, da Profilo, Chiave della scuola.")}</p> : null}
+      {chiuso ? <p className="mt-2 text-sm text-brass">{t("I dati sanitari e riservati sono chiusi: si aprono con la chiave del diving, che si crea dal Profilo.")}</p> : null}
       {chiave === "questionario-medico" && !solaLettura && !persona.userId ? <p className="mt-2 text-xs text-mist">{t("Per il questionario medico la foto non si legge in automatico: compila le risposte guardando il foglio.")}</p> : null}
       {foto ? <img src={foto} alt={t("Da scansione, controllato dal club")} className="mt-3 max-h-64 rounded-xl" /> : null}
       {solaLettura ? <CampiLetti chiave={chiave} campi={campi} /> : <CampiModulo chiave={chiave} campi={campi} onChange={set} />}

@@ -248,7 +248,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
       sezione("logbook", L("Logbook", "Logbook"), [], {
         colonne: [
           campo("n", "#"), campo("data", L("Data", "Date")), campo("ora", L("Orario", "Time")), campo("luogo", L("Luogo", "Place")), campo("centro", L("Centro", "Centre")),
-          campo("profondita", L("Profondità", "Depth")), campo("minuti", L("Minuti", "Minutes")), campo("compagno", L("Compagno", "Buddy")), campo("guida", L("Guida", "Guide")),
+          campo("profondita", L("Profondità", "Depth")), campo("minuti", L("Minuti", "Minutes")), campo("compagno", L("Compagno", "Compagno")), campo("guida", L("Guida", "Guide")),
           campo("miscela", L("Miscela", "Gas")), campo("brevetto", L("Brevetto", "Certification")), campo("decompressione", L("Decompressione", "Decompression")),
           campo("condizioni", L("Condizioni", "Conditions")), campo("attrezzatura", L("Attrezzatura", "Equipment")), campo("posizione", L("Posizione", "Position")),
           campo("note", L("Note", "Notes")), campo("specie", L("Specie viste", "Species seen")), campo("firma", L("Firma della guida", "Guide signature")),
@@ -318,7 +318,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
   const schede = await prova(() => sql<Riga>`select s.id, s.form_key, s.subject_name, s.status, s.dive_date::text as data, s.created_at, s.payload, c.nome as centro from submissions s left join club c on c.id = s.club_id where s.user_id = ${io} and s.form_key <> 'registro-attrezzatura' order by s.created_at`, []);
   if (schede.length)
     sezioni.push(
-      sezione("schede", L("Schede inviate ai centri", "Forms sent to centres"), [], {
+      sezione("schede", L("Moduli inviati ai diving", "Forms sent to centres"), [], {
         colonne: [campo("inviata", L("Inviata il", "Sent on")), campo("modulo", L("Modulo", "Form")), campo("centro", L("Centro", "Centre")), campo("stato", L("Stato", "Status")), campo("dati", L("Dati", "Data")), campo("riservata", L("Parte riservata", "Confidential part"))],
         righe: schede.map((r) => {
           const p = (r.payload && typeof r.payload === "object" ? r.payload : {}) as Record<string, unknown>;
@@ -336,7 +336,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
             } else dati.push(`${etichette.get(k) ?? k}: ${s}`);
           }
           const chiusa = Boolean(p.cifrato || p.cifratoExtra);
-          return { inviata: giorno(r.created_at), modulo: form?.title ?? testo(r.form_key), centro: testo(r.centro), stato: testo(r.status), dati: dati.join(" | "), riservata: chiusa ? L("chiusa con la chiave del centro: va chiesta al centro", "locked with the centre's key: ask the centre for it") : "" };
+          return { inviata: giorno(r.created_at), modulo: form?.title ?? testo(r.form_key), centro: testo(r.centro), stato: testo(r.status), dati: dati.join(" | "), riservata: chiusa ? L("chiusa con la chiave del diving: va chiesta al diving", "locked with the dive centre key: ask the dive centre for it") : "" };
         }),
       }),
     );
@@ -344,7 +344,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
   const schedePrima = await prova(() => sql<Riga>`select v.submission_id, v.numero, v.motivo, v.salvata_il, v.form_key, v.payload, c.nome as centro from scheda_versioni v join submissions s on s.id = v.submission_id left join club c on c.id = s.club_id where s.user_id = ${io} and v.payload is not null order by v.submission_id, v.numero`, []);
   if (schedePrima.length)
     sezioni.push(
-      sezione("schede_prima", L("Schede corrette dopo l'invio: com'erano prima", "Forms corrected after sending: how they were before"), [], {
+      sezione("schede_prima", L("Moduli corretti dopo l'invio: com'erano prima", "Forms corrected after sending: how they were before"), [], {
         colonne: [campo("salvata", L("Salvata il", "Saved on")), campo("modulo", L("Modulo", "Form")), campo("centro", L("Centro", "Centre")), campo("dati", L("Dati", "Data"))],
         righe: schedePrima.map((r) => {
           const p = (r.payload && typeof r.payload === "object" ? r.payload : {}) as Record<string, unknown>;
@@ -369,7 +369,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
   for (const r of await prova(() => sql<Riga>`select c.nome, s.anno, s.numero, s.stato, s.rimosso_il from soci s join club c on c.id = s.club_id where s.user_id = ${io} order by s.anno`, [])) centri.push({ centro: testo(r.nome), come: `${L("socio", "member")}${testo(r.numero) ? ` n. ${testo(r.numero)}` : ""}`, anno: testo(r.anno), stato: r.rimosso_il ? L("tolto", "removed") : testo(r.stato) });
   for (const r of await prova(() => sql<Riga>`select c.nome from club c where c.owner_user_id = ${io} or c.co_owner_user_id = ${io}`, [])) centri.push({ centro: testo(r.nome), come: L("titolare", "owner"), anno: "", stato: "" });
   if (centri.length)
-    sezioni.push(sezione("centri", L("Centri di cui fai parte", "Centres you belong to"), [], { colonne: [campo("centro", L("Centro", "Centre")), campo("come", L("Come", "As")), campo("anno", L("Anno", "Year")), campo("stato", L("Stato", "Status"))], righe: centri }));
+    sezioni.push(sezione("centri", L("Diving di cui fai parte", "Centres you belong to"), [], { colonne: [campo("centro", L("Centro", "Centre")), campo("come", L("Come", "As")), campo("anno", L("Anno", "Year")), campo("stato", L("Stato", "Status"))], righe: centri }));
   const docSocio = await prova(() => sql<Riga>`select d.id, d.kind, d.titolo, d.scadenza, d.file_name, d.file_type, c.nome as centro from soci_documenti d left join submissions s on s.id = d.submission_id left join club c on c.id = s.club_id where d.user_id = ${io} order by d.id`, []);
   if (docSocio.length)
     sezioni.push(
@@ -385,7 +385,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
   `, []);
   if (uscite.length)
     sezioni.push(
-      sezione("uscite", L("Uscite in cui compari nel registro di un centro", "Outings where you appear in a centre's register"), [], {
+      sezione("uscite", L("Uscite in cui compari nel registro di un diving", "Outings where you appear in a centre's register"), [], {
         colonne: [campo("data", L("Data", "Date")), campo("centro", L("Centro", "Centre")), campo("luogo", L("Luogo", "Place")), campo("barca", L("Barca", "Boat")), campo("guida", L("Guida", "Guide")), campo("profondita", L("Profondità", "Depth")), campo("miscela", L("Miscela", "Gas")), campo("uscito", L("Uscito dall'acqua", "Out of the water")), campo("note", L("Note", "Notes"))],
         righe: uscite.map((r) => ({ data: testo(r.data), centro: testo(r.centro), luogo: [testo(r.localita), testo(r.punto)].filter(Boolean).join(" · "), barca: testo(r.imbarcazione), guida: testo(r.guida_nome), profondita: testo(r.profondita), miscela: testo(r.miscela), uscito: testo(r.orario_fine), note: r.non_immerso ? L("non si è immerso", "did not dive") : "" })),
       }),
@@ -423,7 +423,7 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
     sezioni.push(
       sezione(
         "il_tuo_centro",
-        L("Il tuo centro", "Your centre"),
+        L("Il tuo diving", "Your centre"),
         [
           campo("nome", L("Nome", "Name"), testo(mioCentro.nome)),
           campo("tipo", L("Tipo", "Type"), mioCentro.mezzo_nautico ? "Diving" : L("Club o scuola", "Club or school")),
@@ -484,7 +484,7 @@ function nomeDocumento(t: string, en: boolean): string {
 
 function nomeRuolo(role: string, ruolo: string, en: boolean): string {
   if (role === "piattaforma") return en ? "Manager" : "Gestore";
-  if (role === "scuola") return en ? "Centre owner" : "Titolare del centro";
+  if (role === "scuola") return en ? "Centre owner" : "Titolare del diving";
   if (role === "istruttore") return ruolo === "terra" ? (en ? "Shore staff" : "Staff a terra") : en ? "Guide or instructor" : "Guida o istruttore";
   return en ? "Diver" : "Subacqueo";
 }

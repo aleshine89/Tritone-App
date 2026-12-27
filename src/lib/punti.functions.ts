@@ -409,7 +409,7 @@ async function attore(sql: Sql, userId: string, come: unknown): Promise<Attore> 
 
 async function clubDelloStaff(sql: Sql, userId: string): Promise<number> {
   const profilo = await requireStaff(sql, userId);
-  if (profilo.clubId == null) throw new Error("Questa utenza non è collegata a una scuola.");
+  if (profilo.clubId == null) throw new Error("Questo account non è collegato a un diving.");
   return profilo.clubId;
 }
 

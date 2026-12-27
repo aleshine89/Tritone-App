@@ -658,10 +658,10 @@ function CreaCodice({ staff, onCrea, onDopo }: { staff: boolean; onCrea: () => P
   const [busy, setBusy] = useState(false);
   const [nota, setNota] = useState<string | null>(null);
   return (
-    <Pagina sopra={t("Chiave dei documenti")} titolo={staff ? t("Il tuo codice per le schede del diving") : t("Salva il tuo codice di recupero")}>
+    <Pagina sopra={t("Chiave dei documenti")} titolo={staff ? t("Il tuo codice per i moduli del diving") : t("Salva il tuo codice di recupero")}>
       <p className="mt-4 text-sm leading-relaxed text-mist">
         {staff
-          ? t("Con il tuo codice, la chiave del diving arriva da sola su questo telefono e le schede chiuse si aprono. Niente da copiare dal titolare.")
+          ? t("Con il tuo codice, la chiave del diving arriva da sola su questo telefono e i moduli chiusi si aprono. Niente da copiare dal titolare.")
           : t("Le chiavi dei tuoi documenti sono solo su questo telefono. Con il codice di recupero le ritrovi se cambi telefono o installi l'app.")}
       </p>
       {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}

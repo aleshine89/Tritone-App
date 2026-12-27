@@ -271,7 +271,7 @@ export const FORMS: FormDef[] = [
     key: "registro-immersione",
     title: "Scheda subacqueo",
     kicker: "Immersione",
-    summary: "Chi sei, per quale uscita, il brevetto e che gas usi. Il registro del giorno lo compila la scuola.",
+    summary: "Chi sei, per quale uscita, il brevetto e che gas usi. Il registro del giorno lo compila il diving.",
     legal:
       "Anagrafica del partecipante e adesione all'uscita. Il registro del centro (art. 12 L. 70/2026) lo tiene il centro, non questa scheda.",
     audience: ["subacqueo", "istruttore"],

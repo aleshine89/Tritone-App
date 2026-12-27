@@ -284,7 +284,7 @@ async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise
     if (stesso[0]) return;
   }
   const club = await loadClubById(sql, clubId);
-  if (!club) throw new Error("Scuola non trovata.");
+  if (!club) throw new Error("Diving non trovato.");
   const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubId} and ruolo = 'staff'`;
   const tetto = tettoClub(club, todayRome());
   if (Number(conta[0]?.n ?? 0) >= tetto) throw new Error("Posti Pro staff esauriti. Il titolare può aggiungerne uno a 10 €.");
@@ -510,7 +510,7 @@ async function requireScuolaPiena(sql: Sql, profile: Profile) {
   const club = profile.clubId ? await loadClubById(sql, profile.clubId) : null;
   const stato = abbonamentoDi(profile, club, todayRome());
   if (!stato.scuolaAperta) throw new Error("Il diving non è in prova valida né attivo.");
-  if (stato.tolleranzaFino) throw new Error("Il piano del diving è scaduto: vedi tutto e ricevi le schede, ma per creare uscite nuove il titolare deve rinnovarlo dal Profilo.");
+  if (stato.tolleranzaFino) throw new Error("Il piano del diving è scaduto: vedi tutto e ricevi i moduli, ma per creare uscite nuove il titolare deve rinnovarlo dal Profilo.");
 }
 
 async function destinatarioAperto(sql: Sql, club: ClubRow, oggi: string): Promise<boolean> {
@@ -947,7 +947,7 @@ async function matchAccessCode(sql: Sql, code: string): Promise<ClubRow> {
   );
   const club = rows[0];
   if (!club) throw new Error("Codice staff non corretto. Lo consegna il titolare del diving.");
-  if (club.stato === "sospesa") throw new Error("Questa scuola è sospesa.");
+  if (club.stato === "sospesa") throw new Error("Questo diving è sospeso.");
   return club;
 }
 
@@ -968,7 +968,7 @@ async function openSchool(sql: Sql, userId: string, nomeScuola: string, sede: st
     returning id
   `;
   const id = Number(rows[0]?.id);
-  if (!id) throw new Error("Non riesco ad aprire la scuola.");
+  if (!id) throw new Error("Non riesco ad aprire il diving.");
   return id;
 }
 
@@ -994,7 +994,7 @@ export async function requireOwner(sql: Sql, userId: string): Promise<ClubRow> {
   const profile = await loadProfile(sql, userId);
   const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
   if (!profile || !club || !eTitolare(club, userId)) {
-    throw new Error("Solo il responsabile della scuola può modificare questi dati.");
+    throw new Error("Solo il titolare può modificare questi dati.");
   }
   if (!abbonamentoDi(profile, club, todayRome()).scuolaAperta) {
     throw new Error("Il diving non è in prova valida né attivo.");
@@ -1191,10 +1191,10 @@ function readJoin(input: unknown): JoinInput {
 export async function requireStaff(sql: Sql, userId: string): Promise<Profile> {
   const profile = await loadProfile(sql, userId);
   if (!profile) throw new Error("Completa prima il profilo.");
-  if (!profile.clubId) throw new Error("Questa utenza non è collegata a una scuola.");
+  if (!profile.clubId) throw new Error("Questo account non è collegato a un diving.");
   const club = await loadClubById(sql, profile.clubId);
-  if (!deskOf(profile, club)) throw new Error("Solo la scuola può farlo.");
-  if (club?.stato === "sospesa") throw new Error("Questa scuola è sospesa.");
+  if (!deskOf(profile, club)) throw new Error("Solo il diving può farlo.");
+  if (club?.stato === "sospesa") throw new Error("Questo diving è sospeso.");
   if (!abbonamentoDi(profile, club, todayRome()).scuolaAperta) {
     throw new Error("Il diving non è in prova valida né attivo.");
   }
@@ -1218,7 +1218,7 @@ async function assertCodesFree(
       )
     limit 1
   `;
-  if (rows[0]) throw new Error("Uno di questi codici è già usato da un'altra scuola.");
+  if (rows[0]) throw new Error("Uno di questi codici è già usato da un altro diving.");
 }
 
 export const publicPushKey = createServerFn({ method: "GET" }).handler(async (): Promise<{ publicKey: string }> => {
@@ -2102,7 +2102,7 @@ export const updateClub = createServerFn({ method: "POST" })
     if (!input || typeof input !== "object") throw new Error("Dati mancanti.");
     const raw = input as Record<string, unknown>;
     const nome = asText(raw.nome).trim().slice(0, 120);
-    if (nome.length < 2) throw new Error("Il nome della scuola è obbligatorio.");
+    if (nome.length < 2) throw new Error("Il nome del diving è obbligatorio.");
     const codice = asText(raw.codiceStaff).trim().slice(0, 40);
     if (codice.length < 6) throw new Error("Il codice staff deve avere almeno 6 caratteri.");
     return {
@@ -2172,7 +2172,7 @@ function readSave(input: unknown): SaveInput {
   let id: number | undefined;
   if (raw.id != null && raw.id !== "") {
     const n = Number(raw.id);
-    if (!Number.isInteger(n) || n <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(n) || n <= 0) throw new Error("Modulo non valido.");
     id = n;
   }
   let clubId: number | undefined;
@@ -2236,12 +2236,12 @@ export const saveSubmission = createServerFn({ method: "POST" })
       }
       if (riga && riga.club_id != null && (riga.status === "inviato" || riga.user_id !== context.userId)) data.clubId = Number(riga.club_id);
       // un modulo inviato non torna bozza
-      if (riga?.status === "inviato" && data.status === "bozza") throw new Error("Questo modulo è già inviato: usa «Aggiorna scheda».");
+      if (riga?.status === "inviato" && data.status === "bozza") throw new Error("Questo modulo è già inviato: usa «Aggiorna modulo».");
     }
     if (!data.clubId) throw new Error("Scegli il diving a cui inviare il modulo.");
     club = await loadClubById(sql, data.clubId);
     if (!club || club.stato !== "attiva") throw new Error("Questo diving non è disponibile.");
-    if (club.accetta_moduli != null && !asBool(club.accetta_moduli) && !desk) throw new Error("Questa scuola non accetta nuovi moduli.");
+    if (club.accetta_moduli != null && !asBool(club.accetta_moduli) && !desk) throw new Error("Questo diving non accetta nuovi moduli.");
     const interno = Boolean(desk && profile.clubId === Number(club.id));
     if (!data.id && !interno && !(await destinatarioAperto(sql, club, todayRome()))) {
       throw new Error("Questo diving non è tra i destinatari.");
@@ -2326,14 +2326,14 @@ export const saveSubmission = createServerFn({ method: "POST" })
         select user_id, status, club_id from submissions where id = ${data.id}
       `;
       const row = rows[0];
-      if (!row) throw new Error("Scheda non trovata.");
+      if (!row) throw new Error("Modulo non trovato.");
       if (row.user_id !== context.userId && (!desk || Number(row.club_id) !== profile.clubId)) {
-        throw new Error("Non puoi modificare questa scheda.");
+        throw new Error("Non puoi modificare questo modulo.");
       }
       ownerId = row.user_id;
       previous = row.status;
       if (previous === "inviato" && MODULI_SOLA_LETTURA.has(form.key) && !desk) {
-        throw new Error("Questa scheda è in sola lettura.");
+        throw new Error("Questo modulo è in sola lettura.");
       }
       // Un modulo già inviato è firmato: prima di riscriverlo il contenuto di prima resta conservato (26/12/2026).
       // Se il contenuto è lo stesso non nasce nessuna versione nuova.
@@ -2411,9 +2411,9 @@ export const saveSubmission = createServerFn({ method: "POST" })
         const who = `${author.cognome} ${author.nome}`.trim();
         const sanitario = form.key === "questionario-medico";
         const socio = form.key === "scheda-socio";
-        const title = sanitario ? "È arrivata una scheda" : socio ? "Nuova scheda socio" : "Nuova scheda registrata";
+        const title = sanitario ? "È arrivato un modulo" : socio ? "Nuova scheda socio" : "Nuova scheda registrata";
         const body = sanitario
-          ? "È arrivata una scheda."
+          ? "È arrivato un modulo."
           : socio
             ? `${who} ha inviato la Scheda socio. Accettala per assegnare il numero.`
             : `${who} ha inviato «${form.title}» — ${subject}.`;
@@ -2449,7 +2449,7 @@ export const getSubmission = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Modulo non valido.");
     // «versione»: per rileggere il modulo com'era prima di una correzione
     const versione = Number((input as { versione?: unknown } | null)?.versione);
     return { id, versione: Number.isInteger(versione) && versione > 0 ? versione : null };
@@ -2479,9 +2479,9 @@ export const getSubmission = createServerFn({ method: "GET" })
       from submissions where id = ${data.id}
     `;
     const row = rows[0];
-    if (!row) throw new Error("Scheda non trovata.");
+    if (!row) throw new Error("Modulo non trovato.");
     if (row.user_id !== context.userId && !(await canDesk(sql, profile, row.club_id))) {
-      throw new Error("Non puoi aprire questa scheda.");
+      throw new Error("Non puoi aprire questo modulo.");
     }
     const sulBanco = await canDesk(sql, profile, row.club_id);
     if (sulBanco && row.status === "inviato" && !row.letto_il) {
@@ -2492,10 +2492,10 @@ export const getSubmission = createServerFn({ method: "GET" })
         await pushUsers(
           sql,
           [row.user_id],
-          "Scheda letta",
+          "Modulo letto",
           sanitario
-            ? "Il diving ha letto la scheda."
-            : `${profile.nome} ${profile.cognome} ha letto «${form?.title ?? "la scheda"}».`,
+            ? "Il diving ha letto il modulo."
+            : `${profile.nome} ${profile.cognome} ha letto «${form?.title ?? "il modulo"}».`,
           "/",
         );
       }
@@ -2594,7 +2594,7 @@ export const verificaLogbookBrevetto = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Modulo non valido.");
     return { id };
   })
   .handler(async ({ context, data }): Promise<VerificaLogbook> => {
@@ -2605,8 +2605,8 @@ export const verificaLogbookBrevetto = createServerFn({ method: "POST" })
       select user_id, club_id, form_key, payload from submissions where id = ${data.id}
     `;
     const row = rows[0];
-    if (!row || row.form_key !== "brevetto-esperienza") throw new Error("Scheda non trovata.");
-    if (!(await canDesk(sql, profile, row.club_id))) throw new Error("Non puoi aprire questa scheda.");
+    if (!row || row.form_key !== "brevetto-esperienza") throw new Error("Modulo non trovato.");
+    if (!(await canDesk(sql, profile, row.club_id))) throw new Error("Non puoi aprire questo modulo.");
     const righe = await sql<{ dive_date: string; depth_m: string }>`
       select dive_date::text as dive_date, depth_m
       from logbook_entries
@@ -2744,7 +2744,7 @@ export const deleteSubmission = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Modulo non valido.");
     return { id };
   })
   .handler(async ({ context, data }): Promise<{ ok: true; cestino: number }> => {
@@ -2755,13 +2755,13 @@ export const deleteSubmission = createServerFn({ method: "POST" })
       select user_id, club_id, form_key, subject_name, author_name from submissions where id = ${data.id}
     `;
     const row = rows[0];
-    if (!row) throw new Error("Scheda non trovata.");
+    if (!row) throw new Error("Modulo non trovato.");
     const mia = row.user_id === context.userId;
     if (!mia) {
       // Le schede ricevute le toglie solo il titolare (o il co-titolare), e finiscono nel cestino (25/12/2026).
       const club = row.club_id ? await loadClubById(sql, row.club_id) : null;
       if (!club || (club.owner_user_id !== context.userId && club.co_owner_user_id !== context.userId)) {
-        throw new Error("Solo il titolare può eliminare una scheda ricevuta.");
+        throw new Error("Solo il titolare può eliminare un modulo ricevuto.");
       }
       await requireScuolaAperta(sql, profile);
     }
@@ -2899,7 +2899,7 @@ export const listSubmissions = createServerFn({ method: "GET" })
       where.push(`s.user_id = $${params.length}`);
     } else {
       if (profile.role === "piattaforma" && !desk) return [];
-      if (!profile.clubId) throw new Error("Non sei collegato a una scuola.");
+      if (!profile.clubId) throw new Error("Non sei collegato a un diving.");
       if (desk && !data.archivio) await requireScuolaAperta(sql, profile);
       params.push(profile.clubId);
       where.push(`s.club_id = $${params.length}`);
@@ -3848,7 +3848,7 @@ export const saveLogbook = createServerFn({ method: "POST" })
       if (giaFirmata && prima) {
         if (data.guidaFirma && data.guidaFirma !== prima.guida_firma) throw new Error("Questa immersione è già firmata.");
         if (campiCambiati(datiDaRiga(prima), datiFirmati(data)).length) {
-          throw new Error("Immersione firmata dalla guida: per cambiare data, località, orari, profondità, miscela, brevetto o centro tocca «Correggi».");
+          throw new Error("Immersione firmata dalla guida: per cambiare data, località, orari, profondità, miscela, brevetto o diving tocca «Correggi».");
         }
       }
       // Una foto del profilo già salvata non si perde se dal telefono arriva vuota: l'elenco leggero non la porta,
@@ -4211,7 +4211,7 @@ export const chiediConvalida = createServerFn({ method: "POST" })
     const entry = righe[0];
     if (!entry) throw new Error("Questa immersione non è nel tuo logbook.");
     if (entry.viaggio_gruppo_id) throw new Error("Questa immersione arriva da un viaggio.");
-    if ((entry.guida_firma ?? "").length > 0) throw new Error("Questa immersione è già validata.");
+    if ((entry.guida_firma ?? "").length > 0) throw new Error("Questa immersione è già convalidata.");
     const nomeGuida = `${(guida[0].cognome ?? "").trim()} ${(guida[0].nome ?? "").trim()}`.trim();
     const da = `${profile.nome} ${profile.cognome}`.trim() || "Un subacqueo";
     const quando = entry.dive_date.slice(0, 10);
@@ -4280,7 +4280,7 @@ export const firmaConvalida = createServerFn({ method: "POST" })
       where id = ${richiesta.entry_id} and user_id = ${richiesta.from_user_id} and coalesce(guida_firma, '') = '' and viaggio_gruppo_id is null
       returning id
     `;
-    if (!updated[0]) throw new Error("Questa immersione è già validata.");
+    if (!updated[0]) throw new Error("Questa immersione è già convalidata.");
     await sql`update logbook_convalide set stato = 'firmata' where id = ${data.id}`;
     // Firmata dalla guida dal suo account: «Firma verificata», con ora, browser e impronta nel registro.
     await registraFirma(sql, { entryId: richiesta.entry_id, tipo: "verificata", guidaUserId: context.userId, convalidaId: data.id });
@@ -4294,9 +4294,9 @@ export const firmaConvalida = createServerFn({ method: "POST" })
     const corpo = `${nome} ha convalidato la tua immersione.`;
     await sql`
       insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
-      values (null, 'Immersione validata', ${corpo}, 'sub', null, ${richiesta.from_user_id}, ${`/logbook?apri=${richiesta.entry_id}`})
+      values (null, 'Immersione convalidata', ${corpo}, 'sub', null, ${richiesta.from_user_id}, ${`/logbook?apri=${richiesta.entry_id}`})
     `;
-    await pushUsers(sql, [richiesta.from_user_id], "Immersione validata", corpo, `/logbook?apri=${richiesta.entry_id}`);
+    await pushUsers(sql, [richiesta.from_user_id], "Immersione convalidata", corpo, `/logbook?apri=${richiesta.entry_id}`);
     return { ok: true };
   });
 
@@ -5881,7 +5881,7 @@ export const getClubLogo = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     if (!input || typeof input !== "object") throw new Error("Dati mancanti.");
     const id = Number((input as { id?: unknown }).id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     return { id };
   })
   .handler(async ({ data }): Promise<string | null> => {
@@ -6158,7 +6158,7 @@ export const listStaff = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<MembroStaff[]> => {
     const sql = await getSql();
     const profile = await requireStaff(sql, context.userId);
-    if (!profile.clubId) throw new Error("Questa utenza non è collegata a una scuola.");
+    if (!profile.clubId) throw new Error("Questo account non è collegato a un diving.");
     const club = await loadClubById(sql, profile.clubId);
     const rows = await sql<{ user_id: string; nome: string; cognome: string; telefono: string; ruolo: string | null }>`
       select p.user_id, p.nome, p.cognome, p.telefono, m.ruolo
@@ -6981,7 +6981,7 @@ export const impostaAccountAbbonamento = createServerFn({ method: "POST" })
     if (provaFino && !/^\d{4}-\d{2}-\d{2}$/.test(provaFino)) throw new Error("Data non valida.");
     if (ruolo === "staff" && piano) throw new Error("Lo staff non ha un piano proprio.");
     if (ruolo === "sub" && piano !== "trial" && piano !== "free" && piano !== "pro") throw new Error("Scegli trial, free o pro.");
-    if (ruolo === "staff" && (!Number.isInteger(scuolaId) || scuolaId <= 0)) throw new Error("Scegli la scuola dello staff.");
+    if (ruolo === "staff" && (!Number.isInteger(scuolaId) || scuolaId <= 0)) throw new Error("Scegli il diving dello staff.");
     return { id, ruolo, piano, provaFino, scuolaId: Number.isInteger(scuolaId) && scuolaId > 0 ? scuolaId : 0 };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
@@ -7164,7 +7164,7 @@ export const setScuolaStato = createServerFn({ method: "POST" })
     const raw = input as Record<string, unknown>;
     const id = Number(raw.id);
     const stato = asText(raw.stato);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     if (stato !== "attiva" && stato !== "sospesa") throw new Error("Stato non valido.");
     return { id, stato };
   })
@@ -7172,7 +7172,7 @@ export const setScuolaStato = createServerFn({ method: "POST" })
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const club = await loadClubById(sql, data.id);
-    if (!club) throw new Error("Scuola non trovata.");
+    if (!club) throw new Error("Diving non trovato.");
     await sql`update club set stato = ${data.stato} where id = ${data.id}`;
     return { ok: true };
   });
@@ -7181,14 +7181,14 @@ export const eliminaScuola = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     return { id };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const club = await loadClubById(sql, data.id);
-    if (!club) throw new Error("Scuola non trovata.");
+    if (!club) throw new Error("Diving non trovato.");
     const staff = await sql<{ n: number }>`
       select count(*)::int as n from staff_membri
       where club_id = ${data.id}
@@ -7258,7 +7258,7 @@ export const tieniScuola = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     return { id };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
@@ -7313,7 +7313,7 @@ export const confermaMezzoNautico = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     return { id };
   })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
@@ -7333,7 +7333,7 @@ export const impostaMezzoNautico = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
     const id = Number(raw.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Scuola non valida.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Diving non valido.");
     if (raw.attivo !== true && raw.attivo !== false) throw new Error("Scelta non valida.");
     return { id, attivo: raw.attivo === true };
   })
@@ -7345,7 +7345,7 @@ export const impostaMezzoNautico = createServerFn({ method: "POST" })
       where id = ${data.id}
       returning id
     `;
-    if (!rows[0]) throw new Error("Scuola non trovata.");
+    if (!rows[0]) throw new Error("Diving non trovato.");
     return { ok: true };
   });
 
@@ -7733,28 +7733,28 @@ export const salvaChiaveScuola = createServerFn({ method: "POST" })
 /** 25/12/2026: chi tiene la chiave del diving deve avere il codice di recupero, sennò perdendo il telefono le schede non si aprono più. */
 async function requireCodiceRecupero(sql: Sql, userId: string): Promise<void> {
   const copia = await sql<{ n: number }>`select count(*)::int as n from chiavi_copia where user_id = ${userId}`;
-  if (Number(copia[0]?.n ?? 0) === 0) throw new Error("Prima salva il tuo codice di recupero (Profilo, Sicurezza e privacy). Senza, se perdi il telefono le schede mediche non si aprono più.");
+  if (Number(copia[0]?.n ?? 0) === 0) throw new Error("Prima salva il tuo codice di recupero (Profilo, Sicurezza e privacy). Senza, se perdi il telefono i moduli sanitari non si aprono più.");
 }
 
 type BustaScheda = { id: number; cifrato: string };
 
 function leggiBuste(raw: Record<string, unknown>): { buste: BustaScheda[]; altre: BustaAltra[] } {
   const list = Array.isArray(raw.buste) ? raw.buste : [];
-  if (list.length > 500) throw new Error("Troppe schede da richiudere.");
+  if (list.length > 500) throw new Error("Troppi moduli da richiudere.");
   const buste = list.map((item) => {
     const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
     const id = Number(row.id);
     const cifrato = asText(row.cifrato).trim();
-    if (!Number.isInteger(id) || id <= 0 || !cifrato.startsWith("{") || cifrato.length > 400000) throw new Error("Una scheda non è stata richiusa.");
+    if (!Number.isInteger(id) || id <= 0 || !cifrato.startsWith("{") || cifrato.length > 400000) throw new Error("Un modulo non è stato richiuso.");
     return { id, cifrato };
   });
   const elenco = Array.isArray(raw.altre) ? raw.altre : [];
-  if (elenco.length > 5000) throw new Error("Troppe schede da richiudere.");
+  if (elenco.length > 5000) throw new Error("Troppi moduli da richiudere.");
   const altre = elenco.map((item) => {
     const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
     const chiave = asText(row.chiave).trim();
     const cifrato = asText(row.cifrato).trim();
-    if (!/^(s|v):/.test(chiave) || chiave.length > 200 || !cifrato.startsWith("{") || cifrato.length > 1_500_000) throw new Error("Una scheda non è stata richiusa.");
+    if (!/^(s|v):/.test(chiave) || chiave.length > 200 || !cifrato.startsWith("{") || cifrato.length > 1_500_000) throw new Error("Un modulo non è stato richiuso.");
     return { chiave, cifrato };
   });
   return { buste, altre };
@@ -7768,7 +7768,7 @@ async function richiudiScuola(sql: Sql, clubId: number, pubblica: string, buste:
   `;
   const ids = new Set(attese.map((row) => Number(row.id)));
   if (ids.size !== buste.length || buste.some((busta) => !ids.has(busta.id))) {
-    throw new Error("Manca una scheda da richiudere. Non ho cambiato niente.");
+    throw new Error("Manca un modulo da richiudere. Non ho cambiato niente.");
   }
   const altreAttese = new Set((await busteAltreScuola(sql, clubId)).map((busta) => busta.chiave));
   if (altreAttese.size !== altre.length || altre.some((busta) => !altreAttese.has(busta.chiave))) {
@@ -7854,7 +7854,7 @@ export const listaBusteScuola = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare può leggere le schede chiuse.");
+    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare può leggere i moduli chiusi.");
     if (!abbonamentoDi(profile, club, todayRome()).scuolaAperta) throw new Error("Il diving non è in prova valida né attivo.");
     const rows = await sql<{ id: number; cifrato: string }>`
       select id, payload->>'cifrato' as cifrato
@@ -7962,7 +7962,7 @@ export const listaBusteAltreScuola = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare può leggere le schede chiuse.");
+    if (!profile || !club || !eTitolare(club, context.userId)) throw new Error("Solo il titolare può leggere i moduli chiusi.");
     return busteAltreScuola(sql, Number(club.id));
   });
 
@@ -7984,7 +7984,7 @@ export const passaScuola = createServerFn({ method: "POST" })
     const sql = await getSql();
     const profile = await loadProfile(sql, context.userId);
     const club = profile?.clubId ? await loadClubById(sql, profile.clubId) : null;
-    if (!profile || !club || club.owner_user_id !== context.userId) throw new Error("Solo il primo titolare può passare la scuola.");
+    if (!profile || !club || club.owner_user_id !== context.userId) throw new Error("Solo il primo titolare può passare il diving.");
     if (!abbonamentoDi(profile, club, todayRome()).scuolaAperta) throw new Error("Il diving non è in prova valida né attivo.");
     if (data.userId === context.userId) throw new Error("Scegli un'altra persona.");
     const staff = await sql<{ n: number }>`
@@ -9416,7 +9416,7 @@ export const creaUscita = createServerFn({ method: "POST" })
         select id, nome from imbarcazioni where id = ${data.imbarcazioneId} and club_id = ${clubId} limit 1
       `;
       const barca = barche[0];
-      if (!barca) throw new Error("Questa imbarcazione non è della scuola.");
+      if (!barca) throw new Error("Questa barca non è di questo diving.");
       imbarcazione = barca.nome;
       imbarcazioneId = Number(barca.id);
     }
@@ -9521,8 +9521,8 @@ async function uscitaAperta(sql: Sql, clubId: number, id: number, fase: "prima" 
   `;
   const row = rows[0];
   if (!row) throw new Error("Uscita non trovata.");
-  if (fase === "prima" && row.chiusa_prima) throw new Error("La verifica dei brevetti è già chiusa.");
-  if (fase === "dopo" && !row.chiusa_prima) throw new Error("Prima chiudi la verifica dei brevetti.");
+  if (fase === "prima" && row.chiusa_prima) throw new Error("La partenza è già segnata.");
+  if (fase === "dopo" && !row.chiusa_prima) throw new Error("Prima tocca «Tutti a bordo: si parte».");
   if (fase === "dopo" && row.chiusa_dopo) throw new Error("Il registro è già chiuso.");
 }
 
@@ -9988,7 +9988,7 @@ export const sincronizzaAppello = createServerFn({ method: "POST" })
     if (!uscita) throw new Error("Uscita non trovata.");
     if (data.voci.length || data.comune) {
       if (uscita.chiusa_dopo) throw new Error("Il registro è già chiuso.");
-      if (!uscita.chiusa_prima) throw new Error("Prima chiudi la verifica dei brevetti.");
+      if (!uscita.chiusa_prima) throw new Error("Prima tocca «Tutti a bordo: si parte».");
       // Un telefono con l'orologio avanti non deve vincere per sempre.
       const limite = Date.now() + 60_000;
       for (const voce of data.voci) {
@@ -10071,7 +10071,7 @@ export const aggiornaIntestazioneUscita = createServerFn({ method: "POST" })
         select id, nome from imbarcazioni where id = ${data.imbarcazioneId} and club_id = ${clubId} limit 1
       `;
       const barca = barche[0];
-      if (!barca) throw new Error("Questa imbarcazione non è della scuola.");
+      if (!barca) throw new Error("Questa barca non è di questo diving.");
       imbarcazione = barca.nome;
       imbarcazioneId = Number(barca.id);
     }
@@ -10820,7 +10820,7 @@ export const statoSchedaSocio = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const submissionId = Number((input as { submissionId?: unknown } | null)?.submissionId);
-    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Modulo non valido.");
     return { submissionId };
   })
   .handler(async ({ context, data }): Promise<StatoSchedaSocio> => {
@@ -10831,10 +10831,10 @@ export const statoSchedaSocio = createServerFn({ method: "POST" })
       select user_id, club_id, form_key, payload->>'anno_iscrizione' as anno from submissions where id = ${data.submissionId}
     `;
     const scheda = schede[0];
-    if (!scheda || scheda.form_key !== "scheda-socio") throw new Error("Scheda non valida.");
+    if (!scheda || scheda.form_key !== "scheda-socio") throw new Error("Modulo non valido.");
     const mia = scheda.user_id === context.userId;
     const banco = await canDesk(sql, profile, scheda.club_id);
-    if (!mia && !banco) throw new Error("Non puoi aprire questa scheda.");
+    if (!mia && !banco) throw new Error("Non puoi aprire questo modulo.");
     const precedente = scheda.club_id ? await numeroPrecedenteDi(sql, Number(scheda.club_id), scheda.user_id) : null;
     const righe = await sql<{ stato: string; numero: number | null; nota: string; anno: number; rimosso_il: string | null }>`
       select stato, numero, nota, anno, rimosso_il::text as rimosso_il
@@ -10869,7 +10869,7 @@ export const decidiSocio = createServerFn({ method: "POST" })
     const azione = raw.azione === "accetta" || raw.azione === "rifiuta" ? raw.azione : "";
     const nota = asText(raw.nota).trim().replace(/\s+/g, " ").slice(0, 200);
     const numeroScelta = raw.numeroScelta === "precedente" ? "precedente" : "nuovo";
-    if (!Number.isInteger(submissionId) || submissionId <= 0 || !azione) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(submissionId) || submissionId <= 0 || !azione) throw new Error("Modulo non valido.");
     return { submissionId, azione, nota, numeroScelta };
   })
   .handler(async ({ context, data }): Promise<{ stato: "accettato" | "rifiutato"; numero: number | null }> => {
@@ -10877,13 +10877,13 @@ export const decidiSocio = createServerFn({ method: "POST" })
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
-    if (!club) throw new Error("Questa utenza non è collegata a una scuola.");
+    if (!club) throw new Error("Questo account non è collegato a un diving.");
     const schede = await sql<{ id: number; user_id: string; club_id: number | null; form_key: string; status: string; anno: string | null }>`
       select id, user_id, club_id, form_key, status, payload->>'anno_iscrizione' as anno from submissions where id = ${data.submissionId}
     `;
     const scheda = schede[0];
-    if (!scheda || scheda.form_key !== "scheda-socio" || Number(scheda.club_id) !== clubId) throw new Error("Scheda non valida.");
-    if (scheda.status !== "inviato") throw new Error("La scheda non è ancora stata inviata.");
+    if (!scheda || scheda.form_key !== "scheda-socio" || Number(scheda.club_id) !== clubId) throw new Error("Modulo non valido.");
+    if (scheda.status !== "inviato") throw new Error("Il modulo non è ancora stato inviato.");
     const anno = annoIscrizioneDi(scheda.anno, todayRome());
     const gia = await sql<{ id: number; stato: string }>`select id, stato from soci where submission_id = ${scheda.id} limit 1`;
     if (gia[0]?.stato === "accettato") throw new Error("Questa scheda è già stata decisa.");
@@ -11147,7 +11147,7 @@ export const pubblicaComunicazioneSoci = createServerFn({ method: "POST" })
     const profile = await requireStaff(sql, context.userId);
     const clubId = profile.clubId ?? 0;
     const club = await loadClubById(sql, clubId);
-    if (!club) throw new Error("Questa utenza non è collegata a una scuola.");
+    if (!club) throw new Error("Questo account non è collegato a un diving.");
     const anno = Number(todayRome().slice(0, 4));
     const soci = await sql<{ user_id: string }>`
       select distinct user_id from soci
@@ -11272,7 +11272,7 @@ export const tesseraScheda = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const submissionId = Number((input as { submissionId?: unknown } | null)?.submissionId);
-    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Modulo non valido.");
     return { submissionId };
   })
   .handler(async ({ context, data }): Promise<TesseraSocioDato | null> => {
@@ -11870,10 +11870,10 @@ async function accessoSchedaSocio(sql: Sql, userId: string, submissionId: number
     select user_id, club_id, form_key from submissions where id = ${submissionId} limit 1
   `;
   const scheda = righe[0];
-  if (!scheda || scheda.form_key !== "scheda-socio") throw new Error("Scheda non valida.");
+  if (!scheda || scheda.form_key !== "scheda-socio") throw new Error("Modulo non valido.");
   const mia = scheda.user_id === userId;
   const banco = scheda.club_id != null && (await canDesk(sql, profile, Number(scheda.club_id)));
-  if (!mia && !banco) throw new Error("Scheda non valida.");
+  if (!mia && !banco) throw new Error("Modulo non valido.");
   return { mia };
 }
 
@@ -11881,7 +11881,7 @@ export const listaDocumentiSocio = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const submissionId = Number((input as { submissionId?: unknown } | null)?.submissionId);
-    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Modulo non valido.");
     return { submissionId };
   })
   .handler(async ({ context, data }): Promise<{ medico: DocumentoSocioVoce | null; assicurazione: DocumentoSocioVoce | null }> => {
@@ -11983,7 +11983,7 @@ export const chiaveCentroScheda = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const submissionId = Number((input as { submissionId?: unknown } | null)?.submissionId);
-    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Scheda non valida.");
+    if (!Number.isInteger(submissionId) || submissionId <= 0) throw new Error("Modulo non valido.");
     return { submissionId };
   })
   .handler(async ({ context, data }): Promise<{ pubblica: string }> => {

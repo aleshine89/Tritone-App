@@ -41,7 +41,7 @@ export const Route = createFileRoute("/logbook")({
   validateSearch: (search: Record<string, unknown>): { nuova: 1 | undefined; condivisione: number | undefined; apri?: number } => ({
     nuova: search.nuova === 1 || search.nuova === "1" ? 1 : undefined,
     condivisione: Number.isInteger(Number(search.condivisione)) && Number(search.condivisione) > 0 ? Number(search.condivisione) : undefined,
-    // Dagli Avvisi (es. «Immersione validata»): apre quell'immersione.
+    // Dagli Avvisi (es. «Immersione convalidata»): apre quell'immersione.
     ...(Number.isInteger(Number(search.apri)) && Number(search.apri) > 0 ? { apri: Number(search.apri) } : {}),
   }),
   component: Page,
@@ -1264,7 +1264,7 @@ function Logbook() {
                 setDraft((current) => ({ ...current, ...firmata }));
                 setItems((rows) => rows?.map((row) => (row.id === draft.id ? { ...row, ...firmata } : row)) ?? null);
                 aggiornaFirmaLocale(draft.id, firma);
-                setSaved(t("Immersione validata"));
+                setSaved(t("Immersione convalidata"));
               }}
               onRichiesta={(nome) => {
                 setDraft((current) => ({ ...current, convalidaGuida: nome }));
@@ -1313,7 +1313,7 @@ function Logbook() {
                     <div className="grid grid-cols-3 gap-2">
                       <button type="button" className="min-h-11 rounded-xl border border-line px-2 text-sm" onClick={() => scanCamera.current?.click()}>{t("Scatta foto")}</button>
                       <button type="button" className="min-h-11 rounded-xl border border-line px-2 text-sm" onClick={() => scanGalleria.current?.click()}>{t("Foto dal telefono")}</button>
-                      <button type="button" className="min-h-11 rounded-xl border border-line px-2 text-sm" onClick={() => scanFile.current?.click()}>{t("Scansiona file")}</button>
+                      <button type="button" className="min-h-11 rounded-xl border border-line px-2 text-sm" onClick={() => scanFile.current?.click()}>{t("Scegli un file")}</button>
                       <input ref={scanCamera} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; void scansionaComputer(files); }} />
                       <input ref={scanGalleria} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; void scansionaComputer(files); }} />
                       <input ref={scanFile} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple className="sr-only" onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; void scansionaComputer(files); }} />
@@ -1619,7 +1619,7 @@ function Logbook() {
       {coda.some((voce) => voce.errore) ? (
         <div className="mt-4 rounded-2xl border border-danger px-4 py-3">
           <p className="text-sm font-medium">{t("Da sistemare ({n})", { n: coda.filter((voce) => voce.errore).length })}</p>
-          <p className="mt-1 text-xs text-mist">{t("Il server non le ha accettate. Correggile e salvale di nuovo: le altre partono lo stesso.")}</p>
+          <p className="mt-1 text-xs text-mist">{t("L'app non le ha accettate. Correggile e salvale di nuovo: le altre partono lo stesso.")}</p>
           <ul className="mt-2 grid gap-3">
             {coda
               .filter((voce) => voce.errore)
@@ -1729,7 +1729,7 @@ function Logbook() {
             <th className="border-b py-1 text-left">{t("Luogo")}</th>
             <th className="border-b py-1 text-left">m</th>
             <th className="border-b py-1 text-left">min</th>
-            <th className="border-b py-1 text-left">{t("Buddy")}</th>
+            <th className="border-b py-1 text-left">{t("Compagno")}</th>
             <th className="border-b py-1 text-left">GPS</th>
           </tr>
         </thead>
@@ -1877,7 +1877,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
       onFatta(guidaMano, firma);
       setAperta(false);
     } catch (reason) {
-      setErrore(messaggioErrore(reason, "Non validata."));
+      setErrore(messaggioErrore(reason, "Non convalidata."));
     } finally {
       setBusy(false);
     }
@@ -1887,12 +1887,12 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
     <div>
       {aperta ? null : (
         <button type="button" className="min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => setAperta(true)}>
-          {t("Valida immersione")}
+          {t("Convalida immersione")}
         </button>
       )}
       {aperta ? (
         <div className="rounded-2xl border border-line bg-deep px-4 py-4">
-          <p className="text-sm font-medium">{t("Valida immersione")}</p>
+          <p className="text-sm font-medium">{t("Convalida immersione")}</p>
           {mano ? (
             <>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1956,7 +1956,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
           )}
           {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
           <button type="button" disabled={busy || (mano ? !guidaMano : !scelta)} className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void (mano ? conferma() : chiedi())}>
-            {busy ? t("Salvo…") : mano ? t("Firma e valida") : t("Chiedi la firma")}
+            {busy ? t("Salvo…") : mano ? t("Firma e convalida") : t("Chiedi la firma")}
           </button>
         </div>
       ) : null}

@@ -4,7 +4,7 @@
 export type TipoAvviso = "moduli" | "immersioni" | "viaggi" | "comunicazioni" | "scadenze" | "gestione" | "altro";
 
 export const TIPI_AVVISO: { id: Exclude<TipoAvviso, "altro">; icona: string; nome: string; spiega: string }[] = [
-  { id: "moduli", icona: "📋", nome: "Moduli", spiega: "Schede nuove, lette o rifiutate" },
+  { id: "moduli", icona: "📋", nome: "Moduli", spiega: "Moduli nuovi, letti o rifiutati" },
   { id: "immersioni", icona: "🤿", nome: "Immersioni", spiega: "Immersioni condivise e convalide" },
   { id: "viaggi", icona: "✈️", nome: "Viaggi", spiega: "Moduli da inviare per un viaggio" },
   { id: "comunicazioni", icona: "📣", nome: "Comunicazioni e attività", spiega: "Messaggi del diving, attività e iscrizioni" },

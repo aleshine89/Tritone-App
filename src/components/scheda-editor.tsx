@@ -531,7 +531,7 @@ export function SchedaEditor({
           <>
             <p className="mt-3 text-sm text-mist">
               {!dopoGiro
-                ? t("Lo staff ha la scheda. Puoi chiudere.")
+                ? t("Lo staff ha il modulo. Puoi chiudere.")
                 : giroDiOggi
                   ? t("Hai mandato tutti i moduli di oggi. Buona immersione!")
                   : t("Hai mandato tutti i moduli {quando}. Buona immersione!", { quando: perQuando(quandoGiro!, oggiLocale(), t) })}
@@ -1023,7 +1023,7 @@ export function SchedaEditor({
                     form.key === "questionario-medico" ? (
                       <span className="block text-xs text-brass">{t("Non riceve ancora i questionari")}</span>
                     ) : haCampiChiusi(form) ? (
-                      <span className="block text-xs text-brass">{t("Non riceve ancora le schede con documento")}</span>
+                      <span className="block text-xs text-brass">{t("Non riceve ancora i moduli con documento")}</span>
                     ) : null
                   ) : null
                 }
@@ -1163,7 +1163,7 @@ export function SchedaEditor({
             onClick={chiediInvio}
             className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink disabled:opacity-60"
           >
-            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna scheda") : nelGiro && giaConfermato && scelto ? t("Invia a {nome}", { nome: scelto.nome }) : t("Invia allo staff")}
+            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna modulo") : nelGiro && giaConfermato && scelto ? t("Invia a {nome}", { nome: scelto.nome }) : t("Invia allo staff")}
           </button>
         ) : (
           <button type="button" onClick={avanti} className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink">
@@ -1191,11 +1191,11 @@ export function SchedaEditor({
             disabled={busy}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm text-brass"
             onClick={() => {
-              if (!window.confirm(t("Eliminare questa scheda? Resta nel cestino del Profilo per 30 giorni."))) return;
+              if (!window.confirm(t("Eliminare questo modulo? Resta nel cestino del Profilo per 30 giorni."))) return;
               setBusy(true);
               void deleteSubmission({ data: { id: existing.id } })
                 .then(async (via) => {
-                  annunciaCestino(via.cestino, t("La scheda"), () => void frame.refresh());
+                  annunciaCestino(via.cestino, t("Il modulo"), () => void frame.refresh());
                   await frame.refresh();
                   await navigate({ to: frame.desk && !frame.comeCliente ? "/archivio" : "/moduli" });
                 })
@@ -1212,13 +1212,13 @@ export function SchedaEditor({
       </div>
       {message ? <p className="no-print mt-3 text-sm text-brass">{t(message)}</p> : null}
       {existing?.status === "bozza" ? (
-        <p className="no-print mt-2 text-sm text-mist">{t("Bozza: lo staff riceve l'avviso solo quando invii la scheda.")}</p>
+        <p className="no-print mt-2 text-sm text-mist">{t("Bozza: lo staff riceve l'avviso solo quando invii il modulo.")}</p>
       ) : null}
       {confermaInvio ? (
         <div className="no-print fixed inset-0 z-50 grid place-items-end bg-ink/70 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:place-items-center" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-card border border-line bg-abyss p-5">
             <h2 className="text-2xl">{viaggio ? t("Invii il modulo per questo viaggio?") : t("Confermi il diving?")}</h2>
-            <p className="mt-2 text-sm text-mist">{viaggio ? t("Arriva solo al club che organizza, per questo viaggio.") : t("La scheda viene inviata solo a questa scuola.")}</p>
+            <p className="mt-2 text-sm text-mist">{viaggio ? t("Arriva solo al club che organizza, per questo viaggio.") : t("Il modulo va solo a questo diving.")}</p>
             <p className="mt-3 text-xl">{viaggio ? viaggio.clubNome : scelto?.nome}</p>
             <button
               type="button"
@@ -1417,16 +1417,16 @@ function SchedaSanitaria({
 
   function erroreApertura(testo: string) {
     if (testo.includes("pubblica") || testo.includes('"privata"')) {
-      return "Questo è il codice dei file personali. La scheda si apre con la chiave della scuola: il primo titolare la copia da Profilo, sotto Chiave della scuola.";
+      return "Questo è il tuo codice lungo, non la chiave del diving. La chiave la copia il primo titolare dal Profilo, sotto «Chiave del diving».";
     }
-    return "Questo codice non apre la scheda. Serve la chiave della scuola per intero, senza tagli.";
+    return "Questa chiave non apre il modulo. Serve la chiave del diving per intero, senza tagli.";
   }
 
   useEffect(() => {
     // tutte le chiavi del centro del telefono (anche quelle vecchie o di un altro diving): la prima che apre
     const chiavi = chiaviCentro();
     if (!chiavi.length) return;
-    const msg = "Su questo telefono la chiave non apre la scheda. In Profilo, sotto Chiave della scuola, incolla il codice del primo titolare.";
+    const msg = "Su questo telefono la chiave non apre il modulo. Nel Profilo, sotto «Chiave del diving», incolla la chiave del primo titolare.";
     void (async () => {
       for (const chiave of chiavi) {
         try {
@@ -1452,7 +1452,7 @@ function SchedaSanitaria({
           </button>
         ) : null}
       </div>
-      <p className="mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Scheda chiusa") })}</p>
+      <p className="mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Modulo chiuso") })}</p>
       {tutto ? (
         <FoglioScheda form={form} dati={tutto} stampa />
       ) : (
@@ -1471,7 +1471,7 @@ function SchedaSanitaria({
             <textarea value={codice} onChange={(event) => setCodice(event.target.value)} className="min-h-28 w-full rounded-xl border border-line bg-surface px-3 py-2" />
           </label>
           <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium">
-            {t("Apri la scheda")}
+            {t("Apri il modulo")}
           </button>
         </form>
       )}
@@ -1489,7 +1489,7 @@ function ModificheLog({ lista, prima }: { lista: { nome: string; modifiedAt: str
     <>
       {lista.length ? (
         <div className="mt-3">
-          <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha modificato la scheda")}</p>
+          <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha modificato il modulo")}</p>
           <ul className="mt-1 space-y-1 text-sm">
             {lista.map((item) => (
               <li key={`${item.modifiedAt}-${item.nome}`}>
@@ -1653,7 +1653,7 @@ function VerificaLogbook({ id }: { id: number }) {
           ) : null}
         </>
       ) : null}
-      <p className="mt-3 text-xs text-mist">{t("Controllo informativo: non blocca la scheda.")}</p>
+      <p className="mt-3 text-xs text-mist">{t("Controllo informativo: non blocca il modulo.")}</p>
     </section>
   );
 }
@@ -1677,7 +1677,7 @@ function Aperture({ lista }: { lista: { nome: string; openedAt: string }[] }) {
   if (!lista.length) return null;
   return (
     <div className="mt-3">
-      <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha aperto la scheda")}</p>
+      <p className="titolino-scheda text-xs uppercase tracking-wide">{t("Chi ha aperto il modulo")}</p>
       <ul className="mt-1 space-y-1">
         {lista.map((item) => (
           <li key={`${item.openedAt}-${item.nome}`}>

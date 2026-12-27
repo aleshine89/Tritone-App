@@ -128,7 +128,7 @@ function Blocco({
   async function salva(file: { name: string; type: string; data: string }, meta: { titolo: string; scadenza: string }) {
     // Chiuso sul telefono per il diving (chiave del centro) e per il socio (chiave personale).
     const { pubblica } = await chiaveCentroScheda({ data: { submissionId } });
-    if (!pubblica) throw new Error("Il diving non ha ancora creato la chiave del centro: chiedi al titolare di crearla, poi carica il documento.");
+    if (!pubblica) throw new Error("Il diving non ha ancora creato la sua chiave: chiedi al titolare di crearla, poi carica il documento.");
     const mia = await assicuratiChiaveMia();
     const chiuso = await cifraPerChiavi([pubblica, mia.pubblica], file.data);
     await salvaDocumentoSocio({

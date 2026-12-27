@@ -35,7 +35,7 @@ async function mioCentro(sql: Sql, io: string): Promise<Riga> {
     select c.* from club c join profiles p on p.club_id = c.id
     where p.user_id = ${io} and (c.owner_user_id = ${io} or c.co_owner_user_id = ${io})
   `)[0];
-  if (!r) throw new Error("Solo il titolare del centro scarica i dati del centro.");
+  if (!r) throw new Error("Solo il titolare scarica i dati del diving.");
   return r;
 }
 
@@ -193,15 +193,15 @@ export async function raccogliCentro(sql: Sql, io: string): Promise<CopiaDati> {
   const colonneSchede = [campo("n", "#"), campo("ricevuta", L("Ricevuta", "Received")), campo("modulo", L("Modulo", "Form")), campo("persona", L("Persona", "Person")), campo("stato", L("Stato", "Status")), campo("letta", L("Letta il", "Read on")), campo("esito_sanitario", L("Esito sanitario", "Health outcome")), campo("dati", L("Dati", "Data")), campo("riservata", L("Parte riservata", "Confidential part"))];
   const noleggio = schede.filter((r) => testo(r.form_key) === "registro-attrezzatura");
   const altre = schede.filter((r) => testo(r.form_key) !== "registro-attrezzatura");
-  if (altre.length) sezioni.push(sezione("schede", L("Schede ricevute", "Forms received"), [], { colonne: colonneSchede, righe: righeSchede(altre, "schede", L("Schede", "Forms")) }));
+  if (altre.length) sezioni.push(sezione("schede", L("Moduli ricevuti", "Forms received"), [], { colonne: colonneSchede, righe: righeSchede(altre, "schede", L("Schede", "Forms")) }));
   if (aperture.length)
-    sezioni.push(sezione("schede_accessi", L("Chi ha aperto o modificato le schede", "Who opened or edited the forms"), [], { colonne: [campo("quando", L("Quando", "When")), campo("scheda", L("Scheda", "Form") + " #"), campo("cosa", L("Cosa", "What")), campo("chi", L("Chi", "Who"))], righe: aperture.map((r) => ({ quando: quando(r.quando), scheda: testo(r.submission_id), cosa: testo(r.cosa) === "aperta" ? L("aperta", "opened") : L("modificata", "edited"), chi: testo(r.nome) })) }));
+    sezioni.push(sezione("schede_accessi", L("Chi ha aperto o modificato i moduli", "Who opened or edited the forms"), [], { colonne: [campo("quando", L("Quando", "When")), campo("scheda", L("Scheda", "Form") + " #"), campo("cosa", L("Cosa", "What")), campo("chi", L("Chi", "Who"))], righe: aperture.map((r) => ({ quando: quando(r.quando), scheda: testo(r.submission_id), cosa: testo(r.cosa) === "aperta" ? L("aperta", "opened") : L("modificata", "edited"), chi: testo(r.nome) })) }));
 
   // Versioni delle schede (26/12/2026): ogni invio e ogni correzione, e com'era il contenuto prima di una correzione.
   const versioni = await prova(() => sql<Riga>`select v.submission_id, v.numero, v.motivo, v.nome, v.user_agent, v.salvata_il, v.impronta, v.modulo_impronta, v.form_key, v.payload from scheda_versioni v join submissions s on s.id = v.submission_id where s.club_id = ${cid} order by v.submission_id, v.numero`, []);
   if (versioni.length)
     sezioni.push(
-      sezione("schede_versioni", L("Versioni delle schede", "Form versions"), [], {
+      sezione("schede_versioni", L("Versioni dei moduli", "Form versions"), [], {
         colonne: [campo("scheda", L("Scheda", "Form") + " #"), campo("versione", L("Versione", "Version")), campo("quando", L("Quando", "When")), campo("cosa", L("Cosa", "What")), campo("chi", L("Chi", "Who")), campo("browser", "Browser"), campo("impronta", L("Impronta del contenuto", "Content fingerprint")), campo("modulo", L("Impronta del testo del modulo", "Form text fingerprint")), campo("prima", L("Com'era (solo i testi)", "As it was (text only)"))],
         righe: versioni.map((r) => {
           const motivo = testo(r.motivo);
@@ -317,7 +317,7 @@ export async function raccogliCentro(sql: Sql, io: string): Promise<CopiaDati> {
   const barche = await prova(() => sql<Riga>`select nome from imbarcazioni where club_id = ${cid} order by nome`, []);
   const luoghi = await prova(() => sql<Riga>`select tipo, nome from luoghi_diving where club_id = ${cid} order by tipo, nome`, []);
   const punti = await prova(() => sql<Riga>`select p.nome from punti_diving d join punti_immersione p on p.id = d.punto_id where d.club_id = ${cid} order by p.nome`, []);
-  const posti = [...barche.map((r) => ({ tipo: L("Barca", "Boat"), nome: testo(r.nome) })), ...luoghi.map((r) => ({ tipo: testo(r.tipo) === "partenza" ? L("Partenza", "Departure point") : L("Punto fisso", "Saved site"), nome: testo(r.nome) })), ...punti.map((r) => ({ tipo: L("Punto d'immersione del centro", "Centre dive site"), nome: testo(r.nome) }))];
+  const posti = [...barche.map((r) => ({ tipo: L("Barca", "Boat"), nome: testo(r.nome) })), ...luoghi.map((r) => ({ tipo: testo(r.tipo) === "partenza" ? L("Partenza", "Departure point") : L("Punto fisso", "Saved site"), nome: testo(r.nome) })), ...punti.map((r) => ({ tipo: L("Punto d'immersione del diving", "Centre dive site"), nome: testo(r.nome) }))];
   if (posti.length) sezioni.push(sezione("posti", L("Barche, luoghi e punti", "Boats, places and sites"), [], { colonne: [campo("tipo", L("Tipo", "Type")), campo("nome", L("Nome", "Name"))], righe: posti }));
 
   // Persone in testa, dopo il centro: tutte le altre sezioni le richiamano con il codice

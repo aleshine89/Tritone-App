@@ -34,7 +34,7 @@ export const NOMI_USO: Record<string, string> = {
   logbook: "Logbook",
   moduli: "Moduli",
   nuova: "Compila un modulo",
-  scheda: "Apri una scheda",
+  scheda: "Apri un modulo",
   archivio: "Archivio moduli",
   personale: "Documenti personali",
   "personale:brevetti": "Brevetti",
