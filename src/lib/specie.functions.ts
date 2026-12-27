@@ -3,8 +3,10 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { requireSpeciePro } from "@/lib/fondale.functions";
 import { correzioniApprovate } from "@/lib/correzioni.functions";
-import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_SPECIE_FINITE, MSG_SPECIE_RIPROVE, testoImpronta } from "@/lib/gemini-limiti";
+import { LIMITI_GEMINI, MSG_GEMINI_FERMO, MSG_SPECIE_FINITE, MSG_SPECIE_RIPROVE, testoCorrezioni, testoImpronta } from "@/lib/gemini-limiti";
 import { contaRichiestaGemini, prendiGettone, tettoOppureFerma } from "@/lib/gemini-limiti.server";
+import { SENZA_FOTO_TENUTO, SPECIE_TENUTE } from "@/lib/memoria-durate";
+import { leggiMemoria, scriviMemoria } from "@/lib/memoria-servizi.server";
 import { LICENZE_LIBERE } from "@/lib/visti.functions";
 
 /** Foto di iNaturalist con licenza libera. Autore, licenza («CC0» o «CC BY») e pagina della foto servono per il credito. */
@@ -239,8 +241,8 @@ async function leggi(url: string): Promise<unknown> {
   return response.json();
 }
 
-async function taxonPieno(id: number): Promise<Taxon | null> {
-  const body = (await leggiMorbido(`https://api.inaturalist.org/v1/taxa/${id}?locale=it`, 6000)) as { results?: Taxon[] } | null;
+async function taxonPieno(id: number, esito?: Esito): Promise<Taxon | null> {
+  const body = (await leggiMorbido(`https://api.inaturalist.org/v1/taxa/${id}?locale=it`, 6000, esito)) as { results?: Taxon[] } | null;
   return body?.results?.[0] ?? null;
 }
 
@@ -258,31 +260,45 @@ function stesso(a: string, b: string): boolean {
   return pulisci(a).toLowerCase() === pulisci(b).toLowerCase();
 }
 
-async function leggiMorbido(url: string, ms = 15000): Promise<unknown | null> {
+/**
+ * Conta le risposte mancate (servizio giù, lento o con un errore). Serve alla memoria delle specie:
+ * una ricerca fatta mentre un servizio non rispondeva può essere incompleta, e non si tiene.
+ */
+type Esito = { mancate: number };
+
+async function leggiMorbido(url: string, ms = 15000, esito?: Esito): Promise<unknown | null> {
   try {
     const response = await fetch(url, {
       headers: { Accept: "application/json", "User-Agent": UA },
       signal: AbortSignal.timeout(ms),
     });
-    if (!response.ok) return null;
+    // 204: il servizio ha risposto «non c'è» (WoRMS lo fa per un nome che non conosce). Non è una risposta mancata.
+    if (response.status === 204) return null;
+    if (!response.ok) {
+      if (esito) esito.mancate += 1;
+      return null;
+    }
     return await response.json();
   } catch {
+    if (esito) esito.mancate += 1;
     return null;
   }
 }
 
-async function suggerimenti(q: string): Promise<Suggerimento[]> {
+async function suggerimenti(q: string, esito?: Esito): Promise<Suggerimento[]> {
   const body = (await leggiMorbido(
     `https://api.inaturalist.org/v1/taxa/autocomplete?q=${encodeURIComponent(q)}&locale=it&per_page=6&is_active=true`,
     5000,
+    esito,
   )) as { results?: Suggerimento[] } | null;
   return body?.results ?? [];
 }
 
-async function nomeAccettato(nome: string): Promise<string | null> {
+async function nomeAccettato(nome: string, esito?: Esito): Promise<string | null> {
   const body = await leggiMorbido(
     `https://www.marinespecies.org/rest/AphiaRecordsByName/${encodeURIComponent(binomio(nome))}?like=false&marine_only=true`,
     5000,
+    esito,
   );
   const rows = Array.isArray(body)
     ? (body as { valid_name?: string; scientificname?: string }[])
@@ -323,12 +339,12 @@ function binomio(nome: string): string {
   return parts.slice(0, 2).join(" ");
 }
 
-async function cerca(nome: string): Promise<{ taxon: Taxon; exact: boolean } | null> {
+async function cerca(nome: string, esito?: Esito): Promise<{ taxon: Taxon; exact: boolean } | null> {
   const clean = binomio(pulisci(nome));
   if (clean.length < 3) return null;
-  const [hits0, worms] = await Promise.all([suggerimenti(clean), nomeAccettato(clean)]);
+  const [hits0, worms] = await Promise.all([suggerimenti(clean, esito), nomeAccettato(clean, esito)]);
   const via = binomio(worms || clean);
-  const hits = stesso(via, clean) ? hits0 : [...(await suggerimenti(via)), ...hits0];
+  const hits = stesso(via, clean) ? hits0 : [...(await suggerimenti(via, esito)), ...hits0];
   const base = clean.toLowerCase();
   const accettato = via.toLowerCase();
   const hit =
@@ -346,27 +362,101 @@ async function cerca(nome: string): Promise<{ taxon: Taxon; exact: boolean } | n
       return name.startsWith(`${base} `) || matched === base || matched.startsWith(`${base} `);
     });
   if (!hit) return null;
-  const taxon = await taxonPieno(hit.id);
+  const taxon = await taxonPieno(hit.id, esito);
   if (!taxon) return null;
   const exact = stesso(taxon.name, clean) || stesso(hit.matched_term ?? "", clean) || stesso(taxon.name, via);
   return { taxon, exact };
 }
 
-async function specieVicine(genus: string): Promise<Taxon[]> {
-  const hits = await suggerimenti(genus);
+async function specieVicine(genus: string, esito?: Esito): Promise<Taxon[]> {
+  const hits = await suggerimenti(genus, esito);
   const species = hits
     .filter((item) => item.rank === "species" && pulisci(item.name).toLowerCase().startsWith(`${genus.toLowerCase()} `))
     .slice(0, 4);
-  const full = await Promise.all(species.map((item) => taxonPieno(item.id)));
+  const full = await Promise.all(species.map((item) => taxonPieno(item.id, esito)));
   return full.filter((item): item is Taxon => Boolean(item && marino(item)));
 }
 
-async function schedaDi(taxon: Taxon, segno: string): Promise<SchedaSpecie> {
+/* ---------- Memoria delle specie (27/12/2026) ----------
+ * Quello che iNaturalist e WoRMS dicono di un nome cambia di rado: si tiene 90 giorni nel database, per
+ * tutti i server. Prima ogni foto riconosciuta rifaceva una dozzina di richieste, anche per la stessa specie.
+ * Si tiene solo una risposta completa: se anche un solo servizio non ha risposto, la prossima volta si richiede.
+ */
+
+type Sql = Awaited<ReturnType<typeof getSql>>;
+
+function fotoMagra(photo: Photo | undefined): Photo | undefined {
+  if (!photo) return undefined;
+  return {
+    id: photo.id,
+    license_code: photo.license_code,
+    attribution: photo.attribution,
+    attribution_name: photo.attribution_name,
+    medium_url: photo.medium_url,
+    large_url: photo.large_url,
+    url: photo.url,
+  };
+}
+
+/** Della scheda di iNaturalist si tengono solo i campi che l'app legge: pochi KB invece di decine. */
+function taxonMagro(taxon: Taxon): Taxon {
+  return {
+    id: taxon.id,
+    name: taxon.name,
+    rank: taxon.rank,
+    preferred_common_name: taxon.preferred_common_name,
+    iconic_taxon_name: taxon.iconic_taxon_name,
+    wikipedia_summary: taxon.wikipedia_summary,
+    ancestors: taxon.ancestors?.map((item) => ({ name: item.name, preferred_common_name: item.preferred_common_name, rank: item.rank })),
+    taxon_photos: taxon.taxon_photos?.map((item) => ({ photo: fotoMagra(item.photo) })),
+    default_photo: fotoMagra(taxon.default_photo),
+  };
+}
+
+function taxonValido(valore: unknown): valore is Taxon {
+  const taxon = valore as Taxon | null;
+  return Boolean(taxon && typeof taxon.id === "number" && typeof taxon.name === "string" && taxon.name);
+}
+
+async function cercaTenuta(sql: Sql, nome: string): Promise<{ taxon: Taxon; exact: boolean } | null> {
+  const clean = binomio(pulisci(nome));
+  if (clean.length < 3) return null;
+  const chiave = `specie:nome:1:${clean.toLowerCase()}`;
+  const tenuta = await leggiMemoria<{ taxon?: unknown; exact?: unknown }>(sql, chiave);
+  if (tenuta && taxonValido(tenuta.valore?.taxon)) return { taxon: tenuta.valore.taxon, exact: tenuta.valore.exact === true };
+  const esito: Esito = { mancate: 0 };
+  const trovato = await cerca(nome, esito);
+  if (trovato && !esito.mancate) {
+    await scriviMemoria(sql, chiave, { taxon: taxonMagro(trovato.taxon), exact: trovato.exact }, SPECIE_TENUTE);
+  }
+  return trovato;
+}
+
+async function specieVicineTenute(sql: Sql, genus: string): Promise<Taxon[]> {
+  const chiave = `specie:genere:1:${genus.toLowerCase()}`;
+  const tenute = await leggiMemoria<unknown>(sql, chiave);
+  if (tenute && Array.isArray(tenute.valore) && tenute.valore.every(taxonValido)) return tenute.valore;
+  const esito: Esito = { mancate: 0 };
+  const vicine = await specieVicine(genus, esito);
+  if (!esito.mancate) await scriviMemoria(sql, chiave, vicine.map(taxonMagro), SPECIE_TENUTE);
+  return vicine;
+}
+
+async function altreFotoTenute(sql: Sql, id: number): Promise<Photo[] | null> {
+  const chiave = `specie:foto:1:${id}`;
+  const tenute = await leggiMemoria<unknown>(sql, chiave);
+  if (tenute && Array.isArray(tenute.valore)) return tenute.valore as Photo[];
+  const altre = await altreFoto(id);
+  if (altre) await scriviMemoria(sql, chiave, altre.map(fotoMagra), SPECIE_TENUTE);
+  return altre;
+}
+
+async function schedaDi(sql: Sql, taxon: Taxon, segno: string): Promise<SchedaSpecie> {
   const proprie = (taxon.taxon_photos ?? []).map((item) => item.photo).filter((item): item is Photo => Boolean(item));
   if (taxon.default_photo) proprie.unshift(taxon.default_photo);
   let foto = raccogli(proprie);
   // Le foto della specie con licenza libera sono poche: le altre si prendono dalle osservazioni verificate.
-  if (foto.length < 4) foto = raccogli([...proprie, ...((await altreFoto(taxon.id)) ?? [])]);
+  if (foto.length < 4) foto = raccogli([...proprie, ...((await altreFotoTenute(sql, taxon.id)) ?? [])]);
   return {
     nome: nomeItaliano(taxon) || taxon.preferred_common_name || taxon.name,
     scientifico: taxon.name,
@@ -421,6 +511,14 @@ export const fotoCatalogo = createServerFn({ method: "POST" })
     const nome = data.nome.toLowerCase();
     const trovata = fotoTrovate.get(nome);
     if (trovata) return trovata;
+    // La foto trovata vale per tutti i server: senza, ogni server nuovo richiedeva a iNaturalist tutto il catalogo.
+    const chiave = `specie:catalogo:1:${nome}`;
+    const tenuta = await leggiMemoria<SpecieFoto>(sql, chiave);
+    if (tenuta && typeof tenuta.valore?.url === "string") return tieniFoto(nome, { ...NESSUNA_FOTO, ...tenuta.valore });
+    const ricorda = async (foto: SpecieFoto): Promise<SpecieFoto> => {
+      await scriviMemoria(sql, chiave, foto, foto.url ? SPECIE_TENUTE : SENZA_FOTO_TENUTO);
+      return tieniFoto(nome, foto);
+    };
     // Solo la specie col nome scientifico identico: prima si prendeva il primo risultato,
     // e la Foca monaca (Monachus monachus) mostrava il parrocchetto (Myiopsitta monachus).
     const body = (await leggiMorbido(
@@ -429,13 +527,13 @@ export const fotoCatalogo = createServerFn({ method: "POST" })
     )) as { results?: (Taxon & { matched_term?: string })[] } | null;
     if (!body) return NESSUNA_FOTO;
     const taxon = (body.results ?? []).find((item) => item.name?.toLowerCase() === nome || item.matched_term?.toLowerCase() === nome);
-    if (!taxon) return tieniFoto(nome, NESSUNA_FOTO);
+    if (!taxon) return ricorda(NESSUNA_FOTO);
     const prima = raccogli(taxon.default_photo ? [taxon.default_photo] : [])[0];
-    if (prima) return tieniFoto(nome, prima);
+    if (prima) return ricorda(prima);
     // La foto principale non ha una licenza libera: si prende da un'osservazione verificata che ce l'ha.
-    const altre = await altreFoto(taxon.id);
+    const altre = await altreFotoTenute(sql, taxon.id);
     if (!altre) return NESSUNA_FOTO;
-    return tieniFoto(nome, raccogli(altre)[0] ?? NESSUNA_FOTO);
+    return ricorda(raccogli(altre)[0] ?? NESSUNA_FOTO);
   });
 
 export const riconosciSpecie = createServerFn({ method: "POST" })
@@ -457,10 +555,16 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("Manca la chiave di Gemini. Aggiungila nei segreti dell'app, con il nome GEMINI_API_KEY.");
     if (Math.random() < 0.02) await pulisciVecchi(sql).catch(() => undefined);
 
-    // Stessa foto, stesse note, stessi «non è questa»: la risposta di prima, senza chiedere di nuovo.
-    const impronta = await sha256(`${VERSIONE_RISPOSTE}\n${testoImpronta(data.data, data.nota, data.scartate)}`);
+    // Stessa foto, stesse note, stessi «non è questa», stesse correzioni: la risposta di prima, senza chiedere di nuovo.
+    // Le correzioni entrano nell'impronta: così una correzione nuova (tua o approvata) vale subito anche
+    // sulla stessa foto, e la risposta si può tenere 90 giorni invece di 7.
+    const comuni = await correzioniApprovate(sql);
+    const correzioni = testoCorrezioni(data.memoria, comuni);
+    const impronta = await sha256(
+      `${VERSIONE_RISPOSTE}\n${testoImpronta(data.data, data.nota, data.scartate)}${correzioni ? `\n${correzioni}` : ""}`,
+    );
     const gia = await sql<{ risultato: Riconoscimento }>`
-      select risultato from riconoscimenti_cache where impronta = ${impronta} and creato_il > now() - interval '7 days' limit 1
+      select risultato from riconoscimenti_cache where impronta = ${impronta} and creato_il > now() - interval '90 days' limit 1
     `;
     if (gia[0]?.risultato) return gia[0].risultato;
 
@@ -471,7 +575,6 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     if (volta == null) throw new Error(MSG_SPECIE_RIPROVE);
     if (volta === 1) await tettoOppureFerma(sql, `specie-foto:${context.userId}`, LIMITI_GEMINI.specieFotoPersona, MSG_SPECIE_FINITE);
 
-    const comuni = await correzioniApprovate(sql);
     // L'errore dell'ultima lettura vale solo per questa richiesta: non si mischia con quelle degli altri.
     const lettura: Lettura = { errore: "" };
     let primo = (await chiedi(apiKey, data.data, data.nota, data.scartate, data.memoria, comuni, lettura)).filter((item) => !escluso(item.nome, data.scartate));
@@ -479,7 +582,7 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     if (!primo.length && !lettura.errore) {
       primo = (await chiediAlternative(apiKey, data.data, lettura)).filter((item) => !escluso(item.nome, data.scartate));
     }
-    const unici = (await risolvi(primo.slice(0, 3))).filter((item) => !escluso(item.scheda.scientifico, data.scartate));
+    const unici = (await risolvi(sql, primo.slice(0, 3))).filter((item) => !escluso(item.scheda.scientifico, data.scartate));
     if (!unici.length) {
       return {
         marino: false,
@@ -525,7 +628,7 @@ async function sha256(testo: string): Promise<string> {
 }
 
 async function pulisciVecchi(sql: Awaited<ReturnType<typeof getSql>>) {
-  await sql`delete from riconoscimenti_cache where creato_il < now() - interval '7 days'`;
+  await sql`delete from riconoscimenti_cache where creato_il < now() - interval '90 days'`;
   await sql`delete from gemini_uso where chiave like 'specie-riprova:%' and giorno < (now() at time zone 'Europe/Rome')::date - 2`;
 }
 
@@ -1202,8 +1305,8 @@ function pareggioDiMare(
   );
 }
 
-async function risolvi(richiesti: Candidato[]): Promise<{ alta: boolean; scheda: SchedaSpecie }[]> {
-  const trovati = await Promise.all(richiesti.map(async (item) => ({ item, found: await cerca(item.nome) })));
+async function risolvi(sql: Sql, richiesti: Candidato[]): Promise<{ alta: boolean; scheda: SchedaSpecie }[]> {
+  const trovati = await Promise.all(richiesti.map(async (item) => ({ item, found: await cercaTenuta(sql, item.nome) })));
   const out: { alta: boolean; taxon: Taxon; segno: string }[] = [];
   const ids = new Set<number>();
   for (const row of trovati) {
@@ -1211,7 +1314,7 @@ async function risolvi(richiesti: Candidato[]): Promise<{ alta: boolean; scheda:
     if (!row.found || !marino(row.found.taxon)) continue;
     const taxon = row.found.taxon;
     if (taxon.rank === "genus" || taxon.rank === "family") {
-      const vicine = await specieVicine(taxon.name);
+      const vicine = await specieVicineTenute(sql, taxon.name);
       for (const specie of vicine) {
         if (out.length >= 4 || ids.has(specie.id)) continue;
         ids.add(specie.id);
@@ -1224,7 +1327,7 @@ async function risolvi(richiesti: Candidato[]): Promise<{ alta: boolean; scheda:
     out.push({ alta: row.item.alta && row.found.exact && taxon.rank === "species", taxon, segno: row.item.segno });
   }
   // Le schede si preparano insieme: le foto con licenza libera chiedono a iNaturalist una lettura in più per specie.
-  return Promise.all(out.map(async (item) => ({ alta: item.alta, scheda: await schedaDi(item.taxon, item.segno) })));
+  return Promise.all(out.map(async (item) => ({ alta: item.alta, scheda: await schedaDi(sql, item.taxon, item.segno) })));
 }
 
 function chiaveGemini(): string | undefined {

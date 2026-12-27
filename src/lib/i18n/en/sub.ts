@@ -108,6 +108,8 @@ export const EN_SUB: Record<string, string> = {
   "Punto sulla mappa": "Point on the map",
   "Nessun luogo trovato.": "No place found.",
   "Ricerca non riuscita.": "Search failed.",
+  "Troppe ricerche in poco tempo. Aspetta un minuto e riprova.": "Too many searches in a short time. Wait a minute and try again.",
+  "La ricerca dei luoghi è occupata. Riprova tra qualche secondo.": "The place search is busy. Try again in a few seconds.",
   "Leggo il mare…": "Reading the sea…",
   "Per questo tratto di costa non ci sono dati.": "There is no data for this stretch of coast.",
   "Non riesco a leggere il mare adesso.": "I can't read the sea right now.",

@@ -39,3 +39,18 @@ export function testoImpronta(foto: string, nota: string, scartate: string[]): s
   const scarti = [...scartate].map((s) => s.toLowerCase().trim()).filter(Boolean).sort().join("|");
   return `${foto}\n${nota.trim().toLowerCase()}\n${scarti}`;
 }
+
+/**
+ * Le correzioni che entrano nella domanda a Gemini (quelle di chi chiede e quelle approvate dal gestore),
+ * in un testo sempre uguale a parità di correzioni. Si aggiunge all'impronta: se una correzione cambia,
+ * la risposta tenuta da prima non si riusa. Senza correzioni è vuoto, e l'impronta resta quella di sempre.
+ */
+export function testoCorrezioni(
+  mie: { sbagliato: string; giusto: string; nota?: string }[],
+  comuni: { sbagliato: string; giusto: string }[],
+): string {
+  const coppia = (voce: { sbagliato: string; giusto: string }) => `${voce.sbagliato.trim().toLowerCase()}>${voce.giusto.trim().toLowerCase()}`;
+  const personali = mie.map((voce) => `${coppia(voce)}:${(voce.nota ?? "").trim().toLowerCase()}`).sort().join("|");
+  const approvate = comuni.map(coppia).sort().join("|");
+  return personali || approvate ? `${personali}\n${approvate}` : "";
+}

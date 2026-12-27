@@ -1,6 +1,7 @@
 import type { Sql } from "@/lib/db";
 import { proApertoDi } from "@/lib/fondale.functions";
-import { letturaPunto, type GiornoMare } from "@/lib/mare.functions";
+import { letturaPunto } from "@/lib/mare-memoria.server";
+import type { GiornoMare } from "@/lib/mare.functions";
 import { giornoRoma, giovediDelGiro, pianoLetture, piuGiorni, sceltaMigliore, testoAvviso, weekendDa } from "@/lib/giornata-scelta";
 import { pushUsers } from "@/lib/push.server";
 

@@ -4,6 +4,7 @@ import { giroAvvisiPiano } from "@/lib/avvisi-piano.server";
 import { giroAvvisiScadenze } from "@/lib/avvisi-scadenze.server";
 import { resocontoSettimana, segnalaErrore } from "@/lib/errori.server";
 import { giroGiornataPerfetta } from "@/lib/giornata.server";
+import { pulisciMemoria } from "@/lib/memoria-servizi.server";
 
 /** La funzione ha 60 secondi: i giri di questa chiamata, tutti insieme, si fermano prima. */
 const TEMPO_CHIAMATA = 52_000;
@@ -29,6 +30,8 @@ export const Route = createFileRoute("/api/ogni-mattina")({
         const sql = await getSql();
         const oggi = oggiRoma();
         const esito: Record<string, unknown> = {};
+        // Le risposte scadute dei servizi gratuiti (luoghi, mare, specie) escono dalla memoria condivisa.
+        await pulisciMemoria(sql);
         // Ogni giro va da solo: se uno si rompe, gli altri partono lo stesso e il gestore viene avvisato.
         try {
           esito.piano = await giroAvvisiPiano(sql, oggi);
