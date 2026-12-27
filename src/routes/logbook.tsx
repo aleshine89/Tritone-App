@@ -1,7 +1,8 @@
 import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Printer } from "lucide-react";
+import { ChevronDown, Ellipsis, FileDown, FileUp, ImagePlus, Plus, Printer } from "lucide-react";
+import { FoglioBasso } from "@/components/foglio-basso";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
 import { FotoPiena } from "@/components/foto-vista";
@@ -229,6 +230,10 @@ function Logbook() {
   const [hadVoice, setHadVoice] = useState(false);
   const [recording, setRecording] = useState(false);
   const [scambio, setScambio] = useState<null | "importa" | "esporta">(null);
+  // «Altro»: stampa, importa, esporta e ritocca una foto stanno in un foglio solo (27/12/2026)
+  const [altro, setAltro] = useState(false);
+  // «Altri dati» (i facoltativi): chiuso per un'immersione nuova, aperto quando se ne modifica una o dopo «Scansiona»
+  const [altriDati, setAltriDati] = useState(false);
   const [condividi, setCondividi] = useState<LogEntry | null>(null);
   const [shareId, setShareId] = useState<number | null>(null);
   const [shareNome, setShareNome] = useState("");
@@ -328,6 +333,8 @@ function Logbook() {
         return;
       }
       const miniNuova = unito.grafico ? await miniaturaProfilo(unito.grafico).catch(() => "") : "";
+      // i dati letti dallo schermo finiscono anche tra i facoltativi: si aprono, così si controllano
+      setAltriDati(true);
       setDraft((current) => ({
         ...current,
         profiloMini: unito.grafico ? miniNuova : current.profiloMini,
@@ -1165,36 +1172,77 @@ function Logbook() {
     };
   }, [first?.id, first?.foto]);
 
+  useEffect(() => {
+    if (open) setAltriDati(Boolean(draft.id));
+  }, [open, draft.id]);
+  // quello che c'è già scritto tra i facoltativi si legge nella riga di «Altri dati», anche da chiusa
+  const altriScritti = [draft.buddy.trim(), draft.minuti ? draft.minuti + " min" : "", draft.temperatura ? draft.temperatura + " °C" : "", draft.muta.trim(), draft.pesi ? draft.pesi + " kg" : ""].filter(Boolean);
+  // le righe del foglio «Altro»: prima erano tre bottoni accanto al titolo, più «Ritocca una foto» che stava in Home
+  const rigaAltro ="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 text-left text-sm";
+
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl leading-none">{t("Logbook")}</h1>
-          <p className="mt-2 text-sm text-mist">
+          {/* a schermo i numeri si leggono una volta sola, nei tre riquadri qui sotto; la riga resta per la stampa */}
+          <p className="mt-2 hidden text-sm text-mist print:block">
             {items === null ? "…" : totale === 1 ? t("1 immersione · {minuti} minuti", { minuti: minutes }) : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes })}
           </p>
         </div>
-        <div className="no-print flex flex-wrap gap-2">
+        <button type="button" aria-haspopup="dialog" className="no-print inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm" onClick={() => setAltro(true)}>
+          <Ellipsis className="size-4" aria-hidden />
+          {t("Altro")}
+        </button>
+      </div>
+      <FoglioBasso aperto={altro} onChiudi={() => setAltro(false)} titolo={t("Altro")}>
+        <div className="grid gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm"
+            className={rigaAltro}
+            onClick={() => {
+              setAltro(false);
+              // la stampa parte quando il foglio si è chiuso, così sulla carta non finisce lui
+              window.setTimeout(() => window.print(), 350);
+            }}
           >
-            <Printer className="size-4" />
+            <Printer className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
             {t("Stampa")}
           </button>
-          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setScambio((current) => (current === "importa" ? null : "importa"))}>
-            {t("Importa logbook")}<SegnoPro />
+          <button
+            type="button"
+            className={rigaAltro}
+            onClick={() => {
+              setAltro(false);
+              setScambio("importa");
+            }}
+          >
+            <FileDown className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
+            <span>
+              {t("Importa logbook")}
+              <SegnoPro />
+            </span>
           </button>
-          <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setScambio((current) => (current === "esporta" ? null : "esporta"))}>
+          <button
+            type="button"
+            className={rigaAltro}
+            onClick={() => {
+              setAltro(false);
+              setScambio("esporta");
+            }}
+          >
+            <FileUp className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
             {t("Esporta logbook")}
           </button>
-          {/* Prima era un riquadro della Home (27/12/2026): ritocca una foto qualsiasi, anche fuori da un'immersione. */}
-          <Link to="/ritocca" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
-            {t("Ritocca una foto")}
+          <Link to="/ritocca" className={rigaAltro}>
+            <ImagePlus className="size-5 shrink-0 text-lagoon" strokeWidth={1.75} aria-hidden />
+            <span>
+              <span className="block">{t("Ritocca una foto")}</span>
+              <span className="block text-xs text-mist">{t("Colori, sospensione, rumore")}</span>
+            </span>
           </Link>
         </div>
-      </div>
+      </FoglioBasso>
 
       <dl className="mt-6 grid grid-cols-3 gap-2">
         <Stat label={t("Immersioni")} value={items === null ? "…" : String(totale)} />
@@ -1385,8 +1433,25 @@ function Logbook() {
               </Field>
             </div>
             </fieldset>
-            <h3 className="mt-5 text-sm font-medium uppercase tracking-wide text-lagoon">{t("Facoltativi")}</h3>
-            <p className="mt-1 text-xs text-mist">{t("Il resto. La foto del computer non li inventa.")}</p>
+            {/* «Decompressione» serve per salvare (il server la chiede): resta sempre in vista, fuori da «Altri dati» (27/12/2026). */}
+              <fieldset className="mt-3">
+                <legend className="mb-1 text-sm text-mist">{t("Decompressione")}</legend>
+                <div className="flex gap-2">
+                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "si" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "si" })}>{t("Sì")}</button>
+                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "no" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "no" })}>{t("No")}</button>
+                </div>
+              </fieldset>
+            {/* I dati facoltativi stanno chiusi in «Altri dati»: per salvare basta la parte sopra (27/12/2026). */}
+            <details className="group mt-5 rounded-xl border border-line" open={altriDati} onToggle={(event) => setAltriDati(event.currentTarget.open)}>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-3 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium uppercase tracking-wide text-lagoon">{t("Altri dati")}</span>
+                  <span className="block truncate text-xs text-mist">{altriScritti.length ? altriScritti.join(" · ") : t("Compagno, tempo, temperatura, muta, pesi, note")}</span>
+                </span>
+                <ChevronDown className="size-5 shrink-0 text-mist transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="border-t border-line px-3 pb-3">
+            <p className="mt-3 text-xs text-mist">{t("Il resto. La foto del computer non li inventa.")}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label={t("Punto")}>
                 <input value={draft.punto} onChange={(event) => setDraft({ ...draft, punto: event.target.value })} className={inputClass} />
@@ -1407,13 +1472,6 @@ function Logbook() {
               <Field label={t("Media (m)")}>
                 <input inputMode="decimal" value={draft.media} onChange={(event) => setDraft({ ...draft, media: event.target.value })} className={inputClass} />
               </Field>
-              <fieldset className="sm:col-span-2">
-                <legend className="mb-1 text-sm text-mist">{t("Decompressione")}</legend>
-                <div className="flex gap-2">
-                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "si" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "si" })}>{t("Sì")}</button>
-                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "no" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "no" })}>{t("No")}</button>
-                </div>
-              </fieldset>
               <Field label={t("Ossigeno %")}>
                 <input inputMode="decimal" value={draft.ossigeno} onChange={(event) => setDraft({ ...draft, ossigeno: event.target.value })} className={inputClass} />
               </Field>
@@ -1474,6 +1532,10 @@ function Logbook() {
                   ) : null}
                 </div>
               ) : null}
+            </div>
+              </div>
+            </details>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <p className="mb-1 text-sm text-mist">{t("Punto GPS")}</p>
                 <p className="mb-2 text-xs text-mist">{t("La mappa si apre sul punto del telefono. Puoi spostarlo toccando o trascinando.")}</p>
@@ -1577,9 +1639,15 @@ function Logbook() {
                 />
               </div>
             </div>
-            {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
+            {/* «Salva» resta sempre a portata: la barra segue lo schermo mentre si scorre, e l'errore si legge lì sopra (27/12/2026). */}
+            <div className={draft.id ? "sticky -bottom-4 z-10 -mx-4 -mb-4 mt-4 rounded-b-card border-t border-line bg-surface px-4 py-3" : "sticky bottom-[calc(3.9rem+max(0.6rem,env(safe-area-inset-bottom)))] z-10 -mx-4 -mb-4 mt-4 border-t border-line bg-surface px-4 py-3 md:bottom-0"}>
+            {error ? (
+              <p className="mb-2 text-sm text-danger" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-full bg-lagoon px-4 text-sm font-semibold text-ink disabled:opacity-60">
                 {busy ? t("Salvo…") : riprova ? t("Riprova") : t("Salva nel logbook")}
               </button>
               <button
@@ -1595,13 +1663,15 @@ function Logbook() {
                 </button>
               ) : null}
             </div>
+            </div>
           </form>
         ) : (
           <button
             type="button"
-            className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-lagoon px-4 text-base font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]"
             onClick={() => beginNew(items?.[0])}
           >
+            <Plus className="size-5" strokeWidth={2.4} aria-hidden />
             {t("Nuova immersione")}
           </button>
         )}

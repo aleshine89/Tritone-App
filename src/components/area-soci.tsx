@@ -131,9 +131,7 @@ export function AreaSoci() {
             <Link to="/comunicazioni-soci" className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
               {t("Comunicazioni e documenti")}
             </Link>
-            <Link to="/attivita-soci" search={{ id: undefined, club: undefined, socio: false, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium">
-              {t("Attività")}
-            </Link>
+            {/* «Attività» stava anche qui: dal 27/12/2026 si apre solo dal riquadro «Attività e viaggi» della Home (sua scelta). */}
             <button
               type="button"
               onClick={() => setTrasloco((v) => !v)}

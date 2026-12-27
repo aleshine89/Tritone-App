@@ -2022,4 +2022,6 @@ export const EN_SUB: Record<string, string> = {
   "Mostra solo l'ultima": "Show only the latest",
   "Contatti del diving": "Dive centre contacts",
   "Questo diving non ha ancora scritto i suoi contatti.": "This dive centre hasn't added its contacts yet.",
+  "Altri dati": "More details",
+  "Compagno, tempo, temperatura, muta, pesi, note": "Buddy, time, temperature, suit, weights, notes",
 };
