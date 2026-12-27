@@ -8,10 +8,11 @@ import { formByKey } from "@/lib/forms";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { RegistroPagamenti } from "@/components/registro-pagamenti";
+import { RecessiGestore } from "@/components/recessi-gestore";
 import { impostaPostiStaff } from "@/lib/pagamenti.functions";
 import { tettoStaff } from "@/lib/prezzi";
 import type { NotaAnagrafica } from "@/lib/anagrafica";
-import { CodiceGestore, ContiIscritti, DownloadManuale, IscrizioniNonFinite, MemoriaSpecie, StatisticheUso, TitolareTrattamento, UsoGeminiGestore } from "@/components/pannello-strumenti";
+import { CodiceGestore, ContiIscritti, DownloadManuale, IscrizioniNonFinite, MemoriaSpecie, StatisticheUso, TitolareTrattamento, UsoMailGestore, UsoGeminiGestore } from "@/components/pannello-strumenti";
 import { impostaDaFareGestore, sezioneValida, type SezionePannello } from "@/lib/pannello";
 import { riepilogoPannello, type RiepilogoPannello } from "@/lib/pannello.functions";
 
@@ -544,6 +545,7 @@ export function Gestione() {
       {schermo === "soldi" ? (
         <div className="mt-5">
           <RegistroPagamenti />
+          <RecessiGestore />
           <section className="mt-8">
             <h2 className="text-2xl">{t("Piani e posti staff")}</h2>
             <p className="mt-1 text-sm text-mist">{t("Piano, prova, mezzo nautico e posti staff di ogni diving.")}</p>
@@ -619,6 +621,10 @@ export function Gestione() {
           <section>
             <h2 className="text-2xl">{t("Uso di Gemini")}</h2>
             <UsoGeminiGestore />
+          </section>
+          <section>
+            <h2 className="text-2xl">{t("Mail partite")}</h2>
+            <UsoMailGestore />
           </section>
         </div>
       ) : null}

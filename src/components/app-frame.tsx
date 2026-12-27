@@ -18,7 +18,12 @@ import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, listScadenze, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, segnaPresenza, segnaleNovita, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, accettaInformativa, accettaAccordo, accettaLegali, accettaResponsabilita, type SessionContext } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
+import { senzaRete } from "@/lib/logbook-offline";
+import { preparaLogbook } from "@/lib/logbook-pronto";
+import { segnaRete } from "@/lib/rete-vista";
+import { EVENTO_DENTRO } from "@/lib/versione-pagina";
 import { TESTO_RESPONSABILITA } from "@/lib/responsabilita";
 import { TestoInformativa } from "@/components/informativa";
 import { DichiarazioniLegali, LegaliGate, tutteSpuntate, type SpunteLegali } from "@/components/legali-gate";
@@ -35,10 +40,10 @@ import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
 import { useDaFareGestore } from "@/lib/pannello";
+import { daControllare, daRileggere, PASSO_NORMALE } from "@/lib/ritmo-controlli";
 
-/** Ogni quanto il telefono chiede «c'è qualcosa di nuovo?», rilegge comunque tutto, dice «sono presente». */
-const OGNI_CONTROLLO = 60_000;
-const OGNI_RILETTURA = 10 * 60_000;
+/** Ogni quanto batte il timer dei controlli e ogni quanto il telefono dice «sono presente». Il passo vero lo decide ritmo-controlli. */
+const OGNI_CONTROLLO = PASSO_NORMALE;
 const OGNI_PRESENZA = 5 * 60_000;
 
 export type Frame = SessionContext & {
@@ -85,6 +90,8 @@ function ricordaSessione(next: SessionContext) {
   } catch {
     // memoria piena o bloccata: si lavora lo stesso
   }
+  // dentro l'app con il proprio profilo: da qui si prepara la copia per aprirla senza rete (pwa.tsx)
+  if (next.profile && typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_DENTRO));
 }
 
 export function clearFondaleCache() {
@@ -228,7 +235,7 @@ function Splash({ label, children }: { label: string; children?: ReactNode }) {
           <path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9 V18 H0Z" />
         </svg>
       </div>
-      <img src="/brand/mark.png?v=12" alt="" className="logo h-28 w-28 object-contain" />
+      <img src="/brand/mark-384.webp" alt="" className="logo h-28 w-28 object-contain" />
       <div className="etichetta flex flex-col items-center">
         {label ? <p className="mt-6 text-sm text-mist">{t(label)}</p> : null}
         {children}
@@ -301,8 +308,18 @@ export function AppFrame({ children }: { children: ReactNode }) {
     if (session?.lingua === "en" || session?.lingua === "it") setLingua(session.lingua);
   }, [session?.lingua, setLingua]);
 
+  // Il logbook pronto anche senza rete: se su questo telefono non è mai stato aperto, il suo elenco si prende
+  // una volta, a telefono fermo (logbook-pronto.ts). Non quando si sta già lavorando con i dati del telefono.
+  const idProfilo = session?.profile?.userId;
+  useEffect(() => {
+    if (!idProfilo || lenta) return;
+    const dopo = window.setTimeout(() => void preparaLogbook(idProfilo), 10000);
+    return () => window.clearTimeout(dopo);
+  }, [idProfilo, lenta]);
+
   async function refresh() {
     const next = await getSessionContext();
+    segnaRete(true);
     cache = next;
     ricordaSessione(next);
     setSession(next);
@@ -326,6 +343,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     const prova = (ritardo: number) => {
       getSessionContext()
         .then((next) => {
+          segnaRete(true);
           if (!live) return;
           cache = next;
           ricordaSessione(next);
@@ -341,6 +359,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
             setSignedOut(true);
             return;
           }
+          // il server non si raggiunge: finché non torna, le pagine non ancora sul telefono dicono «sei senza rete»
+          if (senzaRete(reason)) segnaRete(false);
           const salvata = leggiSessioneNota(user.id);
           if (salvata) {
             // Niente rete: si resta dentro con i dati del telefono e si riprova da soli.
@@ -377,49 +397,77 @@ export function AppFrame({ children }: { children: ReactNode }) {
   // «sono presente». Ora ogni minuto una sola domanda leggera, «c'è qualcosa di nuovo?», e la rilettura
   // completa solo se la risposta cambia (o comunque ogni 10 minuti); «sono presente» ogni 5 minuti.
   // Sempre solo con la pagina davanti agli occhi: una scheda in secondo piano non tiene sveglio il database.
+  // 27/12/2026 (pacchetto B): con le notifiche del telefono attive e niente di nuovo da mezz'ora si passa al passo calmo,
+  // una domanda ogni 10 minuti; quando arriva una notifica il service worker avvisa la pagina e si guarda subito.
   useEffect(() => {
     if (!session?.profile) return;
     let segno = "";
     let ultimaLettura = Date.now();
     let ultimaPresenza = 0;
     let ultimoControllo = Date.now();
+    let ultimaNovita = Date.now();
+    let notificaInAttesa = false;
+    let coda = 0;
     const presenza = () => {
       if (Date.now() - ultimaPresenza < OGNI_PRESENZA) return;
       ultimaPresenza = Date.now();
-      void segnaPresenza().catch(() => undefined);
+      void insieme.segnaPresenza().catch(() => undefined);
     };
     const rileggi = () => {
       ultimaLettura = Date.now();
       void refresh().catch(() => undefined);
     };
-    const controlla = () => {
+    const controlla = (subito = false) => {
       if (document.visibilityState !== "visible") return;
-      ultimoControllo = Date.now();
+      const adesso = Date.now();
+      const ritmo = { notificheAttive: notificheTelefonoAttive(), ultimaNovita };
+      if (!subito && !daControllare(ritmo, ultimoControllo, adesso)) return;
+      ultimoControllo = adesso;
+      notificaInAttesa = false;
       presenza();
-      if (Date.now() - ultimaLettura >= OGNI_RILETTURA) {
+      if (daRileggere(ritmo, ultimaLettura, adesso)) {
         rileggi();
         return;
       }
-      void segnaleNovita()
+      void insieme
+        .segnaleNovita()
         .then((nuovo) => {
-          if (segno && nuovo !== segno) rileggi();
+          if (segno && nuovo !== segno) {
+            ultimaNovita = Date.now();
+            rileggi();
+          }
           segno = nuovo;
         })
         .catch(() => undefined);
     };
     presenza();
-    void segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
-    const timer = window.setInterval(controlla, OGNI_CONTROLLO);
+    void insieme.segnaleNovita().then((nuovo) => (segno = nuovo)).catch(() => undefined);
+    const timer = window.setInterval(() => controlla(), OGNI_CONTROLLO);
     const tornata = () => {
       if (document.visibilityState !== "visible") return;
-      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto.
-      if (Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
-      controlla();
+      // Tornando sull'app si guarda subito, ma al massimo una volta al minuto (subito se intanto è arrivata una notifica).
+      if (!notificaInAttesa && Date.now() - ultimoControllo < OGNI_CONTROLLO) return;
+      controlla(true);
+    };
+    // È arrivata una notifica sul telefono: si guarda subito, senza aspettare il prossimo battito.
+    const notifica = (event: MessageEvent) => {
+      if ((event.data as { tipo?: unknown } | null)?.tipo !== "tritone-avviso") return;
+      ultimaNovita = Date.now();
+      if (document.visibilityState !== "visible") {
+        notificaInAttesa = true;
+        return;
+      }
+      // più notifiche insieme: una sola domanda, un attimo dopo l'ultima
+      window.clearTimeout(coda);
+      coda = window.setTimeout(() => controlla(true), 1200);
     };
     document.addEventListener("visibilitychange", tornata);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", notifica);
     return () => {
       window.clearInterval(timer);
+      window.clearTimeout(coda);
       document.removeEventListener("visibilitychange", tornata);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", notifica);
     };
   }, [session?.profile?.userId]);
 
@@ -442,7 +490,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session?.profile) return;
     let live = true;
-    listScadenze()
+    insieme
+      .listScadenze()
       .then((items) => {
         if (live) return avvisaScadenze(items, session.oggi);
       })
@@ -478,6 +527,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <Onboarding
         onDone={(next) => {
           cache = next;
+          // subito anche nella copia sul telefono: chi perde la rete appena iscritto riapre l'app da dentro
+          ricordaSessione(next);
           setSession(next);
         }}
       />
@@ -528,6 +579,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
           tipo={session.tipoLegale}
           onDone={(next) => {
             cache = next;
+            // la copia sul telefono deve sapere che i documenti sono accettati: senza rete non li richiede
+            ricordaSessione(next);
             setSession(next);
           }}
           onEsci={() => {
@@ -715,14 +768,25 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Rete lenta: si lavora con i dati del telefono, e lo si dice (gruppo 3, C1). */
+/** Rete lenta o assente: si lavora con i dati del telefono, e lo si dice (gruppo 3, C1). */
 function ConnessioneLenta() {
   const t = useT();
   const frame = useFondale();
   const [busy, setBusy] = useState(false);
+  // Il telefono sa quando la rete manca del tutto (modalità aereo, nessun segnale): in quel caso lo si dice chiaro.
+  const [spenta, setSpenta] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const guarda = () => setSpenta(navigator.onLine === false);
+    window.addEventListener("online", guarda);
+    window.addEventListener("offline", guarda);
+    return () => {
+      window.removeEventListener("online", guarda);
+      window.removeEventListener("offline", guarda);
+    };
+  }, []);
   return (
     <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-brass/40 bg-brass/10 px-4 py-2 text-sm md:px-8">
-      <span className="text-brass">{t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
+      <span className="text-brass">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
       <button
         type="button"
         disabled={busy}
@@ -1150,7 +1214,7 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   return (
     <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
-        <img src="/brand/mark.png" alt="" className="mx-auto size-[72px] rounded-[20px]" />
+        <img src="/brand/mark-384.webp" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
         <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
         <form

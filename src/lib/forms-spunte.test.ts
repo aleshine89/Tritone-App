@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FORMS, campiMancanti, formByKey, spunteMaiViste } from "./forms.ts";
+import { FORMS, campiMancanti, campoInBusta, formByKey, spunteMaiViste } from "./forms.ts";
 
 const LETTA = "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.";
 
@@ -57,4 +57,21 @@ test("spunte: a un modulo firmato prima non si chiede la spunta arrivata dopo", 
   assert.deepEqual(campiMancanti(form, { ...vecchio, note: "corretta dallo staff" }, undefined, esenti), []);
   // un modulo che la spunta ce l'ha non è esente da niente
   assert.equal(spunteMaiViste(form, compilato("informativa-consenso")).size, 0);
+});
+
+test("nella busta chiusa di una scheda stanno i campi chiusi e la firma, non la data di nascita", () => {
+  for (const modulo of ["registro-immersione", "scheda-cliente", "scheda-socio", "scheda-istruttore"]) {
+    assert.equal(campoInBusta(modulo, "codice_fiscale"), true, modulo);
+    assert.equal(campoInBusta(modulo, "firma"), true, modulo);
+    assert.equal(campoInBusta(modulo, "data_nascita"), false, modulo);
+    assert.equal(campoInBusta(modulo, "nome"), false, modulo);
+  }
+});
+
+test("nella busta del questionario medico stanno tutti i dati sanitari, data di nascita compresa", () => {
+  for (const chiave of ["q1", "qa3", "med_esito", "firma", "data_nascita", "dichiarazione_veritiera", "foto_certificato"]) {
+    assert.equal(campoInBusta("questionario-medico", chiave), true, chiave);
+  }
+  assert.equal(campoInBusta("questionario-medico", "nome"), false);
+  assert.equal(campoInBusta("questionario-medico", "consenso_salute"), false);
 });

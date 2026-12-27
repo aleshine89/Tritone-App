@@ -3,6 +3,11 @@ import { getSql } from "@/lib/db";
 import { giroAvvisiPiano } from "@/lib/avvisi-piano.server";
 import { giroAvvisiScadenze } from "@/lib/avvisi-scadenze.server";
 import { resocontoSettimana, segnalaErrore } from "@/lib/errori.server";
+import { giroGiornataPerfetta } from "@/lib/giornata.server";
+import { pulisciMemoria } from "@/lib/memoria-servizi.server";
+
+/** La funzione ha 60 secondi: i giri di questa chiamata, tutti insieme, si fermano prima. */
+const TEMPO_CHIAMATA = 52_000;
 
 // Lo chiama Vercel Cron ogni mattina alle 7 (vercel.json). Con CRON_SECRET impostato su Vercel serve quella chiave;
 // senza, passa solo la chiamata di Vercel Cron. Rifarlo non fa danni: ogni avviso parte una volta sola.
@@ -21,9 +26,12 @@ export const Route = createFileRoute("/api/ogni-mattina")({
     handlers: {
       GET: async ({ request }) => {
         if (!ammesso(request)) return new Response("Non autorizzato", { status: 401 });
+        const partenza = Date.now();
         const sql = await getSql();
         const oggi = oggiRoma();
         const esito: Record<string, unknown> = {};
+        // Le risposte scadute dei servizi gratuiti (luoghi, mare, specie) escono dalla memoria condivisa.
+        await pulisciMemoria(sql);
         // Ogni giro va da solo: se uno si rompe, gli altri partono lo stesso e il gestore viene avvisato.
         try {
           esito.piano = await giroAvvisiPiano(sql, oggi);
@@ -32,7 +40,12 @@ export const Route = createFileRoute("/api/ogni-mattina")({
           esito.piano = "errore";
         }
         try {
-          esito.scadenze = await giroAvvisiScadenze(sql, oggi);
+          const scadenze = await giroAvvisiScadenze(sql, oggi);
+          esito.scadenze = scadenze;
+          // Il giro si è fermato prima della fine (tempo o tetto delle mail): chi resta parte domani, ma il gestore lo deve sapere.
+          if (scadenze.rimandate > 0 && scadenze.persone > 0) {
+            await segnalaErrore(new Error(`Promemoria delle scadenze: ${scadenze.rimandate} persone rimandate a domani.`), "promemoria delle scadenze", true);
+          }
         } catch (reason) {
           await segnalaErrore(reason, "promemoria delle scadenze");
           esito.scadenze = "errore";
@@ -43,6 +56,20 @@ export const Route = createFileRoute("/api/ogni-mattina")({
             esito.resoconto = true;
           } catch (reason) {
             await segnalaErrore(reason, "resoconto della settimana");
+          }
+        }
+        // Venerdì: «Giornata perfetta» guarda chi giovedì non è stato guardato (giro fermato dal tempo, o iscritto dopo).
+        if (new Date(`${oggi}T12:00:00Z`).getUTCDay() === 5) {
+          try {
+            const resta = Math.max(3_000, TEMPO_CHIAMATA - (Date.now() - partenza));
+            const ripresa = await giroGiornataPerfetta(sql, new Date(), { tempo: resta });
+            esito.giornata = ripresa;
+            if (ripresa.rimandati > 0) {
+              await segnalaErrore(new Error(`Giornata perfetta: ${ripresa.rimandati} persone non guardate questa settimana.`), "giornata perfetta", true);
+            }
+          } catch (reason) {
+            await segnalaErrore(reason, "giornata perfetta");
+            esito.giornata = "errore";
           }
         }
         return Response.json(esito);

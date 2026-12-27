@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { aGruppi } from "@/lib/a-gruppi";
+import { miniFotoValida } from "@/lib/foto-mini";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
-import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
+import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, campoInBusta, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
 import { INFORMATIVA_VERSION } from "@/lib/informativa";
 import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
@@ -17,6 +19,8 @@ import { leggiNotaAnagrafica, notaAnagrafica, testoNotaAnagrafica, type NotaAnag
 import { problemiDocumenti, mesiCompiuti } from "@/lib/format";
 import { campiCambiati, datiFirmati } from "@/lib/firme-logbook";
 import { datiDaRiga, leggiRigaFirmata, registraFirma, togliFirmaPerCorrezione } from "@/lib/firme-logbook.server";
+import { conservaVersione, contenutoVersione, registraVersione, versioniPrima } from "@/lib/scheda-versioni.server";
+import { testoDaImprontare, type VersionePrima } from "@/lib/scheda-versioni";
 import { mettiNelCestino } from "@/lib/cestino.server";
 
 export type Profile = {
@@ -118,6 +122,10 @@ export type SubmissionDetail = {
   riservato: boolean;
   aperture: { nome: string; openedAt: string }[];
   modifiche: { nome: string; modifiedAt: string }[];
+  /** le versioni di prima, conservate quando un modulo inviato è stato corretto (26/12/2026) */
+  versioni: VersionePrima[];
+  /** c'è solo quando si sta leggendo una versione di prima, non il modulo di adesso */
+  versione?: VersionePrima;
 };
 
 export type SubmissionListItem = {
@@ -749,22 +757,32 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
   const staff = isStaff(profile?.role) || owns;
   const owner = owns;
   const mode = !clubRow || (platform && !owns) ? "none" : owner ? "owner" : staff ? "staff" : "diver";
-  const unread = staff && clubRow ? await unreadFor(sql, userId, Number(clubRow.id), owner) : { n: 0, avviso: "" };
-  if (staff) {
-    const convalide = await contaConvalide(sql, userId);
+  const tipoLegale = profile ? tipoLegaleDi(profile, clubRow, userId) : "subacqueo";
+  // Una copia: senza diving toClub dà l'oggetto vuoto comune a tutti, e scrivendoci sopra i posti staff
+  // di un diving restavano attaccati anche a chi apriva l'app dopo (27/12/2026).
+  const club = { ...toClub(clubRow, mode) };
+  // 27/12/2026 (pacchetto B): queste letture non dipendono l'una dall'altra. Prima andavano in fila, una dopo l'altra;
+  // ora partono insieme, al massimo 4 per volta. Le risposte sono le stesse di prima.
+  const nessuno = { n: 0, avviso: "" };
+  const [unread, convalide, gestore, esito, accettati, posti, staffTerra, allievi, wizardOk] = await aGruppi(
+    [
+      async () => (staff && clubRow ? unreadFor(sql, userId, Number(clubRow.id), owner) : { ...nessuno }),
+      async () => (staff ? contaConvalide(sql, userId) : null),
+      async () => (platform ? unreadPiattaforma(sql, userId) : { ...nessuno }),
+      async () => unreadEsito(sql, userId),
+      async () => (profile ? legaliAccettati(sql, userId) : []),
+      async () => (clubRow ? sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubRow.id} and ruolo = 'staff'` : null),
+      async () => (clubRow && profile && staff && !owner ? eStaffTerra(sql, Number(clubRow.id), userId) : false),
+      async () => (clubRow ? countAllievi(sql, Number(clubRow.id)) : 0),
+      async () => (profile?.role === "subacqueo" ? subHaWizard(sql, userId) : true),
+    ],
+    4,
+  );
+  if (convalide) {
     unread.n += convalide.n;
     if (convalide.n > 0 && convalide.avviso) unread.avviso = convalide.avviso;
   }
-  const gestore = platform ? await unreadPiattaforma(sql, userId) : { n: 0, avviso: "" };
-  const esito = await unreadEsito(sql, userId);
-  const tipoLegale = profile ? tipoLegaleDi(profile, clubRow, userId) : "subacqueo";
-  const accettati = profile ? await legaliAccettati(sql, userId) : [];
-  const club = toClub(clubRow, mode);
-  if (clubRow) {
-    const conta = await sql<{ n: number }>`select count(*)::int as n from profiles where club_id = ${clubRow.id} and ruolo = 'staff'`;
-    club.postiStaff = Number(conta[0]?.n ?? 0);
-  }
-  const staffTerra = Boolean(clubRow && profile && staff && !owner) && (await eStaffTerra(sql, Number(clubRow!.id), userId));
+  if (posti) club.postiStaff = Number(posti[0]?.n ?? 0);
   return {
     profile,
     club,
@@ -774,7 +792,7 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
     staffTerra,
     platform,
     sospesa: Boolean(clubRow && clubRow.stato === "sospesa" && !platform),
-    allievi: clubRow ? await countAllievi(sql, Number(clubRow.id)) : 0,
+    allievi,
     unread: unread.n,
     avviso: unread.avviso,
     unreadGestore: gestore.n,
@@ -787,7 +805,7 @@ async function pack(sql: Sql, userId: string): Promise<SessionContext> {
     guidaOk: profile?.guidaOk === true,
     legaliOk: profile ? copreLegali(accettati, tipoLegale) : false,
     tipoLegale,
-    wizardOk: profile?.role === "subacqueo" ? await subHaWizard(sql, userId) : true,
+    wizardOk,
     abbonamento: abbonamentoDi(profile, clubRow, todayRome()),
     lingua: profile?.lingua === "en" ? "en" : "it",
   };
@@ -884,7 +902,8 @@ function extraOf(formKey: string, data: Record<string, string>): { extra: string
   if (formKey === "questionario-medico") {
     if (data.sintesi === "approvato") return { extra: "Medico: approvato", scadenza: null, esito: "ok" };
     if (data.sintesi === "non-approvato") return { extra: "Medico: non approvato", scadenza: null, esito: "attenzione" };
-    const alert = data.sintesi === "positiva" || medicalAlert(data);
+    // «allerta_medica» è il segno che il database tiene nel riassunto della scheda (migrazione 0104) al posto delle risposte.
+    const alert = data.sintesi === "positiva" || data.allerta_medica === "si" || medicalAlert(data);
     return {
       extra: alert ? "Serve la valutazione del medico" : "Nessuna risposta che richieda il medico",
       scadenza: null,
@@ -1052,32 +1071,74 @@ export const segnaleNovita = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<string> => {
     const sql = await getSql();
-    const rows = await sql<{ segno: string }>`
-      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(p::text) as firma from profiles p where p.user_id = ${context.userId})
+    const firma = await firmeLeggere(sql);
+    const rows = await sql.query<{ segno: string }>(
+      `
+      with io as (select p.club_id, p.role = 'piattaforma' as gestore, md5(${firma.profilo}) as firma from profiles p where p.user_id = $1)
       select concat_ws('|',
         (select firma from io),
-        (select md5(c::text) from club c where c.id = (select club_id from io)),
+        (select md5(${firma.club}) from club c where c.id = (select club_id from io)),
         (select coalesce(max(n.id), 0)::text || '.' || count(*)::text from notifications n
-          where n.user_id = ${context.userId}
+          where n.user_id = $1
              or (n.club_id is not null and n.club_id = (select club_id from io))
              or (n.audience = 'piattaforma' and coalesce((select gestore from io), false))),
-        (select count(*)::text from accettazioni_legali a where a.user_id = ${context.userId}),
+        (select count(*)::text from accettazioni_legali a where a.user_id = $1),
         (select count(*)::text from profiles s where s.club_id is not null and s.club_id = (select club_id from io) and s.ruolo = 'staff'),
         (select coalesce(max(m.id), 0)::text from submissions m where m.club_id is not null and m.club_id = (select club_id from io)),
         ((now() at time zone 'Europe/Rome')::date)::text
       ) as segno
-    `;
+    `,
+      [context.userId],
+    );
     return rows[0]?.segno ?? "";
   });
 
-/** Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), quindi conta chi si è visto negli ultimi 6. */
+/**
+ * Il segno del profilo e del diving senza aprire i file: la foto profilo e il logo (fino a 160.000 caratteri l'uno) prima
+ * venivano riletti e impastati ogni minuto da ogni telefono. Ora di quelle due colonne entrano solo la lunghezza e un pezzetto
+ * preso a metà, che il database legge senza aprire tutto il file; le altre colonne entrano intere, come prima.
+ * L'elenco delle colonne si legge dal database una volta per avvio: una colonna aggiunta domani entra nel segno da sola.
+ */
+const COLONNE_FILE: Record<string, string[]> = { profiles: ["foto_data"], club: ["logo_data"] };
+let firmeLeggereFatte: Promise<{ profilo: string; club: string }> | null = null;
+
+function firmeLeggere(sql: Sql): Promise<{ profilo: string; club: string }> {
+  if (!firmeLeggereFatte) {
+    firmeLeggereFatte = (async () => {
+      const rows = await sql<{ table_name: string; column_name: string }>`
+        select table_name, column_name from information_schema.columns
+        where table_schema = current_schema() and table_name in ('profiles', 'club')
+        order by table_name, ordinal_position
+      `;
+      const di = (tabella: string, alias: string) => {
+        const colonne = rows.filter((riga) => riga.table_name === tabella).map((riga) => riga.column_name).filter((nome) => /^[a-z_][a-z0-9_]*$/.test(nome));
+        // elenco non letto (non deve succedere): si torna al modo di prima, tutta la riga
+        if (!colonne.length) return `${alias}::text`;
+        const pezzi = colonne.flatMap((nome) =>
+          COLONNE_FILE[tabella]?.includes(nome) ? [`octet_length(${alias}.${nome})`, `substr(${alias}.${nome}, 2001, 48)`] : [`${alias}.${nome}`],
+        );
+        return `row(${pezzi.join(", ")})::text`;
+      };
+      return { profilo: di("profiles", "p"), club: di("club", "c") };
+    })();
+    firmeLeggereFatte.catch(() => {
+      firmeLeggereFatte = null;
+    });
+  }
+  return firmeLeggereFatte;
+}
+
+/**
+ * Chi ha l'app aperta: il telefono si fa vivo ogni 5 minuti (gruppo 4), ogni 10 quando è al passo calmo (ritmo-controlli),
+ * quindi conta chi si è visto negli ultimi 11.
+ */
 export const contaCollegati = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<number> => {
     const sql = await getSql();
     await requirePlatform(sql, context.userId);
     const rows = await sql<{ n: number }>`
-      select count(*)::int as n from presenze where visto > now() - interval '6 minutes'
+      select count(*)::int as n from presenze where visto > now() - interval '11 minutes'
     `;
     return Number(rows[0]?.n ?? 0);
   });
@@ -2198,7 +2259,7 @@ const MODULI_SOLA_LETTURA = new Set([
 export const saveSubmission = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => readSave(input))
-  .handler(async ({ context, data }): Promise<{ id: number; modifica?: { nome: string; modifiedAt: string } }> => {
+  .handler(async ({ context, data }): Promise<{ id: number; modifica?: { nome: string; modifiedAt: string }; versioni?: VersionePrima[] }> => {
     const form = formByKey(data.formKey);
     if (!form) throw new Error("Modulo sconosciuto.");
     const sql = await getSql();
@@ -2313,6 +2374,7 @@ export const saveSubmission = createServerFn({ method: "POST" })
     const json = JSON.stringify(payload);
     let ownerId = context.userId;
     let previous: string | null = null;
+    let stessoTesto = false;
     let id = data.id ?? 0;
     if (data.id) {
       const rows = await sql<{ user_id: string; status: string; club_id: number | null }>`
@@ -2327,6 +2389,13 @@ export const saveSubmission = createServerFn({ method: "POST" })
       previous = row.status;
       if (previous === "inviato" && MODULI_SOLA_LETTURA.has(form.key) && !desk) {
         throw new Error("Questa scheda è in sola lettura.");
+      }
+      // Un modulo già inviato è firmato: prima di riscriverlo il contenuto di prima resta conservato (26/12/2026).
+      // Se il contenuto è lo stesso non nasce nessuna versione nuova.
+      if (previous === "inviato") {
+        const adesso = await sql<{ payload: unknown }>`select payload from submissions where id = ${data.id}`;
+        stessoTesto = data.status === "inviato" && testoDaImprontare(asPayload(adesso[0]?.payload)) === testoDaImprontare(payload);
+        if (!stessoTesto) await conservaVersione(sql, data.id);
       }
       await sql`
         update submissions
@@ -2358,6 +2427,23 @@ export const saveSubmission = createServerFn({ method: "POST" })
         // due invii uguali partiti insieme: vale il primo
         const gia = await sql<{ id: number }>`select id from submissions where user_id = ${context.userId} and codice_invio = ${data.codice ?? ""} limit 1`;
         return { id: Number(gia[0]?.id) };
+      }
+    }
+    // Ogni invio e ogni correzione lasciano una versione: chi, quando, con quale browser, e l'impronta del contenuto.
+    if (data.status === "inviato" && !stessoTesto) {
+      try {
+        await registraVersione(sql, {
+          submissionId: id,
+          motivo: previous === "inviato" ? "correzione" : "invio",
+          userId: context.userId,
+          nome: `${profile.cognome} ${profile.nome}`.trim(),
+          form,
+          payload,
+        });
+      } catch (reason) {
+        // il modulo è già salvato: un intoppo del registro non deve farlo rifare a chi l'ha compilato
+        const { segnalaErrore } = await import("@/lib/errori.server");
+        await segnalaErrore(reason, "versioni dei moduli", true);
       }
     }
     if (data.status === "inviato" && previous !== "inviato") {
@@ -2410,7 +2496,8 @@ export const saveSubmission = createServerFn({ method: "POST" })
       const modifiedAt = logged[0]?.modified_at;
       if (modifiedAt) modifica = { nome, modifiedAt };
     }
-    return { id, modifica };
+    const versioni = previous === "inviato" && !stessoTesto ? await versioniPrima(sql, id) : undefined;
+    return { id, modifica, versioni };
   });
 
 export const getSubmission = createServerFn({ method: "GET" })
@@ -2418,7 +2505,9 @@ export const getSubmission = createServerFn({ method: "GET" })
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Scheda non valida.");
-    return { id };
+    // «versione»: per rileggere il modulo com'era prima di una correzione
+    const versione = Number((input as { versione?: unknown } | null)?.versione);
+    return { id, versione: Number.isInteger(versione) && versione > 0 ? versione : null };
   })
   .handler(async ({ context, data }): Promise<SubmissionDetail> => {
     const sql = await getSql();
@@ -2495,6 +2584,14 @@ export const getSubmission = createServerFn({ method: "GET" })
     const ownerView = club ? eTitolare(club, context.userId) : false;
     const mine = row.user_id === context.userId;
     let payload = asPayload(row.payload);
+    // Una versione di prima si apre con gli stessi permessi e le stesse chiusure del modulo di adesso: cambia solo il contenuto.
+    let vecchia: VersionePrima | undefined;
+    if (data.versione) {
+      const prima = row.status === "inviato" ? await contenutoVersione(sql, Number(row.id), data.versione) : null;
+      if (!prima) throw new Error("Questa versione non c'è.");
+      payload = prima.payload;
+      vecchia = { numero: data.versione, motivo: prima.motivo, salvataIl: prima.salvataIl };
+    }
     // 25/12/2026: lo staff a terra non apre le risposte mediche, vede solo la sintesi.
     const aTerra = !ownerView && sulBanco && !mine && row.club_id != null ? await eStaffTerra(sql, Number(row.club_id), context.userId) : false;
     const apreChiusi = ownerView || (sulBanco && !mine && !aTerra);
@@ -2506,8 +2603,9 @@ export const getSubmission = createServerFn({ method: "GET" })
       delete payload.cifratoExtra;
       for (const key of Object.keys(payload)) if (campoDaChiudere(key)) delete payload[key];
     }
+    // Chi apre la busta: via le copie in chiaro di quello che sta nella busta, e solo di quello.
     if (apreChiusi && payload.cifrato) {
-      for (const key of Object.keys(payload)) if (campoDaChiudere(key)) delete payload[key];
+      for (const key of Object.keys(payload)) if (campoInBusta(row.form_key, key)) delete payload[key];
     }
     if (riservato) {
       payload = {
@@ -2534,6 +2632,8 @@ export const getSubmission = createServerFn({ method: "GET" })
       riservato,
       aperture: aperture.map((item) => ({ nome: item.nome, openedAt: item.opened_at })),
       modifiche: modifiche.map((item) => ({ nome: item.nome, modifiedAt: item.modified_at })),
+      versioni: row.status === "inviato" ? await versioniPrima(sql, Number(row.id)) : [],
+      versione: vecchia,
     };
   });
 
@@ -2728,6 +2828,7 @@ export const deleteSubmission = createServerFn({ method: "POST" })
       titolo,
       eliminatoDa: [profile.nome, profile.cognome].filter(Boolean).join(" "),
       parti: [
+        { tabella: "scheda_versioni", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "scheda_modifiche", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "scheda_aperture", dove: (p) => `submission_id = ${p(data.id)}` },
         { tabella: "submissions", dove: (p) => `id = ${p(data.id)}` },
@@ -2886,8 +2987,9 @@ export const listSubmissions = createServerFn({ method: "GET" })
       where.push(`s.dive_date = $${params.length}::date`);
     }
     const limite = data.archivio ? 5000 : 1000;
+    // Dell'intera scheda si legge solo il riassunto (migrazione 0104): niente firme, foto e buste cifrate nell'elenco.
     const text = `
-      select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.payload,
+      select s.id, s.user_id, s.author_name, s.form_key, s.subject_name, s.dive_date::text as dive_date, s.status, s.riassunto as payload,
              to_char(s.created_at at time zone 'Europe/Rome', 'YYYY-MM-DD"T"HH24:MI:SS') as created_at, c.nome as club_nome, s.club_id,
              (s.letto_il is not null) as letto
       from submissions s
@@ -3449,6 +3551,14 @@ export type LogEntry = {
   puntoNome: string;
   /** Numero progressivo nel logbook (1 = la prima), contato dal server su tutte le immersioni. */
   numero?: number;
+  /** Elenco leggero: la guida ha firmato; l'immagine della firma arriva con pezziPesantiImmersione. */
+  firmata?: boolean;
+  /** Elenco leggero: il profilo ha una foto; l'immagine intera arriva con pezziPesantiImmersione. */
+  profiloConFoto?: boolean;
+  /** La miniatura della foto del profilo, per l'elenco (vuota finché un telefono non la prepara). */
+  profiloMini?: string;
+  /** true = in questa riga la firma e la foto del profilo non ci sono: vanno lette a parte prima di mostrarle. */
+  leggera?: boolean;
 };
 
 const MIXES = ["Aria", "Nitrox", "Trimix"] as const;
@@ -3523,6 +3633,7 @@ function readLog(input: unknown): Omit<LogEntry, "id" | "foto" | "voce" | "condi
     pesi: num("pesi", 40),
     profilo: profiloDi(raw.profilo),
     profiloFoto: fotoProfilo(raw.profiloFoto),
+    profiloMini: miniProfilo(raw.profiloMini),
     puntoId: Number.isInteger(Number(raw.puntoId)) && Number(raw.puntoId) > 0 ? Number(raw.puntoId) : null,
     puntoNome: "",
   };
@@ -3691,7 +3802,8 @@ export const listLogbook = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
     const da = Number((input as { da?: unknown } | null)?.da ?? 0);
-    return { da: Number.isInteger(da) && da > 0 ? da : 0 };
+    // leggero: senza firma e senza foto del profilo (27/12/2026). Un'app non ancora aggiornata non lo chiede e riceve tutto come prima.
+    return { da: Number.isInteger(da) && da > 0 ? da : 0, leggero: (input as { leggero?: unknown } | null)?.leggero === true };
   })
   .handler(async ({ context, data }): Promise<LogEntry[]> => {
     const sql = await getSql();
@@ -3740,14 +3852,22 @@ export const listLogbook = createServerFn({ method: "POST" })
       firma_il: string | null;
       corretta_il: string | null;
       numero: number;
+      firmata: boolean;
+      profilo_con_foto: boolean;
+      profilo_mini: string;
     }>`
       with numeri as (
         select id, row_number() over (order by dive_date asc, dive_time asc, id asc)::int as numero
         from logbook_entries
         where user_id = ${context.userId}
       )
-      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, dive_profile, decompressione,
-        ora_fine, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+      select (select n.numero from numeri n where n.id = logbook_entries.id) as numero, id, dive_date::text as dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, dive_time, condivisa_da, decompressione,
+        case when ${data.leggero} then coalesce(profilo_punti, '[]'::jsonb)::text else dive_profile end as dive_profile,
+        ora_fine, centro, guida_nome, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, viaggio_gruppo_id, punto_id,
+        case when ${data.leggero} then '' else guida_firma end as guida_firma,
+        (guida_firma <> '') as firmata,
+        coalesce(profilo_con_foto, false) as profilo_con_foto,
+        coalesce(profilo_mini, '') as profilo_mini,
         firma_tipo,
         (select to_char(f.firmato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.id = logbook_entries.firma_id) as firma_il,
         (select to_char(max(f.superata_il) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from logbook_firme f where f.entry_id = logbook_entries.id and f.motivo like 'correzione%') as corretta_il,
@@ -3767,7 +3887,54 @@ export const listLogbook = createServerFn({ method: "POST" })
       order by dive_date desc, id desc
       limit ${PAGINA_LOGBOOK} offset ${data.da}
     `;
-    return rows.map((row) => ({ ...toLog(row), numero: Number(row.numero) || undefined }));
+    return rows.map((row) => {
+      const riga = { ...toLog(row), numero: Number(row.numero) || undefined, profiloMini: row.profilo_mini ?? "" };
+      if (!data.leggero) return riga;
+      const firmata = Boolean(row.firmata);
+      const conFoto = Boolean(row.profilo_con_foto);
+      return {
+        ...riga,
+        firmaTipo: !firmata ? ("" as const) : row.firma_tipo === "verificata" ? ("verificata" as const) : ("sul_posto" as const),
+        firmata,
+        profiloConFoto: conFoto,
+        leggera: firmata || conFoto,
+      };
+    });
+  });
+
+/** La firma della guida e la foto del profilo di una sola immersione: l'elenco leggero non le porta. */
+export const pezziPesantiImmersione = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ guidaFirma: string; profiloFoto: string }> => {
+    const sql = await getSql();
+    const rows = await sql<{ dive_profile: string; guida_firma: string }>`
+      select dive_profile, guida_firma from logbook_entries where id = ${data.id} and user_id = ${context.userId}
+    `;
+    if (!rows[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+    return { guidaFirma: rows[0].guida_firma ?? "", profiloFoto: pacchettoProfilo(rows[0].dive_profile ?? "").foto };
+  });
+
+/** Il telefono ha preparato la miniatura della foto del profilo: la tiene il database, così l'elenco resta leggero. */
+export const salvaMiniProfilo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: Number(raw.id), mini: miniProfilo(raw.mini) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    if (!Number.isInteger(data.id) || data.id <= 0 || !data.mini) return { ok: false };
+    const sql = await getSql();
+    const rows = await sql<{ id: number }>`
+      update logbook_entries set profilo_mini = ${data.mini}
+      where id = ${data.id} and user_id = ${context.userId} and profilo_con_foto
+      returning id
+    `;
+    return { ok: Boolean(rows[0]) };
   });
 
 /** Il codice che il telefono dà a un'immersione nuova (vedi migrations/0089). */
@@ -3803,6 +3970,11 @@ export const saveLogbook = createServerFn({ method: "POST" })
           throw new Error("Immersione firmata dalla guida: per cambiare data, località, orari, profondità, miscela, brevetto o centro tocca «Correggi».");
         }
       }
+      // Una foto del profilo già salvata non si perde se dal telefono arriva vuota: l'elenco leggero non la porta,
+      // e nell'app non c'è un comando per toglierla (si può solo sostituire con un'altra).
+      const fotoProfiloDaTenere = data.profiloFoto
+        ? data.profiloFoto
+        : pacchettoProfilo((await sql<{ dive_profile: string }>`select dive_profile from logbook_entries where id = ${data.id}`)[0]?.dive_profile ?? "").foto;
       await sql`
         update logbook_entries
         set dive_date = ${data.data},
@@ -3821,7 +3993,8 @@ export const saveLogbook = createServerFn({ method: "POST" })
             decompressione = ${data.decompressione},
             dive_time = ${data.ora},
             ora_fine = ${data.oraFine},
-            dive_profile = ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))},
+            dive_profile = ${JSON.stringify(salvaProfilo(data.profilo, fotoProfiloDaTenere))},
+            profilo_mini = case when ${data.profiloMini} <> '' then ${data.profiloMini} else profilo_mini end,
             centro = ${data.centro},
             guida_nome = ${data.guidaNome},
             profondita_prevista = ${data.profonditaPrevista},
@@ -3848,12 +4021,12 @@ export const saveLogbook = createServerFn({ method: "POST" })
     const inserted = await sql<{ id: number }>`
       insert into logbook_entries (
         user_id, dive_date, site, point, depth_m, minutes, buddy, mix, oxygen, temp_c, visibility_m, notes, lat, lng, decompressione,
-        dive_time, ora_fine, dive_profile, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
+        dive_time, ora_fine, dive_profile, profilo_mini, centro, guida_nome, guida_firma, profondita_prevista, autorespiratore, brevetto, avg_m, acqua, muta, sottomuta, pesi, punto_id, codice_client
       ) values (
         ${context.userId}, ${data.data}, ${data.localita}, ${data.punto}, ${data.profondita},
         ${data.minuti}, ${data.buddy}, ${data.miscela}, ${data.ossigeno}, ${data.temperatura},
         ${data.visibilita}, ${data.note}, ${data.lat}, ${data.lng}, ${data.decompressione},
-        ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
+        ${data.ora}, ${data.oraFine}, ${JSON.stringify(salvaProfilo(data.profilo, data.profiloFoto))}, ${data.profiloMini}, ${data.centro}, ${data.guidaNome}, ${data.guidaFirma}, ${data.profonditaPrevista}, ${data.autorespiratore}, ${data.brevetto},
         ${data.media}, ${data.acqua}, ${data.muta}, ${data.sottomuta}, ${data.pesi}, ${puntoId}, ${data.codice}
       )
       on conflict (user_id, codice_client) where codice_client is not null do update set updated_at = logbook_entries.updated_at
@@ -4503,6 +4676,12 @@ function fotoProfilo(value: unknown): string {
   return text.startsWith("data:image/jpeg;base64,") && text.length < 220_000 ? text : "";
 }
 
+/** La miniatura della foto del profilo: una piccola JPEG (o WebP) preparata dal telefono. */
+function miniProfilo(value: unknown): string {
+  const text = typeof value === "string" ? value : "";
+  return /^data:image\/(jpeg|webp);base64,/.test(text) && text.length < 24_000 ? text : "";
+}
+
 function pacchettoProfilo(value: string): { punti: unknown; foto: string } {
   const parsed = profiloJson(value);
   if (Array.isArray(parsed)) return { punti: parsed, foto: "" };
@@ -4614,6 +4793,8 @@ export type LogPhoto = {
   id: number;
   name: string;
   data: string;
+  /** Con «leggere»: vero se `data` è la miniatura (la foto intera si chiede con getLogPhoto). */
+  mini?: boolean;
 };
 
 export const listLogPhotos = createServerFn({ method: "POST" })
@@ -4621,7 +4802,8 @@ export const listLogPhotos = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
     const id = Number((input as { id?: unknown } | null)?.id);
     if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
-    return { id };
+    // leggere: le miniature al posto delle foto intere (27/12/2026). Un'app non ancora aggiornata non lo chiede e riceve tutto come prima.
+    return { id, leggere: (input as { leggere?: unknown } | null)?.leggere === true };
   })
   .handler(async ({ context, data }): Promise<LogPhoto[]> => {
     const sql = await getSql();
@@ -4629,6 +4811,18 @@ export const listLogPhotos = createServerFn({ method: "POST" })
       select id from logbook_entries where id = ${data.id} and user_id = ${context.userId}
     `;
     if (!owned[0]) throw new Error("Questa immersione non è nel tuo logbook.");
+    if (data.leggere) {
+      // Una foto senza miniatura (caricata prima del 27/12/2026) arriva intera: il telefono prepara la miniatura e la manda.
+      const leggere = await sql<{ id: number; file_name: string; dato: string; ha_mini: boolean }>`
+        select id, file_name,
+          case when coalesce(mini, '') <> '' then mini else file_data end as dato,
+          coalesce(mini, '') <> '' as ha_mini
+        from logbook_photos
+        where entry_id = ${data.id} and user_id = ${context.userId}
+        order by id
+      `;
+      return leggere.map((row) => ({ id: Number(row.id), name: row.file_name, data: row.dato, mini: asBool(row.ha_mini) }));
+    }
     const rows = await sql<{ id: number; file_name: string; file_data: string }>`
       select id, file_name, file_data
       from logbook_photos
@@ -4636,6 +4830,60 @@ export const listLogPhotos = createServerFn({ method: "POST" })
       order by id
     `;
     return rows.map((row) => ({ id: Number(row.id), name: row.file_name, data: row.file_data }));
+  });
+
+/** Una foto del logbook, intera: si chiede quando serve (anteprima, ritocco, riconoscimento, candidatura, cartolina). */
+export const getLogPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Foto non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<string> => {
+    const sql = await getSql();
+    const rows = await sql<{ file_data: string }>`
+      select file_data from logbook_photos where id = ${data.id} and user_id = ${context.userId}
+    `;
+    if (!rows[0]) throw new Error("Questa foto non è nel tuo logbook.");
+    return rows[0].file_data;
+  });
+
+/** La prima foto di un'immersione, intera: è la copertina del logbook (prima si scaricavano tutte le foto per mostrarne una). */
+export const primaFotoLog = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<string | null> => {
+    const sql = await getSql();
+    const rows = await sql<{ file_data: string }>`
+      select file_data from logbook_photos
+      where entry_id = ${data.id} and user_id = ${context.userId}
+      order by id
+      limit 1
+    `;
+    return rows[0]?.file_data ?? null;
+  });
+
+/** Il telefono ha preparato la miniatura di una foto caricata prima che le miniature esistessero. */
+export const salvaMiniFotoLog = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return { id: Number(raw.id), mini: miniFotoValida(raw.mini) };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    if (!Number.isInteger(data.id) || data.id <= 0 || !data.mini) return { ok: false };
+    const sql = await getSql();
+    const rows = await sql<{ id: number }>`
+      update logbook_photos set mini = ${data.mini}
+      where id = ${data.id} and user_id = ${context.userId} and coalesce(mini, '') = ''
+      returning id
+    `;
+    return { ok: Boolean(rows[0]) };
   });
 
 export const addLogPhoto = createServerFn({ method: "POST" })
@@ -4646,7 +4894,7 @@ export const addLogPhoto = createServerFn({ method: "POST" })
     if (!Number.isInteger(entryId) || entryId <= 0) throw new Error("Immersione non valida.");
     const file = readStoredFile(raw.file);
     if (!file.type.startsWith("image/")) throw new Error("Qui si aggiungono solo foto.");
-    return { entryId, file };
+    return { entryId, file, mini: miniFotoValida(raw.mini) };
   })
   .handler(async ({ context, data }): Promise<{ id: number }> => {
     const sql = await getSql();
@@ -4660,8 +4908,8 @@ export const addLogPhoto = createServerFn({ method: "POST" })
     `;
     if (Number(count[0]?.n ?? 0) >= 12) throw new Error("Puoi aggiungere fino a 12 foto per immersione.");
     const inserted = await sql<{ id: number }>`
-      insert into logbook_photos (entry_id, user_id, file_name, file_type, file_data)
-      values (${data.entryId}, ${context.userId}, ${data.file.name}, ${data.file.type}, ${data.file.data})
+      insert into logbook_photos (entry_id, user_id, file_name, file_type, file_data, mini)
+      values (${data.entryId}, ${context.userId}, ${data.file.name}, ${data.file.type}, ${data.file.data}, ${data.mini})
       returning id
     `;
     return { id: Number(inserted[0]?.id) };
@@ -6446,6 +6694,9 @@ const TABELLE_DATABASE = [
   "privacy_accettazioni",
   "scheda_aperture",
   "scheda_modifiche",
+  "scheda_versioni",
+  // le dichiarazioni di recesso mandate dall’app (migrations/0102)
+  "recessi",
   "guida_accettazioni",
   "responsabilita_accettazioni",
   "accettazioni_legali",
@@ -6472,7 +6723,9 @@ export type DatabaseGestore = {
   tabelle: { [tabella: string]: { [key: string]: string | number | boolean | null }[] };
 };
 
-const PEZZO_DATABASE = 6_000_000;
+// Vercel non lascia passare risposte oltre 4,5 MB: ogni pezzo resta ben sotto (27/12/2026, prima era 6.000.000).
+// Una riga sola più grande di così parte comunque da sola.
+const PEZZO_DATABASE = 3_000_000;
 
 export const scaricaDatabaseGestore = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -7315,6 +7568,7 @@ export const eliminaScuola = createServerFn({ method: "POST" })
         { tabella: "notifications", dove: (p) => `club_id = ${p(c)}` },
         { tabella: "scheda_aperture", dove: schede },
         { tabella: "scheda_modifiche", dove: schede },
+        { tabella: "scheda_versioni", dove: schede },
         { tabella: "submissions", dove: (p) => `club_id = ${p(c)}` },
         { tabella: "uscita_appello", dove: uscite },
         { tabella: "uscita_righe", dove: uscite },
@@ -9495,7 +9749,8 @@ async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number):
   const ids = righe.map((r) => r.user_id).filter(Boolean);
   if (!ids.length) return { data: giorno, chiavi, persone: [] };
   const inviate = await sql.query<{ user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null }>(
-    `select user_id, form_key, payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+    // qui servono solo periodo e giorno d'immersione: bastano quelli del riassunto (migrazione 0104)
+    `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
      from submissions
      where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
     [clubId, ids, giorno],

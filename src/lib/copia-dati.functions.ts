@@ -138,6 +138,16 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
     );
   }
 
+  // Recessi mandati dall'app (26/12/2026)
+  const recessi = await prova(() => sql<Riga>`select pagamento_id, nome, email, dichiarazione, inviato_il, rimborsato_il from recessi where user_id = ${io} order by inviato_il`, []);
+  if (recessi.length)
+    sezioni.push(
+      sezione("recessi", L("Recessi", "Withdrawals"), [], {
+        colonne: [campo("inviato", L("Inviato il", "Sent on")), campo("ordine", L("Ordine n.", "Order no.")), campo("dichiarazione", L("Dichiarazione", "Statement")), campo("rimborso", L("Rimborsato il", "Refunded on"))],
+        righe: recessi.map((r) => ({ inviato: giorno(r.inviato_il), ordine: testo(r.pagamento_id), dichiarazione: testo(r.dichiarazione).replace(/\n/g, " | "), rimborso: r.rimborsato_il ? giorno(r.rimborsato_il) : "" })),
+      }),
+    );
+
   // 4. Avvisi
   const pref = await prova(async () => (await sql<Riga>`select spenti, silenzio, silenzio_da, silenzio_a from avvisi_preferenze where user_id = ${io}`)[0] ?? null, null);
   const giornata = await prova(async () => (await sql<Riga>`select acceso, voto_min from giornata_perfetta where user_id = ${io}`)[0] ?? null, null);
@@ -327,6 +337,30 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
           }
           const chiusa = Boolean(p.cifrato || p.cifratoExtra);
           return { inviata: giorno(r.created_at), modulo: form?.title ?? testo(r.form_key), centro: testo(r.centro), stato: testo(r.status), dati: dati.join(" | "), riservata: chiusa ? L("chiusa con la chiave del centro: va chiesta al centro", "locked with the centre's key: ask the centre for it") : "" };
+        }),
+      }),
+    );
+  // Le schede corrette dopo l'invio: com'erano prima (26/12/2026)
+  const schedePrima = await prova(() => sql<Riga>`select v.submission_id, v.numero, v.motivo, v.salvata_il, v.form_key, v.payload, c.nome as centro from scheda_versioni v join submissions s on s.id = v.submission_id left join club c on c.id = s.club_id where s.user_id = ${io} and v.payload is not null order by v.submission_id, v.numero`, []);
+  if (schedePrima.length)
+    sezioni.push(
+      sezione("schede_prima", L("Schede corrette dopo l'invio: com'erano prima", "Forms corrected after sending: how they were before"), [], {
+        colonne: [campo("salvata", L("Salvata il", "Saved on")), campo("modulo", L("Modulo", "Form")), campo("centro", L("Centro", "Centre")), campo("dati", L("Dati", "Data"))],
+        righe: schedePrima.map((r) => {
+          const p = (r.payload && typeof r.payload === "object" ? r.payload : {}) as Record<string, unknown>;
+          const form = formByKey(testo(r.form_key));
+          const etichette = new Map<string, string>();
+          for (const f of form?.fields ?? []) if ("key" in f && "label" in f) etichette.set(f.key, f.label);
+          const dati: string[] = [];
+          let altro = false;
+          for (const [k, v] of Object.entries(p)) {
+            const s = testo(v);
+            if (!s.trim()) continue;
+            if (k.startsWith("cifrato") || s.startsWith("data:")) altro = true;
+            else dati.push(`${etichette.get(k) ?? k}: ${s}`);
+          }
+          if (altro) dati.push(L("firme, foto e parti chiuse: le rivedi nell'app, aprendo la scheda", "signatures, photos and locked parts: see them in the app, by opening the form"));
+          return { salvata: giorno(r.salvata_il), modulo: form?.title ?? testo(r.form_key), centro: testo(r.centro), dati: dati.join(" | ") };
         }),
       }),
     );

@@ -3,16 +3,17 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, ChevronRight, ClipboardList, FolderOpen, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
 import { daRinnovare, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
-import { scadenzeDelDiving, listUscite, contaModuliDaLeggere, reportControlli, listaSoci, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
+import { reportControlli, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 import { formatDay } from "@/lib/format";
 import { scriviPdfReport } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";
 import { ConvalideInAttesa } from "@/components/convalida-log";
-import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
+import { accettaViaggio, type ViaggioBreve } from "@/lib/viaggi.functions";
 import { Conta, FondaleVuoto, Onda, Sagome, TiraGiu } from "@/components/bello";
 
-type UscitaHome = Awaited<ReturnType<typeof listUscite>>[number];
+type UscitaHome = Awaited<ReturnType<typeof insieme.listUscite>>[number];
 
 /** «Sabato 5 dicembre», nella lingua dell'app. */
 function giornoLungo(iso: string): string {
@@ -60,13 +61,14 @@ export function BancoScuola() {
   const [errore, setErrore] = useState<string | null>(null);
 
   function carica() {
+    // 27/12/2026: le cinque domande viaggiano in una richiesta sola (insieme.ts)
     return Promise.all([
-      contaModuliDaLeggere(),
+      insieme.contaModuliDaLeggere(),
       // le scadenze le conta il database (prima si scaricavano fino a 1000 moduli)
-      scadenzeDelDiving(),
-      listUscite(),
-      listaViaggi(),
-      listaSoci(),
+      insieme.scadenzeDelDiving(),
+      insieme.listUscite(),
+      insieme.listaViaggi(),
+      insieme.listaSoci(),
     ]).then(([daLeggere, inScadenza, uscite, viaggi, soci]) => {
       setDaLeggereN(daLeggere);
       setScadenze(inScadenza);

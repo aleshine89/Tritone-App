@@ -32,6 +32,7 @@ import {
   type PuntoMappa,
   type TipoSegnalazione,
 } from "@/lib/punti.functions";
+import { vociRicerca, type VoceRicerca } from "@/lib/punti-ricerca";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { useCatalogo } from "@/lib/scubadex-pigro";
 
@@ -777,6 +778,31 @@ const GIUDIZIO: Record<string, { testo: string; classe: string }> = {
   no: { testo: "Meglio no", classe: "text-danger" },
 };
 
+/**
+ * Sotto la nota del punto: quali dati sono nati da «Cerca info in rete» (la ricerca con l'IA del titolare) e sono stati
+ * controllati dal diving prima di salvarli. Le fonti non si mostrano: restano al gestore.
+ */
+function DaRicerca({ campi }: { campi: readonly string[] }) {
+  const t = useT();
+  const voci = vociRicerca(campi);
+  if (!voci.length) return null;
+  const nomi: Record<VoceRicerca, string> = {
+    forma: t("tipo di fondale"),
+    profondita: t("profondità"),
+    entrata: t("entrata"),
+    assetto: t("assetto del relitto"),
+    grotta: t("grotta"),
+    gorgonie: t("gorgonie"),
+    posidonia: t("posidonia"),
+    note: t("note"),
+  };
+  return (
+    <p className="mt-2 px-1 text-[11px] leading-snug text-mist">
+      {t("Trovati in rete con l'aiuto dell'intelligenza artificiale e controllati da un diving: {campi}.", { campi: voci.map((voce) => nomi[voce]).join(", ") })}
+    </p>
+  );
+}
+
 function SchedaPunto({
   p,
   preferito,
@@ -850,6 +876,7 @@ function SchedaPunto({
         </p>
       ) : null}
       {p.note ? <p className="mt-3 px-1 text-sm leading-relaxed">{p.note}</p> : null}
+      <DaRicerca campi={p.daRicerca} />
 
       <p className="mt-4 px-1 text-xs text-mist">{t("Mare di oggi")}</p>
       {mare === "attesa" ? (

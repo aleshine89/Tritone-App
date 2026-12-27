@@ -1,27 +1,28 @@
 import { Blosc } from "numcodecs";
+import { memoriaPezzi } from "@/lib/memoria-pezzi";
 
 const codec = Blosc.fromConfig({ id: "blosc", cname: "lz4", clevel: 5, shuffle: 1, blocksize: 0 });
-const blocchi = new Map<string, Promise<Uint8Array>>();
 /** Tempo massimo per una richiesta a Copernicus. */
 const TEMPO_MASSIMO = 20_000;
 /** Un errore si ricorda per 10 minuti, poi si riprova (prima restava in memoria per sempre). */
 const RICORDA_ERRORE = 10 * 60_000;
-const fallitiIl = new Map<string, number>();
-
-function ricorda<T>(cache: Map<string, Promise<T>>, chiave: string, crea: () => Promise<T>): Promise<T> {
-  const fallito = fallitiIl.get(chiave);
-  if (fallito !== undefined && Date.now() - fallito > RICORDA_ERRORE) {
-    cache.delete(chiave);
-    fallitiIl.delete(chiave);
-  }
-  let attesa = cache.get(chiave);
-  if (!attesa) {
-    attesa = crea();
-    cache.set(chiave, attesa);
-    attesa.catch(() => fallitiIl.set(chiave, Date.now()));
-  }
-  return attesa;
-}
+/**
+ * Blocchi e cataloghi si tengono 3 ore, come le letture del mare, poi si richiedono: così arrivano le
+ * previsioni nuove anche su un server che resta acceso a lungo (prima restavano quelli del primo scarico).
+ */
+const DURATA = 3 * 60 * 60_000;
+/**
+ * Tetto dei blocchi in memoria. Misurato il 27/12/2026: un blocco aperto pesa da 1,6 a 3,6 MB e un punto
+ * ne usa una ventina; i punti vicini (stesso quadrato di circa 65 km) usano gli stessi. Oltre il tetto
+ * escono quelli usati da più tempo: prima la memoria cresceva finché il server restava acceso.
+ */
+const TETTO_BLOCCHI = 160 * 1024 * 1024;
+const blocchi = memoriaPezzi<Uint8Array>({
+  durata: DURATA,
+  ricordaErrore: RICORDA_ERRORE,
+  tettoPeso: TETTO_BLOCCHI,
+  peso: (bytes) => bytes.byteLength,
+});
 
 function scaricaConLimite(url: string): Promise<Response> {
   return fetch(url, { signal: AbortSignal.timeout(TEMPO_MASSIMO) });
@@ -46,12 +47,12 @@ export type Cubo = {
   elevazione: Float32Array | null;
 };
 
-const cubi = new Map<string, Promise<Cubo>>();
+const cubi = memoriaPezzi<Cubo>({ durata: DURATA, ricordaErrore: RICORDA_ERRORE, tettoNumero: 24 });
 
 export type FonteMare = { doi: string; prodotto: string };
 
 async function scarica(url: string): Promise<Uint8Array> {
-  return ricorda(blocchi, url, () =>
+  return blocchi.prendi(url, () =>
     scaricaConLimite(url).then(async (res) => {
       if (!res.ok) throw new Error("Dato non trovato.");
       const bytes = new Uint8Array(await res.arrayBuffer());
@@ -67,10 +68,46 @@ function numeri(bytes: Uint8Array, dtype: Campo["dtype"]): Int16Array | Int32Arr
   return new Float32Array(copia.buffer);
 }
 
+const viste = new WeakMap<Uint8Array, Int16Array | Int32Array | Float32Array>();
+
+/**
+ * I numeri di un blocco, preparati una volta sola e senza ricopiarlo. Un punto legge dallo stesso blocco
+ * centinaia di valori (uno per ora): prima a ogni valore il blocco, che pesa megabyte, veniva ricopiato.
+ * I valori sono gli stessi: cambia solo che si leggono dal blocco tenuto in memoria.
+ */
+function numeriDelBlocco(bytes: Uint8Array, dtype: Campo["dtype"]): Int16Array | Int32Array | Float32Array {
+  let pronti = viste.get(bytes);
+  if (!pronti) {
+    const passo = dtype === "<i2" ? 2 : 4;
+    if (bytes.byteOffset % passo === 0 && bytes.byteLength % passo === 0) {
+      const quanti = bytes.byteLength / passo;
+      pronti =
+        dtype === "<i2"
+          ? new Int16Array(bytes.buffer, bytes.byteOffset, quanti)
+          : dtype === "<i4"
+            ? new Int32Array(bytes.buffer, bytes.byteOffset, quanti)
+            : new Float32Array(bytes.buffer, bytes.byteOffset, quanti);
+    } else {
+      // Blocco non allineato: si copia, come prima.
+      pronti = numeri(bytes, dtype);
+    }
+    viste.set(bytes, pronti);
+  }
+  return pronti;
+}
+
+/**
+ * Le pagine del catalogo (dove sta ogni prodotto) si tengono come i blocchi. Prima si richiedevano a ogni
+ * punto: dodici richieste anche quando i dati del mare erano già tutti in memoria.
+ */
+const cataloghi = memoriaPezzi<unknown>({ durata: DURATA, ricordaErrore: RICORDA_ERRORE, tettoNumero: 80 });
+
 async function json<T>(url: string): Promise<T> {
-  const res = await scaricaConLimite(url);
-  if (!res.ok) throw new Error("Catalogo non letto.");
-  return res.json() as Promise<T>;
+  return cataloghi.prendi(url, async () => {
+    const res = await scaricaConLimite(url);
+    if (!res.ok) throw new Error("Catalogo non letto.");
+    return res.json() as Promise<unknown>;
+  }) as Promise<T>;
 }
 
 async function arco(prodotto: string, include: string): Promise<{ base: string; doi: string }> {
@@ -121,7 +158,7 @@ export async function cuboPerGiorno(prodotto: string, include: string, variabili
 }
 
 async function apriBase(base: string, variabili: string[]): Promise<Cubo> {
-  return ricorda(cubi, base, async () => {
+  return cubi.prendi(base, async () => {
       const meta = await json<{ metadata: Record<string, Record<string, unknown>> }>(`${base}/.zmetadata`);
       const campi: Record<string, Campo> = {};
       for (const nome of variabili) {
@@ -220,7 +257,7 @@ async function valore(cubo: Cubo, nome: string, t: number, y: number, x: number,
     url = `${cubo.base}/${nome}/${Math.floor(t / ct)}.${Math.floor(y / cy)}.${Math.floor(x / cx)}`;
     offset = (t % ct) * cy * cx + (y % cy) * cx + (x % cx);
   }
-  const serie = numeri(await scarica(url), campo.dtype);
+  const serie = numeriDelBlocco(await scarica(url), campo.dtype);
   const grezzo = Number(serie[offset]);
   if (!Number.isFinite(grezzo) || Math.abs(grezzo) > 1e6 || grezzo === campo.fill || grezzo <= -900) return null;
   return grezzo * campo.scale + campo.offset;

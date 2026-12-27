@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { oraDelIndice, cuboMare, cuboPerGiorno, leggiSerie, oreDelGiorno, type Cubo } from "@/lib/copernicus";
 import { getSql } from "@/lib/db";
+import { LUOGHI_TENUTI, LUOGHI_VUOTI } from "@/lib/memoria-durate";
+import { leggiMemoria, prendiTurno, scriviMemoria } from "@/lib/memoria-servizi.server";
+import { troppiTentativi } from "@/lib/tentativi.server";
 
 const ONDA = ["MEDSEA_ANALYSISFORECAST_WAV_006_017", "cmems_mod_med_wav_anfc_4.2km_PT1H-i"] as const;
 const ACQUA = ["MEDSEA_ANALYSISFORECAST_PHY_006_013", "cmems_mod_med_phy-tem_anfc_4.2km-2D_PT1H-m"] as const;
@@ -45,7 +48,10 @@ export type LetturaMare = {
 
 export type LuogoCosta = { nome: string; lat: number; lon: number };
 
-const memoria = new Map<string, { at: number; lettura: LetturaMare }>();
+/** La chiave di una lettura: il formato (3), il punto arrotondato a due decimali e il giorno. */
+export function chiaveLettura(lat: number, lon: number): string {
+  return `3|${lat.toFixed(2)},${lon.toFixed(2)},${giornoRoma(0)}`;
+}
 
 function giornoRoma(spostamento: number): string {
   const data = new Date(Date.now() + spostamento * 86400000);
@@ -325,6 +331,9 @@ function conMemoria(base: LetturaMare, misure: number[]): LetturaMare {
   };
 }
 
+/** Ricerche nuove, cioè non ancora in memoria, che una persona può fare in un minuto. */
+const RICERCHE_AL_MINUTO = 20;
+
 export const cercaCosta = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
@@ -333,23 +342,38 @@ export const cercaCosta = createServerFn({ method: "POST" })
     if (q.length < 2) throw new Error("Scrivi almeno due lettere.");
     return { q };
   })
-  .handler(async ({ data }): Promise<LuogoCosta[]> => {
+  .handler(async ({ data, context }): Promise<LuogoCosta[]> => {
+    // Nominatim è gratuito e chiede due cose: tenere in memoria le risposte e non superare una richiesta
+    // al secondo da tutta l'app. Chi sgarra viene bloccato, e la ricerca smetterebbe di andare per tutti.
+    const sql = await getSql().catch(() => null);
+    const chiave = `luogo:1:${data.q.toLowerCase()}`;
+    const tenuti = sql ? await leggiMemoria<LuogoCosta[]>(sql, chiave) : null;
+    if (tenuti && Array.isArray(tenuti.valore)) return tenuti.valore;
+    if (await troppiTentativi(`luoghi:${context.userId}`, RICERCHE_AL_MINUTO, 1)) {
+      throw new Error("Troppe ricerche in poco tempo. Aspetta un minuto e riprova.");
+    }
+    if (sql && !(await prendiTurno(sql, "luoghi"))) {
+      throw new Error("La ricerca dei luoghi è occupata. Riprova tra qualche secondo.");
+    }
     const url = new URL("https://nominatim.openstreetmap.org/search");
     url.searchParams.set("q", data.q);
     url.searchParams.set("format", "jsonv2");
     url.searchParams.set("limit", "6");
     const res = await fetch(url, {
       headers: { "User-Agent": "Tritone/1.0 (tritoneapp.it)", "Accept-Language": "it" },
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return [];
     const lista = (await res.json()) as { display_name?: string; lat?: string; lon?: string }[];
-    return lista
+    const luoghi = lista
       .map((voce) => ({
         nome: String(voce.display_name ?? "").split(",").slice(0, 2).join(",").trim(),
         lat: Number(voce.lat),
         lon: Number(voce.lon),
       }))
       .filter((voce) => voce.nome && Number.isFinite(voce.lat) && Number.isFinite(voce.lon));
+    if (sql) await scriviMemoria(sql, chiave, luoghi, luoghi.length ? LUOGHI_TENUTI : LUOGHI_VUOTI);
+    return luoghi;
   });
 
 export const leggiMare = createServerFn({ method: "POST" })
@@ -364,27 +388,15 @@ export const leggiMare = createServerFn({ method: "POST" })
     return { lat, lon };
   })
   .handler(async ({ data, context }): Promise<LetturaMare> => {
-    const chiave = `3|${data.lat.toFixed(2)},${data.lon.toFixed(2)},${giornoRoma(0)}`;
-    const tenuto = memoria.get(chiave);
-    const lettura = tenuto && Date.now() - tenuto.at < 3 * 60 * 60 * 1000 ? tenuto.lettura : await leggiPunto(data.lat, data.lon);
-    if (!tenuto || lettura !== tenuto.lettura) {
-      if (lettura.copertura) memoria.set(chiave, { at: Date.now(), lettura });
-    }
+    // La memoria (di questo server e condivisa) sta in un modulo solo del server.
+    const { letturaPunto } = await import("@/lib/mare-memoria.server");
+    const lettura = await letturaPunto(data.lat, data.lon);
     const misure = await misureVicine(context.userId, data.lat, data.lon);
     return conMemoria(lettura, misure);
   });
 
-/** Il mare di un punto, con la stessa memoria di 3 ore di leggiMare (per «Giornata perfetta»). */
-export async function letturaPunto(lat: number, lon: number): Promise<LetturaMare> {
-  const chiave = `3|${lat.toFixed(2)},${lon.toFixed(2)},${giornoRoma(0)}`;
-  const tenuto = memoria.get(chiave);
-  if (tenuto && Date.now() - tenuto.at < 3 * 60 * 60 * 1000) return tenuto.lettura;
-  const lettura = await leggiPunto(lat, lon);
-  if (lettura.copertura) memoria.set(chiave, { at: Date.now(), lettura });
-  return lettura;
-}
-
-async function leggiPunto(lat: number, lon: number): Promise<LetturaMare> {
+/** Il mare di un punto chiesto a Copernicus, senza memoria: la memoria sta in mare-memoria.server.ts. */
+export async function leggiPunto(lat: number, lon: number): Promise<LetturaMare> {
   const giorniIso = [-2, -1, 0, 1, 2, 3, 4].map(giornoRoma);
   const variabiliOnda = ["VHM0", "VTM10", "VMDR", "VHM0_SW1", "VHM0_WW", "VTM01_SW1"];
   const [onde, luce, ottica, temperatura, fondo, corrente] = await Promise.all([

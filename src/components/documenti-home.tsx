@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
-import { listBrevetti, listDocumenti, listKit, type Brevetto, type Documento, type Pezzo } from "@/lib/fondale.functions";
+import type { Brevetto, Documento, Pezzo } from "@/lib/fondale.functions";
+import { insieme } from "@/lib/insieme";
 import { formatDay, oggiRoma, scadenzaStato } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useDatiCompleti } from "@/lib/dati-completi";
@@ -26,7 +27,7 @@ export function DocumentiHome() {
   useEffect(() => {
     let live = true;
     const load = () => {
-      Promise.all([listBrevetti(), listDocumenti(), listKit()])
+      Promise.all([insieme.listBrevetti(), insieme.listDocumenti(), insieme.listKit()])
         .then(([nextCards, nextDocs, nextKit]) => {
           if (!live) return;
           setCards(nextCards);

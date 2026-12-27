@@ -13,7 +13,8 @@ import {
   piuUnAnno,
 } from "@/lib/prezzi";
 import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI, VERSIONE_CONDIZIONI, VERSIONE_PRIVACY, VERSIONE_TERMINI } from "@/lib/legali";
-import { piedeMail } from "@/lib/venditore";
+import { VENDITORE, piedeMail } from "@/lib/venditore";
+import { emailValida, mailRicevuta, proDopoRimborso, recessoAperto, rimborsoEntro, testoDichiarazione, ultimoGiornoRecesso } from "@/lib/recesso";
 
 export type FatturaDati = {
   nome: string;
@@ -266,7 +267,7 @@ export async function chiudiPagamentoStripe(sql: Sql, session: string, id: numbe
   if (row.stato === "pagato") return;
   // Una sola chiamata «vince»: se la pagina e Stripe confermano insieme, il piano si estende e la mail parte una volta sola.
   const vinta = await sql<{ id: number }>`
-    update pagamenti set stato = 'pagato', stripe_id = ${session}, mese = ${oggiRoma().slice(0, 7)}
+    update pagamenti set stato = 'pagato', stripe_id = ${session}, mese = ${oggiRoma().slice(0, 7)}, pagato_il = now()
     where id = ${row.id} and stato <> 'pagato'
     returning id
   `;
@@ -394,7 +395,7 @@ async function mandaConferma(sql: Sql, pagamentoId: number): Promise<void> {
   if (tipo === "sub") {
     righe.push(
       "Hai chiesto che il Servizio inizi subito, durante il periodo di recesso.",
-      "Puoi comunque recedere entro 14 giorni da oggi, senza dare motivazioni, scrivendo a tritone.app@gmail.com o alla PEC momentidamare@pec.it (puoi usare il modulo in fondo ai Termini). Ti rimborsiamo entro 14 giorni, con lo stesso mezzo di pagamento, trattenendo solo la parte di Servizio già usata.",
+      "Puoi comunque recedere entro 14 giorni da oggi, senza dare motivazioni: dall'app, nella pagina del piano, con «Recedi dal contratto qui», oppure scrivendo a tritone.app@gmail.com o alla PEC momentidamare@pec.it (puoi usare il modulo in fondo ai Termini). Ti rimborsiamo entro 14 giorni, con lo stesso mezzo di pagamento, trattenendo solo la parte di Servizio già usata.",
       "",
     );
   }
@@ -490,7 +491,7 @@ export const incassaPagamento = createServerFn({ method: "POST" })
     if (!row.applicato && row.club_id && (row.tipo === "scuola" || row.tipo === "diving") && !(await clausoleFirmate(sql, Number(row.club_id)))) {
       throw new Error("Prima il diving deve caricare il PDF firmato delle clausole (Profilo, Dati del diving).");
     }
-    await sql`update pagamenti set stato = 'pagato' where id = ${row.id}`;
+    await sql`update pagamenti set stato = 'pagato', pagato_il = coalesce(pagato_il, now()) where id = ${row.id}`;
     if (!row.applicato && row.club_id && (row.tipo === "scuola" || row.tipo === "diving" || row.tipo === "posto")) {
       await attivaUnaVolta(sql, row);
     }
@@ -531,3 +532,288 @@ export async function clausoleFirmate(sql: Sql, clubId: number): Promise<boolean
   const rows = await sql<{ id: number }>`select id from approvazioni_clausole where club_id = ${clubId} limit 1`;
   return rows.length > 0;
 }
+
+/*
+ * Recesso online (26/12/2026): art. 54-bis del Codice del consumo e art. 17 dei Termini.
+ * Vale per il Pro del subacqueo (tipo «sub»): i piani dei diving sono acquisti di professionisti.
+ * Qui si registra la dichiarazione, si manda la mail di ricevimento e si avvisa il gestore.
+ * Il rimborso lo fa il gestore a mano su Stripe; quando segna «Rimborso fatto» il Pro di quell'ordine si spegne.
+ */
+
+export type RicevutaRecesso = {
+  ordine: number;
+  /** Il contenuto della dichiarazione, così com'è stato registrato. */
+  dichiarazione: string;
+  /** La mail a cui va la conferma. */
+  email: string;
+  /** Data e ora di trasmissione: ora del server, in UTC. */
+  inviatoIl: string;
+  /** Ultimo giorno per il rimborso (AAAA-MM-GG). */
+  rimborsoEntro: string;
+  /** La mail di ricevimento è partita. */
+  mailPartita: boolean;
+  /** Quando il gestore ha segnato il rimborso fatto (ora del server, in UTC). Vuoto finché non lo segna. */
+  rimborsatoIl: string | null;
+};
+
+export type OrdineRecesso = {
+  id: number;
+  cosa: string;
+  /** Giorno dell'acquisto in ora italiana (AAAA-MM-GG). */
+  giorno: string;
+  importoCent: number;
+  /** Ultimo giorno utile per recedere, compreso (AAAA-MM-GG). */
+  fino: string;
+  /** La ricevuta, se da questo ordine si è già receduto. */
+  recesso: RicevutaRecesso | null;
+};
+
+export type RecessoRiga = RicevutaRecesso & { id: number; nome: string; cosa: string; importoCent: number };
+
+type RecessoDb = {
+  recesso_id: number | null;
+  pagamento_id: number;
+  nome: string;
+  email: string;
+  dichiarazione: string;
+  inviato_il: string;
+  giorno_recesso: string;
+  mail_partita: boolean | string | null;
+  rimborsato_il: string | null;
+};
+
+const COLONNE_RECESSO = `r.id as recesso_id, r.pagamento_id, r.nome, r.email, r.dichiarazione,
+  to_char(r.inviato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as inviato_il,
+  to_char(r.inviato_il at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno_recesso,
+  (r.ricevuta_il is not null) as mail_partita,
+  to_char(r.rimborsato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as rimborsato_il`;
+
+/**
+ * Giorno dell'acquisto e giorno di oggi, in ora italiana, con l'orologio del database.
+ * Il giorno dell'acquisto è quello in cui è arrivato il pagamento (pagato_il, migrations/0102);
+ * per gli ordini di prima, che non ce l'hanno, quello in cui è nato l'ordine.
+ */
+const GIORNI_ORDINE = `to_char(coalesce(g.pagato_il, g.creato_il) at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno,
+  to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD') as oggi`;
+
+function ricevutaDi(row: RecessoDb): RicevutaRecesso {
+  return {
+    ordine: Number(row.pagamento_id),
+    dichiarazione: row.dichiarazione,
+    email: row.email,
+    inviatoIl: row.inviato_il,
+    rimborsoEntro: rimborsoEntro(row.giorno_recesso),
+    mailPartita: si(row.mail_partita ?? false),
+    rimborsatoIl: row.rimborsato_il ?? null,
+  };
+}
+
+async function recessoDi(sql: Sql, pagamentoId: number): Promise<RecessoDb | null> {
+  const rows = await sql.query<RecessoDb>(`select ${COLONNE_RECESSO} from recessi r where r.pagamento_id = $1`, [pagamentoId]);
+  return rows[0] ?? null;
+}
+
+/** Gli ordini da cui si può ancora recedere, e quelli da cui si è receduto negli ultimi 30 giorni (per rivedere la ricevuta). */
+export const ordiniRecesso = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<OrdineRecesso[]> => {
+    const sql = await getSql();
+    const rows = await sql.query<RecessoDb & { id: number; importo_cent: number; posti_extra: number | null; giorno: string; oggi: string }>(
+      `select g.id, g.importo_cent, g.posti_extra, ${GIORNI_ORDINE}, ${COLONNE_RECESSO}
+       from pagamenti g
+       left join recessi r on r.pagamento_id = g.id
+       where g.user_id = $1 and g.tipo = 'sub' and g.stato = 'pagato'
+         and (coalesce(g.pagato_il, g.creato_il) > now() - interval '25 days' or r.inviato_il > now() - interval '30 days')
+       order by g.creato_il desc`,
+      [context.userId],
+    );
+    return rows
+      .filter((row) => row.recesso_id != null || recessoAperto(row.giorno, row.oggi))
+      .map((row) => ({
+        id: Number(row.id),
+        cosa: nomeOrdine("sub", Number(row.posti_extra ?? 0)),
+        giorno: row.giorno,
+        importoCent: Number(row.importo_cent),
+        fino: ultimoGiornoRecesso(row.giorno),
+        recesso: row.recesso_id != null ? ricevutaDi(row) : null,
+      }));
+  });
+
+/** «Conferma recesso»: registra la dichiarazione una volta sola, manda la ricevuta per mail e avvisa il gestore. */
+export const inviaRecesso = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const id = Number(raw.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Ordine non trovato.");
+    const nome = testo(raw.nome, 120).replace(/\s+/g, " ");
+    if (nome.length < 3) throw new Error("Scrivi nome e cognome.");
+    const email = testo(raw.email, 160);
+    if (!emailValida(email)) throw new Error("Scrivi una mail valida per la conferma.");
+    return { id, nome, email };
+  })
+  .handler(async ({ context, data }): Promise<RicevutaRecesso> => {
+    const sql = await getSql();
+    const rows = await sql.query<{ id: number; tipo: string; stato: string; importo_cent: number; posti_extra: number | null; giorno: string; oggi: string; saluto: string | null }>(
+      `select g.id, g.tipo, g.stato, g.importo_cent, g.posti_extra, ${GIORNI_ORDINE},
+              (select p.nome from profiles p where p.user_id = g.user_id) as saluto
+       from pagamenti g
+       where g.id = $1 and g.user_id = $2`,
+      [data.id, context.userId],
+    );
+    const ordine = rows[0];
+    if (!ordine) throw new Error("Ordine non trovato.");
+    // Una seconda richiesta sullo stesso ordine non crea doppioni: torna la ricevuta di prima.
+    const prima = await recessoDi(sql, Number(ordine.id));
+    if (prima) return ricevutaDi(prima);
+    if (ordine.tipo !== "sub") throw new Error("Da qui si recede solo da Tritone Pro del subacqueo.");
+    if (ordine.stato !== "pagato") throw new Error("Questo ordine non risulta pagato.");
+    if (!recessoAperto(ordine.giorno, ordine.oggi)) throw new Error("Il periodo di recesso di questo ordine è finito.");
+    const cosa = nomeOrdine("sub", Number(ordine.posti_extra ?? 0));
+    const importo = Number(ordine.importo_cent);
+    const dichiarazione = testoDichiarazione({ nome: data.nome, email: data.email, ordine: Number(ordine.id), cosa, giornoAcquisto: ordine.giorno, importoCent: importo });
+    const nuova = await sql<{ id: number }>`
+      insert into recessi (pagamento_id, user_id, nome, email, dichiarazione)
+      values (${ordine.id}, ${context.userId}, ${data.nome}, ${data.email}, ${dichiarazione})
+      on conflict (pagamento_id) do nothing
+      returning id
+    `;
+    const recesso = await recessoDi(sql, Number(ordine.id));
+    if (!recesso) throw new Error("Recesso non registrato. Riprova.");
+    // Due tocchi insieme: la riga l'ha scritta l'altro, che manda anche la mail e l'avviso.
+    if (!nuova[0]) return ricevutaDi(recesso);
+    const mailPartita = await mandaRicevutaRecesso(sql, recesso, ordine.saluto ?? "");
+    await avvisaGestoreRecesso(sql, recesso, cosa, importo, mailPartita);
+    return { ...ricevutaDi(recesso), mailPartita };
+  });
+
+/** Art. 54-bis, comma 6: avviso di ricevimento su supporto durevole, con la dichiarazione, la data e l'ora. Dice se è partito. */
+async function mandaRicevutaRecesso(sql: Sql, recesso: RecessoDb, saluto: string): Promise<boolean> {
+  try {
+    const { inviaMail } = await import("@/lib/mail.server");
+    await inviaMail({
+      to: recesso.email,
+      subject: `Tritone · ricevuta del recesso, ordine n. ${recesso.pagamento_id}`,
+      text: mailRicevuta({
+        saluto,
+        dichiarazione: recesso.dichiarazione,
+        inviatoIl: recesso.inviato_il,
+        rimborsoEntro: rimborsoEntro(recesso.giorno_recesso),
+        assistenza: VENDITORE.email,
+        piede: piedeMail(),
+      }),
+    });
+  } catch (reason) {
+    console.error("[recesso] ricevuta non inviata", reason instanceof Error ? reason.message : reason);
+    return false;
+  }
+  try {
+    await sql`update recessi set ricevuta_il = now() where id = ${recesso.recesso_id}`;
+  } catch (reason) {
+    console.error("[recesso] ricevuta inviata ma non segnata", reason instanceof Error ? reason.message : reason);
+  }
+  return true;
+}
+
+/** Il rimborso si fa a mano: il gestore viene avvisato come per un ordine (notifica, push e mail). Non blocca mai il recesso. */
+async function avvisaGestoreRecesso(sql: Sql, recesso: RecessoDb, cosa: string, importoCent: number, mailPartita: boolean): Promise<void> {
+  try {
+    const ordine = `ordine n. ${recesso.pagamento_id}: ${cosa}, ${euro(importoCent)}`;
+    const daFare = `Rimborsalo su Stripe entro il ${giornoItaliano(rimborsoEntro(recesso.giorno_recesso))}, con lo stesso mezzo di pagamento. Poi segna «Rimborso fatto» in Soldi: il Pro di quell'ordine si spegne lì.`;
+    const ricevuta = mailPartita ? "" : " La mail di ricevimento non è partita: mandagliela tu.";
+    const { avvisaGestori } = await import("@/lib/errori.server");
+    // Su Telegram niente nome né mail della persona.
+    await avvisaGestori(
+      sql,
+      "Recesso da rimborsare",
+      `${recesso.nome} (${recesso.email}) ha receduto dall'${ordine}. ${daFare}${ricevuta}`,
+      "/?sezione=soldi",
+      `Recesso dall'${ordine}. ${daFare}${ricevuta}`,
+    );
+  } catch (reason) {
+    console.error("[recesso] avviso al gestore non riuscito", reason instanceof Error ? reason.message : reason);
+  }
+}
+
+/**
+ * «Rimborso fatto»: il gestore segna che ha rimborsato su Stripe. Solo allora il Pro acceso da quell'ordine si spegne
+ * e la persona riceve l'avviso. Una volta sola: se due tocchi arrivano insieme, l'anno si toglie una volta.
+ */
+export const segnaRimborso = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Recesso non trovato.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<{ rimborsatoIl: string }> => {
+    const sql = await getSql();
+    const ruolo = await sql<{ role: string }>`select role from profiles where user_id = ${context.userId}`;
+    if (ruolo[0]?.role !== "piattaforma") throw new Error("Solo il gestore segna i rimborsi.");
+    const presa = await sql<{ user_id: string; pagamento_id: number }>`
+      update recessi set rimborsato_il = now() where id = ${data.id} and rimborsato_il is null returning user_id, pagamento_id
+    `;
+    if (presa[0]) {
+      try {
+        await spegniProRimborsato(sql, presa[0].user_id, Number(presa[0].pagamento_id));
+      } catch (reason) {
+        await sql`update recessi set rimborsato_il = null where id = ${data.id}`;
+        throw reason;
+      }
+    }
+    const rows = await sql<{ quando: string | null }>`
+      select to_char(rimborsato_il at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as quando from recessi where id = ${data.id}
+    `;
+    if (!rows[0]?.quando) throw new Error("Recesso non trovato.");
+    return { rimborsatoIl: rows[0].quando };
+  });
+
+/** Toglie l'anno di Pro che quell'ordine aveva aggiunto (vedi attiva) e lo dice alla persona. L'avviso non blocca mai il rimborso. */
+async function spegniProRimborsato(sql: Sql, userId: string, pagamentoId: number): Promise<void> {
+  const ordini = await sql<{ tipo: string; applicato: boolean | string | null }>`select tipo, applicato from pagamenti where id = ${pagamentoId}`;
+  // Solo il Pro del subacqueo, e solo se quell'ordine l'aveva acceso davvero.
+  if (ordini[0]?.tipo !== "sub" || !si(ordini[0].applicato ?? false)) return;
+  const profili = await sql<{ pro_fino: string | null; prova_fino: string | null }>`
+    select pro_fino::text as pro_fino, prova_fino::text as prova_fino from profiles where user_id = ${userId}
+  `;
+  if (!profili[0]) return;
+  const dopo = proDopoRimborso(oggiRoma(), (profili[0].pro_fino ?? "").slice(0, 10), (profili[0].prova_fino ?? "").slice(0, 10));
+  await sql`update profiles set piano = ${dopo.piano}, pro_fino = ${dopo.proFino} where user_id = ${userId}`;
+  try {
+    const titolo = "Rimborso fatto";
+    const corpo = dopo.proFino
+      ? `Abbiamo rimborsato l'ordine n. ${pagamentoId}. Tritone Pro resta attivo fino al ${giornoItaliano(dopo.proFino)}.`
+      : `Abbiamo rimborsato l'ordine n. ${pagamentoId}. Tritone Pro non è più attivo.`;
+    await sql`
+      insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
+      values (null, ${titolo}, ${corpo}, 'sub', null, ${userId}, '/piano')
+    `;
+    const { pushUsers } = await import("@/lib/push.server");
+    await pushUsers(sql, [userId], titolo, corpo, "/piano");
+  } catch (reason) {
+    console.error("[recesso] avviso di rimborso non riuscito", reason instanceof Error ? reason.message : reason);
+  }
+}
+
+/** I recessi arrivati dall'app, per il gestore: chi, quale ordine, quando, entro quando rimborsare. */
+export const registroRecessi = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<RecessoRiga[]> => {
+    const sql = await getSql();
+    const ruolo = await sql<{ role: string }>`select role from profiles where user_id = ${context.userId}`;
+    if (ruolo[0]?.role !== "piattaforma") throw new Error("Solo il gestore legge il registro.");
+    const rows = await sql.query<RecessoDb & { tipo: string | null; importo_cent: number | null; posti_extra: number | null }>(
+      `select ${COLONNE_RECESSO}, g.tipo, g.importo_cent, g.posti_extra
+       from recessi r
+       left join pagamenti g on g.id = r.pagamento_id
+       order by r.inviato_il desc
+       limit 200`,
+    );
+    return rows.map((row) => ({
+      ...ricevutaDi(row),
+      id: Number(row.recesso_id),
+      nome: row.nome,
+      cosa: nomeOrdine((TIPI as readonly string[]).includes(row.tipo ?? "") ? (row.tipo as Tipo) : "sub", Number(row.posti_extra ?? 0)),
+      importoCent: Number(row.importo_cent ?? 0),
+    }));
+  });

@@ -151,18 +151,28 @@ function Notices() {
   useEffect(() => {
     vivo.current = true;
     void carica();
-    // La pagina si aggiorna da sola mentre è aperta (ogni 30 secondi, e quando torni sull'app).
+    // La pagina si aggiorna da sola mentre è aperta: ogni minuto, quando torni sull'app e subito quando sul telefono
+    // arriva una notifica (il service worker avvisa la pagina).
     const ogni = window.setInterval(() => {
       if (document.visibilityState === "visible") void carica();
-    }, 30_000);
+    }, 60_000);
     const torna = () => {
       if (document.visibilityState === "visible") void carica();
     };
+    let coda = 0;
+    const notifica = (event: MessageEvent) => {
+      if ((event.data as { tipo?: unknown } | null)?.tipo !== "tritone-avviso") return;
+      window.clearTimeout(coda);
+      coda = window.setTimeout(torna, 1200);
+    };
     document.addEventListener("visibilitychange", torna);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", notifica);
     return () => {
       vivo.current = false;
       window.clearInterval(ogni);
+      window.clearTimeout(coda);
       document.removeEventListener("visibilitychange", torna);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", notifica);
     };
   }, [carica, frame.profile?.userId]);
 

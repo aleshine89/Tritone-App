@@ -999,6 +999,16 @@ export function chiaveSanitaria(key: string): boolean {
   return key.startsWith("q_") || /^q[a-g]?\d+$/.test(key) || key.startsWith("med_") || key === "firma" || key === "dichiarazione_veritiera" || key === "data_nascita" || key === "foto_certificato" || key === "foto_certificato_nome";
 }
 
+/**
+ * Cosa sta dentro la busta chiusa di un modulo: nel questionario medico tutti i dati sanitari,
+ * negli altri moduli i campi chiusi e la firma. La data di nascita di una scheda NON è nella busta:
+ * chi apre la busta la deve ricevere lo stesso, altrimenti il diving non la vede e non può correggere la scheda (26/12/2026).
+ */
+export function campoInBusta(formKey: string, key: string): boolean {
+  if (formKey === "questionario-medico") return chiaveSanitaria(key) || (CAMPI_CHIUSI as readonly string[]).includes(key);
+  return (CAMPI_CHIUSI as readonly string[]).includes(key) || key === "firma";
+}
+
 export function medicalAlert(data: Record<string, string>): boolean {
   if (data.q3 === "si" || data.q5 === "si" || data.q10 === "si") return true;
   return Object.entries(data).some(([key, value]) => /^q[a-g]\d/.test(key) && value === "si");

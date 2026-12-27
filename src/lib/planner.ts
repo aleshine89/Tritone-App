@@ -1,6 +1,6 @@
 export type Algo = "zhl16b" | "zhl16c" | "vpm";
 
-export const CHIAVE_PIANO_LOGBOOK = "tritone-piano-logbook";
+export { CHIAVE_PIANO_LOGBOOK } from "./piano-logbook.ts";
 
 export type Gas = { o2: number; he: number; switchM: number };
 

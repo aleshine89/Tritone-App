@@ -20,6 +20,7 @@ import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveMia
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
+import { RecessoOnline } from "@/components/recesso";
 import { impostaPopupCuriosita, popupCuriositaAccesi } from "@/lib/curiosita";
 import { impostaTemaChiaro, temaChiaro } from "@/lib/tema";
 import { prepareLogo } from "@/lib/prepare-file";
@@ -260,6 +261,8 @@ function ProfilePage() {
           {frame.profile?.pianoAbb === "pro" ? t("Rinnova Pro") : t("Attiva Pro")}
         </Link>
       ) : null}
+      {/* Recesso online (art. 54-bis del Codice del consumo): compare da solo, e solo a chi ha comprato il Pro da meno di 14 giorni. */}
+      <RecessoOnline />
       {frame.abbonamento.riga ? <p className="mt-3 text-sm text-brass">{t(frame.abbonamento.riga)}</p> : null}
       {/* 25/12/2026: il titolare rinnova dal Profilo quando la scadenza è vicina o passata. */}
       {frame.owner && !frame.comeCliente && frame.club.piano !== "sospeso" && (daRinnovare(frame) || !frame.abbonamento.scuolaAperta) ? (

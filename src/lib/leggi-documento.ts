@@ -133,10 +133,20 @@ async function testoDalFile(dataUrl: string, kind: TipoLettura): Promise<string>
   return ocr(pronta || dataUrl);
 }
 
+// Motore e lingue stanno tra i file dell'app: la lettura non passa da nessun servizio esterno.
+// Le lingue sono le stesse che la libreria scaricava da sola (italiano e inglese «best_int»).
+// La loro memoria sul telefono è separata da quella del computer subacqueo, che usa un altro modello inglese.
+const MOTORE = {
+  workerPath: "/tesseract/worker.min.js",
+  corePath: "/tesseract/core",
+  langPath: "/tesseract/doc",
+  cachePath: "doc",
+} as const;
+
 async function ocr(image: string): Promise<string> {
   try {
     const { createWorker, PSM } = await import("tesseract.js");
-    const worker = await createWorker("ita+eng");
+    const worker = await createWorker("ita+eng", undefined, MOTORE);
     try {
       await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
       const result = await worker.recognize(image);
@@ -183,7 +193,7 @@ async function preparaImmagine(dataUrl: string): Promise<string> {
 async function ocrBrevetto(immagini: string[]): Promise<string> {
   try {
     const { createWorker, PSM } = await import("tesseract.js");
-    const worker = await createWorker("ita+eng");
+    const worker = await createWorker("ita+eng", undefined, MOTORE);
     try {
       await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, user_defined_dpi: "300" });
       const prima = (await worker.recognize(immagini[0] ?? "")).data.text ?? "";

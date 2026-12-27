@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { SENZA_FOTO_TENUTO, SPECIE_TENUTE } from "@/lib/memoria-durate";
+import { leggiMemoria, scriviMemoria } from "@/lib/memoria-servizi.server";
 
 /**
  * Passo 4 della mappa (sue scelte del 14/12/2026): il logbook collegato ai punti d'immersione
@@ -207,6 +209,15 @@ export const fotoVisti = createServerFn({ method: "POST" })
     const chiave = data.nome.toLowerCase();
     const giaVista = cacheFoto.get(chiave);
     if (giaVista) return giaVista;
+    // La foto trovata vale per tutti i server, 90 giorni: iNaturalist si interroga una volta per specie.
+    const sqlMemoria = await getSql();
+    const tenuta = await leggiMemoria<FotoVisti>(sqlMemoria, `specie:visti:1:${chiave}`);
+    if (tenuta && typeof tenuta.valore?.url === "string" && typeof tenuta.valore.autore === "string") {
+      const foto = { url: tenuta.valore.url, autore: tenuta.valore.autore };
+      if (cacheFoto.size >= 3000) cacheFoto.clear();
+      cacheFoto.set(chiave, foto);
+      return foto;
+    }
     type Taxon = { id: number; name?: string; default_photo?: FotoINat; taxon_photos?: { photo?: FotoINat }[] };
     const cerca = (await leggiJson(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(data.nome)}&per_page=5&is_active=true`)) as { results?: Taxon[] } | null;
     const taxon = (cerca?.results ?? []).find((x) => x.name?.toLowerCase() === chiave);
@@ -233,7 +244,12 @@ export const fotoVisti = createServerFn({ method: "POST" })
       }
     }
     const esito = foto ?? { url: "", autore: "" };
-    if (cerca) cacheFoto.set(chiave, esito);
+    if (cerca) {
+      if (cacheFoto.size >= 3000) cacheFoto.clear();
+      cacheFoto.set(chiave, esito);
+      // «Nessuna foto libera» si tiene solo una settimana: magari nel frattempo ne arriva una.
+      await scriviMemoria(sqlMemoria, `specie:visti:1:${chiave}`, esito, esito.url ? SPECIE_TENUTE : SENZA_FOTO_TENUTO);
+    }
     return esito;
   });
 

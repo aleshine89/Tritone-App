@@ -105,12 +105,12 @@ async function confermaMail(request: Request): Promise<Response> {
     const email = String(body.email ?? "").trim();
     if (!email.includes("@")) return Response.json({ ok: false, message: "Mail non valida." });
     if (await troppeMail(email, request.headers)) return Response.json({ ok: false, message: TROPPE_MAIL });
-    azzeraErrorePosta();
+    azzeraErrorePosta(email);
     await auth.api.sendVerificationOTP({
       body: { email, type: "email-verification" },
       headers: request.headers,
     });
-    const errore = prendiErrorePosta();
+    const errore = prendiErrorePosta(email);
     if (errore) return Response.json({ ok: false, message: errore });
     await contaPasso("iscrizione:2-codice-di-nuovo");
     return Response.json({ ok: true, message: "" });
@@ -125,12 +125,12 @@ async function recuperaPassword(request: Request): Promise<Response> {
     const email = String(body.email ?? "").trim();
     if (!email.includes("@")) return Response.json({ ok: false, message: "Mail non valida." });
     if (await troppeMail(email, request.headers)) return Response.json({ ok: false, message: TROPPE_MAIL });
-    azzeraErrorePosta();
+    azzeraErrorePosta(email);
     await auth.api.requestPasswordResetEmailOTP({
       body: { email },
       headers: request.headers,
     });
-    const errore = prendiErrorePosta();
+    const errore = prendiErrorePosta(email);
     if (errore) return Response.json({ ok: false, message: errore });
     return Response.json({ ok: true, message: "" });
   } catch (reason) {

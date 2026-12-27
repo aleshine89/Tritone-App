@@ -22,7 +22,7 @@ const ORDINE: Record<string, string[]> = {
   documento: ["documenti_personali"],
   pezzo: ["kit_personale"],
   file: ["tool_files"],
-  scheda: ["submissions", "scheda_modifiche", "scheda_aperture"],
+  scheda: ["submissions", "scheda_modifiche", "scheda_aperture", "scheda_versioni"],
   diving: [
     "club",
     "imbarcazioni",
@@ -35,6 +35,7 @@ const ORDINE: Record<string, string[]> = {
     "submissions",
     "scheda_aperture",
     "scheda_modifiche",
+    "scheda_versioni",
     "notifications",
     "notification_reads",
     "staff_membri",

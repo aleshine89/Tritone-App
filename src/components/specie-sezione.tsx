@@ -6,13 +6,16 @@ import { MieFotoCatalogo } from "@/components/mie-foto-catalogo";
 import { FotoPiena } from "@/components/foto-vista";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { formatDay } from "@/lib/format";
+import { miniaturaFoto } from "@/lib/foto-mini";
 import { prepareFile } from "@/lib/prepare-file";
 import type { SpecieCatalogo } from "@/lib/scubadex-catalogo";
 import { useCatalogo } from "@/lib/scubadex-pigro";
 import {
   aggiungiSpecieMia,
+  fotoSpecieMia,
   leggiSpecieImmersione,
   paginaScubadex,
+  salvaMiniSpecieMia,
   salvaSpecieImmersione,
   toggleVistaScubadex,
   type SpecieMia,
@@ -263,15 +266,41 @@ function Scubadex() {
     setQuante(60);
   }, [filtro, categoria]);
 
+  // Le foto delle specie aggiunte prima delle miniature (27/12/2026) arrivano intere: il telefono prepara la miniatura,
+  // la lascia al server e da quel momento l'elenco viaggia leggero. Una alla volta, senza fermare la pagina.
+  const miniInCorso = useRef(false);
+  async function sistemaMiniature(proprie: SpecieMia[]) {
+    if (miniInCorso.current) return;
+    miniInCorso.current = true;
+    try {
+      for (const item of proprie) {
+        if (item.mini || (!item.foto && !item.daChiedere)) continue;
+        const intera = item.foto || (await fotoSpecieMia({ data: { id: item.id } }).catch(() => ""));
+        if (!intera) continue;
+        const mini = await miniaturaFoto(intera).catch(() => "");
+        if (!mini) continue;
+        await salvaMiniSpecieMia({ data: { id: item.id, mini } }).catch(() => undefined);
+        setPagina((current) => current && { ...current, proprie: current.proprie.map((riga) => (riga.id === item.id ? { ...riga, foto: mini, mini: true, daChiedere: false } : riga)) });
+      }
+    } finally {
+      miniInCorso.current = false;
+    }
+  }
+
   function carica() {
-    return paginaScubadex().then(setPagina);
+    return paginaScubadex({ data: { leggera: true } }).then((value) => {
+      setPagina(value);
+      void sistemaMiniature(value.proprie);
+    });
   }
 
   useEffect(() => {
     let live = true;
-    paginaScubadex()
+    paginaScubadex({ data: { leggera: true } })
       .then((value) => {
-        if (live) setPagina(value);
+        if (!live) return;
+        setPagina(value);
+        void sistemaMiniature(value.proprie);
       })
       .catch((reason: unknown) => {
         if (live) setErrore(messaggioErrore(reason, "Catalogo non aperto."));
@@ -476,10 +505,28 @@ function DettaglioVoce({ voce, propria, onClose }: { voce: VoceLista; propria: S
 function SchedaMia({ specie, nome, onClose }: { specie: SpecieMia | null; nome: string; onClose: () => void }) {
   const t = useT();
   const [piena, setPiena] = useState(false);
+  // Nell'elenco c'è la miniatura (27/12/2026): la foto intera si chiede aprendo la scheda, e prende il suo posto appena arriva.
+  const [intera, setIntera] = useState("");
+  const idSpecie = specie?.id ?? "";
+  const daChiedere = Boolean(specie && (specie.mini || specie.daChiedere));
+  useEffect(() => {
+    setIntera("");
+    if (!idSpecie || !daChiedere) return;
+    let live = true;
+    fotoSpecieMia({ data: { id: idSpecie } })
+      .then((value) => {
+        if (live && value) setIntera(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [idSpecie, daChiedere]);
+  const foto = intera || specie?.foto || "";
   return (
     <FinestraSpecie titolo={nome} onClose={onClose}>
-      <button type="button" className="relative block w-full" onClick={() => { if (specie?.foto) setPiena(true); }}>
-        {specie?.foto ? <img src={specie.foto} alt="" className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
+      <button type="button" className="relative block w-full" onClick={() => { if (foto) setPiena(true); }}>
+        {foto ? <img src={foto} alt="" className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent px-4 pb-4 pt-16 text-left">
           <span className="block text-xs uppercase tracking-wide text-brass">{t("Nel tuo catalogo")}</span>
           <span className="mt-1 block text-2xl font-medium">{nome}</span>
@@ -490,7 +537,7 @@ function SchedaMia({ specie, nome, onClose }: { specie: SpecieMia | null; nome: 
         {specie?.luogo ? <p className="mt-2 text-sm italic text-mist">{specie.luogo}</p> : null}
         {specie?.note ? <p className="mt-4 text-sm leading-relaxed">{specie.note}</p> : null}
       </div>
-      {piena && specie?.foto ? <FotoPiena src={specie.foto} alt={nome} onClose={() => setPiena(false)} /> : null}
+      {piena && foto ? <FotoPiena src={foto} alt={nome} onClose={() => setPiena(false)} /> : null}
     </FinestraSpecie>
   );
 }
@@ -509,7 +556,7 @@ function NuovaSpecie({ onClose, onFatta }: { onClose: () => void; onFatta: () =>
     setBusy(true);
     setErrore(null);
     try {
-      await aggiungiSpecieMia({ data: { nome, note, giorno, luogo, foto } });
+      await aggiungiSpecieMia({ data: { nome, note, giorno, luogo, foto, mini: foto ? await miniaturaFoto(foto).catch(() => "") : "" } });
       onFatta();
     } catch (reason) {
       setErrore(messaggioErrore(reason, "Specie non salvata."));
@@ -564,7 +611,8 @@ function SelettoreSpecie({ scelte, onChiudi, onSalva }: { scelte: string[]; onCh
   const [proprie, setProprie] = useState<SpecieMia[]>([]);
   useEffect(() => {
     let live = true;
-    paginaScubadex().then((value) => { if (live) setProprie(value.proprie); }).catch(() => undefined);
+    // qui servono solo i nomi: prima si scaricavano anche tutte le foto
+    paginaScubadex({ data: { senzaFoto: true } }).then((value) => { if (live) setProprie(value.proprie); }).catch(() => undefined);
     return () => { live = false; };
   }, []);
   const cat = useCatalogo();

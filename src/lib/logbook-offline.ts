@@ -1,4 +1,5 @@
 import type { LogEntry } from "@/lib/fondale.functions";
+import { rigaSenzaImmagini } from "@/lib/logbook-pesanti";
 
 /**
  * Logbook senza rete (sua scelta del 15/12/2026).
@@ -33,6 +34,12 @@ const chiaveCoda = (userId: string) => `tritone-logbook-coda-${userId}`;
 export function salvaElencoLocale(userId: string, righe: LogEntry[]) {
   try {
     localStorage.setItem(chiaveElenco(userId), JSON.stringify(righe));
+    return;
+  } catch {
+    // Non ci sta: provo senza le immagini (firme, foto del profilo, miniature), che tornano quando si apre l'immersione.
+  }
+  try {
+    localStorage.setItem(chiaveElenco(userId), JSON.stringify(righe.map(rigaSenzaImmagini)));
   } catch {
     // Telefono pieno: senza copia di riserva si lavora lo stesso.
   }
