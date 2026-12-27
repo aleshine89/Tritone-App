@@ -36,11 +36,14 @@ export async function giroAvvisiScadenze(sql: Sql, oggi: string, tempo = TEMPO_G
   const giaFatti = new Set(fatti.map((f) => chiaveAvviso(f.user_id, f.tipo, Number(f.ref_id), f.scadenza.slice(0, 10), Number(f.soglia))));
   const persone = daAvvisare(righe, giaFatti, oggi);
   const { inviaMail } = await import("@/lib/mail.server");
+  // Il tetto vero delle mail di oggi: se il contatore non risponde vale quello del giro.
+  const { postiMailRimandabili } = await import("@/lib/mail-tetto.server");
+  const postiMail = Math.min(MAIL_PER_GIRO, await postiMailRimandabili(sql).catch(() => MAIL_PER_GIRO));
   let fatte = 0;
   let avvisi = 0;
   let mail = 0;
   for (const [userId, voci] of persone) {
-    if (Date.now() - inizio > tempo || mail >= MAIL_PER_GIRO) break;
+    if (Date.now() - inizio > tempo || mail >= postiMail) break;
     const frasi = voci.map((voce) => voce.frase);
     const titolo = frasi.length === 1 ? "Scadenza" : `${frasi.length} scadenze`;
     const corpo = frasi.join(" ");
@@ -79,11 +82,14 @@ export async function giroAvvisiScadenze(sql: Sql, oggi: string, tempo = TEMPO_G
     if (!email[0]?.email) continue;
     mail += 1;
     try {
-      await inviaMail({
-        to: email[0].email,
-        subject: `Tritone · ${titolo}`,
-        text: `${frasi.join("\n")}\n\nAggiorna il documento in Tritone: https://tritoneapp.it/personale\n\n${piedeMail()}`,
-      });
+      await inviaMail(
+        {
+          to: email[0].email,
+          subject: `Tritone · ${titolo}`,
+          text: `${frasi.join("\n")}\n\nAggiorna il documento in Tritone: https://tritoneapp.it/personale\n\n${piedeMail()}`,
+        },
+        { rimandabile: true },
+      );
     } catch (reason) {
       console.error("[avvisi-scadenze] mail non partita", reason instanceof Error ? reason.message : reason);
     }

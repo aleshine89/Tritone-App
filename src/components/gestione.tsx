@@ -12,7 +12,7 @@ import { RecessiGestore } from "@/components/recessi-gestore";
 import { impostaPostiStaff } from "@/lib/pagamenti.functions";
 import { tettoStaff } from "@/lib/prezzi";
 import type { NotaAnagrafica } from "@/lib/anagrafica";
-import { CodiceGestore, ContiIscritti, DownloadManuale, IscrizioniNonFinite, MemoriaSpecie, StatisticheUso, TitolareTrattamento, UsoGeminiGestore } from "@/components/pannello-strumenti";
+import { CodiceGestore, ContiIscritti, DownloadManuale, IscrizioniNonFinite, MemoriaSpecie, StatisticheUso, TitolareTrattamento, UsoMailGestore, UsoGeminiGestore } from "@/components/pannello-strumenti";
 import { impostaDaFareGestore, sezioneValida, type SezionePannello } from "@/lib/pannello";
 import { riepilogoPannello, type RiepilogoPannello } from "@/lib/pannello.functions";
 
@@ -621,6 +621,10 @@ export function Gestione() {
           <section>
             <h2 className="text-2xl">{t("Uso di Gemini")}</h2>
             <UsoGeminiGestore />
+          </section>
+          <section>
+            <h2 className="text-2xl">{t("Mail partite")}</h2>
+            <UsoMailGestore />
           </section>
         </div>
       ) : null}

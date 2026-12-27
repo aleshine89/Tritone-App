@@ -5,7 +5,7 @@ import { decidiCorrezione, leggiCorrezioniComuni, type CorrezioneComune } from "
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { localeFormato } from "@/lib/format";
 import { iscrizioniNonFinite, reinviaCodiceIscrizione, type IscrizioneNonFinita, type PassiIscrizione } from "@/lib/iscrizioni.functions";
-import { leggiUsoGemini, type UsoGemini } from "@/lib/gemini-uso.functions";
+import { leggiUsoGemini, leggiUsoMail, type UsoGemini, type UsoMail } from "@/lib/gemini-uso.functions";
 
 /*
  * Pannello gestore (19/12/2026): i pezzi solo-gestore che prima stavano nel Profilo.
@@ -365,6 +365,43 @@ export function UsoGeminiGestore() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Pacchetto B (27/12/2026): quante mail sono partite oggi e nel mese. I tetti stanno in mail-tetto.ts. */
+export function UsoMailGestore() {
+  const t = useT();
+  const [dati, setDati] = useState<UsoMail | null>(null);
+  const [errore, setErrore] = useState(false);
+  useEffect(() => {
+    let live = true;
+    leggiUsoMail()
+      .then((value) => {
+        if (live) setDati(value);
+      })
+      .catch(() => {
+        if (live) setErrore(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (errore) return <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p>;
+  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  const quota = Math.min(100, (dati.oggi / Math.max(1, dati.tetto)) * 100);
+  return (
+    <div>
+      <p className="text-sm text-mist">
+        {t("Oggi {n} mail su {tetto}. Questo mese {mese}.", { n: dati.oggi, tetto: dati.tetto, mese: dati.mese })}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-abyss">
+        <div className={`h-full rounded-full ${dati.oggi >= dati.riservaDa ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
+      </div>
+      <p className="mt-3 text-sm text-mist">
+        {t("Da {n} mail in un giorno partono solo codici di accesso, ordini e recessi. I promemoria delle scadenze aspettano il giorno dopo.", { n: dati.riservaDa })}
+      </p>
+      {dati.rimandateOggi > 0 ? <p className="mt-2 text-sm text-brass">{t("Oggi ne sono state fermate {n}.", { n: dati.rimandateOggi })}</p> : null}
     </div>
   );
 }

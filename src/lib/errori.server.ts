@@ -42,7 +42,8 @@ async function telegram(testo: string) {
 }
 
 /** `perTelegram` è il testo che esce dall'app verso Telegram: per gli errori è quello già mascherato. */
-export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, link = "/notifiche", perTelegram = corpo) {
+/** `mailRimandabile`: errori e resoconto restano nell'app, sul telefono e su Telegram; la mail parte solo se oggi ci sono posti liberi. */
+export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, link = "/notifiche", perTelegram = corpo, mailRimandabile = false) {
   await sql`
     insert into notifications (submission_id, title, body, audience, club_id, user_id, link)
     values (null, ${titolo}, ${corpo}, 'piattaforma', null, null, ${link})
@@ -60,7 +61,7 @@ export async function avvisaGestori(sql: Sql, titolo: string, corpo: string, lin
   for (const g of gestori) {
     if (!g.email) continue;
     try {
-      await inviaMail({ to: g.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\n${piedeMail()}` });
+      await inviaMail({ to: g.email, subject: `Tritone · ${titolo}`, text: `${corpo}\n\n${piedeMail()}` }, { rimandabile: mailRimandabile });
     } catch {
       /* la posta può mancare */
     }
@@ -87,7 +88,7 @@ export async function segnalaErrore(reason: unknown, dove = "", sempre = false) 
     const prima = dove ? `${dove}: ` : "";
     const volte = rows[0].conta > 1 ? ` (${rows[0].conta} volte)` : "";
     // Nell'app e nella mail al gestore il testo resta intero; su Telegram va senza i dati delle persone.
-    await avvisaGestori(sql, "Errore in Tritone", `${prima}${messaggio}${volte}`, "/notifiche", `${prima}${mascheraDati(messaggio)}${volte}`);
+    await avvisaGestori(sql, "Errore in Tritone", `${prima}${messaggio}${volte}`, "/notifiche", `${prima}${mascheraDati(messaggio)}${volte}`, true);
   } catch {
     /* se anche il database è giù, resta il log di Vercel */
   }
@@ -105,5 +106,5 @@ export async function resocontoSettimana(sql: Sql): Promise<void> {
     firme === 0 ? "Tutto ok: nessun errore tecnico negli ultimi 7 giorni." : `${firme} errori diversi negli ultimi 7 giorni (${err[0]?.volte} volte in tutto): li trovi negli avvisi «Errore in Tritone».`,
     iscritti >= 0 ? `Nuovi iscritti: ${iscritti}.` : "",
   ].filter(Boolean);
-  await avvisaGestori(sql, "Resoconto della settimana", parti.join(" "));
+  await avvisaGestori(sql, "Resoconto della settimana", parti.join(" "), "/notifiche", parti.join(" "), true);
 }
