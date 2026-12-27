@@ -130,14 +130,14 @@ export function AreaSoci() {
       {dato ? (
         <div className="mt-4">
           <div className="flex flex-wrap gap-2">
-            <Link to="/comunicazioni-soci" className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
+            <Link to="/comunicazioni-soci" className="inline-flex min-h-11 items-center rounded-full border border-lagoon px-3.5 text-sm font-medium text-lagoon">
               {t("Comunicazioni e documenti")}
             </Link>
             {/* «Attività» stava anche qui: dal 27/12/2026 si apre solo dal riquadro «Attività e viaggi» della Home (sua scelta). */}
             <button
               type="button"
               onClick={() => setTrasloco((v) => !v)}
-              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${trasloco ? "bg-lagoon/15 text-lagoon" : "border border-lagoon text-lagoon"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium text-lagoon ${trasloco ? "border-lagoon bg-surface" : "border-lagoon"}`}
             >
               {t("Porta dentro i soci")}
             </button>
@@ -154,7 +154,7 @@ export function AreaSoci() {
                 <button
                   key={voce}
                   type="button"
-                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${scelto === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${scelto === voce ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
                   onClick={() => setAnno(voce)}
                 >
                   {voce}
@@ -172,7 +172,7 @@ export function AreaSoci() {
           <div className="mt-4 flex rounded-full border border-line p-1" role="group" aria-label={t("Soci")}>
             <button
               type="button"
-              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "attivi" ? "bg-lagoon font-medium text-ink" : ""}`}
+              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "attivi" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
               aria-pressed={vista === "attivi"}
               onClick={() => {
                 setVista("attivi");
@@ -183,7 +183,7 @@ export function AreaSoci() {
             </button>
             <button
               type="button"
-              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "rifiutati" ? "bg-lagoon font-medium text-ink" : ""}`}
+              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "rifiutati" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
               aria-pressed={vista === "rifiutati"}
               onClick={() => {
                 setVista("rifiutati");
@@ -341,10 +341,10 @@ function SceltaNumeroSocio({
   if (!precedente) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "nuovo" ? "bg-tide font-medium text-white" : "border border-line"}`} onClick={() => onChange("nuovo")}>
+      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "nuovo" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange("nuovo")}>
         {t("Nuovo numero")}
       </button>
-      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "precedente" ? "bg-tide font-medium text-white" : "border border-line"}`} onClick={() => onChange("precedente")}>
+      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "precedente" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange("precedente")}>
         {t("Tieni il n. {numero}", { numero: precedente })}
       </button>
     </div>
@@ -426,7 +426,7 @@ function DettaglioRifiutato({
       </label>
       <SceltaNumeroSocio precedente={row.numeroPrecedente} valore={numero} onChange={setNumero} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => void onNota(nota)}>
+        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => void onNota(nota)}>
           {t("Salva nota")}
         </button>
         <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void onRipristina(nota, numero)}>
@@ -485,7 +485,7 @@ function DettaglioSocio({
         <input value={nota} onChange={(event) => setNota(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon" />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => void onNota(nota)}>
+        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => void onNota(nota)}>
           {t("Salva nota")}
         </button>
         {corrente ? (

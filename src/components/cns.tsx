@@ -66,7 +66,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
               <input inputMode="decimal" value={cns} onChange={(event) => setCns(event.target.value)} className={inputClass} />
             </Field>
           </div>
-          <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
+          <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
             {t("Calcola")}
           </button>
           {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
@@ -107,7 +107,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
             <input inputMode="decimal" value={cns} onChange={(event) => setCns(event.target.value)} className={inputClass} />
           </Field>
         </div>
-        <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
+        <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
           {t("Calcola")}
         </button>
         {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}

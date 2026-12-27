@@ -406,7 +406,7 @@ function Notices() {
             <p className="mt-1 text-sm">{t("Hai ricevuto un'immersione da {nome}. Vuoi salvarla nel tuo Logbook?", { nome: item.persona })}</p>
             {item.shareStato === "inviata" ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={shareBusy === item.shareId} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => void rispondi(item, "salva")}>{t("Salva")}</button>
+                <button type="button" disabled={shareBusy === item.shareId} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void rispondi(item, "salva")}>{t("Salva")}</button>
                 <button type="button" disabled={shareBusy === item.shareId} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => void rispondi(item, "modifica")}>{t("Modifica")}</button>
                 <button type="button" disabled={shareBusy === item.shareId} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => void rispondi(item, "rifiuta")}>{t("Rifiuta")}</button>
               </div>

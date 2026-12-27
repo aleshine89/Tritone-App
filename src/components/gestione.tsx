@@ -138,7 +138,7 @@ export function Gestione() {
     <button
       type="button"
       aria-pressed={schermo === chiave}
-      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
       onClick={() => vai(chiave)}
     >
       {etichetta}
@@ -1090,7 +1090,7 @@ function RipristinoModuli() {
           ) : null}
           {scelto ? <p className="mt-3 text-sm font-medium">{scelto.cognome} {scelto.nome}</p> : null}
           {scelto ? (
-            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-tide px-4 text-sm font-medium text-white">
+            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
               {t("Carica il file del backup")}
               <input
                 type="file"
@@ -1142,7 +1142,7 @@ function RipristinoModuli() {
                   </li>
                 ))}
               </ul>
-              <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={ripristina}>
+              <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={ripristina}>
                 {t("Ripristina selezionati")}
               </button>
             </div>

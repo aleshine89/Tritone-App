@@ -392,7 +392,7 @@ function Attivita() {
         <div className="mt-4 flex rounded-full border border-line p-1" role="group" aria-label={t("Attività")}>
           <button
             type="button"
-            className={`min-h-11 flex-1 rounded-full text-sm ${vista === "calendario" ? "bg-lagoon font-medium text-ink" : ""}`}
+            className={`min-h-11 flex-1 rounded-full text-sm ${vista === "calendario" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
             aria-pressed={vista === "calendario"}
             onClick={() => scegliVista("calendario")}
           >
@@ -400,7 +400,7 @@ function Attivita() {
           </button>
           <button
             type="button"
-            className={`min-h-11 flex-1 rounded-full text-sm ${vista === "lista" ? "bg-lagoon font-medium text-ink" : ""}`}
+            className={`min-h-11 flex-1 rounded-full text-sm ${vista === "lista" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
             aria-pressed={vista === "lista"}
             onClick={() => scegliVista("lista")}
           >

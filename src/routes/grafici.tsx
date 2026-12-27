@@ -81,7 +81,7 @@ function Grafici() {
           <button
             key={voce.id}
             type="button"
-            className={`min-h-11 rounded-full px-2 text-sm ${periodo === voce.id ? "bg-tide font-medium text-white" : "border border-line"}`}
+            className={`min-h-11 rounded-full px-2 text-sm ${periodo === voce.id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
             onClick={() => setPeriodo(voce.id)}
           >
             {t(voce.label)}

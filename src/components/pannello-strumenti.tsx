@@ -472,7 +472,7 @@ export function StatisticheUso() {
             key={n}
             type="button"
             onClick={() => setGiorni(n)}
-            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
           >
             {n === 365 ? t("1 anno") : t("{n} giorni", { n })}
           </button>

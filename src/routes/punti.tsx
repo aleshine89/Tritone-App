@@ -587,12 +587,12 @@ function Punti() {
             {t("Fino a {m} m", { m })}
           </button>
         ))}
-        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
+        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-lagoon bg-surface font-medium text-foam" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
           <Star className={`size-3.5 ${soloPreferiti ? "fill-brass text-brass" : ""}`} aria-hidden />
           {t("Preferiti")}
         </button>
         {(vistaDiving || vistaGestore) && dati ? (
-          <button type="button" aria-pressed={soloNascosti} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
+          <button type="button" aria-pressed={soloNascosti} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-lagoon bg-surface font-medium text-foam" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
             {t(vistaGestore ? "Nascosti ({n})" : "Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
           </button>
         ) : null}

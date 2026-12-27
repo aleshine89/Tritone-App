@@ -243,7 +243,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
               type="button"
               aria-pressed={voce.acceso}
               onClick={voce.tocca}
-              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-lagoon font-semibold text-ink" : "border-line bg-deep"}`}
+              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
             >
               {t(voce.nome)}
             </button>
@@ -423,7 +423,7 @@ function CorpoModulo({ form, stato }: { form: FormDef; stato: { testo: string; f
         <span className="block font-medium">{t(form.title)}</span>
         <span className="block text-sm text-mist">{t(form.summary)}</span>
         {fonte.testo ? (
-          <span className={`mt-1 inline-block rounded-full border px-2 text-xs ${fonte.legge ? "border-danger/70 text-danger" : "border-line text-mist"}`}>{t(fonte.testo)}</span>
+          <span className={`mt-1 inline-block rounded-full border px-2 text-xs ${fonte.legge ? "border-foam/40 text-foam" : "border-line text-mist"}`}>{t(fonte.testo)}</span>
         ) : null}
       </span>
       {stato ? (

@@ -356,7 +356,7 @@ function Scubadex() {
       {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {(["tutte", "viste", "non"] as const).map((voce) => (
-          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFiltro(voce)}>
+          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setFiltro(voce)}>
             {t(voce === "tutte" ? "Tutte" : voce === "viste" ? "Viste" : "Non viste")}
           </button>
         ))}

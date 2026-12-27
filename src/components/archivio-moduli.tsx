@@ -142,7 +142,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
                 key={id}
                 type="button"
                 aria-pressed={attivo}
-                className={`min-h-11 rounded-full px-4 text-sm ${attivo ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                className={`min-h-11 rounded-full px-4 text-sm ${attivo ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
                 onClick={() => {
                   if (id === "cal") setVista("calendario");
                   else {
@@ -404,9 +404,15 @@ function Calendario({
 function RowCard({ row }: { row: SubmissionListItem }) {
   const t = useT();
   const title = formByKey(row.formKey)?.title;
+  const nuovo = row.status === "inviato" && !row.letto;
   return (
-    <Link to="/scheda/$id" params={{ id: String(row.id) }} className={`block rounded-2xl border bg-deep px-4 py-3 ${row.status === "inviato" && !row.letto ? "border-brass" : "border-line"}`}>
-      <p className="text-sm font-medium">{row.subjectName}</p>
+    <Link to="/scheda/$id" params={{ id: String(row.id) }} className="block rounded-2xl border border-line bg-deep px-4 py-3">
+      {/* Da leggere: pallino turchese e nome in grassetto (prima era il bordo oro, che ora dice solo Pro e pagamenti). */}
+      <p className={`flex items-center gap-2 text-sm ${nuovo ? "font-semibold" : "font-medium"}`}>
+        {nuovo ? <span className="size-2 shrink-0 rounded-full bg-lagoon" aria-hidden /> : null}
+        <span className="min-w-0">{row.subjectName}</span>
+        {nuovo ? <span className="sr-only">· {t("Da leggere")}</span> : null}
+      </p>
       {title ? <p className="mt-1 text-sm text-mist">{t(title)}</p> : null}
       {row.diveDate ? <p className="mt-1 text-xs text-mist">{formatDay(row.diveDate)}</p> : null}
     </Link>

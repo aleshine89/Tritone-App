@@ -1462,8 +1462,8 @@ function Logbook() {
               <fieldset className="mt-3">
                 <legend className="mb-1 text-sm text-mist">{t("Decompressione")}</legend>
                 <div className="flex gap-2">
-                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "si" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "si" })}>{t("Sì")}</button>
-                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "no" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "no" })}>{t("No")}</button>
+                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "si" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "si" })}>{t("Sì")}</button>
+                  <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${draft.decompressione === "no" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setDraft({ ...draft, decompressione: "no" })}>{t("No")}</button>
                 </div>
               </fieldset>
             {/* I dati facoltativi stanno chiusi in «Altri dati»: per salvare basta la parte sopra (27/12/2026). */}
@@ -2162,7 +2162,7 @@ function CondividiCompagni({
             );
           })}
         </ul>
-        <button type="button" disabled={busy || scelti.length === 0} className="mt-6 min-h-12 w-full rounded-full bg-tide text-sm font-medium text-white disabled:opacity-60" onClick={invia}>
+        <button type="button" disabled={busy || scelti.length === 0} className="mt-6 min-h-12 w-full rounded-full bg-lagoon text-sm font-medium text-ink disabled:opacity-60" onClick={invia}>
           {busy ? t("Invio…") : t("Invia")}
         </button>
       </div>
@@ -2171,7 +2171,7 @@ function CondividiCompagni({
           <FotoCompagno foto={anteprima.foto} nome={`${anteprima.cognome} ${anteprima.nome}`.trim()} grande />
           <p className="mt-4 text-center text-3xl">{`${anteprima.cognome} ${anteprima.nome}`.trim()}</p>
           <div className="mt-6 flex gap-3">
-            <button type="button" className="min-h-11 rounded-full bg-tide px-5 text-sm font-medium text-white" onClick={() => conferma(anteprima)}>
+            <button type="button" className="min-h-11 rounded-full bg-lagoon px-5 text-sm font-medium text-ink" onClick={() => conferma(anteprima)}>
               {scelto(anteprima.userId) ? t("Togli") : t("Conferma")}
             </button>
             <button type="button" className="min-h-11 rounded-full border border-line px-5 text-sm" onClick={() => setAnteprima(null)}>

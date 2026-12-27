@@ -54,7 +54,7 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
               key={ppo2}
               type="button"
               onClick={() => setLimit(ppo2)}
-              className={`min-h-11 rounded-xl border text-sm ${limit === ppo2 ? "border-brass bg-deep" : "border-line"}`}
+              className={`min-h-11 rounded-xl border text-sm ${limit === ppo2 ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
             >
               {numero(ppo2, 1)}
             </button>

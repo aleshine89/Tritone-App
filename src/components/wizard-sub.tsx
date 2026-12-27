@@ -418,7 +418,7 @@ async function chiudi(dataUrl: string) {
   return closed.busta;
 }
 
-const fileBtn = "inline-flex min-h-11 items-center justify-center rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60";
+const fileBtn = "inline-flex min-h-11 items-center justify-center rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60";
 
 export function LetturaInCorso() {
   const t = useT();

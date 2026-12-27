@@ -563,7 +563,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         </summary>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={nomeModello} onChange={(event) => setNomeModello(event.target.value)} placeholder={t("Nome del modello")} className={inputClass} />
-          <button type="button" className="min-h-11 shrink-0 rounded-full bg-tide px-4 text-sm font-medium text-white" onClick={salvaModello}>
+          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm font-medium" onClick={salvaModello}>
             {t("Salva modello")}
           </button>
         </div>
@@ -644,7 +644,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                     if (modo !== "oc") setAperte((cur) => ({ ...cur, ccr: true }));
                     forget();
                   }}
-                  className={`min-h-11 rounded-xl border text-sm ${extra.circuito === modo ? "border-brass bg-surface text-brass" : "border-line"}`}
+                  className={`min-h-11 rounded-xl border text-sm ${extra.circuito === modo ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 >
                   {modo === "oc" ? t("Circuito aperto") : modo === "ccr" ? "CCR" : t("SCR passivo")}
                 </button>
@@ -671,7 +671,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                         setVpmLevel(level);
                         forget();
                       }}
-                      className={`min-h-11 rounded-xl border text-sm ${vpmLevel === level ? "border-brass bg-surface text-brass" : "border-line"}`}
+                      className={`min-h-11 rounded-xl border text-sm ${vpmLevel === level ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                     >
                       +{level}
                     </button>
@@ -792,8 +792,8 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             ) : (
             <>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: true })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-brass bg-surface text-brass" : "border-line"}`}>{t("Setpoint fisso")}</button>
-              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: false })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-line" : "border-brass bg-surface text-brass"}`}>{t("Setpoint variabile")}</button>
+              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: true })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{t("Setpoint fisso")}</button>
+              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: false })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-line" : "border-lagoon bg-surface font-medium text-foam"}`}>{t("Setpoint variabile")}</button>
             </div>
             {extra.spFisso ? (
               <div className="mt-3">
@@ -852,7 +852,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             <p className="text-sm text-mist">{t("Dove ti immergi")}</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {(["salata", "dolce"] as const).map((acqua) => (
-                <button key={acqua} type="button" onClick={() => { setExtra((cur) => ({ ...cur, acqua })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.acqua === acqua ? "border-brass bg-surface text-brass" : "border-line"}`}>{acqua === "salata" ? t("Mare (acqua salata)") : t("Lago (acqua dolce)")}</button>
+                <button key={acqua} type="button" onClick={() => { setExtra((cur) => ({ ...cur, acqua })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.acqua === acqua ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{acqua === "salata" ? t("Mare (acqua salata)") : t("Lago (acqua dolce)")}</button>
               ))}
             </div>
             <div className="mt-3">
@@ -874,7 +874,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             <p className="text-sm text-mist">{t("Ultima tappa")}</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {([3, 5, 6] as const).map((stop) => (
-                <button key={stop} type="button" onClick={() => { setLastStop(stop); forget(); }} className={`min-h-11 rounded-xl border text-sm ${lastStop === stop ? "border-brass bg-surface text-brass" : "border-line"}`}>{stop} m</button>
+                <button key={stop} type="button" onClick={() => { setLastStop(stop); forget(); }} className={`min-h-11 rounded-xl border text-sm ${lastStop === stop ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{stop} m</button>
               ))}
             </div>
             <Spiega className="mt-2">{t("Da 6 m alla superficie la risalita è a 1 m/min, qualunque sia la velocità impostata.")}</Spiega>
@@ -927,7 +927,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         ) : null}
 
         {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
-        <button type="submit" className="mt-5 min-h-12 w-full rounded-2xl bg-tide px-5 text-sm font-medium text-white">
+        <button type="submit" className="mt-5 min-h-12 w-full rounded-2xl bg-lagoon px-5 text-sm font-medium text-ink">
           {modifica != null ? t("Salva modifica") : serie.length === 0 ? t("Calcola il piano") : t("Aggiungi immersione")}
         </button>
       </form>
@@ -1194,7 +1194,7 @@ function Piano({
               stili={stili}
               azioni={
                 <>
-                  <button type="button" onClick={stampaLavagnetta} className="min-h-11 flex-1 rounded-full bg-tide px-4 text-sm font-medium text-white">{t("Stampa lavagnetta")}</button>
+                  <button type="button" onClick={stampaLavagnetta} className="min-h-11 flex-1 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{t("Stampa lavagnetta")}</button>
                   <button type="button" onClick={() => void salvaImmagine()} className="min-h-11 flex-1 rounded-full border border-line px-4 text-sm">{t("Salva immagine")}</button>
                 </>
               }
@@ -1226,7 +1226,7 @@ function Giornata({ serie, aperta }: { serie: VocePiano[]; aperta: number }) {
         {ordinata.map((voce, index) => (
           <li key={voce.n} className="flex items-center gap-2">
             {index > 0 && voce.intervallo != null ? <span className="text-xs text-mist">{t("{min}′ fuori", { min: voce.intervallo })} →</span> : null}
-            <span className={`rounded-full border px-2.5 py-1 ${voce.n === aperta ? "border-brass text-brass" : "border-line"}`}>
+            <span className={`rounded-full border px-2.5 py-1 ${voce.n === aperta ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>
               {voce.n}. {fmtMin(voce.result.runtime)}′ · CNS {Math.round(voce.result.cns)}%
             </span>
           </li>
@@ -1682,9 +1682,9 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
         <section>
           <h1 className="mt-2 text-3xl leading-none">{t("Pianifica")}</h1>
           <div className="mt-4 grid gap-3">
-            <button type="button" className="rounded-2xl bg-tide px-4 py-4 text-left text-white" onClick={() => scegli("ricreativo")}>
+            <button type="button" className="rounded-2xl border border-lagoon bg-surface px-4 py-4 text-left" onClick={() => scegli("ricreativo")}>
               <span className="block text-base font-medium">{t("Pianificatore ricreativo")}</span>
-              <span className="mt-1 block text-sm text-white/80">{t("Aria, EAN32, EAN36. Minuti senza tappa")}</span>
+              <span className="mt-1 block text-sm text-mist">{t("Aria, EAN32, EAN36. Minuti senza tappa")}</span>
             </button>
             <button
               type="button"
@@ -2011,10 +2011,10 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
               key={item.id}
               type="button"
               onClick={() => setGas(item.id)}
-              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "bg-tide font-medium text-white" : "border border-line bg-deep"} ${attivo && oltre ? "ring-2 ring-brass" : ""}`}
+              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "border bg-surface font-medium text-foam" : "border border-line bg-deep"} ${attivo ? (oltre ? "border-brass ring-1 ring-brass" : "border-lagoon") : ""}`}
             >
               <span className="block">{item.id === "aria" ? t(item.nome) : item.nome}</span>
-              <span className={`mt-1 block text-xs ${attivo ? "text-white/80" : "text-mist"}`}>{t(item.tetto)}</span>
+              <span className="mt-1 block text-xs text-mist">{t(item.tetto)}</span>
             </button>
           );
         })}
@@ -2395,7 +2395,7 @@ function BailoutCcr({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano[
               <button
                 key={item.index}
                 type="button"
-                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-brass bg-surface text-brass" : "border-line"}`}
+                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 onClick={() => {
                   setScelto(item.index);
                   setPerdiM(item.gas.switchM);
@@ -2450,7 +2450,7 @@ function Contingenza({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano
               <button
                 key={item.index}
                 type="button"
-                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-brass bg-surface text-brass" : "border-line"}`}
+                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 onClick={() => {
                   setScelto(item.index);
                   setMetri(item.gas.switchM);

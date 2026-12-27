@@ -355,7 +355,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
       ) : null}
       <div className="mt-4 flex gap-1 overflow-x-auto" role="tablist">
         {passi.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={passoAttivo === item.id} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${passoAttivo === item.id ? "bg-brass font-medium text-ink" : "border border-line"}`} onClick={() => { setPasso(item.id); setModulo(null); }}>
+          <button key={item.id} type="button" role="tab" aria-selected={passoAttivo === item.id} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${passoAttivo === item.id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => { setPasso(item.id); setModulo(null); }}>
             {t(item.etichetta)}
           </button>
         ))}
@@ -368,7 +368,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
             <>
               <div className="mt-3 flex gap-2">
                 {([["socio", "Socio"], ["app", "Ha l'app"], ["mano", "Senza app"]] as const).map(([id, etichetta]) => (
-                  <button key={id} type="button" className={`min-h-11 flex-1 rounded-full px-2 text-sm ${come === id ? "bg-brass font-medium text-ink" : "border border-line"}`} onClick={() => setCome((value) => (value === id ? null : id))}>
+                  <button key={id} type="button" className={`min-h-11 flex-1 rounded-full px-2 text-sm ${come === id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setCome((value) => (value === id ? null : id))}>
                     {t(etichetta)}
                   </button>
                 ))}
@@ -1048,7 +1048,7 @@ function SiNo({ label, value, onChange }: { label: string; value: string; onChan
       <p className="text-sm">{label}</p>
       <div className="mt-1 flex gap-2">
         {(["si", "no"] as const).map((item) => (
-          <button key={item} type="button" className={`min-h-11 flex-1 rounded-full text-sm ${value === item ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => onChange(item)}>
+          <button key={item} type="button" className={`min-h-11 flex-1 rounded-full text-sm ${value === item ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange(item)}>
             {item === "si" ? t("Sì") : t("No")}
           </button>
         ))}

@@ -290,8 +290,8 @@ function CaricoTessuti({ dati, maxT }: { dati: SerieGrafici; maxT: number }) {
   return (
     <div>
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setVista("tessuti")} className={`min-h-11 rounded-xl border text-sm ${vista === "tessuti" ? "border-brass bg-deep text-brass" : "border-line"}`}>{t("Tessuti")}</button>
-        <button type="button" onClick={() => setVista("inerti")} className={`min-h-11 rounded-xl border text-sm ${vista === "inerti" ? "border-brass bg-deep text-brass" : "border-line"}`}>{t("Gas inerti")}</button>
+        <button type="button" onClick={() => setVista("tessuti")} className={`min-h-11 rounded-xl border text-sm ${vista === "tessuti" ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{t("Tessuti")}</button>
+        <button type="button" onClick={() => setVista("inerti")} className={`min-h-11 rounded-xl border text-sm ${vista === "inerti" ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{t("Gas inerti")}</button>
       </div>
       {vista === "inerti" ? (
         <>

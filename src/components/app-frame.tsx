@@ -769,7 +769,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={gestoreAttivo}
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
             onClick={() => apri("gestore")}
           >
             {t("Gestore")}
@@ -780,7 +780,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={divingAttivo}
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
             onClick={() => apri("diving")}
           >
             {frame.platform && !frame.owner && !isStaff(frame.profile?.role) ? t("Diving") : latoDiving}
@@ -790,7 +790,7 @@ function BarraTipi() {
         <button
           type="button"
           aria-pressed={comeCliente}
-          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
           onClick={() => apri("sub")}
         >
           {t("Subacqueo")}
@@ -1024,7 +1024,7 @@ function NavLink({
   return (
     <Link
       to={to}
-      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base ${active ? "bg-tide text-foam" : "text-foam"}`}
+      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base ${active ? "bg-surface font-medium text-foam" : "text-foam"}`}
     >
       <Icon className="size-5 shrink-0" strokeWidth={1.75} />
       {t(label)}

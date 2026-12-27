@@ -453,10 +453,10 @@ function ReportControlli({ compatto = false }: { compatto?: boolean }) {
       {aperto ? (
         <div className="mt-3 rounded-2xl border border-line bg-deep px-4 py-4">
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={`min-h-11 rounded-full px-3 text-sm ${scelta === "settimana" ? "bg-lagoon font-medium" : "border border-line"}`} onClick={() => applica("settimana")}>
+            <button type="button" className={`min-h-11 rounded-full px-3 text-sm ${scelta === "settimana" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => applica("settimana")}>
               {t("Ultima settimana")}
             </button>
-            <button type="button" className={`min-h-11 rounded-full px-3 text-sm ${scelta === "mese" ? "bg-lagoon font-medium" : "border border-line"}`} onClick={() => applica("mese")}>
+            <button type="button" className={`min-h-11 rounded-full px-3 text-sm ${scelta === "mese" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => applica("mese")}>
               {t("Ultimo mese")}
             </button>
           </div>
@@ -471,7 +471,7 @@ function ReportControlli({ compatto = false }: { compatto?: boolean }) {
             </label>
           </div>
           {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
-          <button type="button" disabled={busy} className="mt-3 min-h-11 w-full rounded-full bg-tide text-sm font-medium text-white disabled:opacity-60" onClick={scarica}>
+          <button type="button" disabled={busy} className="mt-3 min-h-11 w-full rounded-full bg-lagoon text-sm font-medium text-ink disabled:opacity-60" onClick={scarica}>
             {busy ? t("Genero il PDF…") : t("Scarica PDF")}
           </button>
         </div>

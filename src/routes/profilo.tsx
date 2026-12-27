@@ -1270,7 +1270,7 @@ function ChiaraScura() {
             key={voce.valore}
             type="button"
             aria-pressed={tema === voce.valore}
-            className={`min-h-11 rounded-full border px-4 text-sm ${tema === voce.valore ? "border-lagoon bg-lagoon font-semibold text-ink" : "border-line"}`}
+            className={`min-h-11 rounded-full border px-4 text-sm ${tema === voce.valore ? "border-lagoon bg-surface font-semibold text-foam" : "border-line"}`}
             onClick={() => {
               impostaTema(voce.valore);
               setTema(voce.valore);
@@ -1865,14 +1865,14 @@ function AffiliaDiving({
             <legend className="text-sm">{t("Cosa vuoi aprire?")}</legend>
             <button
               type="button"
-              className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === true ? "bg-lagoon font-medium" : "border border-line"}`}
+              className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === true ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
               onClick={() => setMezzo(true)}
             >
               {t("Diving, con mezzo nautico")}
             </button>
             <button
               type="button"
-              className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === false ? "bg-lagoon font-medium" : "border border-line"}`}
+              className={`min-h-11 w-full rounded-2xl px-4 text-left text-sm ${mezzo === false ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
               onClick={() => setMezzo(false)}
             >
               {t("Club o scuola, senza mezzo nautico")}

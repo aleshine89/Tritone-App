@@ -468,6 +468,16 @@ html:not(.chiara) .logo-accesso {
   mix-blend-mode: lighten;
 }
 
+/* Un bottone pieno spento si vede spento: fondo e scritta grigi, in scuro e in chiaro (prima era il colore dell'azione sbiadito, e sembrava acceso). */
+button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide),
+html.chiara button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide) {
+  background-color: var(--color-surface);
+  color: color-mix(in srgb, var(--color-mist) 70%, transparent);
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  cursor: default;
+}
+
 /* «Benvenuto» (primo accesso): luce dall'alto come nel resto dell'app. Col tema chiaro è chiara anche lei. */
 .benvenuto-acqua { background: radial-gradient(120% 60% at 50% 0%, rgb(18 56 74 / 0.9), transparent 70%), var(--color-abyss); }
 .benvenuto-scheda { box-shadow: 0 20px 50px rgb(0 0 0 / 0.35); }

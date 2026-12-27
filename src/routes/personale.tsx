@@ -370,10 +370,10 @@ function Area() {
       {/* MOD & CNS si apre da Pianifica: due schede in cima, una pagina sola in Home (27/12/2026). */}
       {voce === "pianifica" || voce === "mod" ? (
         <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Pianifica")}>
-          <button type="button" aria-pressed={voce === "pianifica"} onClick={() => setVoce("pianifica")} className={voce === "pianifica" ? "min-h-11 rounded-full border border-lagoon bg-lagoon px-2 text-sm font-semibold text-ink" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+          <button type="button" aria-pressed={voce === "pianifica"} onClick={() => setVoce("pianifica")} className={voce === "pianifica" ? "min-h-11 rounded-full border border-lagoon bg-surface px-2 text-sm font-semibold text-foam" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
             {t("Piano d'immersione")}
           </button>
-          <button type="button" aria-pressed={voce === "mod"} onClick={() => setVoce("mod")} className={voce === "mod" ? "min-h-11 rounded-full border border-lagoon bg-lagoon px-2 text-sm font-semibold text-ink" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+          <button type="button" aria-pressed={voce === "mod"} onClick={() => setVoce("mod")} className={voce === "mod" ? "min-h-11 rounded-full border border-lagoon bg-surface px-2 text-sm font-semibold text-foam" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
             {t("MOD & CNS")}
           </button>
         </div>
@@ -433,10 +433,10 @@ function Area() {
               </label>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => photoRef.current?.click()}>
+              <button type="button" disabled={leggendo} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => photoRef.current?.click()}>
                 {t("Foto dal telefono")}
               </button>
-              <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
+              <button type="button" disabled={leggendo} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => fileRef.current?.click()}>
                 {t("Scegli un file")}
               </button>
               {card.hasFile && !card.clearFile ? (
@@ -1072,10 +1072,10 @@ function DocBlock({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => photoRef.current?.click()}>
+            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => photoRef.current?.click()}>
               {t("Foto dal telefono")}
             </button>
-            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
+            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => fileRef.current?.click()}>
               {t("Scegli un file")}
             </button>
             {draft.hasFile && !draft.clearFile ? (

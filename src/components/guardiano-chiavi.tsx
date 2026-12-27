@@ -465,7 +465,7 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
         </button>
       ) : null}
       {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
-      <button type="button" disabled={!fatto} onClick={onFatto} className="mt-8 min-h-12 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-40">
+      <button type="button" disabled={!fatto} onClick={onFatto} className="mt-8 min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-40">
         {t("Ho messo il codice al sicuro")}
       </button>
       <div className="stampa-codice">
@@ -574,7 +574,7 @@ function Recupera({
           <button
             type="button"
             disabled={busy}
-            className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-50"
+            className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-50"
             onClick={() => {
               setBusy(true);
               void onRicomincia()

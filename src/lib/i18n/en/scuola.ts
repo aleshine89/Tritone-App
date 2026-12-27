@@ -73,6 +73,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Scelto in Moduli": "Chosen in Forms",
   "Il tuo diving": "Your dive centre",
   "Da leggere · {n}": "To read · {n}",
+  "Da leggere": "To read",
   "Lette": "Read",
   "Niente da leggere: i moduli nuovi arrivano qui.": "Nothing to read: new forms arrive here.",
   "Legge 70 · art. 12": "Law 70 · art. 12",
