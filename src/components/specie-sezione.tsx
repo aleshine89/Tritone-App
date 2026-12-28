@@ -426,7 +426,7 @@ function FinestraSpecie({ titolo, onClose, children }: { titolo: string; onClose
       onClick={onClose}
     >
       <div className="relative flex max-h-[min(92vh,48rem)] w-full max-w-lg flex-col overflow-hidden rounded-card border border-line bg-deep shadow-xl" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/75 text-foam" aria-label={t("Chiudi")} onClick={onClose}>
+        <button type="button" className="sempre-scuro absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/75 text-foam" aria-label={t("Chiudi")} onClick={onClose}>
           <X className="size-5" aria-hidden />
         </button>
         <div className="overflow-y-auto">{children}</div>

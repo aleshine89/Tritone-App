@@ -544,7 +544,7 @@ function Area() {
             />
           </div>
         )}
-        {cardOpen || visto ? null : cards === null ? <p className="mt-4 text-sm text-mist">{t("Carico i brevetti…")}</p> : null}
+        {cardOpen || visto ? null : cards === null ? <Sagome righe={2} className="mt-4" /> : null}
         {cardOpen || visto ? null : cards && cards.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun brevetto ancora.")}</p> : null}
         {cardOpen || visto ? null : (
         <ul className="mt-3 grid gap-2">
@@ -649,7 +649,7 @@ function Area() {
             {t("Aggiungi pezzo")}
           </button>
         )}
-        {pieces === null ? <p className="mt-4 text-sm text-mist">{t("Carico l'attrezzatura…")}</p> : null}
+        {pieces === null ? <Sagome righe={2} className="mt-4" /> : null}
         {pieces && pieces.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun pezzo ancora.")}</p> : null}
         <ul className="mt-3 grid gap-2">
           {pieces?.map((item) => (

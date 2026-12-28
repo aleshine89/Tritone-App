@@ -1,3 +1,4 @@
+import { Sagome } from "@/components/bello";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
@@ -66,7 +67,7 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
     return (
       <div className="mt-4">
         <p className="px-1 text-xs text-mist">{t("Visti qui")}</p>
-        <p className="mt-1 px-1 text-sm text-mist">{t("Carico le specie…")}</p>
+        <Sagome righe={2} className="mt-1" />
       </div>
     );
   }

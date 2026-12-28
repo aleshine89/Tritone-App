@@ -1,3 +1,4 @@
+import { Sagome } from "@/components/bello";
 import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { contiIscritti, elencoIscritti, getTitolare, leggiDownloadManuale, leggiUsoPagine, salvaTitolare, updateCodiceGestore, type UsoPagina } from "@/lib/fondale.functions";
@@ -182,7 +183,7 @@ export function ContiIscritti() {
         <div className="mt-3 rounded-card border border-line bg-surface p-3">
           <p className="text-sm text-mist">{titolo}</p>
           {errore ? <Errore className="mt-2 text-sm">{t(errore)}</Errore> : null}
-          {!elenco && !errore ? <p className="mt-2 text-sm text-mist">{t("Carico…")}</p> : null}
+          {!elenco && !errore ? <Sagome righe={2} className="mt-2" /> : null}
           {elenco && elenco.length === 0 ? <p className="mt-2 text-sm">{t("Nessuno.")}</p> : null}
           {elenco && elenco.length > 0 ? (
             <ul className="mt-2 space-y-2">
@@ -270,7 +271,7 @@ export function IscrizioniNonFinite() {
         </div>
       ) : null}
       {errore ? <Errore className="mt-3 text-sm">{t(errore)}</Errore> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati && dati.elenco.length === 0 ? <p className="mt-3 text-sm">{t("Nessuna iscrizione in sospeso.")}</p> : null}
       {dati && dati.elenco.length > 0 ? (
         <ul className="mt-4 space-y-2">
@@ -334,7 +335,7 @@ export function UsoGeminiGestore() {
     };
   }, []);
   if (errore) return <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore>;
-  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  if (!dati) return <Sagome righe={2} className="mt-3" />;
   const oggiTutto = dati.oggi.tutto ?? 0;
   const quota = Math.min(100, (oggiTutto / Math.max(1, dati.tetto)) * 100);
   return (
@@ -389,7 +390,7 @@ export function UsoMailGestore() {
     };
   }, []);
   if (errore) return <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore>;
-  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  if (!dati) return <Sagome righe={2} className="mt-3" />;
   const quota = Math.min(100, (dati.oggi / Math.max(1, dati.tetto)) * 100);
   return (
     <div>
@@ -480,7 +481,7 @@ export function StatisticheUso() {
         ))}
       </div>
       {errore ? <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString(localeFormato(), { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
       {dati ? (
         <>
@@ -568,7 +569,7 @@ export function MemoriaSpecie() {
         {t("Quando un sub scarta uno o più nomi e poi tocca «È questa», la correzione arriva qui in forma anonima: solo i due nomi. Alla terza segnalazione entra da sola nel riconoscimento di tutti. Se una è sbagliata, scartala.")}
       </p>
       {errore ? <Errore className="mt-3 text-sm">{t("Correzioni non disponibili.")}</Errore> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati ? (
         <>
           {dati.righe.some((riga) => riga.stato === "attesa") ? gruppo("attesa", "Da decidere", "Niente da decidere.") : null}

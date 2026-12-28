@@ -1,3 +1,4 @@
+import { Sagome } from "@/components/bello";
 import { useEffect, useState } from "react";
 import { listCestino, ripristinaCestino, type VoceCestino } from "@/lib/cestino.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -97,7 +98,7 @@ export function PannelloCestino({ aperto }: { aperto: boolean }) {
   useEffect(() => {
     if (aperto && voci === null) carica();
   }, [aperto]);
-  if (voci === null) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  if (voci === null) return <Sagome righe={2} className="mt-3" />;
   return (
     <div className="mt-3">
       <p className="text-sm text-mist">{t("Quello che elimini resta qui 30 giorni, poi si cancella per sempre.")}</p>

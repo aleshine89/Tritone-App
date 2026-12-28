@@ -285,20 +285,27 @@ export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unkno
   );
 }
 
-/** Mostra la striscia «Salvato ✓» in basso (la ascolta <Conferme />, montata una volta nell'app). */
-export function conferma(testo: string) {
+/** Mostra la striscia «Salvato ✓» in basso (la ascolta <Conferme />, montata una volta nell'app). Con `bolle` salgono le bollicine: è per l'immersione salvata. */
+export function conferma(testo: string, opzioni?: { bolle?: boolean }) {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent("tritone-conferma", { detail: testo }));
+  window.dispatchEvent(new CustomEvent("tritone-conferma", { detail: opzioni?.bolle ? { testo, bolle: true } : testo }));
 }
+
+/** Le bollicine della conferma: dove partono (in % della striscia), quanto sono grandi (px), dopo quanto (ms). */
+const BOLLE_CONFERMA: [number, number, number][] = [[10, 8, 0], [27, 5, 190], [44, 10, 80], [61, 6, 330], [77, 8, 230], [90, 4, 430]];
 
 /** La striscia di conferma: compare in basso, sopra la barra, e sparisce da sola. */
 export function Conferme() {
   const [testo, setTesto] = useState<string | null>(null);
   const [giro, setGiro] = useState(0);
+  const [bolle, setBolle] = useState(false);
   useEffect(() => {
     let timer = 0;
     const ascolta = (e: Event) => {
-      setTesto(String((e as CustomEvent).detail ?? ""));
+      const cosa = (e as CustomEvent).detail as string | { testo?: string; bolle?: boolean } | null;
+      const ricca = typeof cosa === "object" && cosa !== null;
+      setTesto(String((ricca ? cosa.testo : cosa) ?? ""));
+      setBolle(ricca && Boolean(cosa.bolle));
       setGiro((n) => n + 1);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setTesto(null), 2400);
@@ -312,7 +319,14 @@ export function Conferme() {
   return (
     <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-8">
       {testo ? (
-        <div key={giro} className="conferma-striscia flex items-center gap-2 rounded-full bg-foam px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg">
+        <div key={giro} className="conferma-striscia relative flex items-center gap-2 rounded-full bg-foam px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg">
+          {bolle ? (
+            <span className="conferma-bolle" aria-hidden>
+              {BOLLE_CONFERMA.map(([da, lato, dopo], i) => (
+                <i key={i} style={{ left: `${da}%`, width: lato, height: lato, animationDelay: `${dopo}ms` }} />
+              ))}
+            </span>
+          ) : null}
           <Spunta className="size-5 [&_path]:stroke-tide" />
           <span>{testo}</span>
         </div>

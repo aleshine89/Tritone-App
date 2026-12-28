@@ -260,7 +260,7 @@ export function Riconosci({
           </button>
           {migliorata ? <p className="mt-2 text-sm text-mist">{t("Ho migliorato la foto: era piccola, scura o poco nitida.")}</p> : null}
           {error ? (
-            <div className="absolute inset-x-3 bottom-3 rounded-xl bg-ink/85 px-3 py-2">
+            <div className="sempre-scuro absolute inset-x-3 bottom-3 rounded-xl bg-ink/85 px-3 py-2">
               <p className="text-sm text-danger">{error}</p>
               <button type="button" className="mt-2 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium" onClick={() => void cerca(scatto, scartate)}>
                 {t("Riprova")}

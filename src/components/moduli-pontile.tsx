@@ -22,7 +22,7 @@ function ElencoModuli({ persone, promemoria }: { persone: Persona[]; promemoria:
   return (
     <>
       <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
-        <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${Math.round((ok.length / persone.length) * 100)}%` }} />
+        <span className="acqua-sale block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${Math.round((ok.length / persone.length) * 100)}%` }} />
       </span>
       <ul className="mt-3 divide-y divide-line border-t border-line">
         {mancano.map((p) => (

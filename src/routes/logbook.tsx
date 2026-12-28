@@ -911,7 +911,7 @@ function Logbook() {
         await frame.refresh();
         close();
         setSaved(t("Salvata"));
-        conferma(t("Immersione salvata"));
+        conferma(t("Immersione salvata"), { bolle: true });
         void navigate({ to: "/logbook", search: { nuova: undefined, condivisione: undefined } });
         return;
       }
@@ -1017,7 +1017,7 @@ function Logbook() {
       }
       close();
       setSaved(t("Salvata"));
-      conferma(t("Immersione salvata"));
+      conferma(t("Immersione salvata"), { bolle: true });
     } catch (reason) {
       setError(messaggioErrore(reason, "Non salvata. Controlla data e località, poi tocca Salva."));
     } finally {
@@ -1837,9 +1837,15 @@ function Logbook() {
         </tbody>
       </table>
       {cartolina ? (
-        <button type="button" className="fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-ink text-left" onClick={() => setCartolina(null)}>
+        <button type="button" className="sempre-scuro fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-ink text-left" onClick={() => setCartolina(null)}>
           {cartolina.foto ? <img src={cartolina.foto} alt="" className="smile-in absolute inset-0 h-full w-full object-cover" /> : null}
           <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
+          {/* le bollicine che salgono una volta, quando l'immersione è appena salvata: dove partono (%), quanto sono grandi (px), dopo quanto (ms) */}
+          <span className="cartolina-bolle" aria-hidden>
+            {[[8, 10, 0], [19, 6, 500], [31, 14, 200], [44, 7, 900], [55, 11, 350], [66, 5, 1200], [75, 13, 650], [86, 8, 150], [93, 6, 1000]].map(([da, lato, dopo], i) => (
+              <i key={i} style={{ left: `${da}%`, width: lato, height: lato, animationDelay: `${dopo}ms` }} />
+            ))}
+          </span>
           <span className="smile-up relative px-6 pb-16">
             <span className="block text-7xl leading-none">{cartolina.profondita ? `${cartolina.profondita}` : cartolina.localita}{cartolina.profondita ? <span className="text-3xl"> m</span> : null}</span>
             <span className="mt-3 block text-3xl leading-tight">{nomeSito(cartolina.localita, t)}{cartolina.punto ? ` · ${cartolina.punto}` : ""}</span>
@@ -2167,7 +2173,7 @@ function CondividiCompagni({
         </button>
       </div>
       {anteprima ? (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/80 px-6">
+        <div className="sempre-scuro fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/80 px-6">
           <FotoCompagno foto={anteprima.foto} nome={`${anteprima.cognome} ${anteprima.nome}`.trim()} grande />
           <p className="mt-4 text-center text-3xl">{`${anteprima.cognome} ${anteprima.nome}`.trim()}</p>
           <div className="mt-6 flex gap-3">

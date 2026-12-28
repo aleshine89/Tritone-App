@@ -352,6 +352,31 @@
   }
   .conferma-striscia { animation: conferma-su 0.25s ease-out both; }
 
+  /* Le bollicine che salgono dalla striscia quando salvi un'immersione. */
+  @keyframes bolla-sale {
+    0% { opacity: 0; transform: translateY(0) scale(0.6); }
+    20% { opacity: 0.9; }
+    100% { opacity: 0; transform: translateY(-4.5rem) scale(1); }
+  }
+  .conferma-bolle { position: absolute; left: 0; right: 0; bottom: 100%; height: 0; pointer-events: none; }
+  .conferma-bolle i { position: absolute; bottom: 0; border-radius: 9999px; border: 1.5px solid var(--color-lagoon); background: rgb(94 234 212 / 18%); opacity: 0; animation: bolla-sale 1.4s ease-out both; }
+
+  /* …e nella cartolina dell'immersione appena salvata salgono per tutto lo schermo, una volta sola. */
+  @keyframes cartolina-bolla {
+    0% { opacity: 0; transform: translateY(0) scale(0.7); }
+    12% { opacity: 0.95; }
+    70% { opacity: 0.8; }
+    100% { opacity: 0; transform: translateY(-78vh) scale(1.15); }
+  }
+  .cartolina-bolle { position: absolute; inset: 0; pointer-events: none; }
+  .cartolina-bolle i { position: absolute; bottom: -1rem; border-radius: 9999px; border: 1.5px solid rgb(190 247 238 / 90%); background: rgb(94 234 212 / 16%); opacity: 0; animation: cartolina-bolla 3.4s ease-out both; }
+
+  /* Il traguardo si riempie d'acqua: la barra cresce da sinistra e sopra ci passa un riflesso, due volte. */
+  @keyframes acqua-sale { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes acqua-riflesso { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  .acqua-sale { position: relative; overflow: hidden; transform-origin: left center; animation: acqua-sale 1.1s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .acqua-sale::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 40%) 50%, transparent 70%) 120% 0 / 220% 100% no-repeat; animation: acqua-riflesso 2.4s 1.2s ease-in-out 2 both; }
+
   /* Interruttore Titolare / Subacqueo: piccolo e discreto. */
   .interruttore button { transition: background-color 0.2s ease, color 0.2s ease; }
 
@@ -387,6 +412,8 @@
     .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-dondola, .fondale-saluta, .fondale-bolla, .onda-viva { animation: none; }
     .pagina h1::after { animation: none !important; }
     .spunta path { animation: none; stroke-dashoffset: 0; }
+    .acqua-sale, .acqua-sale::after { animation: none; }
+    .conferma-bolle, .cartolina-bolle { display: none; }
   }
 }
 
@@ -423,6 +450,16 @@
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
   color: #f7fffc;
+}
+/* Una zona che resta scura anche col tema chiaro (la cartolina dell'immersione appena salvata, una scritta sopra una foto,
+   l'anteprima del compagno): lì dentro valgono i colori del tema scuro, altrimenti le scritte erano scure su scuro e non si leggevano. */
+html.chiara .sempre-scuro {
+  --color-ink: #07141a;
+  --color-foam: #f4f1ea;
+  --color-mist: #d5e2e8;
+  --color-line: rgb(255 255 255 / 36%);
+  --color-danger: #e07a5f;
+  color: #f4f1ea;
 }
 /* In chiaro l'ottone e il rosso sono scuri: sopra ci va il testo chiaro (era scuro su scuro, 2,7 a 1). */
 html.chiara .bg-brass,

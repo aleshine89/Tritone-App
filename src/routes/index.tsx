@@ -205,7 +205,7 @@ function HomeBody() {
             {anno?.massima ? <span className="text-mist">{t("massima {m} m", { m: anno.massima })}</span> : null}
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
-            <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
+            <span className="acqua-sale block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
           </span>
           <span className="mt-1.5 block text-xs text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>
@@ -394,7 +394,7 @@ function FotoProfilo() {
           event.target.value = "";
         }}
       />
-      {errore ? <span className="absolute inset-x-0 bottom-0 bg-ink/80 p-2 text-xs text-danger">{errore}</span> : null}
+      {errore ? <span className="sempre-scuro absolute inset-x-0 bottom-0 bg-ink/80 p-2 text-xs text-danger">{errore}</span> : null}
     </button>
   );
 }

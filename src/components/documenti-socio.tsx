@@ -1,3 +1,4 @@
+import { Sagome } from "@/components/bello";
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
 import { FotoPiena } from "@/components/foto-vista";
@@ -62,7 +63,7 @@ export function DocumentiSocio({ submissionId, puoCaricare, scadenzeChiare = fal
   return (
     <section className="mt-4 grid gap-3">
       {errore ? <Errore className="text-sm">{errore}</Errore> : null}
-      {!pronto ? <p className="text-sm text-mist">{t("Carico…")}</p> : null}
+      {!pronto ? <Sagome righe={2} /> : null}
       <Blocco
         kind="medico"
         titolo="Certificato medico"

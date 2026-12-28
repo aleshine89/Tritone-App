@@ -78,7 +78,7 @@ export function PreparaDiving() {
         <span className="text-sm text-mist">{t("{n} di {totale} fatti", { n: fatte, totale: righe.length })}</span>
       </div>
       <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
-        <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${Math.round((fatte / righe.length) * 100)}%` }} />
+        <span className="acqua-sale block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${Math.round((fatte / righe.length) * 100)}%` }} />
       </span>
       <ol className="mt-2 divide-y divide-line">
         {righe.map((riga, i) => {
