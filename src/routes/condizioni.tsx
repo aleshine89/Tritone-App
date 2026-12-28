@@ -267,7 +267,7 @@ function Condizioni() {
       </Link>
 
       <form
-        className="mt-4 flex items-center gap-1 rounded-full border border-line bg-deep p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_30px_-24px_rgba(0,0,0,0.9)]"
+        className="mt-4 flex items-center gap-1 rounded-full border border-line bg-deep p-1 focus-within:border-lagoon shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_30px_-24px_rgba(0,0,0,0.9)]"
         onSubmit={(event) => {
           event.preventDefault();
           scegliTesto();

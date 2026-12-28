@@ -623,11 +623,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           <div className="grid grid-cols-2 gap-4">
             <label className="block">
               <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Waves className="size-4 text-lagoon" aria-hidden />{t("Profondità (m)")}</span>
-              <input inputMode="decimal" value={depth} onChange={(event) => setDepth(event.target.value)} className="w-full bg-transparent text-5xl leading-none text-lagoon outline-none" />
+              <input inputMode="decimal" value={depth} onChange={(event) => setDepth(event.target.value)} className="w-full rounded-lg bg-transparent text-5xl leading-none text-lagoon" />
             </label>
             <label className="block">
               <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Timer className="size-4 text-lagoon" aria-hidden />{t("Tempo di fondo (min)")}</span>
-              <input inputMode="decimal" value={bottomMin} onChange={(event) => setBottomMin(event.target.value)} className="w-full bg-transparent text-5xl leading-none outline-none" />
+              <input inputMode="decimal" value={bottomMin} onChange={(event) => setBottomMin(event.target.value)} className="w-full rounded-lg bg-transparent text-5xl leading-none" />
             </label>
           </div>
           <Spiega className="mt-3">{t("Il tempo di fondo è il runtime a cui lasci la profondità massima. La discesa è già compresa. I livelli, se ci sono, vengono dopo.")}</Spiega>

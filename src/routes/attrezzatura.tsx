@@ -281,7 +281,7 @@ function Registro() {
               {chip("regola", "In regola")}
               {fuori ? chip("fuori", "Fuori servizio", fuori) : null}
             </div>
-            <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4">
+            <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4 focus-within:border-lagoon">
               <Search className="size-4 text-mist" aria-hidden />
               <input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca per matricola, marca o tipo")} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
             </label>

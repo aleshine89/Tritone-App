@@ -67,7 +67,7 @@ function Page() {
   );
 }
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-foam outline-none";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-foam outline-none focus-visible:border-lagoon";
 const KIT = ["ARA monobombola", "ARA bibombola", "Rebreather", "Snorkeling", "Apnea"] as const;
 const MIX = ["Aria", "Nitrox", "Trimix"] as const;
 const NITROX = ["32", "36"] as const;
