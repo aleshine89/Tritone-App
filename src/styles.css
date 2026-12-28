@@ -432,10 +432,35 @@
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .print-table { display: table !important; }
+  /* Sulla carta valgono i colori del tema chiaro: prima le scritte restavano chiare come sullo schermo scuro e uscivano grigie. */
+  html {
+    color-scheme: light;
+    --color-abyss: #ffffff;
+    --color-deep: #ffffff;
+    --color-surface: #ffffff;
+    --color-line: rgb(16 32 40 / 22%);
+    --color-foam: #122028;
+    --color-mist: #4e6168;
+    --color-brass: #7b4b0a;
+    --color-amber: #f4e7c8;
+    --color-warning: #6f5600;
+    --color-warning-fill: #f5c62c;
+    --color-lagoon: #0b645d;
+    --color-lagoon-2: #0b645d;
+    --color-tide: #0b645d;
+    --color-danger: #b42318;
+    --color-danger-soft: #b42318;
+    --color-ink: #122028;
+  }
+  /* Su un foglio largo, o messo di traverso, la pagina resta su una colonna: prima finiva stretta nello spazio del menù di lato. */
+  .cornice-app { display: block !important; }
+  /* Il registro del giorno: sulla carta niente cornice attorno, così la testata è larga come il resto del foglio. */
+  .paper.foglio-schermo { margin-top: 0 !important; padding: 0 !important; }
   .lista-skipper { display: none !important; }
   body.stampa-lista .lista-skipper { display: block !important; }
   body.stampa-lista .paper { display: none !important; }
   body.stampa-lista .print-only:not(.lista-skipper) { display: none !important; }
+  body.stampa-lista .piede-stampa.print-only { display: block !important; }
   .screen-cards { display: none !important; }
   .paper {
     box-shadow: none !important;
@@ -456,6 +481,35 @@
 }
 
 .print-only { display: none; }
+
+/* La testata delle stampe, uguale a quella dei PDF: fascia scura, marchio, che foglio è, titolo, logo del diving.
+   «exact» fa stampare la fascia anche a chi ha «grafica di sfondo» spenta, così il titolo bianco non resta su bianco. */
+.testata-stampa { margin: 0 0 16pt; font-family: var(--font-sans); text-align: left; break-inside: avoid; }
+.testata-fascia {
+  display: flex;
+  align-items: center;
+  gap: 14pt;
+  padding: 13pt 15pt 0;
+  border-radius: 5pt;
+  background: #091c24;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.testata-testi { display: flex; min-width: 0; flex: 1; flex-direction: column; align-self: stretch; }
+.testata-riga { display: flex; align-items: baseline; justify-content: space-between; gap: 14pt; margin: 0; }
+.testata-marca { font-size: 8.5pt; font-weight: 700; letter-spacing: 0.34em; color: #dbab5c; }
+.testata-cosa { font-size: 7.5pt; font-weight: 500; letter-spacing: 0.1em; text-align: right; text-transform: uppercase; color: #33c7b3; }
+.testata-titolo { margin: 9pt 0 0; font-size: 19pt; font-weight: 700; line-height: 1.14; overflow-wrap: anywhere; color: #ffffff; }
+.testata-onda {
+  display: block;
+  height: 8pt;
+  margin: 11pt 0 9pt;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 C10 0.5 30 7.5 40 4' fill='none' stroke='%2333c7b3' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 30pt 6pt;
+}
+.testata-logo { flex: none; width: 50pt; height: 50pt; margin-bottom: 13pt; padding: 3pt; border-radius: 3pt; background: #ffffff; object-fit: contain; }
+.testata-sotto { margin: 3pt 0 0; font-size: 10pt; line-height: 1.35; color: #617078; }
+.testata-fascia + .testata-sotto { margin-top: 10pt; }
+.piede-stampa { margin-top: 22pt; padding-top: 7pt; border-top: 0.5pt solid #d6dee0; font-size: 7.5pt; text-align: left; color: #8a979c; }
 
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {

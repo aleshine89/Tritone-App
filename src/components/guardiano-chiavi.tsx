@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFondale } from "@/components/app-frame";
+import { TestataStampa } from "@/components/testata-stampa";
 import {
   EVENTO_CHIAVE_DA_RECUPERARE,
   EVENTO_CHIAVE_NUOVA,
@@ -469,7 +470,7 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
         {t("Ho messo il codice al sicuro")}
       </button>
       <div className="stampa-codice">
-        <h1>{t("Il tuo codice di recupero")}</h1>
+        <TestataStampa dentro cosa={t("Documenti")} titolo={t("Il tuo codice di recupero")} />
         <p className="codice">{bello}</p>
         <p>{t("Tritone · chiude brevetti, certificato medico e assicurazione.")}</p>
         <p>{t("Su un telefono nuovo: entra, scrivi questo codice e ritrovi i tuoi documenti. Tienilo solo per te.")}</p>
@@ -478,8 +479,10 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
         @media screen { .stampa-codice { display: none; } }
         @media print {
           body * { visibility: hidden !important; }
+          /* la pagina che sta dietro non occupa fogli: prima il codice usciva su tanti fogli quanti ne occupava lei */
+          body .cornice-app { display: none !important; }
           .stampa-codice, .stampa-codice * { visibility: visible !important; }
-          .stampa-codice { position: fixed; inset: 0; padding: 2cm; background: #fff; color: #000; font-family: sans-serif; }
+          .stampa-codice { position: fixed; inset: 0; background: #fff; color: #000; font-family: var(--font-sans), sans-serif; font-size: 11pt; line-height: 1.5; }
           .stampa-codice .codice { font-family: monospace; font-size: 22pt; letter-spacing: 2px; margin: 1cm 0; }
         }
       `}</style>

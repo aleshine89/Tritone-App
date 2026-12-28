@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { TestataStampa } from "@/components/testata-stampa";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
 import { formatDay, formatWhen, sortLabel } from "@/lib/format";
@@ -88,7 +89,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
   return (
     <div className="mx-auto max-w-5xl">
       <TiraGiu onAggiorna={() => chiediElenco().then(setRows)} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="no-print flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
           <p className="mt-2 text-sm text-mist">
@@ -116,12 +117,12 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         </>
       ) : null}
 
-      <div className="print-only mt-4 text-ink">
-        <p className="text-2xl">{frame.club.nome}</p>
-        <p className="text-sm">
-          {t("Archivio moduli")} · {t(sortLabel(sort))} · {(rows?.length ?? 0) === 1 ? t("1 modulo") : t("{n} moduli", { n: rows?.length ?? 0 })}
-        </p>
-      </div>
+      <TestataStampa
+        cosa={t("Elenco")}
+        titolo={t("Archivio moduli")}
+        sotto={[frame.club.nome, `${t(sortLabel(sort))} · ${(rows?.length ?? 0) === 1 ? t("1 modulo") : t("{n} moduli", { n: rows?.length ?? 0 })}`]}
+        diving={frame.club}
+      />
 
       <div className="no-print mt-4">
         <div className="flex items-center gap-3">

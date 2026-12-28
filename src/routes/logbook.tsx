@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Ellipsis, FileDown, FileUp, Plus, Printer } from "lucide-react";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { TestataStampa } from "@/components/testata-stampa";
 import { chiedi } from "@/components/chiedi";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { DiveAtlas, DiveMap } from "@/components/dive-map";
@@ -1207,13 +1208,18 @@ function Logbook() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      {/* a schermo i numeri si leggono una volta sola, nei tre riquadri qui sotto; sulla carta stanno nella testata */}
+      <TestataStampa
+        cosa={t("Immersioni")}
+        titolo={t("Logbook")}
+        sotto={[
+          frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}`.trim() : null,
+          items === null ? null : totale === 1 ? t("1 immersione · {minuti} minuti", { minuti: minutes }) : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes }),
+        ]}
+      />
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl leading-none">{t("Logbook")}</h1>
-          {/* a schermo i numeri si leggono una volta sola, nei tre riquadri qui sotto; la riga resta per la stampa */}
-          <p className="mt-2 hidden text-sm text-mist print:block">
-            {items === null ? "…" : totale === 1 ? t("1 immersione · {minuti} minuti", { minuti: minutes }) : t("{n} immersioni · {minuti} minuti", { n: totale, minuti: minutes })}
-          </p>
+          <h1 className="no-print text-3xl leading-none">{t("Logbook")}</h1>
         </div>
         <button type="button" aria-haspopup="dialog" className="no-print inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm" onClick={() => setAltro(true)}>
           <Ellipsis className="size-4" aria-hidden />
@@ -1812,26 +1818,25 @@ function Logbook() {
       </ul>
 
       <table className="print-only print-table mt-4 w-full text-sm">
-        <caption className="mb-2 text-left text-lg">Logbook · {frame.profile ? `${frame.profile.nome} ${frame.profile.cognome}` : ""}</caption>
         <thead>
           <tr>
-            <th className="border-b py-1 text-left">{t("Data")}</th>
-            <th className="border-b py-1 text-left">{t("Luogo")}</th>
-            <th className="border-b py-1 text-left">m</th>
-            <th className="border-b py-1 text-left">min</th>
-            <th className="border-b py-1 text-left">{t("Compagno")}</th>
-            <th className="border-b py-1 text-left">GPS</th>
+            <th className="border-b py-1 pr-3 text-left">{t("Data")}</th>
+            <th className="border-b py-1 pr-3 text-left">{t("Luogo")}</th>
+            <th className="border-b py-1 pr-3 text-left">m</th>
+            <th className="border-b py-1 pr-3 text-left">min</th>
+            <th className="border-b py-1 pr-3 text-left">{t("Compagno")}</th>
+            <th className="border-b py-1 pr-3 text-left">GPS</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              <td className="border-b py-1">{formatDay(row.data)}{row.ora ? ` ${row.ora}` : ""}</td>
-              <td className="border-b py-1">{nomeSito(row.localita, t)}{row.punto ? ` · ${row.punto}` : ""}</td>
-              <td className="border-b py-1">{row.profondita}</td>
-              <td className="border-b py-1">{row.minuti}</td>
-              <td className="border-b py-1">{row.buddy}</td>
-              <td className="border-b py-1">{row.lat && row.lng ? `${row.lat}, ${row.lng}` : ""}</td>
+              <td className="border-b py-1 pr-3">{formatDay(row.data)}{row.ora ? ` ${row.ora}` : ""}</td>
+              <td className="border-b py-1 pr-3">{nomeSito(row.localita, t)}{row.punto ? ` · ${row.punto}` : ""}</td>
+              <td className="border-b py-1 pr-3">{row.profondita}</td>
+              <td className="border-b py-1 pr-3">{row.minuti}</td>
+              <td className="border-b py-1 pr-3">{row.buddy}</td>
+              <td className="border-b py-1 pr-3">{row.lat && row.lng ? `${row.lat}, ${row.lng}` : ""}</td>
             </tr>
           ))}
         </tbody>

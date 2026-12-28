@@ -13,6 +13,7 @@ import { DocumentiSocio } from "@/components/documenti-socio";
 import { ClubLogo } from "@/components/club-logo";
 import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, listBrevetti, listDivingScelte, listDocumenti, salvaAnagrafica, saveSubmission, ultimaDataLogbook, verificaLogbookBrevetto, type Brevetto, type DivingScelta, type Documento, type VerificaLogbook } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
+import { TestataStampa } from "@/components/testata-stampa";
 import { InformativaCentro } from "@/components/informativa-centro";
 import { cifra, decifra, chiaveMia, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
@@ -598,8 +599,9 @@ export function SchedaEditor({
   if (existing?.payload.documento === "presente" && !existing.payload.cifrato && !arrivata) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl leading-none">{t(form.title)}</h1>
-        <p className="mt-2 text-sm text-mist">
+        <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim() || existing.authorName]} />
+        <h1 className="no-print text-3xl leading-none">{t(form.title)}</h1>
+        <p className="no-print mt-2 text-sm text-mist">
           {`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim() || existing.authorName}
         </p>
         <FoglioScheda form={form} dati={existing.payload} />
@@ -655,8 +657,9 @@ export function SchedaEditor({
           <ArrowLeft className="size-4" />
           {t("Torna al viaggio")}
         </button>
-        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })}</p>
-        <h1 className="mt-1 text-3xl leading-none">{t(form.title)}</h1>
+        <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })]} />
+        <p className="no-print text-xs font-medium uppercase tracking-widest text-lagoon">{t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })}</p>
+        <h1 className="no-print mt-1 text-3xl leading-none">{t(form.title)}</h1>
         <FoglioScheda form={form} dati={data} />
       </div>
     );
@@ -927,6 +930,12 @@ export function SchedaEditor({
 
   return (
     <div className="mx-auto max-w-3xl">
+      <TestataStampa
+        cosa={t(form.kicker)}
+        titolo={t(form.title)}
+        sotto={[viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : bloccato ? t("Va a {nome}", { nome: bloccato.nome }) : scelto?.nome]}
+        diving={viaggio ? null : (bloccato ?? scelto)}
+      />
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         {viaggio ? (
           <button type="button" onClick={viaggio.onChiudi} className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
@@ -970,8 +979,8 @@ export function SchedaEditor({
           if (!soloLettura) segnaLavoro(LAVORO_MODULO, true);
         }}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-5">
-          <div className="min-w-0 flex-1">
+        <header className={`flex items-start justify-between gap-4 border-b border-rule px-5 py-5 ${fonteModulo(form.key).legge ? "print:justify-end print:border-b-0 print:pt-0 print:pb-0" : "print:hidden"}`}>
+          <div className="no-print min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t(form.kicker)}</p>
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
             <p className="mt-1 text-sm text-ink-soft">
@@ -1446,7 +1455,8 @@ function SchedaSanitaria({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="flex items-start justify-between gap-3">
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[nome]} />
+      <div className="no-print flex items-start justify-between gap-3">
         <h1 className="text-3xl leading-none">{t(form.title)}</h1>
         {onModifica && tutto ? (
           <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" onClick={() => onModifica(tutto)}>
@@ -1454,7 +1464,7 @@ function SchedaSanitaria({
           </button>
         ) : null}
       </div>
-      <p className="mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Modulo chiuso") })}</p>
+      <p className="no-print mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Modulo chiuso") })}</p>
       {tutto ? (
         <FoglioScheda form={form} dati={tutto} stampa />
       ) : (
@@ -1591,7 +1601,8 @@ function LetturaScheda({
           </button>
         </div>
       </div>
-      <h1 className="text-3xl leading-none">{t(form.title)}</h1>
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${dati.cognome ?? ""} ${dati.nome ?? ""}`.trim()]} />
+      <h1 className="no-print text-3xl leading-none">{t(form.title)}</h1>
       {logbookId ? <VerificaLogbook id={logbookId} /> : null}
       <FoglioScheda form={form} dati={dati} />
       <Aperture lista={aperture} />
