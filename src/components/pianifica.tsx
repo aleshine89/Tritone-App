@@ -979,7 +979,7 @@ function ConfermaPiano({
 }) {
   const t = useT();
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
       <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 className="text-2xl">{tipo === "elimina" ? t("Elimina") : t("Modifica")}</h2>
         <p className="mt-3 text-sm">
@@ -1001,7 +1001,7 @@ function ConfermaPiano({
 function Scarico({ onAccept, onRefuse }: { onAccept: () => void; onRefuse: () => void }) {
   const t = useT();
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
       <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 id="scarico-titolo" className="text-2xl">{t("Scarico di responsabilità")}</h2>
         <div className="mt-3 grid gap-3 text-sm">
@@ -1707,7 +1707,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
         </div>
       ) : null}
       {attesa ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
             <h2 className="text-2xl">{t("Scarico di responsabilità del pianificatore")}</h2>
             <div className="mt-4 flex items-start gap-3 text-sm">

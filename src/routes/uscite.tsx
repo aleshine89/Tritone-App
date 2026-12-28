@@ -175,7 +175,7 @@ function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => v
   }, []);
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-abyss/80"
+      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-ink/80"
       onClick={(event) => {
         if (event.target === event.currentTarget) onChiudi();
       }}

@@ -2570,26 +2570,26 @@ function QuadroProfilo({ punti, metri, minuti }: { punti: LogEntry["profilo"]; m
           {t("Media nel tempo")}
         </button>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-56 w-full" role="img" aria-label={t("Profilo dell'immersione")}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-56 w-full text-foam" role="img" aria-label={t("Profilo dell'immersione")}>
         {profonditaAsse.map((tick) => (
           <g key={tick}>
-            <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="rgb(255 255 255 / 14%)" strokeWidth="1" />
-            <text x={L - 6} y={y(tick) + 3} textAnchor="end" fill="#d5e2e8" fontSize="10">{tick}</text>
+            <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="currentColor" strokeOpacity="0.14" strokeWidth="1" />
+            <text x={L - 6} y={y(tick) + 3} textAnchor="end" className="fill-mist" fontSize="10">{tick}</text>
           </g>
         ))}
         {tempi.map((tempo) => (
           <g key={tempo}>
-            <line x1={x(tempo)} x2={x(tempo)} y1={T} y2={H - B} stroke="rgb(255 255 255 / 8%)" strokeWidth="1" />
-            <text x={x(tempo)} y={H - 8} textAnchor="middle" fill="#d5e2e8" fontSize="10">{etichettaMinuto(tempo - t0)}</text>
+            <line x1={x(tempo)} x2={x(tempo)} y1={T} y2={H - B} stroke="currentColor" strokeOpacity="0.08" strokeWidth="1" />
+            <text x={x(tempo)} y={H - 8} textAnchor="middle" className="fill-mist" fontSize="10">{etichettaMinuto(tempo - t0)}</text>
           </g>
         ))}
-        <path d={area} fill="#5eead4" opacity="0.16" />
-        <path d={traccia} fill="none" stroke="#5eead4" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={area} className="fill-lagoon" opacity="0.16" />
+        <path d={traccia} fill="none" className="stroke-lagoon" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {mediaAccesa ? (
           <>
-            <path d={morbida} fill="none" stroke="#e8b86d" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
-            <line x1={x(t0)} x2={x(t0 + durata)} y1={y(media)} y2={y(media)} stroke="#e8b86d" strokeWidth="1" strokeDasharray="4 3" />
-            <text x={W - R - 2} y={Math.min(H - B - 4, Math.max(T + 12, y(media) - 4))} textAnchor="end" fill="#e8b86d" fontSize="10">
+            <path d={morbida} fill="none" className="stroke-brass" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
+            <line x1={x(t0)} x2={x(t0 + durata)} y1={y(media)} y2={y(media)} className="stroke-brass" strokeWidth="1" strokeDasharray="4 3" />
+            <text x={W - R - 2} y={Math.min(H - B - 4, Math.max(T + 12, y(media) - 4))} textAnchor="end" className="fill-brass" fontSize="10">
               {t("media {m} m", { m: metriIt(media) })}
             </text>
           </>
