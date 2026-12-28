@@ -68,7 +68,7 @@ function Scheda({ riga, onFatta }: { riga: { id: number; da: string; testo: stri
   }
 
   return (
-    <section className="rounded-3xl border border-line bg-deep px-4 py-4">
+    <section className="rounded-card border border-line bg-deep px-4 py-4">
       <p className="text-xs uppercase tracking-wide text-lagoon">{t("Convalida immersione")}</p>
       <p className="mt-2 text-sm">{riga.testo}</p>
       <Tappeto onChange={(data, n) => { setFirma(data); setTratti(n); }} />

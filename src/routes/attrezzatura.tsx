@@ -126,7 +126,7 @@ function Registro() {
     return (
       <div className="mx-auto max-w-3xl">
         <IndietroHome />
-        <h1 className="mt-2 text-3xl">{t("Registro attrezzatura")}</h1>
+        <h1 className="mt-2 text-3xl leading-none">{t("Registro attrezzatura")}</h1>
         <p className="mt-3 text-sm text-mist">{t("Il registro di collaudo e manutenzione è riservato a istruttori e guide.")}</p>
       </div>
     );

@@ -134,7 +134,7 @@ function Elenco() {
         value={q}
         onChange={(event) => setQ(event.target.value)}
         placeholder={t("Cerca per nome o email")}
-        className="mt-4 min-h-11 w-full rounded-2xl border border-line bg-deep px-4 text-sm"
+        className="mt-4 min-h-11 w-full rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-lagoon"
       />
       <div className="mt-3 flex flex-wrap gap-2">
         {TIPI.map((voce) => (
@@ -151,11 +151,11 @@ function Elenco() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <label className="text-xs text-mist">
           {t("Dal")}
-          <input type="date" value={dal} onChange={(event) => setDal(event.target.value)} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-deep px-3 text-sm text-foam" />
+          <input type="date" value={dal} onChange={(event) => setDal(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-sm text-foam" />
         </label>
         <label className="text-xs text-mist">
           {t("Al")}
-          <input type="date" value={al} onChange={(event) => setAl(event.target.value)} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-deep px-3 text-sm text-foam" />
+          <input type="date" value={al} onChange={(event) => setAl(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-sm text-foam" />
         </label>
       </div>
       <div className="mt-3 flex gap-2">

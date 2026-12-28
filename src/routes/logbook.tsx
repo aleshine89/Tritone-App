@@ -1761,7 +1761,7 @@ function Logbook() {
             aria-label={t("Cerca posto o compagno")}
             placeholder={t("Cerca posto o compagno")}
             enterKeyHint="search"
-            className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon"
+            className="min-h-11 w-full rounded-full border border-line bg-deep px-4 text-foam outline-none focus-visible:border-lagoon"
           />
           {cerca.trim() ? (
             <p className="mt-2 flex items-center justify-between gap-3 text-sm text-mist" aria-live="polite">

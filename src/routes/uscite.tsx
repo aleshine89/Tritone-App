@@ -617,7 +617,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
           >
             <div>
               <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-lagoon">
-                <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-sm normal-case tracking-normal text-foam" aria-label={t("Data")} />
+                <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className="min-h-11 rounded-xl border border-line bg-transparent px-2 text-sm normal-case tracking-normal text-foam" aria-label={t("Data")} />
               </label>
               <h2 className="mt-2 font-display text-2xl">{t("Nuova uscita")}</h2>
             </div>
@@ -2797,7 +2797,7 @@ function VerbaleFoglio({
   if (passo === "domanda" && !iniziale) {
     return (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:items-center">
-        <div className="w-full max-w-md rounded-3xl bg-deep p-5">
+        <div className="w-full max-w-md rounded-card bg-deep p-5">
           <h2 className="text-3xl leading-none">{t("È andato tutto bene?")}</h2>
           <button type="button" disabled={busy} className="mt-5 min-h-14 w-full rounded-full bg-lagoon px-4 text-base font-medium disabled:opacity-60" onClick={onBene}>
             {t("Sì, chiudi")}
@@ -2816,7 +2816,7 @@ function VerbaleFoglio({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/80 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))]">
       <form
-        className="mx-auto max-w-md space-y-4 rounded-3xl bg-deep p-4"
+        className="mx-auto max-w-md space-y-4 rounded-card bg-deep p-4"
         onSubmit={(event) => {
           event.preventDefault();
           onSalva({ cosa, racconto: racconto.trim(), chi, fatto: fatti.join(","), ora, firma });

@@ -537,7 +537,7 @@ function Punti() {
           type="search"
           enterKeyHint="search"
           placeholder={t("Cerca punto, zona, regione o diving")}
-          className="min-h-11 w-full rounded-2xl border border-line bg-deep pl-10 pr-3 text-sm outline-none placeholder:text-mist focus-visible:border-lagoon"
+          className="min-h-11 w-full rounded-full border border-line bg-deep pl-10 pr-4 text-sm outline-none placeholder:text-mist focus-visible:border-lagoon"
         />
         {risultatiAperti && trovati && !vediLista ? (
           <div className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-2xl border border-line bg-deep p-1 shadow-2xl">
@@ -1402,7 +1402,7 @@ function SpecieTipiche({ scelte, onCambia }: { scelte: string[]; onCambia: (ids:
       ) : null}
       {piene ? null : (
         <>
-          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca una specie (es. cernia, polpo)")} className="mt-1.5 min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon" />
+          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca una specie (es. cernia, polpo)")} className="mt-1.5 min-h-11 w-full rounded-full border border-line bg-abyss/40 px-4 text-sm outline-none focus-visible:border-lagoon" />
           {trovate.length ? (
             <ul className="mt-1 grid gap-1">
               {trovate.map((s) => (

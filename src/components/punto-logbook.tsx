@@ -136,7 +136,7 @@ function FoglioPunti({
         value={testo}
         onChange={(event) => setTesto(event.target.value)}
         placeholder={t("Cerca per nome o zona")}
-        className="min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon"
+        className="min-h-11 w-full rounded-full border border-line bg-abyss/40 px-4 text-sm outline-none focus-visible:border-lagoon"
       />
       {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {trovati.length ? <ul className="mt-2 grid gap-1.5">{trovati.map(riga)}</ul> : testo.trim().length >= 2 && !errore ? <p className="mt-2 px-1 text-sm text-mist">{t("Nessun punto con questo nome.")}</p> : null}

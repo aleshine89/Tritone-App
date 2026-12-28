@@ -145,7 +145,7 @@ export function AreaSoci() {
           {trasloco ? <TraslocoSoci /> : null}
           <label className="mt-4 block">
             <span className="mb-2 block text-sm font-medium">{t("Cerca per nome o cognome")}</span>
-            <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Nome o cognome")} className="min-h-12 w-full rounded-2xl border border-line bg-abyss px-4 text-base outline-none focus-visible:border-lagoon" />
+            <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Nome o cognome")} className="min-h-12 w-full rounded-full border border-line bg-abyss px-5 text-base outline-none focus-visible:border-lagoon" />
           </label>
           <div className="mt-4">
             <p className="mb-2 text-sm font-medium">{t("Anno")}</p>

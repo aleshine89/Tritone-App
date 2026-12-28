@@ -384,7 +384,7 @@ export function Riconosci({
             maxLength={400}
             onChange={(event) => setNota(event.target.value)}
             placeholder={t("Ad esempio: ciuffo branchiale, Passetto, di notte")}
-            className="mt-2 min-h-24 w-full rounded-2xl border border-line bg-deep px-3 py-2 text-sm"
+            className="mt-2 min-h-24 w-full rounded-xl border border-line bg-deep px-3 py-2 text-sm"
           />
           <button
             type="button"

@@ -317,7 +317,7 @@ function Notices() {
     return (
       <div className="mx-auto max-w-3xl">
         <IndietroHome />
-        <h1 className="mt-2 text-3xl">{t("Avvisi")}</h1>
+        <h1 className="mt-2 text-3xl leading-none">{t("Avvisi")}</h1>
         <p className="mt-3 text-sm text-mist">{t("Questi avvisi non sono i tuoi.")}</p>
       </div>
     );
@@ -448,7 +448,7 @@ function Notices() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <IndietroHome />
-          <h1 className="mt-2 text-3xl">{t("Avvisi")}</h1>
+          <h1 className="mt-2 text-3xl leading-none">{t("Avvisi")}</h1>
           <p className="mt-2 text-sm text-mist">{t(intro)}</p>
         </div>
       </div>

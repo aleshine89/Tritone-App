@@ -626,7 +626,7 @@ function SelettoreSpecie({ scelte, onChiudi, onSalva }: { scelte: string[]; onCh
   return (
     <div className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3">
       <p className="text-sm font-medium">{t("Aggiungi specie viste")}</p>
-      <input value={testo} onChange={(event) => setTesto(event.target.value)} placeholder={t("Cerca una specie")} className="mt-3 min-h-11 w-full rounded-xl border border-line bg-deep px-3 outline-none focus-visible:border-lagoon" />
+      <input value={testo} onChange={(event) => setTesto(event.target.value)} placeholder={t("Cerca una specie")} className="mt-3 min-h-11 w-full rounded-full border border-line bg-deep px-4 outline-none focus-visible:border-lagoon" />
       <ul className="mt-3 max-h-72 space-y-1 overflow-auto">
         {mie.map((item) => (
           <li key={item.id}>

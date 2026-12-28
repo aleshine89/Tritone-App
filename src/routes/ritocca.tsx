@@ -118,7 +118,7 @@ function Ritocca() {
               <path d="M8 34l10-9 7 6 6-5 9 8" />
             </svg>
           </span>
-          <h1 className="mt-4 text-4xl leading-none">{t("Ritocca una foto")}</h1>
+          <h1 className="mt-4 text-3xl leading-none">{t("Ritocca una foto")}</h1>
           <p className="mt-3 text-sm text-mist">{t("Scegli una foto subacquea dalla galleria del telefono: poi trovi tutti gli strumenti per sistemarla.")}</p>
           <button type="button" className="mt-6 min-h-12 w-full rounded-full bg-lagoon text-base font-semibold text-ink" onClick={() => file.current?.click()}>
             {t("Scegli foto dalla galleria")}

@@ -315,7 +315,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
   return (
     <div className="mt-4">
       <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{t("Torna alle attività")}</button>
-      <div className="mt-2 rounded-3xl border border-line bg-deep px-4 py-4">
+      <div className="mt-2 rounded-card border border-line bg-deep px-4 py-4">
         <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
         <h2 className="mt-1 text-2xl leading-none">{pagina.titolo}</h2>
         <StrisciaGiorni dal={pagina.dal} al={pagina.al} />
@@ -346,7 +346,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
       </div>
       {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {pagina.sonoOspite && pagina.stato === "inviato" ? (
-        <div className="mt-3 rounded-3xl border border-line bg-deep px-4 py-4">
+        <div className="mt-3 rounded-card border border-line bg-deep px-4 py-4">
           <p className="text-sm">{t("Non è ancora un'uscita. Accetta per crearla.")}</p>
           <button type="button" disabled={busy} className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void azione(() => accettaViaggio({ data: { id: pagina.id } }), "Non riesco ad accettare.")}>
             {t("Accetta e crea le uscite")}
@@ -504,7 +504,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
       ) : null}
 
       {passoAttivo === 4 ? (
-        <section className="mt-4 rounded-3xl border border-line bg-deep px-4 py-5">
+        <section className="mt-4 rounded-card border border-line bg-deep px-4 py-5">
           {pagina.possoGestire && tuttoPronto ? (
             <>
               <p className="text-sm">{t("{n} persone pronte su {totale}.", { n: pronti, totale: pagina.persone.length })}</p>
@@ -579,7 +579,7 @@ function PercorsoModuli({
     return (
       <div>
         <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{etichettaChiudi}</button>
-        <div className="mt-2 rounded-3xl border border-line bg-deep px-4 py-5">
+        <div className="mt-2 rounded-card border border-line bg-deep px-4 py-5">
           <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
           <h1 className="mt-1 text-3xl leading-none">{pagina.titolo}</h1>
           <p className="mt-2 text-sm text-mist">{formatDay(pagina.dal)} – {formatDay(pagina.al)}</p>
@@ -624,7 +624,7 @@ function PercorsoModuli({
           }}
         />
       ) : (
-        <div className="mt-4 rounded-3xl border border-line bg-deep px-4 py-5">
+        <div className="mt-4 rounded-card border border-line bg-deep px-4 py-5">
           <p className={`text-xs uppercase tracking-wide ${voce.fatto ? "text-lagoon" : "text-warning"}`}>{voce.fatto ? t("Pronto") : t("Da compilare")}</p>
           <h2 className="mt-1 text-2xl leading-none">{t(titoloModulo(voce.chiave))}</h2>
           <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => setAperto(true)}>
