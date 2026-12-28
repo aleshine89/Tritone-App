@@ -1,6 +1,6 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { Errore } from "@/components/errore";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
 import { avanzaGiro, bozzaNelGiro, chiudiGiro, giroConfermato, postoNelGiro, quandoDelGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
@@ -623,9 +623,14 @@ export function SchedaEditor({
   if ((arrivata || soloLettura) && !modifica && existing?.status === "inviato" && !(inviatoA && dopoGiro)) {
     return (
       <div className="mx-auto max-w-3xl">
-        {form.key === "scheda-socio" && !vecchia ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
-        {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
         <LetturaScheda
+          sopra={
+            <>
+              {form.key === "scheda-socio" && !vecchia ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
+              {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
+            </>
+          }
+          diving={existing.clubId != null ? ((frame.club?.id === existing.clubId ? frame.club : scuole.find((item) => item.id === existing.clubId)) ?? null) : null}
           form={form}
           dati={data}
           modifiche={modifiche}
@@ -1571,6 +1576,8 @@ function LetturaScheda({
   indietro,
   onModifica,
   logbookId,
+  sopra,
+  diving,
 }: {
   form: FormDef;
   dati: Record<string, string>;
@@ -1580,10 +1587,16 @@ function LetturaScheda({
   indietro: "/moduli";
   onModifica?: () => void;
   logbookId?: number;
+  /** quello che sullo schermo sta sopra ai comandi (la tessera del socio): sulla carta viene dopo la testata */
+  sopra?: ReactNode;
+  /** il diving che ha ricevuto il modulo: il suo logo va nella testata della stampa */
+  diving?: { id: number | null; hasLogo?: boolean; nome: string } | null;
 }) {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl">
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${dati.cognome ?? ""} ${dati.nome ?? ""}`.trim()]} diving={diving} />
+      {sopra}
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         <Link to={indietro} className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
           <ArrowLeft className="size-4" />
@@ -1601,7 +1614,6 @@ function LetturaScheda({
           </button>
         </div>
       </div>
-      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${dati.cognome ?? ""} ${dati.nome ?? ""}`.trim()]} />
       <h1 className="no-print text-3xl leading-none">{t(form.title)}</h1>
       {logbookId ? <VerificaLogbook id={logbookId} /> : null}
       <FoglioScheda form={form} dati={dati} />

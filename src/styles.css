@@ -454,6 +454,8 @@
   }
   /* Su un foglio largo, o messo di traverso, la pagina resta su una colonna: prima finiva stretta nello spazio del menù di lato. */
   .cornice-app { display: block !important; }
+  /* …e la pagina usa tutta la larghezza del foglio, come già facevano i moduli di carta. */
+  .pagina > [class*="max-w-"] { max-width: none !important; }
   /* Il registro del giorno: sulla carta niente cornice attorno, così la testata è larga come il resto del foglio. */
   .paper.foglio-schermo { margin-top: 0 !important; padding: 0 !important; }
   .lista-skipper { display: none !important; }
