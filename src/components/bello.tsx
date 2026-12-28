@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { numero } from "@/lib/format";
 
 /** Vibrazione breve di conferma (solo dove il telefono la permette, di solito Android). */
 export function vibra(schema: number | number[] = [18, 40, 28]) {
@@ -13,8 +14,9 @@ function senzaMovimento() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Un numero che sale da zero al valore, la prima volta che compare. */
-export function Conta({ n, durata = 900 }: { n: number; durata?: number }) {
+/** Un numero che sale da zero al valore, la prima volta che compare. Con «decimali» scrive anche i mezzi (18,5), nella lingua dell'app. */
+export function Conta({ n, durata = 900, decimali = 0 }: { n: number; durata?: number; decimali?: number }) {
+  const scala = 10 ** decimali;
   const [valore, setValore] = useState(n);
   useEffect(() => {
     if (senzaMovimento() || n <= 0) {
@@ -25,14 +27,15 @@ export function Conta({ n, durata = 900 }: { n: number; durata?: number }) {
     const inizio = performance.now();
     const passo = (ora: number) => {
       const k = Math.min(1, (ora - inizio) / durata);
-      setValore(Math.round(n * (1 - Math.pow(1 - k, 3))));
+      setValore(k < 1 ? Math.round(n * (1 - Math.pow(1 - k, 3)) * scala) / scala : n);
       if (k < 1) frame = requestAnimationFrame(passo);
     };
     setValore(0);
     frame = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(frame);
-  }, [n, durata]);
-  return <span className="tabular-nums">{valore}</span>;
+  }, [n, durata, scala]);
+  // un valore tondo si conta a numeri tondi; uno coi decimali li tiene anche mentre sale, così non balla
+  return <span className="tabular-nums">{decimali === 0 || Number.isInteger(n) ? Math.round(valore) : numero(valore, decimali)}</span>;
 }
 
 /** Sagome grigie con la luce che scorre, al posto di «Carico…». */
@@ -58,17 +61,57 @@ export function Onda({ className = "" }: { className?: string }) {
   );
 }
 
-/** Schermata vuota con un piccolo fondale e un pesce. */
-export function FondaleVuoto({ titolo, children, className = "" }: { titolo: string; children?: ReactNode; className?: string }) {
+/** Chi abita il fondale di una schermata vuota: uno per sezione, stesso tratto. */
+export type Abitante = "pesce" | "stella" | "conchiglia" | "polpo" | "medusa";
+
+function AbitanteFondale({ chi }: { chi: Abitante }) {
+  if (chi === "stella")
+    return (
+      <g className="fondale-saluta">
+        <path d="M88 65 L92.4 75.9 L104.2 76.7 L95.1 84.3 L98 95.8 L88 89.5 L78 95.8 L80.9 84.3 L71.8 76.7 L83.6 75.9Z" className="fondale-corpo fondale-tondo" />
+        <circle cx="84.6" cy="80.5" r="1.7" className="fondale-occhio" />
+        <circle cx="91.4" cy="80.5" r="1.7" className="fondale-occhio" />
+      </g>
+    );
+  if (chi === "conchiglia")
+    return (
+      <g>
+        <path d="M68 92 A20 20 0 0 1 108 92 Q104 100 96 101 H80 Q72 100 68 92Z" className="fondale-corpo" />
+        <path d="M88 99 L72.5 83 M88 99 L79.5 76 M88 99 L88 73.5 M88 99 L96.5 76 M88 99 L103.5 83" className="fondale-riga" />
+      </g>
+    );
+  if (chi === "polpo")
+    return (
+      <g className="fondale-dondola">
+        <path d="M77 70 q-7 9 -3 16 q3 5 -3 9 M84 72 q-3 9 0 15 q2 5 -2 9 M92 72 q3 9 0 15 q-2 5 2 9 M99 70 q7 9 3 16 q-3 5 3 9" className="fondale-braccio" />
+        <path d="M72 68 A16 17 0 0 1 104 68 V73 H72Z" className="fondale-corpo" />
+        <circle cx="83" cy="63" r="2.1" className="fondale-occhio" />
+        <circle cx="93" cy="63" r="2.1" className="fondale-occhio" />
+      </g>
+    );
+  if (chi === "medusa")
+    return (
+      <g className="fondale-dondola">
+        <path d="M78 60 q-3 8 0 14 t0 12 M88 60 q3 8 0 14 t0 12 M98 60 q-3 8 0 14 t0 12" className="fondale-filo" />
+        <path d="M72 58 A16 16 0 0 1 104 58 Q100 63 96 59.5 Q92 63 88 59.5 Q84 63 80 59.5 Q76 63 72 58Z" className="fondale-corpo" />
+      </g>
+    );
+  return (
+    <g className="fondale-pesce">
+      <path d="M70 55 q18-14 36 0 q-18 14-36 0z M106 55 l12-8 v16z" className="fondale-corpo" />
+      <circle cx="78" cy="53" r="2" className="fondale-occhio" />
+    </g>
+  );
+}
+
+/** Schermata vuota con un piccolo fondale e un abitante (di solito il pesce). */
+export function FondaleVuoto({ titolo, children, className = "", chi = "pesce" }: { titolo: string; children?: ReactNode; className?: string; chi?: Abitante }) {
   return (
     <div className={`grid justify-items-center gap-1 rounded-3xl border border-line bg-deep p-5 text-center ${className}`}>
       <svg viewBox="0 0 170 120" className="h-24 w-36" aria-hidden>
         <path d="M0 100 Q30 90 60 100 T120 100 T170 100 V120 H0Z" className="fondale-sabbia" />
         <path d="M30 100 q-4-18 2-30 M36 100 q4-14-2-24 M140 100 q-3-14 3-22" className="fondale-alga" />
-        <g className="fondale-pesce">
-          <path d="M70 55 q18-14 36 0 q-18 14-36 0z M106 55 l12-8 v16z" className="fondale-corpo" />
-          <circle cx="78" cy="53" r="2" className="fondale-occhio" />
-        </g>
+        <AbitanteFondale chi={chi} />
         <circle className="fondale-bolla" cx="66" cy="48" r="3" />
         <circle className="fondale-bolla" cx="62" cy="40" r="2" />
         <circle className="fondale-bolla" cx="68" cy="34" r="2.5" />
@@ -106,7 +149,7 @@ export function ScorriPerSegnare({ segnato, testo, onSegna, children, className 
   const soglia = 80;
   return (
     <li className={`relative overflow-hidden ${className}`}>
-      <span aria-hidden className={`absolute inset-0 flex items-center pl-4 text-sm font-semibold transition-opacity ${segnato ? "bg-brass/80 text-ink" : "bg-lagoon text-ink"}`} style={{ opacity: dx > 8 ? 1 : 0 }}>
+      <span aria-hidden className={`absolute inset-0 flex items-center pl-4 text-sm font-semibold transition-opacity ${segnato ? "bg-warning-fill/80 text-ink" : "bg-lagoon text-ink"}`} style={{ opacity: dx > 8 ? 1 : 0 }}>
         {testo}
       </span>
       <div
@@ -181,6 +224,9 @@ export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unkno
     radice.style.overscrollBehaviorY = "contain";
     const giu = (e: TouchEvent) => {
       if (stato.current.gira || window.scrollY > 0 || e.touches.length !== 1) return;
+      // non mentre si firma col dito, si scrive, si muove una mappa o si usa un foglio aperto
+      const dove = e.target instanceof Element ? e.target : null;
+      if (dove?.closest("canvas, input, textarea, select, [contenteditable], .foglio-basso, [role=dialog], .maplibregl-map")) return;
       stato.current.y0 = e.touches[0].clientY;
     };
     const muovi = (e: TouchEvent) => {
@@ -239,20 +285,27 @@ export function TiraGiu({ onAggiorna, testi }: { onAggiorna: () => Promise<unkno
   );
 }
 
-/** Mostra la striscia «Salvato ✓» in basso (la ascolta <Conferme />, montata una volta nell'app). */
-export function conferma(testo: string) {
+/** Mostra la striscia «Salvato ✓» in basso (la ascolta <Conferme />, montata una volta nell'app). Con `bolle` salgono le bollicine: è per l'immersione salvata. */
+export function conferma(testo: string, opzioni?: { bolle?: boolean }) {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent("tritone-conferma", { detail: testo }));
+  window.dispatchEvent(new CustomEvent("tritone-conferma", { detail: opzioni?.bolle ? { testo, bolle: true } : testo }));
 }
+
+/** Le bollicine della conferma: dove partono (in % della striscia), quanto sono grandi (px), dopo quanto (ms). */
+const BOLLE_CONFERMA: [number, number, number][] = [[10, 8, 0], [27, 5, 190], [44, 10, 80], [61, 6, 330], [77, 8, 230], [90, 4, 430]];
 
 /** La striscia di conferma: compare in basso, sopra la barra, e sparisce da sola. */
 export function Conferme() {
   const [testo, setTesto] = useState<string | null>(null);
   const [giro, setGiro] = useState(0);
+  const [bolle, setBolle] = useState(false);
   useEffect(() => {
     let timer = 0;
     const ascolta = (e: Event) => {
-      setTesto(String((e as CustomEvent).detail ?? ""));
+      const cosa = (e as CustomEvent).detail as string | { testo?: string; bolle?: boolean } | null;
+      const ricca = typeof cosa === "object" && cosa !== null;
+      setTesto(String((ricca ? cosa.testo : cosa) ?? ""));
+      setBolle(ricca && Boolean(cosa.bolle));
       setGiro((n) => n + 1);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setTesto(null), 2400);
@@ -266,7 +319,14 @@ export function Conferme() {
   return (
     <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-8">
       {testo ? (
-        <div key={giro} className="conferma-striscia flex items-center gap-2 rounded-full bg-foam px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg">
+        <div key={giro} className="conferma-striscia relative flex items-center gap-2 rounded-full bg-foam px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg">
+          {bolle ? (
+            <span className="conferma-bolle" aria-hidden>
+              {BOLLE_CONFERMA.map(([da, lato, dopo], i) => (
+                <i key={i} style={{ left: `${da}%`, width: lato, height: lato, animationDelay: `${dopo}ms` }} />
+              ))}
+            </span>
+          ) : null}
           <Spunta className="size-5 [&_path]:stroke-tide" />
           <span>{testo}</span>
         </div>

@@ -1,3 +1,5 @@
+import { Sagome } from "@/components/bello";
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { contiIscritti, elencoIscritti, getTitolare, leggiDownloadManuale, leggiUsoPagine, salvaTitolare, updateCodiceGestore, type UsoPagina } from "@/lib/fondale.functions";
 import { nomeUso } from "@/lib/uso-pagine";
@@ -128,7 +130,7 @@ export function TitolareTrattamento() {
       <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
         {busy ? t("Salvo…") : t("Salva nell'informativa")}
       </button>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </form>
   );
 }
@@ -180,8 +182,8 @@ export function ContiIscritti() {
       {aperto ? (
         <div className="mt-3 rounded-card border border-line bg-surface p-3">
           <p className="text-sm text-mist">{titolo}</p>
-          {errore ? <p className="mt-2 text-sm text-brass">{t(errore)}</p> : null}
-          {!elenco && !errore ? <p className="mt-2 text-sm text-mist">{t("Carico…")}</p> : null}
+          {errore ? <Errore className="mt-2 text-sm">{t(errore)}</Errore> : null}
+          {!elenco && !errore ? <Sagome righe={2} className="mt-2" /> : null}
           {elenco && elenco.length === 0 ? <p className="mt-2 text-sm">{t("Nessuno.")}</p> : null}
           {elenco && elenco.length > 0 ? (
             <ul className="mt-2 space-y-2">
@@ -268,8 +270,8 @@ export function IscrizioniNonFinite() {
           </ul>
         </div>
       ) : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{t(errore)}</p> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{t(errore)}</Errore> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati && dati.elenco.length === 0 ? <p className="mt-3 text-sm">{t("Nessuna iscrizione in sospeso.")}</p> : null}
       {dati && dati.elenco.length > 0 ? (
         <ul className="mt-4 space-y-2">
@@ -296,7 +298,7 @@ export function IscrizioniNonFinite() {
                     {t("Scrivigli")}
                   </a>
                 </div>
-                {stato && stato !== "invio" && stato !== "ok" ? <p className="mt-2 text-sm text-brass">{t(stato)}</p> : null}
+                {stato && stato !== "invio" && stato !== "ok" ? <p className="mt-2 text-sm text-warning">{t(stato)}</p> : null}
               </li>
             );
           })}
@@ -332,8 +334,8 @@ export function UsoGeminiGestore() {
       live = false;
     };
   }, []);
-  if (errore) return <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p>;
-  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  if (errore) return <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore>;
+  if (!dati) return <Sagome righe={2} className="mt-3" />;
   const oggiTutto = dati.oggi.tutto ?? 0;
   const quota = Math.min(100, (oggiTutto / Math.max(1, dati.tetto)) * 100);
   return (
@@ -342,7 +344,7 @@ export function UsoGeminiGestore() {
         {t("Oggi {n} richieste su {tetto}. Al tetto le letture automatiche si fermano fino a mezzanotte.", { n: oggiTutto, tetto: dati.tetto })}
       </p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-abyss">
-        <div className={`h-full rounded-full ${quota >= 80 ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
+        <div className={`h-full rounded-full ${quota >= 80 ? "bg-warning-fill" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
       </div>
       <table className="mt-4 w-full text-sm">
         <thead>
@@ -387,8 +389,8 @@ export function UsoMailGestore() {
       live = false;
     };
   }, []);
-  if (errore) return <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p>;
-  if (!dati) return <p className="mt-3 text-sm text-mist">{t("Carico…")}</p>;
+  if (errore) return <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore>;
+  if (!dati) return <Sagome righe={2} className="mt-3" />;
   const quota = Math.min(100, (dati.oggi / Math.max(1, dati.tetto)) * 100);
   return (
     <div>
@@ -396,12 +398,12 @@ export function UsoMailGestore() {
         {t("Oggi {n} mail su {tetto}. Questo mese {mese}.", { n: dati.oggi, tetto: dati.tetto, mese: dati.mese })}
       </p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-abyss">
-        <div className={`h-full rounded-full ${dati.oggi >= dati.riservaDa ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
+        <div className={`h-full rounded-full ${dati.oggi >= dati.riservaDa ? "bg-warning-fill" : "bg-lagoon"}`} style={{ width: `${Math.max(quota, 1)}%` }} />
       </div>
       <p className="mt-3 text-sm text-mist">
         {t("Da {n} mail in un giorno partono solo codici di accesso, ordini e recessi. I promemoria delle scadenze aspettano il giorno dopo.", { n: dati.riservaDa })}
       </p>
-      {dati.rimandateOggi > 0 ? <p className="mt-2 text-sm text-brass">{t("Oggi ne sono state fermate {n}.", { n: dati.rimandateOggi })}</p> : null}
+      {dati.rimandateOggi > 0 ? <p className="mt-2 text-sm text-warning">{t("Oggi ne sono state fermate {n}.", { n: dati.rimandateOggi })}</p> : null}
     </div>
   );
 }
@@ -472,14 +474,14 @@ export function StatisticheUso() {
             key={n}
             type="button"
             onClick={() => setGiorni(n)}
-            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+            className={`min-h-11 rounded-full px-4 text-sm ${giorni === n ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
           >
             {n === 365 ? t("1 anno") : t("{n} giorni", { n })}
           </button>
         ))}
       </div>
-      {errore ? <p className="mt-3 text-sm text-brass">{t("Statistiche non disponibili.")}</p> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{t("Statistiche non disponibili.")}</Errore> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati?.dal ? <p className="mt-3 text-xs text-mist">{t("Si conta dal {data}.", { data: new Date(`${dati.dal}T12:00:00`).toLocaleDateString(localeFormato(), { day: "numeric", month: "long", year: "numeric" }) })}</p> : null}
       {dati ? (
         <>
@@ -566,8 +568,8 @@ export function MemoriaSpecie() {
       <p className="text-sm text-mist">
         {t("Quando un sub scarta uno o più nomi e poi tocca «È questa», la correzione arriva qui in forma anonima: solo i due nomi. Alla terza segnalazione entra da sola nel riconoscimento di tutti. Se una è sbagliata, scartala.")}
       </p>
-      {errore ? <p className="mt-3 text-sm text-brass">{t("Correzioni non disponibili.")}</p> : null}
-      {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{t("Correzioni non disponibili.")}</Errore> : null}
+      {!dati && !errore ? <Sagome righe={2} className="mt-3" /> : null}
       {dati ? (
         <>
           {dati.righe.some((riga) => riga.stato === "attesa") ? gruppo("attesa", "Da decidere", "Niente da decidere.") : null}

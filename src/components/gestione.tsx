@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
@@ -138,11 +139,11 @@ export function Gestione() {
     <button
       type="button"
       aria-pressed={schermo === chiave}
-      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+      className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm ${schermo === chiave ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
       onClick={() => vai(chiave)}
     >
       {etichetta}
-      {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink">{conto}</span> : null}
+      {conto ? <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-warning-fill px-1 text-xs font-semibold text-ink">{conto}</span> : null}
     </button>
   );
 
@@ -159,7 +160,7 @@ export function Gestione() {
 
   const numero = (valore: ReactNode, etichetta: string, alto = false) => (
     <div className="min-w-0 rounded-2xl border border-line bg-deep px-2.5 py-2.5">
-      <div className={`font-display text-2xl leading-none ${alto ? "text-brass" : "text-lagoon"}`}>{valore}</div>
+      <div className={`font-display text-2xl leading-none ${alto ? "text-warning" : "text-lagoon"}`}>{valore}</div>
       <p className="mt-1 text-xs leading-tight text-mist">{etichetta}</p>
     </div>
   );
@@ -204,7 +205,7 @@ export function Gestione() {
         )}
       </div>
 
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
 
       <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t("Sezioni")}>
         {linguetta("oggi", t("Oggi"), totaleDaFare)}
@@ -232,7 +233,7 @@ export function Gestione() {
                   className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3 text-left"
                   onClick={voce.azione}
                 >
-                  <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-full bg-brass px-2 text-sm font-semibold text-ink">{voce.n}</span>
+                  <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-full bg-warning-fill px-2 text-sm font-semibold text-ink">{voce.n}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-medium">{voce.etichetta}</span>
                     <span className="block text-xs text-mist">{voce.sotto}</span>
@@ -247,7 +248,7 @@ export function Gestione() {
           <ul className="mt-3 space-y-3">
             {(richieste ?? []).map((row) => (
               <li key={row.id} className="rounded-card border border-line bg-surface p-4">
-                <p className="text-xs text-brass">{row.stato === "codice-inviato" ? t("Codice pronto") : t("Nuova richiesta")}</p>
+                <p className="text-xs text-warning">{row.stato === "codice-inviato" ? t("Codice pronto") : t("Nuova richiesta")}</p>
                 <p className="mt-1 text-xl">{row.divingNome}</p>
                 <p className="mt-2 text-sm">
                   {row.cognome} {row.nome}
@@ -348,7 +349,7 @@ export function Gestione() {
           <ul className="mt-3 space-y-3">
             {(chiusure ?? []).map((row) => (
               <li key={row.id} className="rounded-card border border-line bg-surface p-4">
-                <p className="text-xs text-brass">{t("Il titolare vuole chiudere la scuola")}</p>
+                <p className="text-xs text-warning">{t("Il titolare vuole chiudere la scuola")}</p>
                 <p className="mt-1 text-xl">{row.scuola}</p>
                 <p className="mt-2 text-sm">
                   {row.cognome} {row.nome}
@@ -436,7 +437,7 @@ export function Gestione() {
                 </span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-mist">
-                <span className={`size-2.5 rounded-full ${row.stato === "attiva" ? "bg-lagoon" : "bg-brass"}`} aria-hidden="true" />
+                <span className={`size-2.5 rounded-full ${row.stato === "attiva" ? "bg-lagoon" : "bg-warning-fill"}`} aria-hidden="true" />
                 {row.stato === "attiva" ? t("Attiva") : t("Sospesa")}
               </span>
               <span className={`shrink-0 text-xl text-mist transition-transform ${aperta ? "rotate-90" : ""}`} aria-hidden>›</span>
@@ -586,7 +587,7 @@ export function Gestione() {
               <span className="block text-base font-medium">{t("Punti d'immersione")}</span>
               <span className="block text-xs text-mist">{t("Segnalazioni, proposte dei diving, storico e numeri")}</span>
             </span>
-            {conti?.punti ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brass px-2 text-xs font-semibold text-ink">{conti.punti}</span> : null}
+            {conti?.punti ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-warning-fill px-2 text-xs font-semibold text-ink">{conti.punti}</span> : null}
             <span aria-hidden className="text-xl text-mist">›</span>
           </Link>
           <Link to="/catalogo-foto" className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-3">
@@ -594,7 +595,7 @@ export function Gestione() {
               <span className="block text-base font-medium">{t("Foto per il catalogo")}</span>
               <span className="block text-xs text-mist">{t("Le foto candidate dai sub, da mettere nel catalogo o scartare")}</span>
             </span>
-            {conti?.foto ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brass px-2 text-xs font-semibold text-ink">{conti.foto}</span> : null}
+            {conti?.foto ? <span className="grid h-7 min-w-7 place-items-center rounded-full bg-warning-fill px-2 text-xs font-semibold text-ink">{conti.foto}</span> : null}
             <span aria-hidden className="text-xl text-mist">›</span>
           </Link>
           <details className="porta" open={apri === "specie" ? true : undefined}>
@@ -902,7 +903,7 @@ function PostiStaff({ row, onSalvato }: { row: ScuolaAffiliata; onSalvato: () =>
   return (
     <div className="mt-3">
       <p className="text-sm">{t("Staff {n} di {totale}", { n: row.staff, totale: tetto })}</p>
-      {row.postiExtra > 0 ? <p className="mt-1 text-xs text-brass">{t("di cui {n} posti extra", { n: row.postiExtra })}</p> : null}
+      {row.postiExtra > 0 ? <p className="mt-1 text-xs text-mist">{t("di cui {n} posti extra", { n: row.postiExtra })}</p> : null}
       {row.inProva ? <p className="mt-1 text-xs text-mist">{t("In prova: i posti staff extra sono gratis fino alla fine della prova.")}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="text-sm text-mist">
@@ -1090,7 +1091,7 @@ function RipristinoModuli() {
           ) : null}
           {scelto ? <p className="mt-3 text-sm font-medium">{scelto.cognome} {scelto.nome}</p> : null}
           {scelto ? (
-            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-tide px-4 text-sm font-medium text-white">
+            <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
               {t("Carica il file del backup")}
               <input
                 type="file"
@@ -1107,7 +1108,7 @@ function RipristinoModuli() {
           ) : null}
           {file ? <p className="mt-2 text-xs text-mist">{file}</p> : null}
           {busy ? <p className="mt-3 text-sm text-mist">{mancanti ? t("Ripristino…") : t("Confronto…")}</p> : null}
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           {nota ? <p className="mt-3 text-sm text-foam">{nota}</p> : null}
           {mancanti && mancanti.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessun modulo mancante.")}</p> : null}
           {mancanti && mancanti.length > 0 ? (
@@ -1142,7 +1143,7 @@ function RipristinoModuli() {
                   </li>
                 ))}
               </ul>
-              <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={ripristina}>
+              <button type="button" disabled={busy} className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={ripristina}>
                 {t("Ripristina selezionati")}
               </button>
             </div>
@@ -1170,7 +1171,7 @@ export function NotaRichiesta({ nota }: { nota: NotaAnagrafica | null }) {
   if (nota.completa) {
     return (
       <div className="mt-3 text-sm">
-        <p className="text-xs text-brass">{t("Anagrafica completa")}</p>
+        <p className="text-xs text-lagoon">{t("Anagrafica completa")}</p>
         <ul className="mt-1 space-y-1">
           {nota.dati.map((voce) => (
             <li key={voce.chiave}>
@@ -1184,7 +1185,7 @@ export function NotaRichiesta({ nota }: { nota: NotaAnagrafica | null }) {
   }
   return (
     <p className="mt-3 text-sm">
-      <span className="text-brass">{t("Anagrafica incompleta")}</span>
+      <span className="text-warning">{t("Anagrafica incompleta")}</span>
       {nota.mancanti.length ? (
         <span className="text-mist"> · {t("Manca: {campo}", { campo: nota.mancanti.map((campo) => t(campo)).join(", ") })}</span>
       ) : null}

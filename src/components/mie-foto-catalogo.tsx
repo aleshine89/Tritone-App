@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { useCatalogo } from "@/lib/scubadex-pigro";
 import { contoFotoCatalogo, mieFotoCatalogo, ritiraFotoCatalogo, type MiaFotoCatalogo } from "@/lib/catalogo-foto.functions";
@@ -28,7 +29,7 @@ export function MieFotoCatalogo() {
 
   return (
     <details
-      className="mt-4 rounded-2xl border border-brass/40 bg-brass/5 p-3"
+      className="mt-4 rounded-2xl border border-line p-3"
       onToggle={(e) => {
         if ((e.target as HTMLDetailsElement).open && !lista) void mieFotoCatalogo().then(setLista).catch((r: unknown) => setErrore(messaggioErrore(r, "Elenco non aperto.")));
       }}
@@ -37,7 +38,7 @@ export function MieFotoCatalogo() {
         📷 {t("Le tue foto nel catalogo: {n}", { n: conto.entrate })}
         {conto.attesa ? <span className="text-mist"> · {t("in attesa: {n}", { n: conto.attesa })}</span> : null}
       </summary>
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {lista ? (
         <ul className="mt-2 grid gap-1.5">
           {lista.map((f) => (

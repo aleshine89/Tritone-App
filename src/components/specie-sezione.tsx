@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Errore } from "@/components/errore";
 import { Lock, X } from "lucide-react";
 import { AvvisoIA, CreditoFoto, Riconosci } from "@/components/riconosci";
 import { RiconosciImmersione } from "@/components/riconosci-immersione";
@@ -158,7 +159,7 @@ export function SpecieLogbook({
         />
       ) : null}
       {ids.length ? <p className="mt-2 text-xs text-mist">{t("{n} specie in questa immersione", { n: ids.length })}</p> : null}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {aperto ? (
         <SelettoreSpecie
           scelte={ids}
@@ -349,13 +350,13 @@ function Scubadex() {
         <div className="min-w-0">
           <h2 className="text-2xl">{t("Scubadex")}<SegnoPro /></h2>
           <p className="mt-1 text-lg">{t("{n} di {totale}", { n: fatte, totale })}</p>
-          <p className="text-sm text-brass">{t("Nuove quest'anno: {n}", { n: nuove })}</p>
+          <p className="text-sm text-lagoon">{t("Nuove quest'anno: {n}", { n: nuove })}</p>
         </div>
       </div>
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {(["tutte", "viste", "non"] as const).map((voce) => (
-          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFiltro(voce)}>
+          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setFiltro(voce)}>
             {t(voce === "tutte" ? "Tutte" : voce === "viste" ? "Viste" : "Non viste")}
           </button>
         ))}
@@ -425,7 +426,7 @@ function FinestraSpecie({ titolo, onClose, children }: { titolo: string; onClose
       onClick={onClose}
     >
       <div className="relative flex max-h-[min(92vh,48rem)] w-full max-w-lg flex-col overflow-hidden rounded-card border border-line bg-deep shadow-xl" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/75 text-foam" aria-label={t("Chiudi")} onClick={onClose}>
+        <button type="button" className="sempre-scuro absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/75 text-foam" aria-label={t("Chiudi")} onClick={onClose}>
           <X className="size-5" aria-hidden />
         </button>
         <div className="overflow-y-auto">{children}</div>
@@ -465,7 +466,7 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
       <button type="button" className="relative block w-full" onClick={() => { if (foto) setPiena(true); }}>
         {foto ? <img src={foto} alt={scheda.nomeComune} className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent px-4 pb-4 pt-16 text-left">
-          <span className="block text-xs uppercase tracking-wide text-brass">{scheda.raggruppamento}</span>
+          <span className="block text-xs uppercase tracking-wide text-lagoon">{scheda.raggruppamento}</span>
           <span className="mt-1 block text-2xl font-medium">{scheda.nomeComune}</span>
         </span>
       </button>
@@ -528,7 +529,7 @@ function SchedaMia({ specie, nome, onClose }: { specie: SpecieMia | null; nome: 
       <button type="button" className="relative block w-full" onClick={() => { if (foto) setPiena(true); }}>
         {foto ? <img src={foto} alt="" className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent px-4 pb-4 pt-16 text-left">
-          <span className="block text-xs uppercase tracking-wide text-brass">{t("Nel tuo catalogo")}</span>
+          <span className="block text-xs uppercase tracking-wide text-lagoon">{t("Nel tuo catalogo")}</span>
           <span className="mt-1 block text-2xl font-medium">{nome}</span>
         </span>
       </button>
@@ -595,7 +596,7 @@ function NuovaSpecie({ onClose, onFatta }: { onClose: () => void; onFatta: () =>
         }} />
       </label>
       {foto ? <img src={foto} alt="" className="mt-3 h-24 w-24 rounded-xl object-cover" /> : null}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={busy || nome.trim().length < 2} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void salva()}>{t("Salva")}</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onClose}>{t("Annulla")}</button>
@@ -625,7 +626,7 @@ function SelettoreSpecie({ scelte, onChiudi, onSalva }: { scelte: string[]; onCh
   return (
     <div className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3">
       <p className="text-sm font-medium">{t("Aggiungi specie viste")}</p>
-      <input value={testo} onChange={(event) => setTesto(event.target.value)} placeholder={t("Cerca una specie")} className="mt-3 min-h-11 w-full rounded-xl border border-line bg-deep px-3 outline-none focus-visible:border-lagoon" />
+      <input value={testo} onChange={(event) => setTesto(event.target.value)} placeholder={t("Cerca una specie")} className="mt-3 min-h-11 w-full rounded-full border border-line bg-deep px-4 outline-none focus-visible:border-lagoon" />
       <ul className="mt-3 max-h-72 space-y-1 overflow-auto">
         {mie.map((item) => (
           <li key={item.id}>

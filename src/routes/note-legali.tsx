@@ -76,6 +76,8 @@ function NoteLegali() {
             </li>
           ))}
         </ul>
+        {/* Prima stava in fondo alla Home del subacqueo (27/12/2026). */}
+        <p className="mt-4 text-sm leading-relaxed text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
       </SezionePubblica>
 
       <SezionePubblica titolo={t("Come recedere")}>

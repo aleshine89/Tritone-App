@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { apriClausole, caricaClausole, statoClausole, type StatoClausole } from "@/lib/clausole.functions";
 import { scriviPdfModulo } from "@/lib/foglio-pdf";
 import { CLAUSOLE_ELENCO, CLAUSOLE_TESTO, VERSIONE_TERMINI } from "@/lib/legali";
@@ -80,7 +81,7 @@ export function ClausoleFirmate() {
     reader.readAsDataURL(file);
   }
 
-  if (!stato) return errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null;
+  if (!stato) return errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null;
 
   return (
     <div className="mt-4 rounded-2xl border border-line p-4" id="clausole">
@@ -88,7 +89,7 @@ export function ClausoleFirmate() {
       {stato.firmate ? (
         <p className="mt-1 text-sm text-foam">{t("Caricate il {quando} ({versione}).", { quando: stato.firmate.quando, versione: stato.firmate.versione })}</p>
       ) : (
-        <p className="mt-1 text-sm text-brass">{t("Mancano: senza questo PDF firmato il gestore non può attivare il piano.")}</p>
+        <p className="mt-1 text-sm text-warning">{t("Mancano: senza questo PDF firmato il gestore non può attivare il piano.")}</p>
       )}
       <p className="mt-2 text-xs text-mist">
         {t("Per legge alcune clausole dei Termini (sospensioni, responsabilità, modifiche) vanno approvate con una firma: la spunta non basta. Scarica il PDF, firmalo (firma digitale, oppure a penna e scansione) e ricaricalo qui.")}
@@ -116,7 +117,7 @@ export function ClausoleFirmate() {
         ) : null}
       </div>
       {fatto ? <p className="mt-2 text-sm text-foam">{t("Caricato. Il gestore lo controlla e attiva il piano.")}</p> : null}
-      {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
     </div>
   );
 }
@@ -128,7 +129,7 @@ export function ClausoleGestore({ clubId, quando }: { clubId: number; quando: st
   return (
     <div className="rounded-2xl border border-line px-4 py-3 text-sm">
       <p>
-        {t("Clausole firmate")}: {quando ? <span className="text-foam">{t("caricate il {quando}", { quando })}</span> : <span className="text-brass">{t("mancano")}</span>}
+        {t("Clausole firmate")}: {quando ? <span className="text-foam">{t("caricate il {quando}", { quando })}</span> : <span className="text-warning">{t("mancano")}</span>}
       </p>
       {quando ? (
         <button
@@ -145,7 +146,7 @@ export function ClausoleGestore({ clubId, quando }: { clubId: number; quando: st
       ) : (
         <p className="mt-1 text-xs text-mist">{t("Senza il PDF firmato il piano non si può mettere su «active».")}</p>
       )}
-      {errore ? <p className="mt-2 text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2">{errore}</Errore> : null}
     </div>
   );
 }

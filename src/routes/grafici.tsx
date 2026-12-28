@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
@@ -80,7 +81,7 @@ function Grafici() {
           <button
             key={voce.id}
             type="button"
-            className={`min-h-11 rounded-full px-2 text-sm ${periodo === voce.id ? "bg-tide font-medium text-white" : "border border-line"}`}
+            className={`min-h-11 rounded-full px-2 text-sm ${periodo === voce.id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
             onClick={() => setPeriodo(voce.id)}
           >
             {t(voce.label)}
@@ -88,7 +89,7 @@ function Grafici() {
         ))}
       </div>
       {dato ? <p className="mt-3 text-xs text-mist">{formatDay(dato.dal)} – {formatDay(dato.al)}</p> : null}
-      {errore ? <p className="mt-4 text-sm text-brass">{t("Non riesco a leggere le statistiche.")}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{t("Non riesco a leggere le statistiche.")}</Errore> : null}
       {!dato && !errore ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>
@@ -228,10 +229,10 @@ function Scheda({ titolo, valore, delta }: { titolo: string; valore: number; del
 
 function Variazione({ value }: { value: number | null }) {
   const t = useT();
-  if (value === null) return <p className="mt-2 text-xs text-brass">{t("nuovo")}</p>;
+  if (value === null) return <p className="mt-2 text-xs text-lagoon">{t("nuovo")}</p>;
   if (value === 0) return <p className="mt-2 text-xs text-mist">{t("come il periodo precedente")}</p>;
   const su = value > 0;
-  return <p className={`mt-2 text-xs ${su ? "text-lagoon" : "text-brass"}`}>{su ? `+${value}%` : `${value}%`}</p>;
+  return <p className={`mt-2 text-xs ${su ? "text-lagoon" : "text-warning"}`}>{su ? `+${value}%` : `${value}%`}</p>;
 }
 
 function tempoTesto(minuti: number, t: Traduci): string {

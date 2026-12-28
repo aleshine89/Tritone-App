@@ -9,6 +9,9 @@
   --color-mist: #d5e2e8;
   --color-brass: #e8b86d;
   --color-amber: #3a2e14;
+  /* «attenzione» ha un giallo suo: l'ottone resta a Pro, pagamenti e stelle (28/12/2026). -fill è il fondo pieno, con la scritta scura sopra. */
+  --color-warning: #fcd34d;
+  --color-warning-fill: #fcd34d;
   --color-lagoon: #5eead4;
   --color-lagoon-2: #5eead4;
   --color-tide: #1c8379;
@@ -26,7 +29,7 @@
   --color-gas6: #c4b5fd;
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --radius-card: 1.25rem;
+  --radius-card: 1rem; /* come rounded-2xl: schede e riquadri hanno un angolo solo */
 }
 
 @layer base {
@@ -132,6 +135,86 @@
     /* mai sotto 16px (sull'iPhone lo schermo si ingrandirebbe da solo); col testo grande cresce anche questo */
     font-size: max(16px, 1rem);
   }
+  /* Caselle di spunta e scelte tonde: una sola faccia in tutta l'app, al posto dei quadrati bianchi del browser.
+     L'input resta quello vero (tastiera, lettori di schermo, moduli): cambia solo il disegno. Le misure «size-*» restano valide. */
+  input:is([type="checkbox"], [type="radio"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-grid;
+    flex: none;
+    place-content: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    border: 1.5px solid color-mix(in srgb, var(--color-foam) 50%, transparent);
+    border-radius: 0.4rem;
+    background: var(--color-deep);
+    vertical-align: middle;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  input[type="radio"] { border-radius: 9999px; }
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    transform: scale(0);
+    transition: transform 0.12s ease-out;
+  }
+  input[type="checkbox"]::before {
+    width: 62%;
+    height: 62%;
+    min-width: 0.7rem;
+    min-height: 0.7rem;
+    background: var(--color-ink);
+    clip-path: polygon(13% 47%, 0 62%, 40% 100%, 100% 22%, 86% 9%, 39% 70%);
+  }
+  input[type="radio"]::before {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 9999px;
+    background: var(--color-lagoon);
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--color-lagoon);
+    background: var(--color-lagoon);
+  }
+  input[type="radio"]:checked { border-color: var(--color-lagoon); }
+  input:is([type="checkbox"], [type="radio"]):checked::before { transform: scale(1); }
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: 2px solid var(--color-lagoon);
+    outline-offset: 2px;
+  }
+  /* Ogni campo di testo si accende allo stesso modo quando lo tocchi: bordo turchese (28/12/2026). Dove il campo ha già il suo
+     (outline-none e focus-visible:border-lagoon) resta quello; gli altri non hanno più l'alone del browser, diverso da telefono a telefono.
+     Sul foglio di carta il turchese chiaro non si vedrebbe: prende quello scuro. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus-visible {
+    outline: 2px solid var(--color-lagoon);
+    outline-offset: -1px;
+  }
+  .paper:not(.foglio-schermo) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus-visible {
+    outline-color: #0b645d;
+  }
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  html.chiara input:is([type="checkbox"], [type="radio"]) { border-color: #6a7b82; background: var(--color-surface); }
+  html.chiara input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--color-lagoon); }
+  html.chiara input[type="checkbox"]:checked { background: var(--color-lagoon); }
+  html.chiara input[type="checkbox"]::before { background: #f7fffc; }
+  /* Sul foglio di carta (chiaro anche col tema scuro) la casella prende l'inchiostro del foglio. */
+  .paper:not(.foglio-schermo) input:is([type="checkbox"], [type="radio"]) {
+    border-color: #5c6762;
+    background: #fffaf2;
+  }
+  .paper:not(.foglio-schermo) input[type="checkbox"]:checked {
+    border-color: #0b645d;
+    background: #0b645d;
+  }
+  .paper:not(.foglio-schermo) input[type="checkbox"]::before { background: #fffaf2; }
+  .paper:not(.foglio-schermo) input[type="radio"]:checked { border-color: #0b645d; }
+  .paper:not(.foglio-schermo) input[type="radio"]::before { background: #0b645d; }
   /* «Testo grande» (Profilo): tutte le misure dell'app seguono questa. */
   html.grande { font-size: 112.5%; }
   :is(a, button, label).bg-lagoon {
@@ -151,6 +234,8 @@
     --color-mist: #4e6168;
     --color-brass: #7b4b0a;
     --color-amber: #f4e7c8;
+    --color-warning: #6f5600;
+    --color-warning-fill: #f5c62c;
     --color-lagoon: #0b645d;
     --color-lagoon-2: #0b645d;
     --color-tide: #0b645d;
@@ -213,6 +298,25 @@
   .onda-acqua { fill: color-mix(in srgb, var(--color-lagoon) 22%, transparent); }
   .onda-linea { fill: none; stroke: var(--color-lagoon); stroke-width: 1.5; opacity: 0.7; }
 
+  /* L'onda piccola sotto ogni titolo di pagina: la firma di Tritone. Si disegna una volta, quando la pagina entra.
+     Non va sui fogli di carta (titolo in inchiostro) né dove c'è già l'onda larga (classe senza-onda). */
+  @keyframes onda-titolo { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @supports ((mask-image: url("")) or (-webkit-mask-image: url(""))) {
+    .pagina h1:not(.sr-only):not(.text-ink):not(.senza-onda)::after {
+      content: "";
+      display: block;
+      width: 3rem;
+      height: 0.5rem;
+      margin-top: 0.625rem;
+      background: var(--color-lagoon);
+      opacity: 0.9;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 8'%3E%3Cpath d='M1.5 5 Q7 0.5 12.5 4 T24 4 T35.5 4 T46.5 3.2' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left center / 100% 100%;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 8'%3E%3Cpath d='M1.5 5 Q7 0.5 12.5 4 T24 4 T35.5 4 T46.5 3.2' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left center / 100% 100%;
+      animation: onda-titolo 700ms 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .pagina h1.text-center:not(.sr-only):not(.text-ink):not(.senza-onda)::after { margin-inline: auto; }
+  }
+
   /* Fondale delle schermate vuote. */
   @keyframes pesce-nuota { 50% { transform: translate(8px, -3px); } }
   @keyframes bolla-sale {
@@ -224,6 +328,15 @@
   .fondale-corpo { fill: var(--color-lagoon); }
   .fondale-occhio { fill: var(--color-abyss); }
   .fondale-pesce { animation: pesce-nuota 4s ease-in-out infinite; }
+  /* Gli altri abitanti: stella, conchiglia, polpo, medusa (components/bello.tsx). */
+  @keyframes fondale-su-giu { 50% { transform: translateY(-5px); } }
+  @keyframes fondale-ciao { 50% { transform: rotate(9deg); } }
+  .fondale-dondola { animation: fondale-su-giu 4.5s ease-in-out infinite; }
+  .fondale-saluta { transform-box: fill-box; transform-origin: 50% 60%; animation: fondale-ciao 5s ease-in-out infinite; }
+  .fondale-tondo { stroke: var(--color-lagoon); stroke-width: 4; stroke-linejoin: round; }
+  .fondale-riga { fill: none; stroke: var(--color-abyss); stroke-width: 1.6; stroke-linecap: round; opacity: 0.45; }
+  .fondale-braccio { fill: none; stroke: var(--color-lagoon); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .fondale-filo { fill: none; stroke: var(--color-lagoon); stroke-width: 2.2; stroke-linecap: round; opacity: 0.75; }
   .fondale-bolla { fill: none; stroke: var(--color-mist); animation: bolla-sale 3s ease-in infinite; }
   .fondale-bolla:nth-of-type(2) { animation-delay: 1s; }
   .fondale-bolla:nth-of-type(3) { animation-delay: 2s; }
@@ -248,6 +361,31 @@
     to { opacity: 1; transform: none; }
   }
   .conferma-striscia { animation: conferma-su 0.25s ease-out both; }
+
+  /* Le bollicine che salgono dalla striscia quando salvi un'immersione. */
+  @keyframes bolla-sale {
+    0% { opacity: 0; transform: translateY(0) scale(0.6); }
+    20% { opacity: 0.9; }
+    100% { opacity: 0; transform: translateY(-4.5rem) scale(1); }
+  }
+  .conferma-bolle { position: absolute; left: 0; right: 0; bottom: 100%; height: 0; pointer-events: none; }
+  .conferma-bolle i { position: absolute; bottom: 0; border-radius: 9999px; border: 1.5px solid var(--color-lagoon); background: rgb(94 234 212 / 18%); opacity: 0; animation: bolla-sale 1.4s ease-out both; }
+
+  /* …e nella cartolina dell'immersione appena salvata salgono per tutto lo schermo, una volta sola. */
+  @keyframes cartolina-bolla {
+    0% { opacity: 0; transform: translateY(0) scale(0.7); }
+    12% { opacity: 0.95; }
+    70% { opacity: 0.8; }
+    100% { opacity: 0; transform: translateY(-78vh) scale(1.15); }
+  }
+  .cartolina-bolle { position: absolute; inset: 0; pointer-events: none; }
+  .cartolina-bolle i { position: absolute; bottom: -1rem; border-radius: 9999px; border: 1.5px solid rgb(190 247 238 / 90%); background: rgb(94 234 212 / 16%); opacity: 0; animation: cartolina-bolla 3.4s ease-out both; }
+
+  /* Il traguardo si riempie d'acqua: la barra cresce da sinistra e sopra ci passa un riflesso, due volte. */
+  @keyframes acqua-sale { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes acqua-riflesso { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  .acqua-sale { position: relative; overflow: hidden; transform-origin: left center; animation: acqua-sale 1.1s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .acqua-sale::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 40%) 50%, transparent 70%) 120% 0 / 220% 100% no-repeat; animation: acqua-riflesso 2.4s 1.2s ease-in-out 2 both; }
 
   /* Interruttore Titolare / Subacqueo: piccolo e discreto. */
   .interruttore button { transition: background-color 0.2s ease, color 0.2s ease; }
@@ -281,8 +419,11 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tira-giu .gira .bolle i, .apertura .logo, .apertura .acqua svg { animation: none; }
-    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-bolla, .onda-viva { animation: none; }
+    .entra > *, .sagoma, .onda svg, .fondale-pesce, .fondale-dondola, .fondale-saluta, .fondale-bolla, .onda-viva { animation: none; }
+    .pagina h1::after { animation: none !important; }
     .spunta path { animation: none; stroke-dashoffset: 0; }
+    .acqua-sale, .acqua-sale::after { animation: none; }
+    .conferma-bolle, .cartolina-bolle { display: none; }
   }
 }
 
@@ -302,6 +443,9 @@
     max-width: none !important;
   }
   .passo-nascosto { display: block !important; }
+  /* In stampa le caselle sono nere su bianco, e il segno si stampa anche con «grafica di sfondo» spenta. */
+  input:is([type="checkbox"], [type="radio"]) { border-color: #1c2422 !important; background: #fff !important; }
+  input:is([type="checkbox"], [type="radio"])::before { background: #1c2422 !important; }
   .firma-ink {
     background: #fff !important;
     filter: none !important;
@@ -316,6 +460,20 @@
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
   color: #f7fffc;
+}
+/* La tabella della temperatura dell'acqua in Condizioni: una riga per quota, più turchese dove l'acqua è più calda.
+   Col tema scuro il fondo è blu notte e le scritte chiare; col tema chiaro il fondo è bianco e le scritte scure (prima restava un blocco nero). */
+.acqua-riga { background: color-mix(in srgb, var(--color-lagoon) var(--tepore, 12%), #071a2a); color: #f4f1ea; }
+html.chiara .acqua-riga { background: color-mix(in srgb, var(--color-lagoon) var(--tepore, 12%), #ffffff); color: #122028; }
+/* Una zona che resta scura anche col tema chiaro (la cartolina dell'immersione appena salvata, una scritta sopra una foto,
+   l'anteprima del compagno): lì dentro valgono i colori del tema scuro, altrimenti le scritte erano scure su scuro e non si leggevano. */
+html.chiara .sempre-scuro {
+  --color-ink: #07141a;
+  --color-foam: #f4f1ea;
+  --color-mist: #d5e2e8;
+  --color-line: rgb(255 255 255 / 36%);
+  --color-danger: #e07a5f;
+  color: #f4f1ea;
 }
 /* In chiaro l'ottone e il rosso sono scuri: sopra ci va il testo chiaro (era scuro su scuro, 2,7 a 1). */
 html.chiara .bg-brass,
@@ -378,12 +536,14 @@ html.chiara .onda-sfondo {
 @media screen {
   .paper:not(.foglio-schermo) .text-lagoon { color: #0b645d; }
   .paper:not(.foglio-schermo) .text-brass { color: #7b4b0a; }
+  .paper:not(.foglio-schermo) .text-warning { color: #6f5600; }
   .paper:not(.foglio-schermo) .text-danger { color: #b42318; }
   .paper:not(.foglio-schermo) .border-danger { border-color: #b42318; }
 }
 @media print {
   .paper .text-lagoon { color: #0b645d !important; }
   .paper .text-brass { color: #7b4b0a !important; }
+  .paper .text-warning { color: #6f5600 !important; }
   .paper .text-danger { color: #b42318 !important; }
   .paper .border-danger { border-color: #b42318 !important; }
 }
@@ -396,7 +556,25 @@ html:not(.chiara) .logo-accesso {
   mix-blend-mode: lighten;
 }
 
+/* Un bottone pieno spento si vede spento: fondo e scritta grigi, in scuro e in chiaro (prima era il colore dell'azione sbiadito, e sembrava acceso). */
+button:disabled:is(.bg-lagoon, .bg-brass, .bg-warning-fill, .bg-danger, .bg-tide),
+html.chiara button:disabled:is(.bg-lagoon, .bg-brass, .bg-warning-fill, .bg-danger, .bg-tide) {
+  background-color: var(--color-surface);
+  color: var(--color-mist);
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  cursor: default;
+}
+
+/* «Benvenuto» (primo accesso): luce dall'alto come nel resto dell'app. Col tema chiaro è chiara anche lei. */
+.benvenuto-acqua { background: radial-gradient(120% 60% at 50% 0%, rgb(18 56 74 / 0.9), transparent 70%), var(--color-abyss); }
+.benvenuto-scheda { box-shadow: 0 20px 50px rgb(0 0 0 / 0.35); }
+html.chiara .benvenuto-acqua { background: radial-gradient(120% 60% at 50% 0%, rgb(15 118 110 / 0.16), transparent 70%), var(--color-abyss); }
+html.chiara .benvenuto-scheda { box-shadow: 0 14px 34px rgb(16 32 40 / 0.1); }
+
 /* «Il tuo anno sott'acqua» (components/anno-sottacqua.tsx) */
+/* Home del subacqueo: un avviso alla volta. Si vede il primo che c'è; gli altri finché non si apre «Vedi altri avvisi». */
+.avvisi-home:not(.aperti) > .avviso-home:not(:empty) ~ .avviso-home:not(:empty) { display: none; }
 .invito-anno { background: radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, var(--color-brass) 25%, transparent), transparent 60%), linear-gradient(135deg, var(--color-surface), var(--color-deep)); }
 .anno-racconto { transition: background 0.5s ease; }
 .anno-acqua { background: radial-gradient(90% 55% at 50% -5%, rgb(94 234 212 / 28%), transparent 70%), linear-gradient(180deg, #0b3a45 0%, #08222c 45%, #050d12 100%); }

@@ -1,4 +1,6 @@
+import { numero } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { GeoJSONSource, Map as MappaLibre, Marker } from "maplibre-gl";
@@ -535,7 +537,7 @@ function Punti() {
           type="search"
           enterKeyHint="search"
           placeholder={t("Cerca punto, zona, regione o diving")}
-          className="min-h-11 w-full rounded-2xl border border-line bg-deep pl-10 pr-3 text-sm outline-none placeholder:text-mist focus-visible:border-lagoon"
+          className="min-h-11 w-full rounded-full border border-line bg-deep pl-10 pr-4 text-sm outline-none placeholder:text-mist focus-visible:border-lagoon"
         />
         {risultatiAperti && trovati && !vediLista ? (
           <div className="absolute inset-x-0 top-12 z-20 max-h-80 overflow-y-auto rounded-2xl border border-line bg-deep p-1 shadow-2xl">
@@ -585,12 +587,12 @@ function Punti() {
             {t("Fino a {m} m", { m })}
           </button>
         ))}
-        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
+        <button type="button" aria-pressed={soloPreferiti} className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${soloPreferiti ? "border-lagoon bg-surface font-medium text-foam" : "border-line bg-deep"}`} onClick={() => setSoloPreferiti(!soloPreferiti)}>
           <Star className={`size-3.5 ${soloPreferiti ? "fill-brass text-brass" : ""}`} aria-hidden />
           {t("Preferiti")}
         </button>
         {(vistaDiving || vistaGestore) && dati ? (
-          <button type="button" aria-pressed={soloNascosti} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-brass bg-brass/20" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
+          <button type="button" aria-pressed={soloNascosti} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${soloNascosti ? "border-lagoon bg-surface font-medium text-foam" : "border-line bg-deep"}`} onClick={() => setSoloNascosti(!soloNascosti)}>
             {t(vistaGestore ? "Nascosti ({n})" : "Da confermare ({n})", { n: dati.punti.filter((p) => p.nascosto).length })}
           </button>
         ) : null}
@@ -610,7 +612,7 @@ function Punti() {
 
       {vistaGestore && dati ? (
         <div className="mt-2 flex gap-2">
-          <Link to="/punti-gestore" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-brass/60 bg-deep px-3 text-sm text-brass">
+          <Link to="/punti-gestore" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm">
             {t("Pagina del gestore")}
           </Link>
           <button type="button" className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
@@ -620,7 +622,7 @@ function Punti() {
         </div>
       ) : null}
 
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
       {!dati && !errore ? <Sagome righe={4} /> : null}
 
       {dati ? (
@@ -642,7 +644,7 @@ function Punti() {
             </>
           ) : null}
           {sposta ? (
-            <div className="absolute inset-x-3 top-3 z-10 rounded-2xl border border-brass/60 bg-deep/95 p-3 text-sm shadow-lg">
+            <div className="absolute inset-x-3 top-3 z-10 rounded-2xl border border-warning/60 bg-deep/95 p-3 text-sm shadow-lg">
               <p>
                 {sposta.modo === "segnala" && sposta.punto
                   ? t("Trascina il segnaposto dove sta davvero «{nome}», poi tocca Invia.", { nome: sposta.punto.nome })
@@ -684,7 +686,7 @@ function Punti() {
                       <span className="block text-xs text-mist">{p.zona} · {profondita(p, t)}</span>
                     </span>
                     {preferiti.has(p.id) ? <Star className="size-4 fill-brass text-brass" aria-hidden /> : null}
-                    <span className="shrink-0 text-xs text-mist">{d < 10 ? d.toFixed(1).replace(".", ",") : Math.round(d)} km</span>
+                    <span className="shrink-0 text-xs text-mist">{d < 10 ? numero(d, 1) : Math.round(d)} km</span>
                   </button>
                 ))
               ) : (
@@ -775,7 +777,7 @@ function geojson(punti: PuntoMappa[], preferiti: Set<number> = new Set()): Featu
 
 const GIUDIZIO: Record<string, { testo: string; classe: string }> = {
   entra: { testo: "Favorevole", classe: "text-lagoon" },
-  limite: { testo: "Al limite", classe: "text-brass" },
+  limite: { testo: "Al limite", classe: "text-warning" },
   no: { testo: "Meglio no", classe: "text-danger" },
 };
 
@@ -859,7 +861,7 @@ function SchedaPunto({
         <span className="rounded-full border border-lagoon/60 px-2.5 py-1 text-lagoon">{profondita(p, t)}</span>
         <span className="rounded-full border border-line px-2.5 py-1">{t(TIPO[p.forma])}</span>
         {ENTRATA[p.entrata] ? <span className="rounded-full border border-line px-2.5 py-1">{t(ENTRATA[p.entrata])}</span> : null}
-        {conferma ? <span className={`rounded-full border px-2.5 py-1 ${p.posizione === "indicativa" ? "border-line text-mist" : "border-brass/60 text-brass"}`}>{conferma}</span> : null}
+        {conferma ? <span className={`rounded-full border px-2.5 py-1 ${p.posizione === "indicativa" ? "border-line text-mist" : "border-lagoon/60 text-lagoon"}`}>{conferma}</span> : null}
       </div>
       {p.cose.some((c) => (COSE_COME as readonly string[]).includes(c)) ? (
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
@@ -891,7 +893,7 @@ function SchedaPunto({
             <span className="text-xs text-mist">{t("oggi")}</span>
           </div>
           <div className="rounded-2xl border border-line bg-abyss/40 p-2.5">
-            <strong className="block text-base">{mare.onda != null ? `${mare.onda.toFixed(1).replace(".", ",")} m` : "—"}</strong>
+            <strong className="block text-base">{mare.onda != null ? `${numero(mare.onda, 1)} m` : "—"}</strong>
             <span className="text-xs text-mist">{t("onda")}</span>
           </div>
           <div className="rounded-2xl border border-line bg-abyss/40 p-2.5">
@@ -912,7 +914,7 @@ function SchedaPunto({
         <div className="mt-1 grid gap-1.5">
           {diving.map((d) => (
             <div key={d.id} className="flex min-h-11 items-center gap-2.5 rounded-2xl border border-line px-3 text-sm">
-              <span className="grid size-7 place-items-center rounded-lg bg-surface text-xs font-semibold text-brass">{d.nome.slice(0, 2).toUpperCase()}</span>
+              <span className="grid size-7 place-items-center rounded-lg bg-surface text-xs font-semibold text-lagoon">{d.nome.slice(0, 2).toUpperCase()}</span>
               <span>{d.nome}</span>
               {d.citta ? <span className="text-mist">{d.citta}</span> : null}
             </div>
@@ -1019,7 +1021,7 @@ function ParteDiving({
     <div className="mt-4 grid gap-1.5">
       <p className="px-1 text-xs text-mist">{t("Per il vostro diving")}</p>
       {p.nascosto ? (
-        <p className="rounded-2xl border border-brass/60 bg-brass/10 px-3 py-2.5 text-sm text-brass">
+        <p className="rounded-2xl border border-warning/60 bg-warning/10 px-3 py-2.5 text-sm text-warning">
           {t("Da confermare: i sub non lo vedono ancora. Se ci andate, toccate «Ci andiamo» e diventa visibile.")}
         </p>
       ) : null}
@@ -1187,7 +1189,7 @@ function ModuloPunto({
           ))}
         </div>
         <p className="mt-3 px-1 text-xs text-mist">{t("Se è lo stesso punto, apritelo e spostatelo invece di crearne un altro.")}</p>
-        {errore ? <p className="mt-2 px-1 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mt-2 px-1 text-sm">{errore}</Errore> : null}
         <div className="mt-3 flex gap-2">
           <button type="button" className="min-h-11 flex-1 rounded-full border border-line text-sm" onClick={() => setDoppioni(null)}>{t("Indietro")}</button>
           <button type="button" disabled={invio} className="min-h-11 flex-1 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva(true)}>{t("È un altro punto: crealo")}</button>
@@ -1213,7 +1215,7 @@ function ModuloPunto({
             <Search className="size-4" aria-hidden />
             {cerco ? t("Cerco in rete…") : t("Cerca info in rete")}
           </button>
-          {trovate ? <p className="mt-1 px-1 text-xs text-brass">{trovate}</p> : <p className="mt-1 px-1 text-xs text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
+          {trovate ? <p className="mt-1 px-1 text-xs text-warning">{trovate}</p> : <p className="mt-1 px-1 text-xs text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
         </div>
       ) : null}
       <div>
@@ -1292,7 +1294,7 @@ function ModuloPunto({
           </div>
         </div>
       ) : null}
-      {errore ? <p className="px-1 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="px-1 text-sm">{errore}</Errore> : null}
       <button type="button" disabled={invio || (nomeLibero && nome.trim().length < 3) || !forma} className="min-h-12 rounded-full bg-lagoon text-sm font-semibold text-ink disabled:opacity-50" onClick={() => void salva()}>
         {p ? t("Salva le correzioni") : t("Crea il punto")}
       </button>
@@ -1318,10 +1320,10 @@ function ParteGestore({
   const [elimina, setElimina] = useState(false);
   return (
     <div className="mt-4 grid gap-1.5">
-      <p className="px-1 text-xs text-brass">{t("Gestore")}</p>
+      <p className="px-1 text-xs text-lagoon">{t("Gestore")}</p>
       {p.nascosto ? (
-        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-brass/60 bg-brass/10 px-3 text-sm">
-          <span className="flex-1 text-brass">{t("Nascosto ai sub")}</span>
+        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-warning/60 bg-warning/10 px-3 text-sm">
+          <span className="flex-1 text-warning">{t("Nascosto ai sub")}</span>
           <button type="button" className="min-h-11 rounded-full bg-lagoon px-3 text-xs font-semibold text-ink" onClick={() => onVisibile(true)}>{t("Mostralo")}</button>
         </div>
       ) : (
@@ -1400,7 +1402,7 @@ function SpecieTipiche({ scelte, onCambia }: { scelte: string[]; onCambia: (ids:
       ) : null}
       {piene ? null : (
         <>
-          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca una specie (es. cernia, polpo)")} className="mt-1.5 min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon" />
+          <input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca una specie (es. cernia, polpo)")} className="mt-1.5 min-h-11 w-full rounded-full border border-line bg-abyss/40 px-4 text-sm outline-none focus-visible:border-lagoon" />
           {trovate.length ? (
             <ul className="mt-1 grid gap-1">
               {trovate.map((s) => (

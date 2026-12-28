@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { MapPin } from "lucide-react";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -135,9 +136,9 @@ function FoglioPunti({
         value={testo}
         onChange={(event) => setTesto(event.target.value)}
         placeholder={t("Cerca per nome o zona")}
-        className="min-h-11 w-full rounded-xl border border-line bg-abyss/40 px-3 text-sm outline-none focus-visible:border-lagoon"
+        className="min-h-11 w-full rounded-full border border-line bg-abyss/40 px-4 text-sm outline-none focus-visible:border-lagoon"
       />
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       {trovati.length ? <ul className="mt-2 grid gap-1.5">{trovati.map(riga)}</ul> : testo.trim().length >= 2 && !errore ? <p className="mt-2 px-1 text-sm text-mist">{t("Nessun punto con questo nome.")}</p> : null}
       {testo.trim().length < 2 ? (
         vicini && vicini.length ? (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -40,10 +41,11 @@ import {
 } from "@/lib/fondale.functions";
 import { ModuliPontile } from "@/components/moduli-pontile";
 import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
-import { formatDay, mesiCompiuti } from "@/lib/format";
+import { formatDay, formatWhen, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
 import { chiaveRiga, unisciAppello, type StatoAppelloTelefono } from "@/lib/appello";
 import { accettaViaggio, listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
@@ -65,7 +67,7 @@ function Page() {
   );
 }
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-foam outline-none";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-foam outline-none focus-visible:border-lagoon";
 const KIT = ["ARA monobombola", "ARA bibombola", "Rebreather", "Snorkeling", "Apnea"] as const;
 const MIX = ["Aria", "Nitrox", "Trimix"] as const;
 const NITROX = ["32", "36"] as const;
@@ -135,12 +137,12 @@ function Tappe({ fase }: { fase: FaseUscita }) {
     <div aria-label={nomi[indice]}>
       <div className="grid grid-cols-3 gap-1">
         {nomi.map((nome, i) => (
-          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-brass" : "bg-surface"}`} />
+          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-warning-fill" : "bg-surface"}`} />
         ))}
       </div>
       <div className="mt-1 grid grid-cols-3 gap-1 text-xs">
         {nomi.map((nome, i) => (
-          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-brass" : "text-mist"}>
+          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-warning" : "text-mist"}>
             {nome}
           </span>
         ))}
@@ -161,14 +163,24 @@ function CampoNome({ nome, className, children }: { nome: string; className?: st
 }
 
 function Foglio({ children, onChiudi }: { children: ReactNode; onChiudi: () => void }) {
+  // Come il foglio condiviso (27/12/2026): si chiude con Esc e chi usa il lettore di schermo sa che è una finestra.
+  const chiudi = useRef(onChiudi);
+  chiudi.current = onChiudi;
+  useEffect(() => {
+    const esc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") chiudi.current();
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-abyss/80"
+      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-ink/80"
       onClick={(event) => {
         if (event.target === event.currentTarget) onChiudi();
       }}
     >
-      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-deep px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-modal="true" className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-deep px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-surface" />
         <div className="space-y-4">{children}</div>
       </div>
@@ -396,7 +408,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
     const aperta = row.fase !== "chiusa";
     return (
       <li key={row.id}>
-        <Link to="/uscite" search={{ id: row.id }} className={`block space-y-3 rounded-card border bg-deep p-4 ${aperta ? "border-brass" : "border-line"}`}>
+        <Link to="/uscite" search={{ id: row.id }} className={`block space-y-3 rounded-card border bg-deep p-4 ${aperta ? "border-warning" : "border-line"}`}>
           <span className="flex items-baseline justify-between gap-3">
             <span className="font-display text-2xl leading-tight">{riva ? row.localita || t("Senza località") : row.imbarcazione || t("Da riva")}</span>
             {row.orarioInizio ? <span className="font-medium tabular-nums text-lagoon">{row.orarioInizio}</span> : null}
@@ -408,7 +420,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
             {row.guidaNome && row.guidaNome !== "Solo passaggio" ? ` · ${row.guidaNome}` : ""}
           </span>
           <Tappe fase={row.fase} />
-          {row.fase === "chiusa" && mesiCompiuti(row.data, frame.oggi) ? <span className="block text-xs text-brass">{t("Sei mesi compiuti")}</span> : null}
+          {row.fase === "chiusa" && mesiCompiuti(row.data, frame.oggi) ? <span className="block text-xs text-warning">{t("Sei mesi compiuti")}</span> : null}
         </Link>
       </li>
     );
@@ -425,15 +437,15 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       <p className="mt-2 text-sm text-mist">{riva ? t("Uscite da riva: data, località, guide e persone.") : t("Tocca un giorno per vedere le sue uscite. Ogni barca ha la sua.")}</p>
 
       {arrivi.map((viaggio) => (
-        <div key={viaggio.id} className="mt-4 rounded-2xl border border-brass bg-deep px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio in arrivo")}</p>
+        <div key={viaggio.id} className="mt-4 rounded-2xl border border-line bg-deep px-4 py-3">
+          <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio in arrivo")}</p>
           <p className="mt-1 text-sm font-medium">{viaggio.titolo}</p>
           <p className="mt-1 text-sm text-mist">{viaggio.club} · {formatDay(viaggio.dal)} – {formatDay(viaggio.al)}</p>
           <p className="mt-2 text-sm">{t("Non è ancora un'uscita. Accetta per crearla.")}</p>
           <button
             type="button"
             disabled={busy}
-            className="mt-3 min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60"
+            className="mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
             onClick={() => {
               setBusy(true);
               setError(null);
@@ -459,7 +471,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
       <div className="grid grid-cols-7 gap-1.5">
         {settimana.map((iso) => {
           const scelto = iso === giorno;
-          const punto = conViaggi.has(iso) ? "bg-brass" : conUscite.has(iso) ? (scelto ? "bg-ink" : "bg-lagoon") : "bg-transparent";
+          const punto = conViaggi.has(iso) ? "bg-warning-fill" : conUscite.has(iso) ? (scelto ? "bg-ink" : "bg-lagoon") : "bg-transparent";
           return (
             <button
               key={iso}
@@ -484,7 +496,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
             {t("uscita")}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rotate-45 bg-brass" />
+            <span aria-hidden className="size-1.5 rotate-45 bg-warning-fill" />
             {t("viaggio")}
           </span>
         </p>
@@ -553,12 +565,12 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
 
       {daChiudere.length ? (
         <>
-          <p className="mt-6 text-xs font-medium uppercase tracking-widest text-brass">{t("Da chiudere, altri giorni")}</p>
+          <p className="mt-6 text-xs font-medium uppercase tracking-widest text-warning">{t("Da chiudere, altri giorni")}</p>
           <ul className="mt-3 space-y-3">{daChiudere.map((row) => cardUscita(row, true))}</ul>
         </>
       ) : null}
 
-      {error && !aperta ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error && !aperta ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       <Link to="/moduli" className="mt-6 inline-flex min-h-11 items-center text-sm text-lagoon">
         {t("Moduli ricevuti")}
       </Link>
@@ -605,7 +617,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
           >
             <div>
               <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-lagoon">
-                <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-sm normal-case tracking-normal text-foam" aria-label={t("Data")} />
+                <input type="date" required value={data} onChange={(event) => setData(event.target.value)} className="min-h-11 rounded-xl border border-line bg-transparent px-2 text-sm normal-case tracking-normal text-foam" aria-label={t("Data")} />
               </label>
               <h2 className="mt-2 font-display text-2xl">{t("Nuova uscita")}</h2>
             </div>
@@ -694,7 +706,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
                 {guideOk.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessuna guida in regola, per ora.")}</p> : null}
               </div>
             )}
-            {error ? <p className="text-sm text-brass">{error}</p> : null}
+            {error ? <Errore className="text-sm">{error}</Errore> : null}
             {/* sopra il bottone spento: si legge insieme al bottone, senza scorrere fino in fondo */}
             {!busy && mancaPerAprire.length ? <p className="text-center text-xs text-mist">{t("Manca: {cosa}.", { cosa: mancaPerAprire.join(", ") })}</p> : null}
             <button type="submit" disabled={busy || !pronta} className="min-h-12 w-full rounded-full bg-lagoon px-5 font-medium disabled:opacity-50">
@@ -1650,7 +1662,7 @@ function SchedaUscita({ id }: { id: number }) {
           : { n: 4, titolo: t("Scrivi il rientro e chiudi il registro"), sotto: t("Ora di fine, profondità e gas, poi il tasto verde in basso.") };
   const pulsanteSkipper = puoCondividere && totale ? (
     <div className="flex gap-2">
-      <button type="button" className="min-h-12 flex-1 rounded-full bg-brass px-4 font-medium text-ink" onClick={() => void condividiPdf()}>
+      <button type="button" className="min-h-12 flex-1 rounded-full bg-lagoon px-4 font-medium text-ink" onClick={() => void condividiPdf()}>
         {t("Lista allo skipper ({n})", { n: totale })}
       </button>
       <button type="button" className="min-h-12 rounded-full border border-line px-4 text-sm" onClick={stampaLista}>
@@ -1721,11 +1733,11 @@ function SchedaUscita({ id }: { id: number }) {
           </div>
         ) : null}
         {!online ? (
-          <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">
+          <p className="mt-4 rounded-2xl border border-warning px-4 py-3 text-sm text-warning">
             {coda ? t("Senza rete. Il registro è chiuso sul telefono: lo salvo nell'app appena torna il segnale.") : t("Senza rete. Puoi continuare: salvo tutto sul telefono.")}
           </p>
         ) : coda ? (
-          <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">{t("Salvo nell'app il registro chiuso senza rete…")}</p>
+          <p className="mt-4 rounded-2xl border border-warning px-4 py-3 text-sm text-warning">{t("Salvo nell'app il registro chiuso senza rete…")}</p>
         ) : null}
         {!chiusaDopo && !modifica ? (
           <button
@@ -1740,11 +1752,7 @@ function SchedaUscita({ id }: { id: number }) {
           </button>
         ) : null}
         {/* a registro aperto l'errore si legge nella barra fissa in basso, sopra il bottone: lì è sempre a schermo */}
-        {error && fase === "chiusa" ? (
-          <p className="mt-3 text-sm text-brass" role="alert">
-            {error}
-          </p>
-        ) : null}
+        {error && fase === "chiusa" ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       </div>
 
       {modifica && !chiusaDopo ? (
@@ -1853,7 +1861,7 @@ function SchedaUscita({ id }: { id: number }) {
                         {t("Cambia guida")}
                       </button>
                     )}
-                    <p className={`text-xs ${quanti > 6 && !libero ? "text-brass" : "text-mist"}`}>
+                    <p className={`text-xs ${quanti > 6 && !libero ? "text-warning" : "text-mist"}`}>
                       {libero ? t("{n} a bordo · senza limite", { n: quanti }) : t("{n} di 6 posti", { n: quanti })}
                       {quanti > 6 && !libero ? ` · ${t("oltre il rapporto di sei")}` : ""}
                     </p>
@@ -1926,8 +1934,8 @@ function SchedaUscita({ id }: { id: number }) {
                           type="button"
                           className="grid size-11 shrink-0 place-items-center rounded-full text-lg text-mist"
                           aria-label={t("Togli {nome}", { nome: `${row.cognome} ${row.nome}` })}
-                          onClick={() => {
-                            if (!window.confirm(t("Togliere {nome} da questa uscita?", { nome: `${row.cognome} ${row.nome}` }))) return;
+                          onClick={async () => {
+                            if (!(await chiedi({ testo: t("Togliere {nome} da questa uscita?", { nome: `${row.cognome} ${row.nome}` }), si: t("Togli"), grave: true }))) return;
                             setBusy(true);
                             void togliPartecipante({ data: { id, rigaId: row.id } })
                               .then(load)
@@ -1942,7 +1950,7 @@ function SchedaUscita({ id }: { id: number }) {
                   </ul>
                 ) : null}
                 {quanti > 6 && !libero ? (
-                  <label className="block rounded-2xl border border-brass p-3 text-sm text-brass">
+                  <label className="block rounded-2xl border border-warning p-3 text-sm text-warning">
                     {t("Oltre 6 subacquei per {guida}. Scrivi perché", { guida: gruppo.guidaNome })}
                     <textarea
                       value={motivi[gruppo.id] ?? ""}
@@ -1977,8 +1985,8 @@ function SchedaUscita({ id }: { id: number }) {
       {fase === "dopo" ? (
         <div className="no-print mt-5 space-y-4">
           {puoCondividere ? (
-            <section className="space-y-3 rounded-card border border-brass bg-deep p-4">
-              <p className="text-xs font-medium uppercase tracking-widest text-brass">{t("Prima di entrare in acqua")}</p>
+            <section className="space-y-3 rounded-card border border-warning bg-deep p-4">
+              <p className="text-xs font-medium uppercase tracking-widest text-warning">{t("Prima di entrare in acqua")}</p>
               <p className="text-sm text-mist">{t("La lista per gruppi, con brevetto e profondità massima: lo skipper fa l'appello in barca.")}</p>
               {pulsanteSkipper}
             </section>
@@ -2021,7 +2029,7 @@ function SchedaUscita({ id }: { id: number }) {
                         disabled={fuori}
                         aria-pressed={Boolean(su)}
                         aria-label={fuori ? t("{nome} non si è immerso", { nome: `${row.cognome} ${row.nome}` }) : su ? t("{nome} risalito alle {ora}. Tocca per annullare", { nome: `${row.cognome} ${row.nome}`, ora: su }) : t("{nome} è risalito", { nome: `${row.cognome} ${row.nome}` })}
-                        className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${fuori ? "border-line text-mist" : su ? "border-lagoon bg-lagoon text-ink" : "border-brass"}`}
+                        className={`grid size-11 shrink-0 place-items-center rounded-full border-2 font-bold ${fuori ? "border-line text-mist" : su ? "border-lagoon bg-lagoon text-ink" : "border-warning"}`}
                         onClick={segna}
                       >
                         {fuori ? "–" : su ? "✓" : ""}
@@ -2036,11 +2044,11 @@ function SchedaUscita({ id }: { id: number }) {
                         }}
                       >
                         <span className="min-w-0">
-                          <span className={`block ${su || fuori ? "" : "font-medium text-brass"}`}>{row.cognome} {row.nome}</span>
-                          <span className={`block text-xs ${su || fuori ? "text-mist" : "text-brass"}`}>{fuori ? t("non si è immerso") : su ? t("su alle {ora}", { ora: su }) : t("in acqua")}</span>
+                          <span className={`block ${su || fuori ? "" : "font-medium text-warning"}`}>{row.cognome} {row.nome}</span>
+                          <span className={`block text-xs ${su || fuori ? "text-mist" : "text-warning"}`}>{fuori ? t("non si è immerso") : su ? t("su alle {ora}", { ora: su }) : t("in acqua")}</span>
                         </span>
                         {fuori ? null : (
-                          <span className={`shrink-0 text-right text-xs tabular-nums ${diverso ? "text-brass" : "text-mist"}`}>
+                          <span className={`shrink-0 text-right text-xs tabular-nums ${diverso ? "text-warning" : "text-mist"}`}>
                             {r.profondita ? `${r.profondita} m · ` : ""}
                             {testoGas(r, t)}
                             {diverso ? <span className="block">{t("diverso")}</span> : null}
@@ -2068,7 +2076,7 @@ function SchedaUscita({ id }: { id: number }) {
           <section className="space-y-2 rounded-card border border-line bg-deep p-5 text-center">
             <Spunta className="mx-auto size-14" />
             <h2 className="font-display text-2xl">{t("Registro chiuso")}</h2>
-            <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: (giornata.chiusaDopo ?? "").replace("T", " ") })}</p>
+            <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p>
             {giornata.riapertoIl ? (
               <p className="text-xs text-mist">
                 {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
@@ -2086,7 +2094,7 @@ function SchedaUscita({ id }: { id: number }) {
             </div>
           </section>
           {mesiCompiuti(giornata.data, frame.oggi) ? (
-            <p className="rounded-xl bg-amber px-3 py-3 text-sm text-brass">
+            <p className="rounded-xl bg-amber px-3 py-3 text-sm text-warning">
               {t("Sei mesi compiuti. Puoi tenere questo registro o eliminare l'uscita.")}
             </p>
           ) : null}
@@ -2139,7 +2147,7 @@ function SchedaUscita({ id }: { id: number }) {
         <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
         {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
         {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
-        {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: giornata.chiusaDopo.replace("T", " ") })}</p> : null}
+        {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p> : null}
         {giornata.riapertoIl ? (
           <p className="mt-1 text-sm text-ink">
             {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
@@ -2207,11 +2215,7 @@ function SchedaUscita({ id }: { id: number }) {
       {fase !== "chiusa" ? (
         <div className="no-print fixed inset-x-0 z-20 border-t border-line bg-deep/90 px-4 py-3 backdrop-blur-md bottom-[calc(5.4rem+env(safe-area-inset-bottom))] md:bottom-0">
           <div className="mx-auto max-w-3xl space-y-1.5">
-            {error ? (
-              <p className="text-center text-sm text-brass" role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Errore className="justify-center text-center text-sm">{error}</Errore> : null}
             {fase === "prima" ? (
               <>
                 <p className="text-center text-xs text-mist">{t("{n} a bordo", { n: totale })}</p>
@@ -2240,10 +2244,10 @@ function SchedaUscita({ id }: { id: number }) {
                 </button>
               </>
             ) : coda ? (
-              <p className="py-3 text-center text-sm text-brass">{t("Registro chiuso sul telefono. Lo salvo nell'app appena torna la rete.")}</p>
+              <p className="py-3 text-center text-sm text-warning">{t("Registro chiuso sul telefono. Lo salvo nell'app appena torna la rete.")}</p>
             ) : (
               <>
-                <p className={`text-center text-xs ${mancano.length ? "text-brass" : "text-mist"}`}>
+                <p className={`text-center text-xs ${mancano.length ? "text-warning" : "text-mist"}`}>
                   {mancano.length
                     ? t("In acqua: {nomi}", { nomi: mancano.map((row) => `${row.cognome} ${row.nome}`).join(", ") })
                     : incompleti.length
@@ -2290,8 +2294,8 @@ function SchedaUscita({ id }: { id: number }) {
               </div>
             </div>
           ) : null}
-          {gruppoInAggiunta.righe.length + scelti.length > 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-brass">{t("Oltre i 6 posti: si può, ma poi scrivi il motivo.")}</p> : null}
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {gruppoInAggiunta.righe.length + scelti.length > 6 && !senzaLimite(gruppoInAggiunta) ? <p className="text-sm text-warning">{t("Oltre i 6 posti: si può, ma poi scrivi il motivo.")}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           {modo === "archivio" ? (
             <>
               {delGiorno.length ? (
@@ -2491,7 +2495,7 @@ function SchedaUscita({ id }: { id: number }) {
               ),
             )}
           </div>
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setAltraGuida(false)}>
             {t("Annulla")}
           </button>
@@ -2523,7 +2527,7 @@ function SchedaUscita({ id }: { id: number }) {
             <p className="text-sm text-mist">{t("Non ci sono altre guide libere su questa uscita.")}</p>
           )}
           {giaSuAltri ? <p className="text-xs text-mist">{t("Le guide che hanno già un gruppo su questa uscita non compaiono: sposta i subacquei nel loro gruppo.")}</p> : null}
-          {error ? <p className="text-sm text-brass">{error}</p> : null}
+          {error ? <Errore className="text-sm">{error}</Errore> : null}
           <button type="button" className="min-h-12 w-full rounded-full border border-line px-4 text-sm" onClick={() => setCambioGuida(null)}>
             {t("Annulla")}
           </button>
@@ -2584,7 +2588,7 @@ function SchedaUscita({ id }: { id: number }) {
               ) : null}
               <button
                 type="button"
-                className="min-h-12 w-full rounded-full border border-brass px-4 text-sm text-brass"
+                className="min-h-12 w-full rounded-full border border-line px-4 text-sm"
                 onClick={() => {
                   setNonImmersi((current) => [...new Set([...current, rigaPersona.id])]);
                   setAppello((current) => {
@@ -2793,12 +2797,12 @@ function VerbaleFoglio({
   if (passo === "domanda" && !iniziale) {
     return (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:items-center">
-        <div className="w-full max-w-md rounded-3xl bg-deep p-5">
+        <div className="w-full max-w-md rounded-card bg-deep p-5">
           <h2 className="text-3xl leading-none">{t("È andato tutto bene?")}</h2>
           <button type="button" disabled={busy} className="mt-5 min-h-14 w-full rounded-full bg-lagoon px-4 text-base font-medium disabled:opacity-60" onClick={onBene}>
             {t("Sì, chiudi")}
           </button>
-          <button type="button" disabled={busy} className="mt-3 min-h-14 w-full rounded-full border border-brass px-4 text-base font-medium text-brass" onClick={onProblema}>
+          <button type="button" disabled={busy} className="mt-3 min-h-14 w-full rounded-full border border-line px-4 text-base font-medium" onClick={onProblema}>
             {t("No, c'è stato un problema")}
           </button>
           <button type="button" className="mt-3 min-h-11 w-full text-sm text-mist" onClick={onAnnulla}>
@@ -2812,7 +2816,7 @@ function VerbaleFoglio({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/80 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))]">
       <form
-        className="mx-auto max-w-md space-y-4 rounded-3xl bg-deep p-4"
+        className="mx-auto max-w-md space-y-4 rounded-card bg-deep p-4"
         onSubmit={(event) => {
           event.preventDefault();
           onSalva({ cosa, racconto: racconto.trim(), chi, fatto: fatti.join(","), ora, firma });
@@ -2821,7 +2825,7 @@ function VerbaleFoglio({
         <h2 className="text-2xl">{t("Cosa è successo")}</h2>
         <div className="grid grid-cols-2 gap-2">
           {COSE.map((voce) => (
-            <button key={voce[0]} type="button" className={`min-h-16 rounded-2xl border px-3 text-left text-sm ${cosa === voce[0] ? "border-brass bg-brass/15 text-brass" : "border-line"}`} onClick={() => setCosa(voce[0])}>
+            <button key={voce[0]} type="button" className={`min-h-16 rounded-2xl border px-3 text-left text-sm ${cosa === voce[0] ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`} onClick={() => setCosa(voce[0])}>
               {t(voce[1])}
             </button>
           ))}

@@ -57,10 +57,11 @@ test("dalla privata si ritrova la sua pubblica", async () => {
 test("cassaforte: si riapre con la chiave del telefono e solo per la stessa persona", async () => {
   const { chiudiCassaforte, apriCassaforte, creaChiaveCopia, creaIdTelefono } = await import("./copia-chiavi.ts");
   const chiave = creaChiaveCopia();
-  const chiavi = [{ tipo: "mia" as const, privata: "AAAA", pubblica: "BBBB" }, { tipo: "centro" as const, privata: "CCCC", clubId: 3 }];
-  const copia = { userId: "u1", kb: "KB", creata: 1, salvato: true };
+  // segni lunghi col trattino: in un testo cifrato non capitano per caso (due lettere sole sì, ogni tanto)
+  const chiavi = [{ tipo: "mia" as const, privata: "PRIVATA-DI-PROVA", pubblica: "BBBB" }, { tipo: "centro" as const, privata: "CCCC", clubId: 3 }];
+  const copia = { userId: "u1", kb: "COPIA-DI-PROVA", creata: 1, salvato: true };
   const testo = await chiudiCassaforte(chiave, { userId: "u1", chiavi, copia });
-  assert.ok(!testo.includes("AAAA") && !testo.includes("KB"));
+  assert.ok(!testo.includes("PRIVATA-DI-PROVA") && !testo.includes("COPIA-DI-PROVA"));
   const aperta = await apriCassaforte<typeof copia>(chiave, testo, "u1");
   assert.deepEqual(aperta.chiavi, chiavi);
   assert.deepEqual(aperta.copia, copia);

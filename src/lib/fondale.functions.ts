@@ -5776,6 +5776,11 @@ export type DivingScelta = {
   chiavePubblica: string;
   /** se tessera i soci, il sub vede la scheda socio */
   tesseraSoci: boolean;
+  /** 27/12/2026: la scelta del diving in Moduli fa anche da elenco dei diving: filtro «con barca» e contatti. */
+  mezzoNautico: boolean;
+  email: string;
+  telefono: string;
+  sito: string;
 };
 
 export const listDivingScelte = createServerFn({ method: "POST" })
@@ -5783,8 +5788,22 @@ export const listDivingScelte = createServerFn({ method: "POST" })
   .handler(async (): Promise<DivingScelta[]> => {
     const sql = await getSql();
     const oggi = todayRome();
-    const rows = await sql.query<{ id: number; nome: string; sede: string; citta: string | null; provincia: string | null; has_logo: boolean | string | null; chiave_pubblica: string; tessera_soci: boolean | string | null }>(
-      `select c.id, c.nome, c.sede, c.citta, c.provincia, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci
+    const rows = await sql.query<{
+      id: number;
+      nome: string;
+      sede: string;
+      citta: string | null;
+      provincia: string | null;
+      has_logo: boolean | string | null;
+      chiave_pubblica: string;
+      tessera_soci: boolean | string | null;
+      mezzo_nautico: boolean | string | null;
+      email: string | null;
+      telefono: string | null;
+      sito: string | null;
+    }>(
+      `select c.id, c.nome, c.sede, c.citta, c.provincia, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci,
+              c.mezzo_nautico, c.email, c.telefono, c.sito
        from club c
        where c.stato = 'attiva'
          and c.accetta_moduli
@@ -5810,6 +5829,10 @@ export const listDivingScelte = createServerFn({ method: "POST" })
       hasLogo: asBool(row.has_logo),
       chiavePubblica: row.chiave_pubblica ?? "",
       tesseraSoci: row.tessera_soci == null ? true : asBool(row.tessera_soci),
+      mezzoNautico: asBool(row.mezzo_nautico),
+      email: row.email ?? "",
+      telefono: row.telefono ?? "",
+      sito: row.sito ?? "",
     }));
   });
 
@@ -5827,6 +5850,8 @@ export type DivingTrovato = {
   mezzoNautico: boolean;
 };
 
+// Dal 27/12/2026 nessuna pagina la chiama più: «Cerca Diving» è entrata in Moduli (listDivingScelte).
+// Resta per i telefoni che hanno ancora aperta la versione di prima; si toglie al prossimo giro di pulizia.
 export const listaDivingNautici = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async (): Promise<DivingTrovato[]> => {

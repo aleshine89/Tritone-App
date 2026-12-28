@@ -1,6 +1,7 @@
 import { signOut } from "@/lib/auth/client";
 import { copiaLocale, tutteLeChiavi, togliTutteLeChiavi } from "@/lib/cifrario";
 import { tOra } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { chiudiNellaCassaforte } from "@/lib/cassaforte";
 
 /**
@@ -53,9 +54,12 @@ export async function esci(redirectTo = "/", opzioni: { senzaDomanda?: boolean; 
   if (!inCassaforte && !opzioni.senzaDomanda && typeof window !== "undefined" && tutteLeChiavi().length) {
     const salvato = opzioni.userId ? Boolean(copiaLocale(opzioni.userId)?.salvato) : soloCopiaSalvata();
     if (!salvato) {
-      const ok = window.confirm(tOra(
-        "Non hai ancora salvato il codice di recupero. Uscendo, le chiavi dei tuoi documenti si cancellano da questo telefono e senza il codice non si riaprono più.\n\nOK = esci lo stesso · Annulla = resto e salvo il codice"),
-      );
+      const ok = await chiedi({
+        testo: tOra("Uscire senza il codice di recupero? Non l'hai ancora salvato. Uscendo, le chiavi dei tuoi documenti si cancellano da questo telefono e senza il codice non si riaprono più."),
+        si: tOra("Esci lo stesso"),
+        no: tOra("Resto e salvo il codice"),
+        grave: true,
+      });
       if (!ok) {
         window.dispatchEvent(new CustomEvent("tritone-chiavi-apri", { detail: "crea" }));
         throw new Error(ESCI_ANNULLATO);

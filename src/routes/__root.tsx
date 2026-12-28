@@ -12,6 +12,10 @@ import "@fontsource/outfit/latin-500.css";
 import "@fontsource/outfit/latin-600.css";
 import appCss from "../styles.css?url";
 
+// Le immagini d'avvio per iPhone, quando Tritone è sulla schermata Home: una per misura di schermo (larghezza, altezza, densità),
+// uguali alla schermata d'apertura dell'app. Senza, iOS mostra un attimo di schermo vuoto. I file stanno in public/brand/avvio/.
+const AVVIO_IPHONE: [number, number, number][] = [[440, 956, 3], [402, 874, 3], [430, 932, 3], [420, 912, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2]];
+
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -30,6 +34,11 @@ export const Route = createRootRoute({
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/brand/icona-180.png?v=14" },
+      ...AVVIO_IPHONE.map(([largo, alto, densita]) => ({
+        rel: "apple-touch-startup-image",
+        media: `(device-width: ${largo}px) and (device-height: ${alto}px) and (-webkit-device-pixel-ratio: ${densita}) and (orientation: portrait)`,
+        href: `/brand/avvio/avvio-${largo * densita}x${alto * densita}.png`,
+      })),
     ],
   }),
   component: () => (

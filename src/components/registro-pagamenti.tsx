@@ -48,7 +48,7 @@ export function RegistroPagamenti() {
       <div className="mt-3 flex flex-wrap gap-2">
         <input type="month" value={mese} onChange={(event) => setMese(event.target.value)} className="min-h-11 rounded-xl border border-line bg-abyss px-3" />
         {(["fattura", "carta", "bonifico"] as const).map((voce) => (
-          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFiltro(voce)}>
+          <button key={voce} type="button" className={`min-h-11 rounded-full px-4 text-sm ${filtro === voce ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setFiltro(voce)}>
             {voce === "fattura" ? t("Stripe con fattura") : voce === "carta" ? t("Stripe senza fattura") : t("Bonifico")}
           </button>
         ))}
@@ -64,7 +64,7 @@ export function RegistroPagamenti() {
             </button>
             {row.tipo !== "sub" && !row.applicato ? (
               <>
-              {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-brass">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
+              {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-warning">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
               <button
                 type="button"
                 disabled={(row.tipo !== "posto" && !row.clausole) || inCorso !== null}

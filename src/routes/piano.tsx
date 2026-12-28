@@ -1,4 +1,5 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
+import { Errore } from "@/components/errore";
 import { CLASSE_INDIETRO, FrecciaIndietro } from "@/components/indietro";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -9,6 +10,7 @@ import { ACQUISTO_AVVIO, ACQUISTO_CONDIZIONI } from "@/lib/legali";
 import { ClausoleFirmate } from "@/components/clausole-firmate";
 import { FotoPiena } from "@/components/foto-vista";
 import { RecessoOnline } from "@/components/recesso";
+import { Segmenti } from "@/components/segmenti";
 import { messaggioErrore, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/piano")({
@@ -107,17 +109,48 @@ function Piano() {
           </div>
         ) : null}
         {struttura2 ? <p className="mt-1 text-xs text-mist">{t("Il piano include {n} account staff. I posti extra valgono fino alla scadenza del piano, insieme a lui.", { n: frame.club.postiBase })}</p> : null}
-        <p className="mt-2">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
+        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+          <span className="text-mist">{t("Totale")}</span>
+          <span className="font-display text-3xl leading-none">{euro(prezzo)}</span>
+        </div>
+        <p className="mt-3">{t("Prezzo totale: {prezzo}. IVA non applicata, regime forfettario.", { prezzo: euro(prezzo) })}</p>
         <p className="mt-1">{tipo === "posto" ? t("Durata: fino alla scadenza del piano della struttura ({data}). Non si rinnova da solo.", { data: scadenzaPiano }) : t("Durata: un anno. Non si rinnova da solo.")}</p>
         {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare: da questa pagina, con «Recedi dal contratto qui», oppure scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
         {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dalle clausole firmate (qui sotto). L'anno parte dall'attivazione.")}</p> : null}
       </div>
-      {search.esito === "annullato" ? <p className="mt-3 text-sm text-brass">{t("Pagamento annullato.")}</p> : null}
+      {search.esito === "annullato" ? <p className="mt-3 text-sm text-warning">{t("Pagamento annullato.")}</p> : null}
       {ok ? <p className="mt-3 text-sm text-foam">{ok}</p> : null}
-      <div className="mt-4 flex gap-2">
-        <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${!fattura && metodo !== "bonifico" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => { if (metodo !== "bonifico") setFattura(false); }}>{t("Senza fattura")}</button>
-        <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${fattura || metodo === "bonifico" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setFattura(true)}>{t("Con fattura")}</button>
-      </div>
+      {tipo === "sub" ? null : (
+        <Segmenti
+          className="mt-4"
+          etichetta={t("Metodo di pagamento")}
+          valore={metodo}
+          onChange={(scelta) => { setMetodo(scelta); if (scelta === "bonifico") setFattura(true); }}
+          voci={[
+            { valore: "stripe", nome: t("Carta") },
+            { valore: "bonifico", nome: t("Bonifico") },
+          ]}
+        />
+      )}
+      {tipo !== "sub" && metodo === "bonifico" ? (
+        <div className="mt-3 rounded-2xl border border-line bg-deep p-4 text-sm">
+          <p>{t("IBAN: {iban}", { iban: IBAN })}</p>
+          <p>{t("Intestatario: {nome}", { nome: INTESTATARIO })}</p>
+          <p className="mt-2 text-mist">{t("Causale: Tritone – {tipo}", { tipo })}</p>
+          <p className="mt-2">{t("Il piano non si accende da solo. Il gestore lo attiva entro 2 giorni lavorativi da quando il bonifico arriva.")}</p>
+        </div>
+      ) : null}
+      {/* Col bonifico la fattura c'è sempre: «Senza fattura» resta in vista ma spenta. */}
+      <Segmenti
+        className={tipo === "sub" ? "mt-4" : "mt-3"}
+        etichetta={t("Fattura")}
+        valore={fattura || metodo === "bonifico" ? "con" : "senza"}
+        onChange={(scelta) => { if (scelta === "con") setFattura(true); else if (metodo !== "bonifico") setFattura(false); }}
+        voci={[
+          { valore: "senza", nome: t("Senza fattura"), spento: metodo === "bonifico" },
+          { valore: "con", nome: t("Con fattura") },
+        ]}
+      />
       {fattura || metodo === "bonifico" ? (
         <div className="mt-3 grid gap-3">
           {campo("nome", "Nome")}
@@ -128,20 +161,6 @@ function Piano() {
           {campo("indirizzo", "Indirizzo")}
           {campo("sdi", "Codice SDI")}
           {campo("pec", "PEC")}
-        </div>
-      ) : null}
-      {tipo === "sub" ? null : (
-        <div className="mt-4 flex gap-2">
-          <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${metodo === "stripe" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setMetodo("stripe")}>Stripe</button>
-          <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${metodo === "bonifico" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => { setMetodo("bonifico"); setFattura(true); }}>{t("Bonifico")}</button>
-        </div>
-      )}
-      {tipo !== "sub" && metodo === "bonifico" ? (
-        <div className="mt-3 rounded-2xl border border-line bg-deep p-4 text-sm">
-          <p>{t("IBAN: {iban}", { iban: IBAN })}</p>
-          <p>{t("Intestatario: {nome}", { nome: INTESTATARIO })}</p>
-          <p className="mt-2 text-mist">{t("Causale: Tritone – {tipo}", { tipo })}</p>
-          <p className="mt-2">{t("Il piano non si accende da solo. Il gestore lo attiva entro 2 giorni lavorativi da quando il bonifico arriva.")}</p>
         </div>
       ) : null}
       <label className="mt-4 flex items-start gap-3 text-sm">
@@ -160,11 +179,11 @@ function Piano() {
       {/* Perché questa spunta serve per comprare: il Pro si vende con l'avvio subito, e la legge vuole la richiesta espressa (Cod. consumo artt. 50 e 51). */}
       {tipo === "sub" ? <p className="mt-1 pl-8 text-xs leading-snug text-mist">{t("Tritone Pro parte subito dopo il pagamento: per questo serve la tua richiesta. I 14 giorni per recedere restano.")}</p> : null}
       <NotaTestoItaliano className="mt-2 text-mist" />
-      {errore ? <p className="mt-3 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       <button
         type="button"
         disabled={busy || !condizioni || (tipo === "sub" && !avvio)}
-        className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
+        className={`mt-5 min-h-12 w-full rounded-full px-4 font-semibold ${busy || !condizioni || (tipo === "sub" && !avvio) ? "bg-surface text-mist" : "bg-brass text-ink"}`}
         onClick={() => {
           setBusy(true);
           setErrore(null);

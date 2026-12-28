@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
+import { Anchor, Eye, MapPinned, Navigation, Thermometer, Waves } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
 import { DiveMap } from "@/components/dive-map";
 import { cercaCosta, contestoMare, leggiMare, type ContestoMare, type GiornoMare, type LetturaMare, type LuogoCosta } from "@/lib/mare.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
-import { localeFormato } from "@/lib/format";
+import { localeFormato, numero } from "@/lib/format";
 import { faseLuna, fraseMuta, luna, sole } from "@/lib/sole";
 
 const testo = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -32,6 +33,62 @@ function Page() {
       <Condizioni />
     </AppFrame>
   );
+}
+
+/**
+ * I posti guardati di recente restano sul telefono (27/12/2026): la pagina riapre sull'ultimo,
+ * e gli altri sono a un tocco. «mappa» è un punto toccato sulla mappa (senza nome), «diving» il posto del proprio diving.
+ */
+type PostoVisto = { nome: string; lat: number; lon: number; tipo?: "mappa" | "diving"; quando?: number };
+const QUANTI_VISTI = 4;
+
+function leggiVisti(chiave: string): PostoVisto[] {
+  if (!chiave || typeof window === "undefined") return [];
+  try {
+    const dato: unknown = JSON.parse(localStorage.getItem(chiave) ?? "[]");
+    if (!Array.isArray(dato)) return [];
+    return (dato as PostoVisto[])
+      .filter((v) => Boolean(v) && typeof v.nome === "string" && Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180)
+      .map((v) => ({ nome: v.nome.slice(0, 120), lat: v.lat, lon: v.lon, tipo: v.tipo === "mappa" || v.tipo === "diving" ? v.tipo : undefined, quando: Number.isFinite(v.quando) ? Number(v.quando) : 0 }))
+      .slice(0, QUANTI_VISTI);
+  } catch {
+    return [];
+  }
+}
+
+/** Due letture dello stesso tratto di mare: meno di un chilometro circa. */
+function stessoPosto(a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean {
+  return Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
+}
+
+/** L'ultimo posto guardato: quello con l'ora più recente. */
+function ultimoTra(lista: PostoVisto[]): PostoVisto | undefined {
+  return lista.reduce<PostoVisto | undefined>((meglio, v) => (!meglio || (v.quando ?? 0) > (meglio.quando ?? 0) ? v : meglio), undefined);
+}
+
+/**
+ * Aggiunge un posto a quelli ricordati. Se c'è già resta dov'è (le scorciatoie non saltano sotto il dito)
+ * e tiene il nome migliore: il diving vince sul nome cercato, il nome cercato vince sul punto della mappa.
+ */
+function conPostoVisto(vecchi: PostoVisto[], nuovo: PostoVisto, adesso: number): PostoVisto[] {
+  const voce: PostoVisto = { ...nuovo, quando: adesso };
+  const qui = vecchi.findIndex((v) => stessoPosto(v, nuovo));
+  if (qui >= 0) {
+    const vecchio = vecchi[qui];
+    const tieni = vecchio.tipo === "diving" ? nuovo.tipo !== "diving" : vecchio.tipo !== "mappa" && nuovo.tipo === "mappa";
+    return vecchi.map((v, i) => (i === qui ? (tieni ? { ...vecchio, quando: adesso } : voce) : v));
+  }
+  // un solo «Punto sulla mappa» e un solo posto del diving: il nuovo prende il posto del vecchio
+  const stessoTipo = nuovo.tipo ? vecchi.findIndex((v) => v.tipo === nuovo.tipo) : -1;
+  if (stessoTipo >= 0) return vecchi.map((v, i) => (i === stessoTipo ? voce : v));
+  const lista = [voce, ...vecchi];
+  while (lista.length > QUANTI_VISTI) {
+    // esce quello guardato da più tempo
+    let fuori = 1;
+    for (let i = 2; i < lista.length; i += 1) if ((lista[i].quando ?? 0) < (lista[fuori].quando ?? 0)) fuori = i;
+    lista.splice(fuori, 1);
+  }
+  return lista;
 }
 
 function dataCorta(giorno: string): string {
@@ -73,8 +130,21 @@ function Condizioni() {
   const [attesa, setAttesa] = useState(false);
   // Ogni lettura ha il suo numero: una risposta lenta di un punto scelto prima non prende il posto di quella nuova.
   const ultimaLettura = useRef(0);
+  const chiaveVisti = frame.profile?.userId ? `tritone-mare-visti-${frame.profile.userId}` : "";
+  const [visti, setVisti] = useState<PostoVisto[]>([]);
 
-  async function leggi(puntoLat: number, puntoLon: number, etichetta: string, giornoPreferito?: string) {
+  function ricorda(nuovo: PostoVisto) {
+    if (!chiaveVisti) return;
+    const lista = conPostoVisto(leggiVisti(chiaveVisti), nuovo, Date.now());
+    setVisti(lista);
+    try {
+      localStorage.setItem(chiaveVisti, JSON.stringify(lista));
+    } catch {
+      // telefono pieno o memoria chiusa: la pagina va lo stesso, solo non ricorda
+    }
+  }
+
+  async function leggi(puntoLat: number, puntoLon: number, etichetta: string, giornoPreferito?: string, tipo?: PostoVisto["tipo"]) {
     const mia = (ultimaLettura.current += 1);
     setNome(etichetta);
     setLat(puntoLat.toFixed(5));
@@ -87,6 +157,7 @@ function Condizioni() {
       const esito = await leggiMare({ data: { lat: puntoLat, lon: puntoLon } });
       if (mia !== ultimaLettura.current) return;
       setLettura(esito);
+      if (esito.copertura) ricorda({ nome: tipo === "mappa" ? "" : etichetta, lat: puntoLat, lon: puntoLon, tipo });
       const trovato = giornoPreferito && esito.giorni.some((voce) => voce.giorno === giornoPreferito);
       setScelto(trovato ? giornoPreferito : esito.giorni[2]?.giorno ?? esito.giorni[0]?.giorno ?? null);
     } catch (reason) {
@@ -101,23 +172,54 @@ function Condizioni() {
   useEffect(() => {
     let live = true;
     const dalPunto = search.lat !== undefined && search.lon !== undefined;
-    if (dalPunto) void leggi(Number(search.lat), Number(search.lon), search.nome ?? t("Punto sulla mappa"));
+    const ricordati = leggiVisti(chiaveVisti);
+    setVisti(ricordati);
+    // Senza un'uscita o un viaggio in arrivo, la pagina riapre sull'ultimo posto guardato.
+    const ultimoVisto = () => {
+      const ultimo = ultimoTra(ricordati);
+      if (!live || dalPunto || !ultimo) return;
+      void leggi(ultimo.lat, ultimo.lon, ultimo.tipo === "mappa" || !ultimo.nome ? t("Punto sulla mappa") : ultimo.nome, undefined, ultimo.tipo);
+    };
+    if (dalPunto) void leggi(Number(search.lat), Number(search.lon), search.nome ?? t("Punto sulla mappa"), undefined, search.nome ? undefined : "mappa");
     void contestoMare()
       .then(async (ctx) => {
         if (!live) return;
         setContesto(ctx);
-        if (!ctx.luogo || dalPunto) return;
-        const lista = await cercaCosta({ data: { q: ctx.luogo } });
-        if (!live || !lista[0]) return;
+        if (dalPunto) return;
+        if (!ctx.luogo) return ultimoVisto();
+        const lista = await cercaCosta({ data: { q: ctx.luogo } }).catch(() => [] as LuogoCosta[]);
+        if (!live) return;
+        if (!lista[0]) return ultimoVisto();
         await leggi(lista[0].lat, lista[0].lon, lista[0].nome, ctx.giorno);
       })
-      .catch(() => undefined);
+      .catch(() => ultimoVisto());
     return () => {
       live = false;
     };
-    // Una volta, all'apertura: se c'è un'uscita o un viaggio, il mare si apre lì.
+    // Una volta, all'apertura: se c'è un'uscita o un viaggio, il mare si apre lì; altrimenti sull'ultimo posto visto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Il mare davanti al proprio diving: la città scritta nei dati del diving. */
+  function apriDiving() {
+    const diving = contesto?.diving;
+    if (!diving) return;
+    setAttesa(true);
+    setErrore(null);
+    void cercaCosta({ data: { q: diving.luogo } })
+      .then((lista) => {
+        if (!lista[0]) {
+          setAttesa(false);
+          setErrore(t("Nessun luogo trovato."));
+          return;
+        }
+        return leggi(lista[0].lat, lista[0].lon, lista[0].nome, undefined, "diving");
+      })
+      .catch((reason: unknown) => {
+        setAttesa(false);
+        setErrore(messaggioErrore(reason, "Ricerca non riuscita."));
+      });
+  }
 
   function scegliTesto() {
     const coordinate = testo.trim().match(/^(-?\d{1,2}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)$/);
@@ -125,7 +227,7 @@ function Condizioni() {
       const puntoLat = Number(coordinate[1]);
       const puntoLon = Number(coordinate[2]);
       if (Math.abs(puntoLat) <= 90 && Math.abs(puntoLon) <= 180) {
-        void leggi(puntoLat, puntoLon, t("Punto sulla mappa"));
+        void leggi(puntoLat, puntoLon, t("Punto sulla mappa"), undefined, "mappa");
         return;
       }
     }
@@ -139,6 +241,13 @@ function Condizioni() {
       .catch((reason: unknown) => setErrore(messaggioErrore(reason, "Ricerca non riuscita.")))
       .finally(() => setAttesa(false));
   }
+
+  // Le scorciatoie sotto la ricerca: il proprio diving e fino a tre posti guardati di recente.
+  const qui = lat && lon ? { lat: Number(lat), lon: Number(lon) } : null;
+  const recenti = visti.filter((v) => v.tipo !== "diving").slice(0, 3);
+  const divingVisto = visti.find((v) => v.tipo === "diving");
+  const scorciatoia = (attiva: boolean) =>
+    `inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-4 text-sm transition ${attiva ? "border-lagoon bg-lagoon/10 text-lagoon" : "border-line bg-deep"}`;
 
   const oggi = lettura?.giorni.find((voce) => voce.giorno === frame.oggi) ?? lettura?.giorni[2] ?? lettura?.giorni[0] ?? null;
   const giorno = pro ? lettura?.giorni.find((voce) => voce.giorno === scelto) ?? null : oggi;
@@ -158,7 +267,7 @@ function Condizioni() {
       </Link>
 
       <form
-        className="mt-4 flex items-center gap-1 rounded-full border border-line bg-deep p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_30px_-24px_rgba(0,0,0,0.9)]"
+        className="mt-4 flex items-center gap-1 rounded-full border border-line bg-deep p-1 focus-within:border-lagoon shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_30px_-24px_rgba(0,0,0,0.9)]"
         onSubmit={(event) => {
           event.preventDefault();
           scegliTesto();
@@ -172,6 +281,39 @@ function Condizioni() {
         />
         <button type="submit" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{t("Cerca")}</button>
       </form>
+
+      {contesto?.diving || recenti.length ? (
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("Posti visti di recente")}>
+          {contesto?.diving ? (
+            <button
+              type="button"
+              className={scorciatoia(Boolean(qui && divingVisto && stessoPosto(qui, divingVisto)))}
+              aria-pressed={Boolean(qui && divingVisto && stessoPosto(qui, divingVisto))}
+              aria-label={t("Il tuo diving: {nome}", { nome: contesto.diving.nome })}
+              onClick={apriDiving}
+            >
+              <Anchor className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="truncate">{contesto.diving.nome}</span>
+            </button>
+          ) : null}
+          {recenti.map((posto) => {
+            const attiva = Boolean(qui && stessoPosto(qui, posto));
+            const etichetta = posto.tipo === "mappa" || !posto.nome ? t("Punto sulla mappa") : posto.nome;
+            return (
+              <button
+                key={`${posto.lat},${posto.lon}`}
+                type="button"
+                className={scorciatoia(attiva)}
+                aria-pressed={attiva}
+                title={etichetta}
+                onClick={() => void leggi(posto.lat, posto.lon, etichetta, undefined, posto.tipo)}
+              >
+                <span className="truncate">{etichetta.split(",")[0]}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {luoghi.length ? (
         <ul className="mt-3 grid gap-2">
@@ -190,13 +332,13 @@ function Condizioni() {
           lat={lat}
           lng={lon}
           onPick={(puntoLat, puntoLon) => {
-            void leggi(Number(puntoLat), Number(puntoLon), t("Punto sulla mappa"));
+            void leggi(Number(puntoLat), Number(puntoLon), t("Punto sulla mappa"), undefined, "mappa");
           }}
         />
       </div>
 
       {attesa ? <AttesaSatellite /> : null}
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
 
       {lettura && !lettura.copertura ? <p className="mt-4 text-sm text-mist">{t("Per questo tratto di costa non ci sono dati.")}</p> : null}
 
@@ -233,9 +375,9 @@ function Condizioni() {
                 >
                   {migliore ? <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-brass px-1 text-xs leading-4 text-ink" aria-label={t("il giorno migliore")}>★</span> : null}
                   <span className="block text-xs uppercase tracking-wide text-mist">{etichettaGiorno(voce.giorno)}</span>
-                  <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio ?? "—"}</span>
+                  <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio != null ? numero(voce.punteggio) : "—"}</span>
                   <span className="mx-auto mt-1 flex h-8 w-1.5 items-end overflow-hidden rounded-full bg-abyss">
-                    <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-brass" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
+                    <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-warning-fill" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
                   </span>
                 </button>
               );
@@ -263,7 +405,7 @@ function Condizioni() {
 
 function coloreVoto(giudizio: GiornoMare["giudizio"]): string {
   if (giudizio === "entra") return "text-lagoon";
-  if (giudizio === "limite") return "text-brass";
+  if (giudizio === "limite") return "text-warning";
   if (giudizio === "no") return "text-danger";
   return "text-mist";
 }
@@ -276,11 +418,11 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
     giorno.giudizio === "entra"
       ? "bg-lagoon/15 text-lagoon ring-lagoon/40"
       : giorno.giudizio === "limite"
-        ? "bg-brass/15 text-brass ring-brass/40"
+        ? "bg-warning/15 text-warning ring-warning/40"
         : giorno.giudizio === "no"
           ? "bg-danger/15 text-danger ring-danger/40"
           : "bg-surface text-mist ring-line";
-  const pallino = giorno.giudizio === "entra" ? "bg-lagoon" : giorno.giudizio === "limite" ? "bg-brass" : giorno.giudizio === "no" ? "bg-danger" : "bg-mist";
+  const pallino = giorno.giudizio === "entra" ? "bg-lagoon" : giorno.giudizio === "limite" ? "bg-warning-fill" : giorno.giudizio === "no" ? "bg-danger" : "bg-mist";
   const voto = giorno.punteggio ?? 0;
   return (
     <section className="relative mt-4 overflow-hidden rounded-[28px] border border-lagoon/30 bg-deep px-4 py-5 shadow-[0_24px_40px_-24px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.16)]">
@@ -295,7 +437,7 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
             <circle cx="18" cy="18" r="15" fill="none" className={colore} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(6, Math.round(voto * 10))} 100`} style={{ filter: "drop-shadow(0 0 4px currentColor)" }} />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`font-display text-4xl leading-none ${colore}`}>{giorno.punteggio ?? "—"}</span>
+            <span className={`font-display text-4xl leading-none ${colore}`}>{giorno.punteggio != null ? numero(giorno.punteggio) : "—"}</span>
           </div>
         </div>
         ) : null}
@@ -346,7 +488,7 @@ function Dettaglio({ giorno, pro }: { giorno: GiornoMare; pro: boolean }) {
         <Cella icona={Waves} titolo={t("Onda")} valore={onda} nota={notaOnda}>
           <OndaLinea metri={giorno.onda} periodo={giorno.periodo} />
         </Cella>
-        <Cella icona={Thermometer} titolo={t("Acqua")} valore={giorno.acqua != null ? `${giorno.acqua} °C` : "—"} nota={notaAcqua ? undefined : t("in superficie")}>
+        <Cella icona={Thermometer} titolo={t("Acqua")} valore={giorno.acqua != null ? `${numero(giorno.acqua)} °C` : "—"} nota={notaAcqua ? undefined : t("in superficie")}>
           <ColonnaAcqua superficie={giorno.acqua} metri18={giorno.acqua18} metri40={giorno.acqua40} />
         </Cella>
         <Cella icona={Navigation} titolo={t("Corrente")} valore={corrente} nota={giorno.correnteVerso != null ? t("dove va l'acqua") : undefined}>
@@ -405,7 +547,7 @@ function FraseTua({ giorno, contesto }: { giorno: GiornoMare; contesto: Contesto
     pezzi.push(t("Il brevetto arriva a {m} m: resta nei tuoi limiti.", { m: contesto.metri }));
   }
   if (!pezzi.length) return null;
-  return <p className="mt-3 rounded-2xl border border-brass/40 bg-deep px-3 py-3 text-sm leading-relaxed text-brass shadow-[0_0_24px_-16px_#e8b86d]">{pezzi.join(" ")}</p>;
+  return <p className="mt-3 rounded-2xl border border-warning/40 bg-deep px-3 py-3 text-sm leading-relaxed text-warning shadow-[0_0_24px_-16px_#fcd34d]">{pezzi.join(" ")}</p>;
 }
 
 function Cella({ icona: Icon, titolo, valore, nota, children, pro = false }: { icona: typeof Waves; titolo: string; valore: string; nota?: string; children?: ReactNode; pro?: boolean }) {
@@ -464,12 +606,12 @@ function ColonnaAcqua({ superficie, metri18, metri40 }: { superficie: number | n
       {righe.map((riga, i) => (
         <div
           key={riga.nome}
-          className="flex items-center justify-between px-2 py-1 text-xs"
-          style={{ background: `color-mix(in srgb, var(--color-lagoon) ${Math.round(12 + tepore(riga.valore) * 28 - i * 4)}%, #071a2a)` }}
+          className="acqua-riga flex items-center justify-between px-2 py-1 text-xs"
+          style={{ "--tepore": `${Math.round(12 + tepore(riga.valore) * 28 - i * 4)}%` } as CSSProperties}
         >
-          {/* Il fondo è sempre scuro (anche col tema chiaro): le scritte sono chiare fisse, e il fondo non sale oltre il 40% per restare leggibile con l'acqua calda. */}
-          <span className="text-[#dfe8e6]">{riga.nome}</span>
-          <span className="font-semibold tabular-nums text-[#f4f1ea]">{riga.valore} °C</span>
+          {/* Più l'acqua è calda più la riga è turchese; il fondo e le scritte li decide il tema (regola .acqua-riga in styles.css): scuro con le scritte chiare, chiaro con le scritte scure. Il turchese non sale oltre il 40%, per restare leggibile. */}
+          <span className="opacity-85">{riga.nome}</span>
+          <span className="font-semibold tabular-nums">{numero(riga.valore)} °C</span>
         </div>
       ))}
     </div>

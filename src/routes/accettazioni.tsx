@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
@@ -133,14 +134,14 @@ function Elenco() {
         value={q}
         onChange={(event) => setQ(event.target.value)}
         placeholder={t("Cerca per nome o email")}
-        className="mt-4 min-h-11 w-full rounded-2xl border border-line bg-deep px-4 text-sm"
+        className="mt-4 min-h-11 w-full rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-lagoon"
       />
       <div className="mt-3 flex flex-wrap gap-2">
         {TIPI.map((voce) => (
           <button
             key={voce.id}
             type="button"
-            className={`min-h-11 rounded-full px-3 text-sm ${tipo === voce.id ? "bg-tide font-medium text-white" : "border border-line"}`}
+            className={`min-h-11 rounded-full px-3 text-sm ${tipo === voce.id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
             onClick={() => setTipo(voce.id)}
           >
             {t(voce.label)}
@@ -150,18 +151,18 @@ function Elenco() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <label className="text-xs text-mist">
           {t("Dal")}
-          <input type="date" value={dal} onChange={(event) => setDal(event.target.value)} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-deep px-3 text-sm text-foam" />
+          <input type="date" value={dal} onChange={(event) => setDal(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-sm text-foam" />
         </label>
         <label className="text-xs text-mist">
           {t("Al")}
-          <input type="date" value={al} onChange={(event) => setAl(event.target.value)} className="mt-1 min-h-11 w-full rounded-2xl border border-line bg-deep px-3 text-sm text-foam" />
+          <input type="date" value={al} onChange={(event) => setAl(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-sm text-foam" />
         </label>
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={scaricaCsv}>{t("Esporta CSV")}</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={scaricaPdf}>{t("Esporta PDF")}</button>
       </div>
-      {errore ? <p className="mt-4 text-sm text-brass">{t(errore)}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{t(errore)}</Errore> : null}
       {!rows && !errore ? <Sagome className="mt-4" /> : null}
       <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
         <table className="w-full min-w-[46rem] text-left text-sm">

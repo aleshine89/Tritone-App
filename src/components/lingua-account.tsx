@@ -52,7 +52,7 @@ export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
           <option value="en">English</option>
         </select>
       </label>
-      {note ? <p className="mt-2 text-sm text-brass">{note}</p> : null}
+      {note ? <p className="mt-2 text-sm text-warning">{note}</p> : null}
     </div>
   );
 }

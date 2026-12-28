@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { conferma, Sagome } from "@/components/bello";
 import { annunciaCestino } from "@/components/cestino";
@@ -33,6 +34,7 @@ import {
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, scadenzaStato } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { LetturaInCorso } from "@/components/wizard-sub";
@@ -312,7 +314,7 @@ function Area() {
       const limite = new Date(`${frame.oggi}T12:00:00Z`);
       limite.setUTCFullYear(limite.getUTCFullYear() + 2);
       if (draft.scadenza.slice(0, 10) > limite.toISOString().slice(0, 10)
-        && !window.confirm(t("Il certificato scade il {giorno}, tra più di due anni. Di solito vale un anno: l'anno è giusto?", { giorno: draft.scadenza.slice(0, 10).split("-").reverse().join("/") }))) {
+        && !(await chiedi({ testo: t("Il certificato scade il {giorno}, tra più di due anni. Di solito vale un anno: l'anno è giusto?", { giorno: draft.scadenza.slice(0, 10).split("-").reverse().join("/") }), si: t("Sì"), no: t("No") }))) {
         setError(t("Controlla l'anno della scadenza."));
         throw new Error(t("Controlla l'anno della scadenza."));
       }
@@ -365,14 +367,25 @@ function Area() {
   return (
     <div className="mx-auto max-w-3xl">
       <IndietroHome />
-      {voce === "mod" ? <h1 className="mt-2 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
+      {/* MOD & CNS si apre da Pianifica: due schede in cima, una pagina sola in Home (27/12/2026). */}
+      {voce === "pianifica" || voce === "mod" ? (
+        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Pianifica")}>
+          <button type="button" aria-pressed={voce === "pianifica"} onClick={() => setVoce("pianifica")} className={voce === "pianifica" ? "min-h-11 rounded-full border border-lagoon bg-surface px-2 text-sm font-semibold text-foam" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+            {t("Piano d'immersione")}
+          </button>
+          <button type="button" aria-pressed={voce === "mod"} onClick={() => setVoce("mod")} className={voce === "mod" ? "min-h-11 rounded-full border border-lagoon bg-surface px-2 text-sm font-semibold text-foam" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
+            {t("MOD & CNS")}
+          </button>
+        </div>
+      ) : null}
+      {voce === "mod" ? <h1 className="mt-4 text-3xl leading-none">{t("MOD & CNS")}</h1> : null}
       {voce === "specie" ? <h1 className="mt-2 text-3xl leading-none">{t("Specie")}</h1> : null}
       {ritaglio.pannello}
       {conChiave && !chiaveMia() ? <ChiaveFile /> : null}
       {permission === "denied" ? (
         <p className="mt-2 text-xs text-mist">{t("Le notifiche di Tritone sono bloccate. Sbloccale dalle impostazioni del telefono, alla voce Tritone.")}</p>
       ) : null}
-      {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       {leggendo ? <LetturaInCorso /> : saved && !error ? <p className="mt-3 text-sm text-foam">{saved}</p> : null}
 
       {voce === "brevetti" ? (
@@ -420,10 +433,10 @@ function Area() {
               </label>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => photoRef.current?.click()}>
+              <button type="button" disabled={leggendo} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => photoRef.current?.click()}>
                 {t("Foto dal telefono")}
               </button>
-              <button type="button" disabled={leggendo} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
+              <button type="button" disabled={leggendo} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => fileRef.current?.click()}>
                 {t("Scegli un file")}
               </button>
               {card.hasFile && !card.clearFile ? (
@@ -531,7 +544,7 @@ function Area() {
             />
           </div>
         )}
-        {cardOpen || visto ? null : cards === null ? <p className="mt-4 text-sm text-mist">{t("Carico i brevetti…")}</p> : null}
+        {cardOpen || visto ? null : cards === null ? <Sagome righe={2} className="mt-4" /> : null}
         {cardOpen || visto ? null : cards && cards.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun brevetto ancora.")}</p> : null}
         {cardOpen || visto ? null : (
         <ul className="mt-3 grid gap-2">
@@ -636,7 +649,7 @@ function Area() {
             {t("Aggiungi pezzo")}
           </button>
         )}
-        {pieces === null ? <p className="mt-4 text-sm text-mist">{t("Carico l'attrezzatura…")}</p> : null}
+        {pieces === null ? <Sagome righe={2} className="mt-4" /> : null}
         {pieces && pieces.length === 0 ? <p className="mt-4 text-sm text-mist">{t("Nessun pezzo ancora.")}</p> : null}
         <ul className="mt-3 grid gap-2">
           {pieces?.map((item) => (
@@ -651,7 +664,7 @@ function Area() {
               >
                 <p className="text-sm">{item.nome}</p>
                 <p className="mt-1 text-xs text-mist">{[item.marca, item.matricola].filter(Boolean).join(" · ") || t("Senza marca")}</p>
-                <p className="mt-1 text-xs text-brass">
+                <p className="mt-1 text-xs text-lagoon">
                   <Stato scadenza={item.scadenza} oggi={frame.oggi} />
                   {item.collaudo ? ` · ${t("collaudo {data}", { data: formatDay(item.collaudo) })}` : ""}
                 </p>
@@ -814,7 +827,7 @@ Lesioni da spine (razze, scorfani e simili):
       <>
       <button
         type="button"
-        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-brass px-4 text-sm text-brass"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm"
         onClick={() => stampaCartello(numeri, centro ? { nome: centro.nome, sede: centro.sede, telefono: centro.telefono } : null, t)}
       >
         {t("Stampa il cartello da appendere")}
@@ -1059,10 +1072,10 @@ function DocBlock({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => photoRef.current?.click()}>
+            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => photoRef.current?.click()}>
               {t("Foto dal telefono")}
             </button>
-            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => fileRef.current?.click()}>
+            <button type="button" disabled={leggendoDoc} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => fileRef.current?.click()}>
               {t("Scegli un file")}
             </button>
             {draft.hasFile && !draft.clearFile ? (
@@ -1103,7 +1116,7 @@ function DocBlock({
               event.target.value = "";
             }}
           />
-          {fileError ? <p className="mt-2 text-sm text-brass">{fileError}</p> : null}
+          {fileError ? <Errore className="mt-2 text-sm">{fileError}</Errore> : null}
           {draft.fileData && !draft.clearFile ? <AnteprimaLocale data={draft.fileData} type={draft.fileType} alt={draft.titolo || title} /> : null}
           {draft.id && draft.hasFile && !draft.fileData && !draft.clearFile ? (
             <div className="mt-3 overflow-hidden rounded-2xl border border-line">
@@ -1202,7 +1215,7 @@ function DocBlock({
             event.target.value = "";
           }}
         />
-        {fileError ? <p className="mt-2 text-sm text-brass">{fileError}</p> : null}
+        {fileError ? <Errore className="mt-2 text-sm">{fileError}</Errore> : null}
         </>
       )}
       {open || visto ? null : items === null ? <Sagome className="mt-4" /> : null}
@@ -1235,7 +1248,7 @@ function BrevettoRiga({ item, oggi, onOpen }: { item: Brevetto; oggi: string; on
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo || item.livello}</span>
         <span className="mt-1 block text-xs text-mist">{[item.ente, item.numero].filter(Boolean).join(" · ") || t("Senza altri dati")}</span>
-        <span className="mt-1 block text-xs text-brass">
+        <span className="mt-1 block text-xs text-lagoon">
           <Stato scadenza={item.scadenza} oggi={oggi} />
           {item.rilascio ? ` · ${t("rilasciato {data}", { data: formatDay(item.rilascio) })}` : ""}
         </span>
@@ -1250,7 +1263,7 @@ function BrevettoVista({ item, oggi, onBack, onEdit }: { item: Brevetto; oggi: s
   const [piena, setPiena] = useState(false);
   return (
     <div className="mt-4">
-      <button type="button" className="min-h-11 text-sm text-brass" onClick={onBack}>{t("Torna all'elenco")}</button>
+      <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onBack}>{t("Torna all'elenco")}</button>
       {item.hasFile ? (
         file ? (
           <button type="button" className="mt-3 block w-full overflow-hidden rounded-2xl border border-line bg-deep" onClick={() => setPiena(true)}>
@@ -1298,7 +1311,7 @@ function DocRiga({ item, oggi, onOpen }: { item: Documento; oggi: string; onOpen
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo}</span>
         <span className="mt-1 block text-xs text-mist">{[item.soggetto, item.numero].filter(Boolean).join(" · ") || t("Senza altri dati")}</span>
-        <span className="mt-1 block text-xs text-brass">
+        <span className="mt-1 block text-xs text-lagoon">
           <Stato scadenza={item.scadenza} oggi={oggi} />
           {item.rilascio ? ` · ${formatDay(item.rilascio)}` : ""}
         </span>
@@ -1313,7 +1326,7 @@ function DocVista({ item, oggi, onBack, onEdit }: { item: Documento; oggi: strin
   const [piena, setPiena] = useState(false);
   return (
     <div className="mt-4">
-      <button type="button" className="min-h-11 text-sm text-brass" onClick={onBack}>{t("Torna all'elenco")}</button>
+      <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onBack}>{t("Torna all'elenco")}</button>
       {item.hasFile ? (
         file ? (
           <button type="button" className="mt-3 block w-full overflow-hidden rounded-2xl border border-line bg-deep" onClick={() => setPiena(true)}>
@@ -1403,7 +1416,7 @@ function ChiaveFile() {
       <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
         {t("Salva su questo telefono")}
       </button>
-      {note ? <p className="text-xs text-brass">{note}</p> : null}
+      {note ? <p className="text-xs text-warning">{note}</p> : null}
     </form>
   );
 }

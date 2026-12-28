@@ -1,9 +1,11 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { leggiFoglio } from "@/lib/foglio";
 import { linkSoci, numeroWhatsapp, personeDaFoglio, type Invitato } from "@/lib/soci-trasloco";
 import { caricaSociInvitati, segnaSocioInvitato, sociInvitati, togliSocioInvitato, type SocioInvitato } from "@/lib/fondale.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 /**
  * Trasloco dalla carta (26/12/2026): il centro carica l'elenco dei soci da Excel e manda a ognuno l'invito
@@ -69,7 +71,7 @@ export function TraslocoSoci() {
   }
 
   async function togli(id: number | "tutti") {
-    if (!window.confirm(id === "tutti" ? t("Togliere tutto l'elenco? I soci già iscritti restano.") : t("Togliere questa persona dall'elenco?"))) return;
+    if (!(await chiedi({ testo: id === "tutti" ? t("Togliere tutto l'elenco? I soci già iscritti restano.") : t("Togliere questa persona dall'elenco?"), si: t("Togli"), grave: true }))) return;
     try {
       await togliSocioInvitato({ data: id === "tutti" ? { tutti: true } : { id } });
       await carica();
@@ -141,7 +143,7 @@ export function TraslocoSoci() {
             {t("{nome}: {ok} soci pronti", { nome: foglio.nome, ok: foglio.persone.length })}
             {foglio.scarti.length ? ` · ${foglio.scarti.length === 1 ? t("1 riga da sistemare") : t("{n} righe da sistemare", { n: foglio.scarti.length })}` : ""}
           </p>
-          {foglio.senzaTitoli ? <p className="text-brass">{t("Nella prima riga servono i titoli: nome (o cognome) e cellulare o mail. Scrivili e ricarica il file.")}</p> : null}
+          {foglio.senzaTitoli ? <Errore>{t("Nella prima riga servono i titoli: nome (o cognome) e cellulare o mail. Scrivili e ricarica il file.")}</Errore> : null}
           {foglio.scarti.length ? (
             <ul className="space-y-1 text-mist">
               {foglio.scarti.slice(0, 6).map((s) => (
@@ -166,7 +168,7 @@ export function TraslocoSoci() {
         </div>
       ) : null}
 
-      {nota ? <p className="mt-3 text-sm text-brass">{nota}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{nota}</p> : null}
       {fatto ? <p className="mt-3 text-sm text-lagoon">{fatto}</p> : null}
 
       {persone.length ? (

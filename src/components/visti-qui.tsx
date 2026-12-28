@@ -1,4 +1,6 @@
+import { Sagome } from "@/components/bello";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { SegnoPro } from "@/components/segno-pro";
@@ -65,7 +67,7 @@ export function VistiQui({ puntoId }: { puntoId: number }) {
     return (
       <div className="mt-4">
         <p className="px-1 text-xs text-mist">{t("Visti qui")}</p>
-        <p className="mt-1 px-1 text-sm text-mist">{t("Carico le specie…")}</p>
+        <Sagome righe={2} className="mt-1" />
       </div>
     );
   }
@@ -357,7 +359,7 @@ function Dettaglio({
             <p className="text-xs text-mist">{zona ? t("Mesi in cui è stata segnalata in zona") : t("Mesi in cui i sub l'hanno vista qui")}</p>
             <div className="mt-1 grid grid-cols-12 gap-0.5 text-center text-xs">
               {INIZIALI.map((l, i) => (
-                <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-brass" : ""}`}>{l}</span>
+                <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-foam" : ""}`}>{l}</span>
               ))}
             </div>
           </>
@@ -373,7 +375,7 @@ function Dettaglio({
           <Link to="/personale" search={{ voce: "specie" }} className="-my-3 inline-flex min-h-11 items-center text-xs text-lagoon underline underline-offset-4">{t("Scheda nello Scubadex")}</Link>
         </div>
         {!vista && nelCatalogo && !pro ? <p className="mt-1 text-xs text-brass">{t("Disponibile con Pro")}</p> : null}
-        {errore ? <p className="mt-1 text-xs text-danger">{errore}</p> : null}
+        {errore ? <Errore className="mt-1 text-xs">{errore}</Errore> : null}
       </div>
     </div>
   );

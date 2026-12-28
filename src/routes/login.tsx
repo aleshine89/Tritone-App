@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { authClient, authEnabled, GROK_PROVIDERS, signIn, signInGoogle } from "@/lib/auth/client";
 import { AccessoGoogle, BottoneGoogle } from "@/components/accesso-google";
@@ -408,7 +409,7 @@ function LoginCard() {
           autoComplete={nuovaPassword ? "new-password" : "current-password"}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="min-h-11 w-full rounded-xl border border-line bg-abyss py-2 pr-12 pl-3 outline-none focus-visible:border-brass"
+          className="min-h-11 w-full rounded-xl border border-line bg-abyss py-2 pr-12 pl-3 outline-none focus-visible:border-lagoon"
         />
         <button
           type="button"
@@ -421,7 +422,7 @@ function LoginCard() {
         </button>
       </span>
       {nuovaPassword ? (
-        <span className={`mt-1 block text-xs ${password.length >= 10 || !password ? "text-mist" : "text-brass"}`}>
+        <span className={`mt-1 block text-xs ${password.length >= 10 || !password ? "text-mist" : "text-warning"}`}>
           {password.length >= 10 ? t("Va bene.") : t("Almeno 10 caratteri ({n} di 10)", { n: password.length })}
         </span>
       ) : null}
@@ -441,7 +442,7 @@ function LoginCard() {
           }}
         >
           {campoPassword("Password", true)}
-          {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
           <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon font-medium disabled:opacity-60">
             {busy ? t("Attendi…") : t("Salva la password")}
           </button>
@@ -490,11 +491,11 @@ function LoginCard() {
                 if (!nuova && solo.length === 6) void verifica(email, solo);
               }}
               aria-label={t("Codice di 6 cifre")}
-              className="mx-auto block min-h-16 w-full max-w-72 rounded-2xl border border-line bg-abyss text-center text-4xl tracking-[0.4em] tabular-nums outline-none focus-visible:border-brass"
+              className="mx-auto block min-h-16 w-full max-w-72 rounded-2xl border border-line bg-abyss text-center text-4xl tracking-[0.4em] tabular-nums outline-none focus-visible:border-lagoon"
             />
           </label>
           {nuova ? campoPassword("Nuova password", true) : null}
-          {error ? <p className="text-center text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="justify-center text-center text-sm">{t(error)}</Errore> : null}
           {info ? <p className="text-center text-sm text-lagoon">{t(info)}</p> : null}
           {nuova ? (
             <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon font-medium text-ink disabled:opacity-60">
@@ -660,14 +661,14 @@ function LoginCard() {
                 spellCheck={false}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-brass"
+                className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon"
               />
             </label>
             {suggerita ? (
               <button
                 type="button"
                 onClick={() => setEmail(suggerita)}
-                className="block w-full rounded-xl border border-brass/60 bg-abyss px-3 py-2 text-left text-sm"
+                className="block w-full rounded-xl border border-warning/60 bg-abyss px-3 py-2 text-left text-sm"
               >
                 {t("Forse intendevi")} <span className="font-medium break-all">{suggerita}</span>? <span className="text-lagoon">{t("Tocca per correggere")}</span>
               </button>
@@ -676,7 +677,7 @@ function LoginCard() {
             {mode === "reset" ? null : campoPassword(mode === "up" ? "Scegli una password" : "Password", mode === "up")}
             {fatta ? <p className="text-sm text-lagoon">{t("Password aggiornata. Ora puoi entrare.")}</p> : null}
             {conGoogle ? (
-              <div className="rounded-xl border border-brass/60 bg-abyss p-3">
+              <div className="rounded-xl border border-warning/60 bg-abyss p-3">
                 <p className="text-sm">{t("Questa mail entra con Google. Tocca il tasto qui sotto: la password non serve.")}</p>
                 <div className="mt-3">
                   {googleNuovo ? (
@@ -694,7 +695,7 @@ function LoginCard() {
                 </div>
               </div>
             ) : null}
-            {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+            {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
             <button
               type="submit"
               disabled={busy || !authEnabled}

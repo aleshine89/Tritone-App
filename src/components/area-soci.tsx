@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Iniziali, Sagome } from "@/components/bello";
+import { Errore } from "@/components/errore";
+import { FondaleVuoto, Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
 import { Users, Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
@@ -25,6 +26,7 @@ import {
 import { formatDay, oggiRoma } from "@/lib/format";
 import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 type SceltaNumero = "nuovo" | "precedente";
 
@@ -50,7 +52,7 @@ export function PulsanteSoci() {
     <Link to="/soci" className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 text-base font-medium text-foam">
       <Users className="size-5 shrink-0 text-lagoon" aria-hidden />
       <span className="flex-1">{t("Soci")}</span>
-      {inAttesa ? <span className="text-xs font-normal text-brass">{t("{n} in attesa", { n: inAttesa })}</span> : null}
+      {inAttesa ? <span className="text-xs font-normal text-warning">{t("{n} in attesa", { n: inAttesa })}</span> : null}
     </Link>
   );
 }
@@ -108,7 +110,7 @@ export function AreaSoci() {
 
   async function decidi(submissionId: number, azione: "accetta" | "rifiuta", nota: string, numeroScelta: SceltaNumero) {
     if (busy) return;
-    if (azione === "rifiuta" && !window.confirm(t("Rifiutare questa Scheda socio?"))) return;
+    if (azione === "rifiuta" && !(await chiedi({ testo: t("Rifiutare questa Scheda socio?"), si: t("Rifiuta"), grave: true }))) return;
     setBusy(true);
     setErrore(null);
     try {
@@ -123,21 +125,19 @@ export function AreaSoci() {
 
   return (
     <div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <div className="mt-4">
           <div className="flex flex-wrap gap-2">
-            <Link to="/comunicazioni-soci" className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
+            <Link to="/comunicazioni-soci" className="inline-flex min-h-11 items-center rounded-full border border-lagoon px-3.5 text-sm font-medium text-lagoon">
               {t("Comunicazioni e documenti")}
             </Link>
-            <Link to="/attivita-soci" search={{ id: undefined, club: undefined, socio: false, viaggio: undefined, invio: false }} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium">
-              {t("Attività")}
-            </Link>
+            {/* «Attività» stava anche qui: dal 27/12/2026 si apre solo dal riquadro «Attività e viaggi» della Home (sua scelta). */}
             <button
               type="button"
               onClick={() => setTrasloco((v) => !v)}
-              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${trasloco ? "bg-lagoon/15 text-lagoon" : "border border-lagoon text-lagoon"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium text-lagoon ${trasloco ? "border-lagoon bg-surface" : "border-lagoon"}`}
             >
               {t("Porta dentro i soci")}
             </button>
@@ -145,7 +145,7 @@ export function AreaSoci() {
           {trasloco ? <TraslocoSoci /> : null}
           <label className="mt-4 block">
             <span className="mb-2 block text-sm font-medium">{t("Cerca per nome o cognome")}</span>
-            <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Nome o cognome")} className="min-h-12 w-full rounded-2xl border border-line bg-abyss px-4 text-base outline-none focus-visible:border-lagoon" />
+            <input value={cerca} onChange={(event) => setCerca(event.target.value)} placeholder={t("Nome o cognome")} className="min-h-12 w-full rounded-full border border-line bg-abyss px-5 text-base outline-none focus-visible:border-lagoon" />
           </label>
           <div className="mt-4">
             <p className="mb-2 text-sm font-medium">{t("Anno")}</p>
@@ -154,7 +154,7 @@ export function AreaSoci() {
                 <button
                   key={voce}
                   type="button"
-                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${scelto === voce ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${scelto === voce ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
                   onClick={() => setAnno(voce)}
                 >
                   {voce}
@@ -172,7 +172,7 @@ export function AreaSoci() {
           <div className="mt-4 flex rounded-full border border-line p-1" role="group" aria-label={t("Soci")}>
             <button
               type="button"
-              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "attivi" ? "bg-lagoon font-medium text-ink" : ""}`}
+              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "attivi" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
               aria-pressed={vista === "attivi"}
               onClick={() => {
                 setVista("attivi");
@@ -183,7 +183,7 @@ export function AreaSoci() {
             </button>
             <button
               type="button"
-              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "rifiutati" ? "bg-lagoon font-medium text-ink" : ""}`}
+              className={`min-h-11 flex-1 rounded-full text-sm ${vista === "rifiutati" ? "bg-surface font-medium text-foam ring-1 ring-lagoon" : "text-mist"}`}
               aria-pressed={vista === "rifiutati"}
               onClick={() => {
                 setVista("rifiutati");
@@ -199,7 +199,7 @@ export function AreaSoci() {
               corrente={aperto.anno === dato.anno}
               annoDopo={aperto.anno > dato.anno}
               onAnnulla={async () => {
-                if (!window.confirm(t("Annullare l'iscrizione per il {anno}? La scheda torna da decidere e il numero torna libero.", { anno: aperto.anno }))) return;
+                if (!(await chiedi({ testo: t("Annullare l'iscrizione per il {anno}? La scheda torna da decidere e il numero torna libero.", { anno: aperto.anno }), si: t("Sì"), no: t("No"), grave: true }))) return;
                 setBusy(true);
                 setErrore(null);
                 try {
@@ -228,7 +228,7 @@ export function AreaSoci() {
                 }
               }}
               onRimuovi={async () => {
-                if (!window.confirm(t("Togliere questo socio dall'anno in corso? Il numero non si riusa."))) return;
+                if (!(await chiedi({ testo: t("Togliere questo socio dall'anno in corso? Il numero non si riusa."), si: t("Togli"), grave: true }))) return;
                 setBusy(true);
                 setErrore(null);
                 try {
@@ -244,17 +244,17 @@ export function AreaSoci() {
             />
           ) : (
             <>
-              {visibili.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessun socio in questo anno.")}</p> : (
+              {visibili.length === 0 ? (q ? <p className="mt-3 text-sm text-mist">{t("Nessun socio in questo anno.")}</p> : <FondaleVuoto className="mt-3" chi="stella" titolo={t("Nessun socio in questo anno.")} />) : (
               <ul className="mt-3 overflow-hidden rounded-2xl border border-line bg-deep">
                 {visibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
-                    <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero}</span>
+                    <span className="w-8 shrink-0 text-sm font-medium text-lagoon">{row.numero}</span>
                     <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">{row.brevetto || t("Brevetto non indicato")}</span>
                     </span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
                       {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                     </span>
                     <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm" onClick={() => setApertoId(row.id)}>
@@ -304,7 +304,7 @@ export function AreaSoci() {
               <ul className="mt-3 overflow-hidden rounded-2xl border border-line bg-deep">
                 {rifiutatiVisibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
-                    <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero ?? "—"}</span>
+                    <span className="w-8 shrink-0 text-sm font-medium text-lagoon">{row.numero ?? "—"}</span>
                     <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
@@ -341,10 +341,10 @@ function SceltaNumeroSocio({
   if (!precedente) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "nuovo" ? "bg-tide font-medium text-white" : "border border-line"}`} onClick={() => onChange("nuovo")}>
+      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "nuovo" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange("nuovo")}>
         {t("Nuovo numero")}
       </button>
-      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "precedente" ? "bg-tide font-medium text-white" : "border border-line"}`} onClick={() => onChange("precedente")}>
+      <button type="button" className={`min-h-11 rounded-full px-4 text-sm ${valore === "precedente" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange("precedente")}>
         {t("Tieni il n. {numero}", { numero: precedente })}
       </button>
     </div>
@@ -413,7 +413,7 @@ function DettaglioRifiutato({
       </button>
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-brass">{row.numero == null ? "—" : t("N. {numero}", { numero: row.numero })}</p>
+          <p className="text-xs text-lagoon">{row.numero == null ? "—" : t("N. {numero}", { numero: row.numero })}</p>
           <p className="mt-1 text-lg font-medium">{row.cognome} {row.nome}</p>
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{row.rifiutatoIl ? formatDay(row.rifiutatoIl) : ""}</p>
@@ -426,7 +426,7 @@ function DettaglioRifiutato({
       </label>
       <SceltaNumeroSocio precedente={row.numeroPrecedente} valore={numero} onChange={setNumero} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => void onNota(nota)}>
+        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => void onNota(nota)}>
           {t("Salva nota")}
         </button>
         <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void onRipristina(nota, numero)}>
@@ -471,12 +471,12 @@ function DettaglioSocio({
       </button>
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-brass">{t("N. {numero}", { numero: row.numero })}</p>
+          <p className="text-xs text-lagoon">{t("N. {numero}", { numero: row.numero })}</p>
           <p className="mt-1 text-lg font-medium">{row.cognome} {row.nome}</p>
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{t("Accettato il {data}", { data: formatDay(row.accettatoIl) })} · {t("Anno {anno}", { anno: row.anno })}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
           {daRinnovare ? t("Da rinnovare") : t("Attivo")}
         </span>
       </div>
@@ -485,16 +485,16 @@ function DettaglioSocio({
         <input value={nota} onChange={(event) => setNota(event.target.value)} className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon" />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => void onNota(nota)}>
+        <button type="button" disabled={busy || nota.trim() === row.nota.trim()} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => void onNota(nota)}>
           {t("Salva nota")}
         </button>
         {corrente ? (
-          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onRimuovi()}>
+          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger disabled:opacity-60" onClick={() => void onRimuovi()}>
             {t("Togli socio")}
           </button>
         ) : null}
         {annoDopo ? (
-          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onAnnulla()}>
+          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger disabled:opacity-60" onClick={() => void onAnnulla()}>
             {t("Annulla iscrizione {anno}", { anno: row.anno })}
           </button>
         ) : null}
@@ -578,7 +578,7 @@ export function AllegatoComunicazione({ id, nome }: { id: number; nome: string }
           {t("Scarica")} {nome}
         </button>
       </div>
-      {errore ? <p className="text-xs text-brass">{t("Documento non disponibile.")}</p> : null}
+      {errore ? <Errore className="text-xs">{t("Documento non disponibile.")}</Errore> : null}
       {piena && data ? <FotoPiena src={data} alt={nome} onClose={() => setPiena(false)} /> : null}
     </li>
   );
@@ -633,7 +633,7 @@ function TesseraSocio({
             <ClubLogo id={clubId} hasLogo={hasLogo} name={club} className="absolute inset-0 h-14 w-14 bg-white object-contain" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wide text-brass">{t("Tessera socio")}</p>
+            <p className="text-xs uppercase tracking-wide text-lagoon">{t("Tessera socio")}</p>
             <p className="mt-1 text-sm text-mist">{club}</p>
           </div>
         </div>
@@ -700,6 +700,38 @@ function TesseraScheda({ submissionId }: { submissionId: number }) {
   return <TesseraSocio intestatario={tessera.intestatario} numero={tessera.numero} club={tessera.club} clubId={tessera.clubId} hasLogo={tessera.hasLogo} anno={tessera.anno} verifica={tessera.verifica} />;
 }
 
+/** In Home si legge l'ultima comunicazione del diving, in breve: le altre e il testo intero si aprono con un tocco (27/12/2026). */
+function ComunicazioniDiving({ voci }: { voci: MioDiving["comunicazioni"] }) {
+  const t = useT();
+  const [tutte, setTutte] = useState(false);
+  const lunga = voci[0].corpo.length > 160 || voci[0].corpo.split("\n").length > 4;
+  return (
+    <>
+      <ul className="mt-2 space-y-3">
+        {(tutte ? voci : voci.slice(0, 1)).map((voce) => (
+          <li key={voce.id}>
+            <p className="text-sm font-medium">{voce.titolo}</p>
+            <p className="text-xs text-mist">{formatDay(voce.quando)}</p>
+            <p className={tutte ? "mt-1 whitespace-pre-wrap text-sm text-mist" : "mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-mist"}>{voce.corpo}</p>
+            {voce.file.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {voce.file.map((allegato) => (
+                  <AllegatoComunicazione key={allegato.id} id={allegato.id} nome={allegato.nome} />
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {voci.length > 1 || lunga ? (
+        <button type="button" aria-expanded={tutte} className="mt-1 min-h-11 text-sm text-lagoon" onClick={() => setTutte((v) => !v)}>
+          {tutte ? t("Mostra solo l'ultima") : voci.length > 1 ? t("Vedi tutte ({n})", { n: voci.length }) : t("Leggi tutto")}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function IMieiDiving() {
   const t = useT();
   const [righe, setRighe] = useState<MioDiving[] | null>(null);
@@ -752,7 +784,7 @@ export function IMieiDiving() {
                     <p className="truncate text-base font-medium">{row.nome}</p>
                     <p className="mt-1 text-sm text-mist">{t("N. {numero}", { numero: row.numero })} · {t("Anno {anno}", { anno: row.anno })}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
                     {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                   </span>
                 </div>
@@ -790,24 +822,7 @@ export function IMieiDiving() {
                 </div>
                 <div className="mt-3 border-t border-line pt-3">
                   <p className="text-sm font-medium">{t("Comunicazioni")}</p>
-                  {row.comunicazioni.length === 0 ? <p className="mt-1 text-sm text-mist">{t("Nessuna comunicazione, per ora.")}</p> : (
-                    <ul className="mt-2 space-y-3">
-                      {row.comunicazioni.map((voce) => (
-                        <li key={voce.id}>
-                          <p className="text-sm font-medium">{voce.titolo}</p>
-                          <p className="text-xs text-mist">{formatDay(voce.quando)}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-mist">{voce.corpo}</p>
-                          {voce.file.length > 0 ? (
-                            <ul className="mt-2 space-y-2">
-                              {voce.file.map((allegato) => (
-                                <AllegatoComunicazione key={allegato.id} id={allegato.id} nome={allegato.nome} />
-                              ))}
-                            </ul>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {row.comunicazioni.length === 0 ? <p className="mt-1 text-sm text-mist">{t("Nessuna comunicazione, per ora.")}</p> : <ComunicazioniDiving voci={row.comunicazioni} />}
                 </div>
               </div>
             </li>
@@ -868,7 +883,7 @@ export function DecisioneSocio({
   const tessera = stato.stato === "accettato" && stato.numero && !stato.rimosso ? <TesseraScheda submissionId={submissionId} /> : null;
   if (!banco) {
     if (stato.stato === "in-attesa") return <p className="mt-3 text-sm text-mist">{t("In attesa di accettazione dal diving.")} {stato.anno ? t("Anno {anno}", { anno: stato.anno }) : ""}</p>;
-    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-brass">{t("Il diving non ha accettato il modulo.")}</p>;
+    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-warning">{t("Il diving non ha accettato il modulo.")}</p>;
     if (stato.rimosso) return <p className="mt-3 text-sm text-mist">{t("Non sei più socio di questo diving per l'anno in corso.")}</p>;
     return (
       <>
@@ -901,7 +916,7 @@ export function DecisioneSocio({
         <input value={nota} onChange={(event) => setNota(event.target.value)} placeholder={t("socio ordinario, sostenitore…")} className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon" />
       </label>
       <SceltaNumeroSocio precedente={stato.numeroPrecedente} valore={numero} onChange={setNumero} />
-      {errore ? <p className="mt-2 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -926,8 +941,8 @@ export function DecisioneSocio({
             type="button"
             disabled={busy}
             className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
-            onClick={() => {
-              if (!window.confirm(t("Rifiutare questa Scheda socio?"))) return;
+            onClick={async () => {
+              if (!(await chiedi({ testo: t("Rifiutare questa Scheda socio?"), si: t("Rifiuta"), grave: true }))) return;
               setBusy(true);
               setErrore(null);
               void decidiSocio({ data: { submissionId, azione: "rifiuta", nota: "", numeroScelta: "nuovo" } })

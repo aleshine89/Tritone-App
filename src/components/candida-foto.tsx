@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { useCatalogo } from "@/lib/scubadex-pigro";
@@ -85,7 +86,7 @@ export function CandidaFoto({
       ) : controllo === "attesa" ? (
         <p className="mt-3 text-sm text-mist">{t("Controllo la foto…")}</p>
       ) : controllo !== "ok" ? (
-        <p className="mt-3 text-sm text-brass">{MOTIVI[controllo]}</p>
+        <p className="mt-3 text-sm text-warning">{MOTIVI[controllo]}</p>
       ) : !nelCatalogo.length ? (
         <p className="mt-3 text-sm text-mist">{t("Prima segna in questa immersione la specie che c'è nella foto, anche con «Cos'è questa?».")}</p>
       ) : (
@@ -107,7 +108,7 @@ export function CandidaFoto({
           </button>
         </>
       )}
-      {errore ? <p className="mt-2 text-sm text-danger">{errore}</p> : null}
+      {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
     </FoglioBasso>
   );
 }

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { aggiungiTratto, firmaBasta, INCHIOSTRO, misuraVuota } from "@/lib/firma";
 import { useT } from "@/lib/i18n";
@@ -83,7 +84,7 @@ export function TappetoFirmaDito({ onChange, etichetta }: { onChange: (data: str
     <div className="mt-3">
       <p className="mb-1 text-sm text-mist">{etichetta ?? t("Firma col dito")}</p>
       <canvas ref={ref} className="h-36 w-full touch-none rounded-xl border border-line bg-white" onPointerDown={giu} onPointerMove={muovi} onPointerUp={su} onPointerCancel={su} />
-      {corta ? <p className="mt-1 text-sm text-brass">{t("Così non è una firma: firma di nuovo.")}</p> : null}
+      {corta ? <Errore className="mt-1 text-sm">{t("Così non è una firma: firma di nuovo.")}</Errore> : null}
       {segni ? (
         <button type="button" className="mt-1 min-h-11 text-sm text-mist underline underline-offset-4" onClick={ricomincia}>
           {t("Firma di nuovo")}

@@ -1,4 +1,6 @@
+import { numero, virgola } from "@/lib/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BookmarkPlus, BookOpen, ChevronDown, FileDown, FlaskConical, Gauge, GitCompare, Info, Lock, Timer, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
@@ -13,7 +15,7 @@ import { PannelloGrafici } from "@/components/grafici-piano";
 import { Differenze, Etichetta, GraficoPiano, Lavagnetta, Riepilogo, Schede, immagineLavagnetta, stiliGas, type NumeroRiepilogo, type PianoRiserva, type StileGas } from "@/components/piano-vista";
 import { condividiImmagine } from "@/lib/cartoline";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 const ALGOS: { id: Algo; label: string }[] = [
   { id: "zhl16b", label: "Bühlmann ZHL-16B" },
@@ -530,19 +532,19 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       return (
         <p className="mt-3 text-sm text-mist">
           {t("Loop in fondo: O2 {o2}% · He {he}%.", { o2: Math.round(loopNow.fo2), he: Math.round(loopNow.fhe) })}
-          {` ${t("PpO2 di fondo {val}.", { val: loopNow.po2.toFixed(2) })}`}
+          {` ${t("PpO2 di fondo {val}.", { val: numero(loopNow.po2, 2) })}`}
           {` ${t("END {m} m.", { m: endVivo != null ? endVivo.toFixed(0) : "—" })}`}
-          {densitaNow != null ? ` ${t("{n} g/L", { n: densitaNow.toFixed(1) })}` : ""}
+          {densitaNow != null ? ` ${t("{n} g/L", { n: numero(densitaNow, 1) })}` : ""}
         </p>
       );
     }
     return (
       <p className="mt-3 text-sm text-mist">
         {mix && mix.n2 >= 0 ? t("Azoto {n}%.", { n: Math.round(mix.n2) }) : t("La somma supera il 100%.")}
-        {mod14 != null && Number.isFinite(mod14) ? ` ${t("MOD a PpO2 1.40: {m} m.", { m: mod14.toFixed(0) })}` : ""}
-        {ppo2Now != null ? ` ${t("PpO2 di fondo {val}.", { val: ppo2Now.toFixed(2) })}` : ""}
+        {mod14 != null && Number.isFinite(mod14) ? ` ${t("MOD a PpO2 1,40: {m} m.", { m: mod14.toFixed(0) })}` : ""}
+        {ppo2Now != null ? ` ${t("PpO2 di fondo {val}.", { val: numero(ppo2Now, 2) })}` : ""}
         {endNow != null ? ` ${t("END {m} m.", { m: endNow.toFixed(0) })}` : ""}
-        {densitaNow != null ? ` ${t("{n} g/L", { n: densitaNow.toFixed(1) })}` : ""}
+        {densitaNow != null ? ` ${t("{n} g/L", { n: numero(densitaNow, 1) })}` : ""}
       </p>
     );
   }
@@ -555,13 +557,13 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       </div>
       <details className="mt-4 rounded-card border border-line bg-deep px-4 py-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
-          <BookmarkPlus className="size-4 text-brass" aria-hidden />
+          <BookmarkPlus className="size-4 text-lagoon" aria-hidden />
           {t("Modelli salvati")}{modelli.length ? ` · ${modelli.length}` : ""}
-          <ChevronDown className="ml-auto size-4 text-brass" aria-hidden />
+          <ChevronDown className="ml-auto size-4 text-lagoon" aria-hidden />
         </summary>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={nomeModello} onChange={(event) => setNomeModello(event.target.value)} placeholder={t("Nome del modello")} className={inputClass} />
-          <button type="button" className="min-h-11 shrink-0 rounded-full bg-tide px-4 text-sm font-medium text-white" onClick={salvaModello}>
+          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm font-medium" onClick={salvaModello}>
             {t("Salva modello")}
           </button>
         </div>
@@ -593,7 +595,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                 setModifica(null);
                 setError(null);
               }}
-              className={`min-h-11 rounded-full border px-4 text-sm ${aperta === voce.n ? "border-brass bg-deep" : "border-line"}`}
+              className={`min-h-11 rounded-full border px-4 text-sm ${aperta === voce.n ? "border-lagoon bg-deep" : "border-line"}`}
             >
               {t("Immersione {n}", { n: voce.n })}
             </button>
@@ -621,11 +623,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           <div className="grid grid-cols-2 gap-4">
             <label className="block">
               <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Waves className="size-4 text-lagoon" aria-hidden />{t("Profondità (m)")}</span>
-              <input inputMode="decimal" value={depth} onChange={(event) => setDepth(event.target.value)} className="w-full bg-transparent text-5xl leading-none text-lagoon outline-none" />
+              <input inputMode="decimal" value={depth} onChange={(event) => setDepth(event.target.value)} className="w-full rounded-lg bg-transparent text-5xl leading-none text-lagoon" />
             </label>
             <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Timer className="size-4 text-brass" aria-hidden />{t("Tempo di fondo (min)")}</span>
-              <input inputMode="decimal" value={bottomMin} onChange={(event) => setBottomMin(event.target.value)} className="w-full bg-transparent text-5xl leading-none outline-none" />
+              <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Timer className="size-4 text-lagoon" aria-hidden />{t("Tempo di fondo (min)")}</span>
+              <input inputMode="decimal" value={bottomMin} onChange={(event) => setBottomMin(event.target.value)} className="w-full rounded-lg bg-transparent text-5xl leading-none" />
             </label>
           </div>
           <Spiega className="mt-3">{t("Il tempo di fondo è il runtime a cui lasci la profondità massima. La discesa è già compresa. I livelli, se ci sono, vengono dopo.")}</Spiega>
@@ -642,7 +644,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                     if (modo !== "oc") setAperte((cur) => ({ ...cur, ccr: true }));
                     forget();
                   }}
-                  className={`min-h-11 rounded-xl border text-sm ${extra.circuito === modo ? "border-brass bg-surface text-brass" : "border-line"}`}
+                  className={`min-h-11 rounded-xl border text-sm ${extra.circuito === modo ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 >
                   {modo === "oc" ? t("Circuito aperto") : modo === "ccr" ? "CCR" : t("SCR passivo")}
                 </button>
@@ -669,7 +671,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                         setVpmLevel(level);
                         forget();
                       }}
-                      className={`min-h-11 rounded-xl border text-sm ${vpmLevel === level ? "border-brass bg-surface text-brass" : "border-line"}`}
+                      className={`min-h-11 rounded-xl border text-sm ${vpmLevel === level ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                     >
                       +{level}
                     </button>
@@ -725,13 +727,13 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                         <input inputMode="decimal" value={livello.minutes} placeholder={t("minuti")} onChange={(event) => patchLivello(index, "minutes", event.target.value)} className={inputClass} />
                       </Field>
                     </div>
-                    {oltre ? <p className="mt-2 text-xs text-brass">{t("Più fondo della profondità massima: il profilo scende ancora.")}</p> : null}
+                    {oltre ? <p className="mt-2 text-xs text-warning">{t("Più fondo della profondità massima: il profilo scende ancora.")}</p> : null}
                   </li>
                 );
               })}
             </ol>
           )}
-          <button type="button" disabled={extra.livelli.length >= MAX_LIVELLI} onClick={aggiungiLivello} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-40">
+          <button type="button" disabled={extra.livelli.length >= MAX_LIVELLI} onClick={aggiungiLivello} className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-40">
             {t("Aggiungi livello")}
           </button>
           {prontiLivelli.length > 0 ? (
@@ -750,7 +752,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           {sulLoop(extra) ? (
             <div className="mt-4">
               <p className="text-sm text-mist">{extra.circuito === "scr" ? t("Gas di rifornimento e gas deco si modificano nella sezione SCR.") : t("Diluente e bailout si modificano nella sezione CCR.")}</p>
-              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{extra.circuito === "scr" ? t("Apri la sezione SCR") : t("Apri la sezione CCR")}</button>
+              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm">{extra.circuito === "scr" ? t("Apri la sezione SCR") : t("Apri la sezione CCR")}</button>
             </div>
           ) : (
             <div className="mt-4">
@@ -765,7 +767,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                   deco={deco}
                   setDeco={setDeco}
                   titolo={t("Gas di decompressione")}
-                  nota={t("Fino a tre. Il piano passa al gas più ricco di ossigeno quando la quota è uguale o sopra il cambio e la PpO2 resta entro 1.65. L'ossigeno a 6 m ci sta. Vale anche sui livelli.")}
+                  nota={t("Fino a tre. Il piano passa al gas più ricco di ossigeno quando la quota è uguale o sopra il cambio e la PpO2 resta entro 1,65. L'ossigeno a 6 m ci sta. Vale anche sui livelli.")}
                 />
               </div>
             </div>
@@ -790,8 +792,8 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             ) : (
             <>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: true })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-brass bg-surface text-brass" : "border-line"}`}>{t("Setpoint fisso")}</button>
-              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: false })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-line" : "border-brass bg-surface text-brass"}`}>{t("Setpoint variabile")}</button>
+              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: true })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{t("Setpoint fisso")}</button>
+              <button type="button" onClick={() => { setExtra((cur) => ({ ...cur, spFisso: false })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.spFisso ? "border-line" : "border-lagoon bg-surface font-medium text-foam"}`}>{t("Setpoint variabile")}</button>
             </div>
             {extra.spFisso ? (
               <div className="mt-3">
@@ -833,7 +835,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                 deco={deco}
                 setDeco={setDeco}
                 titolo={extra.circuito === "scr" ? t("Gas di decompressione") : t("Gas di bailout")}
-                nota={extra.circuito === "scr" ? t("Fino a tre. In risalita il piano lascia il loop al primo cambio gas e finisce a circuito aperto. Senza gas deco, lascia il loop dove diventerebbe ipossico e risale sul gas di fondo.") : t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1.65.")}
+                nota={extra.circuito === "scr" ? t("Fino a tre. In risalita il piano lascia il loop al primo cambio gas e finisce a circuito aperto. Senza gas deco, lascia il loop dove diventerebbe ipossico e risale sul gas di fondo.") : t("Fino a tre. Servono quando simuli il bailout: da quella quota in su il piano resta a circuito aperto e sceglie il gas più ricco di ossigeno, con PpO2 entro 1,65.")}
               />
             </div>
           </Sezione>
@@ -850,7 +852,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             <p className="text-sm text-mist">{t("Dove ti immergi")}</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {(["salata", "dolce"] as const).map((acqua) => (
-                <button key={acqua} type="button" onClick={() => { setExtra((cur) => ({ ...cur, acqua })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.acqua === acqua ? "border-brass bg-surface text-brass" : "border-line"}`}>{acqua === "salata" ? t("Mare (acqua salata)") : t("Lago (acqua dolce)")}</button>
+                <button key={acqua} type="button" onClick={() => { setExtra((cur) => ({ ...cur, acqua })); forget(); }} className={`min-h-11 rounded-xl border text-sm ${extra.acqua === acqua ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{acqua === "salata" ? t("Mare (acqua salata)") : t("Lago (acqua dolce)")}</button>
               ))}
             </div>
             <div className="mt-3">
@@ -872,7 +874,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
             <p className="text-sm text-mist">{t("Ultima tappa")}</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {([3, 5, 6] as const).map((stop) => (
-                <button key={stop} type="button" onClick={() => { setLastStop(stop); forget(); }} className={`min-h-11 rounded-xl border text-sm ${lastStop === stop ? "border-brass bg-surface text-brass" : "border-line"}`}>{stop} m</button>
+                <button key={stop} type="button" onClick={() => { setLastStop(stop); forget(); }} className={`min-h-11 rounded-xl border text-sm ${lastStop === stop ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>{stop} m</button>
               ))}
             </div>
             <Spiega className="mt-2">{t("Da 6 m alla superficie la risalita è a 1 m/min, qualunque sia la velocità impostata.")}</Spiega>
@@ -905,14 +907,14 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
               </Field>
             </div>
           ) : null}
-          {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: densitaNow.toFixed(1) })}</p> : null}
+          {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: numero(densitaNow, 1) })}</p> : null}
           <Spiega className="mt-3">{t("Gas perso e bailout si provano nella scheda Imprevisti (o Bailout) del piano, dopo il calcolo.")}</Spiega>
           <Spiega className="mt-3">{t("Profilo a quadrato: discesa, fondo, risalita a tappe da 3 m. Scegli ZHL-16B, ZHL-16C o VPM-B. Vale anche per trimix e per la decompressione, con gas di fondo e fino a tre gas di risalita. Dopo un piano puoi aggiungerne un altro: i minuti in superficie lasciano il gas inerte ancora nei tessuti, e il piano successivo ne tiene conto.")}</Spiega>
-          <p className="mt-3 rounded-2xl border border-brass/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
+          <p className="mt-3 rounded-2xl border border-warning/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
         </Sezione>
 
         {modifica != null ? (
-          <p className="mt-3 text-sm text-brass">{t("Stai modificando l'immersione {n}. Se dopo ci sono altre immersioni, salvarla le cancella: intervallo e gas residuo non varrebbero più.", { n: modifica })}</p>
+          <p className="mt-3 text-sm text-warning">{t("Stai modificando l'immersione {n}. Se dopo ci sono altre immersioni, salvarla le cancella: intervallo e gas residuo non varrebbero più.", { n: modifica })}</p>
         ) : null}
 
         {(modifica != null && modifica > 1) || (modifica == null && serie.length > 0) ? (
@@ -924,8 +926,8 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           </div>
         ) : null}
 
-        {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
-        <button type="submit" className="mt-5 min-h-12 w-full rounded-2xl bg-tide px-5 text-sm font-medium text-white">
+        {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
+        <button type="submit" className="mt-5 min-h-12 w-full rounded-2xl bg-lagoon px-5 text-sm font-medium text-ink">
           {modifica != null ? t("Salva modifica") : serie.length === 0 ? t("Calcola il piano") : t("Aggiungi immersione")}
         </button>
       </form>
@@ -977,8 +979,8 @@ function ConfermaPiano({
 }) {
   const t = useT();
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-card border border-brass/50 bg-surface p-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
+      <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 className="text-2xl">{tipo === "elimina" ? t("Elimina") : t("Modifica")}</h2>
         <p className="mt-3 text-sm">
           {tipo === "elimina"
@@ -999,8 +1001,8 @@ function ConfermaPiano({
 function Scarico({ onAccept, onRefuse }: { onAccept: () => void; onRefuse: () => void }) {
   const t = useT();
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
-      <div className="w-full max-w-md rounded-card border border-brass/50 bg-surface p-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
+      <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 id="scarico-titolo" className="text-2xl">{t("Scarico di responsabilità")}</h2>
         <div className="mt-3 grid gap-3 text-sm">
           <p>{t("Questo pianificatore è solo uno studio. I tempi e le tappe possono essere sbagliati o incompleti.")}</p>
@@ -1097,10 +1099,10 @@ function Piano({
     testo: t(avviso.chiave, { n: avviso.n ?? avviso.val, val: avviso.val, gas: avviso.gas ? t(avviso.gas) : "" }),
   }));
   if (!avvisi.some((avviso) => avviso.chiave.startsWith("MOD"))) {
-    etichette.unshift({ livello: piccoPo2 > 1.65 ? "rosso" : "ok", testo: t("PpO2 massima {val}", { val: piccoPo2.toFixed(2) }) });
+    etichette.unshift({ livello: piccoPo2 > 1.65 ? "rosso" : "ok", testo: t("PpO2 massima {val}", { val: numero(piccoPo2, 2) }) });
   }
   if (result.end <= 30) etichette.push({ livello: "ok", testo: t("END {m} m", { m: Math.round(result.end) }) });
-  if (densita < 5.2) etichette.push({ livello: "ok", testo: t("Densità {n} g/L", { n: densita.toFixed(1) }) });
+  if (densita < 5.2) etichette.push({ livello: "ok", testo: t("Densità {n} g/L", { n: numero(densita, 1) }) });
 
   async function salvaImmagine() {
     setNotaImmagine(null);
@@ -1140,13 +1142,13 @@ function Piano({
           {voce.intervallo != null ? <p className="mt-0.5 text-sm text-mist">{t("Dopo {min} min in superficie.", { min: voce.intervallo })}</p> : null}
         </div>
         <div className="no-print flex shrink-0 gap-2">
-          <button type="button" onClick={onEdit} className="min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{t("Modifica")}</button>
+          <button type="button" onClick={onEdit} className="min-h-11 rounded-full border border-line px-4 text-sm">{t("Modifica")}</button>
           <button type="button" onClick={() => setAltro((cur) => !cur)} aria-expanded={altro} aria-label={t("Altre azioni")} className="min-h-11 rounded-full border border-line px-3 text-sm">⋯</button>
         </div>
       </div>
       {altro ? (
         <div className="no-print mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onRegistra} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-brass px-4 text-sm text-brass">
+          <button type="button" onClick={onRegistra} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm">
             <BookOpen className="size-4" aria-hidden />
             {t("Registra come immersione")}
           </button>
@@ -1171,8 +1173,8 @@ function Piano({
       {result.warnings.length > 0 ? (
         <ul className="mt-3 grid gap-1.5 text-sm">
           {result.warnings.map((warning) => (
-            <li key={warning} className="flex items-start gap-2 rounded-xl border border-brass/40 bg-amber/30 px-3 py-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+            <li key={warning} className="flex items-start gap-2 rounded-xl border border-warning/40 bg-amber/30 px-3 py-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               <span>{traduciAvviso(warning, t)}</span>
             </li>
           ))}
@@ -1192,7 +1194,7 @@ function Piano({
               stili={stili}
               azioni={
                 <>
-                  <button type="button" onClick={stampaLavagnetta} className="min-h-11 flex-1 rounded-full bg-tide px-4 text-sm font-medium text-white">{t("Stampa lavagnetta")}</button>
+                  <button type="button" onClick={stampaLavagnetta} className="min-h-11 flex-1 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{t("Stampa lavagnetta")}</button>
                   <button type="button" onClick={() => void salvaImmagine()} className="min-h-11 flex-1 rounded-full border border-line px-4 text-sm">{t("Salva immagine")}</button>
                 </>
               }
@@ -1224,7 +1226,7 @@ function Giornata({ serie, aperta }: { serie: VocePiano[]; aperta: number }) {
         {ordinata.map((voce, index) => (
           <li key={voce.n} className="flex items-center gap-2">
             {index > 0 && voce.intervallo != null ? <span className="text-xs text-mist">{t("{min}′ fuori", { min: voce.intervallo })} →</span> : null}
-            <span className={`rounded-full border px-2.5 py-1 ${voce.n === aperta ? "border-brass text-brass" : "border-line"}`}>
+            <span className={`rounded-full border px-2.5 py-1 ${voce.n === aperta ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}>
               {voce.n}. {fmtMin(voce.result.runtime)}′ · CNS {Math.round(voce.result.cns)}%
             </span>
           </li>
@@ -1244,13 +1246,13 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
     <details className="mt-3 rounded-2xl border border-line bg-deep px-3 py-2">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm">
         {t("Altri numeri")}
-        <ChevronDown className="size-4 text-brass" aria-hidden />
+        <ChevronDown className="size-4 text-lagoon" aria-hidden />
       </summary>
       <dl className="mt-2 grid grid-cols-2 gap-2 pb-1 text-sm">
         <Stat label={t("Algoritmo")} value={titolo} />
-        <Stat label={t("PpO2 fondo")} value={result.ppo2.toFixed(2)} tono={result.ppo2 > 1.6 ? "rosso" : result.ppo2 > 1.4 ? "ambra" : undefined} />
+        <Stat label={t("PpO2 fondo")} value={numero(result.ppo2, 2)} tono={result.ppo2 > 1.6 ? "rosso" : result.ppo2 > 1.4 ? "ambra" : undefined} />
         <Stat label={t("END")} value={`${Math.round(result.end)} m`} />
-        <Stat label={t("Densità gas di fondo")} value={`${densita.toFixed(1)} g/L`} tono={densita >= 6.2 ? "rosso" : densita >= 5.2 ? "ambra" : undefined} />
+        <Stat label={t("Densità gas di fondo")} value={`${numero(densita, 1)} g/L`} tono={densita >= 6.2 ? "rosso" : densita >= 5.2 ? "ambra" : undefined} />
         <Stat label={t("Non deco")} value={ndl} />
         <Stat label={t("Altitudine")} value={`${voce.extra?.altitudine?.trim() || "0"} m · ${voce.extra?.acqua === "dolce" ? t("Lago") : t("Mare")}`} />
         <Stat label={t("Ultima tappa")} value={`${voce.lastStop} m`} />
@@ -1258,7 +1260,7 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
       </dl>
       {voce.residuo ? (
         <p className="pb-2 text-xs text-mist">
-          {t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", { bar: voce.residuo.bar.toFixed(2), eq: voce.residuo.equilibrio.toFixed(2) })}
+          {t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", { bar: numero(voce.residuo.bar, 2), eq: numero(voce.residuo.equilibrio, 2) })}
           {" "}
           {t("CNS e OTU comprendono le immersioni prima: il CNS si dimezza ogni 90 minuti in superficie, l'OTU vale per tutta la giornata.")}
         </p>
@@ -1309,7 +1311,7 @@ function SchedaGrafico({ voce, serie, input, campioni, stili }: { voce: VocePian
                   <input inputMode="decimal" value={alto} onChange={(event) => setAlto(event.target.value)} className={inputClass} />
                 </Field>
               </div>
-              {altro ? <Differenze base={voce.result} altro={altro} nome={t("Con {gf}", { gf: nomeAltro })} /> : <p className="mt-2 text-sm text-brass">{t("Secondo set non valido")}</p>}
+              {altro ? <Differenze base={voce.result} altro={altro} nome={t("Con {gf}", { gf: nomeAltro })} /> : <Errore className="mt-2 text-sm">{t("Secondo set non valido")}</Errore>}
             </>
           ) : null}
         </div>
@@ -1377,9 +1379,9 @@ function SchedaGas({ voce, riserve }: { voce: VocePiano; riserve: PianoRiserva[]
             {riga.hai != null ? (
               <>
                 <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface">
-                  <div className={`h-full rounded-full ${stato === "rosso" ? "bg-danger" : stato === "ambra" ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(3, quota * 100)}%` }} />
+                  <div className={`h-full rounded-full ${stato === "rosso" ? "bg-danger" : stato === "ambra" ? "bg-warning-fill" : "bg-lagoon"}`} style={{ width: `${Math.max(3, quota * 100)}%` }} />
                 </div>
-                <p className={`mt-1.5 text-xs ${stato === "rosso" ? "font-medium text-danger" : stato === "ambra" ? "font-medium text-brass" : "text-mist"}`}>
+                <p className={`mt-1.5 text-xs ${stato === "rosso" ? "font-medium text-danger" : stato === "ambra" ? "font-medium text-warning" : "text-mist"}`}>
                   {stato === "rosso"
                     ? t("Non basta: porta più gas o accorcia il fondo.")
                     : riga.regola === "terzi"
@@ -1411,7 +1413,7 @@ function SchedaGas({ voce, riserve }: { voce: VocePiano; riserve: PianoRiserva[]
               const hai = scorte.get(riga.gas);
               const troppo = hai != null && riga.litri * 2 > hai;
               return (
-                <li key={riga.gas} className={hai != null && riga.litri > hai ? "font-medium text-danger" : troppo ? "text-brass" : ""}>
+                <li key={riga.gas} className={hai != null && riga.litri > hai ? "font-medium text-danger" : troppo ? "text-warning" : ""}>
                   {t(riga.gas)}: <b>{Math.round(riga.litri)} L</b>{hai != null ? ` ${t("su {n} L", { n: Math.round(hai) })}` : ""}
                 </li>
               );
@@ -1450,11 +1452,11 @@ function GraficiExtra({ voce, serie }: { voce: VocePiano; serie: VocePiano[] }) 
           <span className="block text-sm font-medium">{t("Grafici extra")}</span>
           <span className="mt-0.5 block text-xs text-mist">{t("Profilo, PpO2, END, tessuti e controdiffusione. Restano chiusi finché non li apri.")}</span>
         </span>
-        <ChevronDown className={`size-5 shrink-0 text-brass transition ${aperto ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown className={`size-5 shrink-0 text-lagoon transition ${aperto ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {aperto ? (
         <div id={`grafici-extra-${voce.n}`} className="pb-1">
-          {errore || !dati ? <p className="text-sm text-brass">{t("Non riesco a disegnare questi grafici.")}</p> : <PannelloGrafici dati={dati} segments={voce.result.segments} />}
+          {errore || !dati ? <Errore className="text-sm">{t("Non riesco a disegnare questi grafici.")}</Errore> : <PannelloGrafici dati={dati} segments={voce.result.segments} />}
         </div>
       ) : null}
     </section>
@@ -1462,8 +1464,8 @@ function GraficiExtra({ voce, serie }: { voce: VocePiano; serie: VocePiano[] }) 
 }
 
 function Stat({ label, value, tono }: { label: string; value: string; tono?: "ambra" | "rosso" }) {
-  const bordo = tono === "rosso" ? "border-danger/50 bg-danger/10" : tono === "ambra" ? "border-brass/50 bg-amber/40" : "border-line";
-  const colore = tono === "rosso" ? "text-danger" : tono === "ambra" ? "text-brass" : "";
+  const bordo = tono === "rosso" ? "border-danger/50 bg-danger/10" : tono === "ambra" ? "border-warning/50 bg-amber/40" : "border-line";
+  const colore = tono === "rosso" ? "text-danger" : tono === "ambra" ? "text-warning" : "";
   return (
     <div className={`rounded-xl border px-3 py-3 ${bordo}`}>
       <dt className="text-xs text-mist">{label}</dt>
@@ -1489,7 +1491,7 @@ function Sezione({ id, titolo, sommario, aperta, onToggle, children }: { id: str
           <span className="block text-sm font-medium">{titolo}</span>
           <span className="mt-1 block text-sm text-mist">{sommario}</span>
         </span>
-        <ChevronDown className={`mt-0.5 size-5 shrink-0 text-brass transition ${aperta ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown className={`mt-0.5 size-5 shrink-0 text-lagoon transition ${aperta ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {aperta ? <div id={id} className="border-t border-line px-4 py-4">{children}</div> : null}
     </section>
@@ -1610,7 +1612,7 @@ function num(value: string, label: string, min: number, max: number) {
 
 function fmtMin(n: number) {
   const rounded = Math.round(n * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return Number.isInteger(rounded) ? String(rounded) : virgola(rounded.toFixed(1));
 }
 
 export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
@@ -1680,9 +1682,9 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
         <section>
           <h1 className="mt-2 text-3xl leading-none">{t("Pianifica")}</h1>
           <div className="mt-4 grid gap-3">
-            <button type="button" className="rounded-2xl bg-tide px-4 py-4 text-left text-white" onClick={() => scegli("ricreativo")}>
+            <button type="button" className="rounded-2xl border border-lagoon bg-surface px-4 py-4 text-left" onClick={() => scegli("ricreativo")}>
               <span className="block text-base font-medium">{t("Pianificatore ricreativo")}</span>
-              <span className="mt-1 block text-sm text-white/80">{t("Aria, EAN32, EAN36. Minuti senza tappa")}</span>
+              <span className="mt-1 block text-sm text-mist">{t("Aria, EAN32, EAN36. Minuti senza tappa")}</span>
             </button>
             <button
               type="button"
@@ -1705,7 +1707,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
         </div>
       ) : null}
       {attesa ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
             <h2 className="text-2xl">{t("Scarico di responsabilità del pianificatore")}</h2>
             <div className="mt-4 flex items-start gap-3 text-sm">
@@ -1718,7 +1720,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
                 <label htmlFor="scarico-pianificatore">{t(". I calcoli sono solo di supporto e non sostituiscono la mia verifica e responsabilità.")}</label>
               </p>
             </div>
-            {erroreScarico ? <p className="mt-3 text-sm text-brass">{t(erroreScarico)}</p> : null}
+            {erroreScarico ? <Errore className="mt-3 text-sm">{t(erroreScarico)}</Errore> : null}
             <button
               type="button"
               disabled={!spunta || salvando}
@@ -1912,7 +1914,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
         <Waves className="size-6 shrink-0 text-lagoon" aria-hidden />
         <h2 className="text-xl">{t("Pianificatore ricreativo")}</h2>
       </div>
-      <p className="mt-4 rounded-2xl border border-brass/40 bg-amber/30 px-4 py-3 text-sm">
+      <p className="mt-4 rounded-2xl border border-warning/40 bg-amber/30 px-4 py-3 text-sm">
         {t("Questo non è un computer e non è un planner certificato. I minuti sono uno studio, da confrontare con un altro strumento e con la formazione.")}
       </p>
       {chiusa ? (
@@ -1938,7 +1940,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
       )}
       {aperta ? (
         <div className="mt-3 rounded-2xl border border-line bg-deep px-4 py-4">
-          <p className="text-sm text-brass">{t("Tempi conservativi. Il conservativismo di base è sempre attivo, circa il 12% in meno della tabella, e non si può togliere. Ogni fattore toglie un altro 5%.")}</p>
+          <p className="text-sm text-warning">{t("Tempi conservativi. Il conservativismo di base è sempre attivo, circa il 12% in meno della tabella, e non si può togliere. Ogni fattore toglie un altro 5%.")}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <Field label={t("Profondità precedente (m)")}>
               <input inputMode="decimal" value={precM} onChange={(event) => setPrecM(event.target.value)} className={inputClass} />
@@ -1959,9 +1961,9 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
               </label>
             ))}
           </div>
-          {primaOltre ? <p className="mt-3 text-sm text-brass">{t("Cambia gas")}</p> : null}
+          {primaOltre ? <p className="mt-3 text-sm text-warning">{t("Cambia gas")}</p> : null}
           {esito?.stato === "fuori" ? (
-            <p className="mt-3 text-sm text-brass">{t("La prima immersione supera il tempo senza tappa ({n} min). Non c'è un NDL per la successiva.", { n: esito.ndlPrima })}</p>
+            <p className="mt-3 text-sm text-warning">{t("La prima immersione supera il tempo senza tappa ({n} min). Non c'è un NDL per la successiva.", { n: esito.ndlPrima })}</p>
           ) : null}
           {esito?.stato === "ok" && primaM != null && primaT != null && superficie != null ? (
             <dl className="mt-4 grid gap-3 text-sm">
@@ -1991,7 +1993,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
       ) : null}
       <div className="mt-5 rounded-card border border-line bg-deep px-5 py-6">
         <p className="text-xs uppercase tracking-wide text-mist">{metri != null && metri > 0 ? `${fmtMin(metri)} m · ${gasNome}` : gasNome}</p>
-        <p className={`mt-3 text-5xl leading-none ${oltre || esito?.stato === "fuori" ? "text-brass" : "text-lagoon"}`}>
+        <p className={`mt-3 text-5xl leading-none ${oltre || esito?.stato === "fuori" ? "text-warning" : "text-lagoon"}`}>
           {cifra}
         </p>
         <p className="mt-3 text-sm text-mist">{didascalia}</p>
@@ -2009,16 +2011,16 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
               key={item.id}
               type="button"
               onClick={() => setGas(item.id)}
-              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "bg-tide font-medium text-white" : "border border-line bg-deep"} ${attivo && oltre ? "ring-2 ring-brass" : ""}`}
+              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "border bg-surface font-medium text-foam" : "border border-line bg-deep"} ${attivo ? (oltre ? "border-warning ring-1 ring-warning" : "border-lagoon") : ""}`}
             >
               <span className="block">{item.id === "aria" ? t(item.nome) : item.nome}</span>
-              <span className={`mt-1 block text-xs ${attivo ? "text-white/80" : "text-mist"}`}>{t(item.tetto)}</span>
+              <span className="mt-1 block text-xs text-mist">{t(item.tetto)}</span>
             </button>
           );
         })}
       </div>
       <p className="mt-4 text-sm text-mist">{t("ppO2 massima 1,4 ata")}</p>
-      {oltre ? <p className="mt-3 rounded-xl border border-brass/50 bg-amber/40 px-3 py-2 text-sm text-brass">{t("Cambia gas")}</p> : null}
+      {oltre ? <p className="mt-3 rounded-xl border border-warning/50 bg-amber/40 px-3 py-2 text-sm text-warning">{t("Cambia gas")}</p> : null}
       <button type="button" className="mt-5 min-h-11 rounded-full border border-line px-4 text-sm" onClick={onCambia}>
         {t("Cambia pianificatore")}
       </button>
@@ -2047,7 +2049,7 @@ function traduciFase(fase: string, t: Traduci): string {
 
 function traduciAvviso(warning: string, t: Traduci): string {
   const ppo2 = /^PpO2 di fondo (.+) bar: sopra 1\.40\.$/.exec(warning);
-  if (ppo2) return t("PpO2 di fondo {val} bar: sopra 1.40.", { val: ppo2[1] });
+  if (ppo2) return t("PpO2 di fondo {val} bar: sopra 1,40.", { val: virgola(ppo2[1]) });
   const cns = /^CNS (\d+)%: carico di ossigeno alto\.$/.exec(warning);
   if (cns) return t("CNS {n}%: carico di ossigeno alto.", { n: cns[1] });
   const otu = /^OTU della giornata (\d+): oltre 300, il limite per più giorni di immersioni di fila\.$/.exec(warning);
@@ -2059,13 +2061,13 @@ function traduciAvviso(warning: string, t: Traduci): string {
   const cambio = /^(.+): il cambio a (\d+) m non è sopra il fondo, resta fuori dal piano\.$/.exec(warning);
   if (cambio) return t("{gas}: il cambio a {m} m non è sopra il fondo, resta fuori dal piano.", { gas: t(cambio[1]), m: cambio[2] });
   const oltre = /^(.+) a (\d+) m ha PpO2 (.+) bar, oltre 1\.65: non viene scelta\.$/.exec(warning);
-  if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1.65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: oltre[3] });
+  if (oltre) return t("{gas} a {m} m ha PpO2 {val} bar, oltre 1,65: non viene scelta.", { gas: t(oltre[1]), m: oltre[2], val: virgola(oltre[3]) });
   const quota = /^Altitudine (\d+) m: in superficie (.+) bar\. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza\.$/.exec(warning);
   const scrFondo = /^SCR: in fondo il loop ha PpO2 (.+) bar, ipossico\.$/.exec(warning);
-  if (scrFondo) return t("SCR: in fondo il loop ha PpO2 {val} bar, ipossico.", { val: scrFondo[1] });
+  if (scrFondo) return t("SCR: in fondo il loop ha PpO2 {val} bar, ipossico.", { val: virgola(scrFondo[1]) });
   const scrQuota = /^SCR: sopra (\d+) m il loop scende sotto 0,16 bar di ossigeno\. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita\.$/.exec(warning);
   if (scrQuota) return t("SCR: sopra {m} m il loop scende sotto 0,16 bar di ossigeno. Respira dal circuito aperto finché non sei sotto quella quota, in discesa e in risalita.", { m: scrQuota[1] });
-  if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: quota[2] });
+  if (quota) return t("Altitudine {m} m: in superficie {bar} bar. Il piano considera i tessuti già adattati alla quota: se sei salito da poco dal livello del mare, aspetta qualche ora o aggiungi prudenza.", { m: quota[1], bar: virgola(quota[2]) });
   return t(warning);
 }
 
@@ -2089,8 +2091,8 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     t("Tempo di non decompressione: {ndl}", { ndl }),
     voce.residuo
       ? t("Gas inerte ancora nei tessuti: il comparto più carico è a {bar} bar, contro {eq} bar di equilibrio in superficie con aria.", {
-          bar: voce.residuo.bar.toFixed(2),
-          eq: voce.residuo.equilibrio.toFixed(2),
+          bar: numero(voce.residuo.bar, 2),
+          eq: numero(voce.residuo.equilibrio, 2),
         })
       : "",
     t("Runtime {runtime} min · deco {deco} min · prima tappa {stop}", {
@@ -2099,7 +2101,7 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
       stop: prima,
     }),
     t("PpO2 {ppo2} · END {end} m · CNS {cns}% · OTU {otu}", {
-      ppo2: result.ppo2.toFixed(2),
+      ppo2: numero(result.ppo2, 2),
       end: Math.round(result.end),
       cns: Math.round(result.cns),
       otu: Math.round(result.otu),
@@ -2134,7 +2136,7 @@ function pianoTesto(voce: VocePiano, t: Traduci) {
     ...litriPerGas(result.segments, voce.consumoFondo, voce.consumoDeco).map((riga) =>
       t("{gas}: {litri} L", { gas: t(riga.gas), litri: Math.round(riga.litri) }),
     ),
-    t("Densità gas di fondo: {val} g/L", { val: densitaDelPiano(voce).toFixed(1) }),
+    t("Densità gas di fondo: {val} g/L", { val: numero(densitaDelPiano(voce), 1) }),
     t("Inizio zona deco: {zona}", { zona: result.firstStop > 0 ? t("{m} m", { m: Math.round(result.firstStop) }) : t("Nessuna") }),
     voce.intervallo != null ? t("Intervallo di superficie: {min} min", { min: voce.intervallo }) : "",
     "",
@@ -2206,7 +2208,7 @@ function scriviModelli(righe: ModelloPiano[]) {
 function Chip({ livello, children }: { livello: "ambra" | "rosso"; children: ReactNode }) {
   const classe = livello === "rosso"
     ? "border-danger/50 bg-danger/10 text-danger"
-    : "border-brass/50 bg-amber/40 text-brass";
+    : "border-warning/50 bg-amber/40 text-warning";
   return (
     <span className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium ${classe}`}>
       <AlertTriangle className="size-3.5" aria-hidden />
@@ -2218,10 +2220,10 @@ function Chip({ livello, children }: { livello: "ambra" | "rosso"; children: Rea
 function AvvisiVivi({ ppo2, densita }: { ppo2: number | null; densita: number | null }) {
   const t = useT();
   const voci: { livello: "ambra" | "rosso"; testo: string }[] = [];
-  if (densita != null && densita >= 6.2) voci.push({ livello: "rosso", testo: t("Densità gas alta · {n} g/L", { n: densita.toFixed(1) }) });
-  else if (densita != null && densita >= 5.2) voci.push({ livello: "ambra", testo: t("Densità gas alta · {n} g/L", { n: densita.toFixed(1) }) });
-  if (ppo2 != null && ppo2 > 1.6) voci.push({ livello: "rosso", testo: t("MOD superata · PpO2 {val}", { val: ppo2.toFixed(2) }) });
-  else if (ppo2 != null && ppo2 > 1.4) voci.push({ livello: "ambra", testo: t("MOD superata · PpO2 {val}", { val: ppo2.toFixed(2) }) });
+  if (densita != null && densita >= 6.2) voci.push({ livello: "rosso", testo: t("Densità gas alta · {n} g/L", { n: numero(densita, 1) }) });
+  else if (densita != null && densita >= 5.2) voci.push({ livello: "ambra", testo: t("Densità gas alta · {n} g/L", { n: numero(densita, 1) }) });
+  if (ppo2 != null && ppo2 > 1.6) voci.push({ livello: "rosso", testo: t("MOD superata · PpO2 {val}", { val: numero(ppo2, 2) }) });
+  else if (ppo2 != null && ppo2 > 1.4) voci.push({ livello: "ambra", testo: t("MOD superata · PpO2 {val}", { val: numero(ppo2, 2) }) });
   if (!voci.length) return null;
   return (
     <ul className="mt-3 flex flex-wrap gap-2">
@@ -2235,12 +2237,12 @@ function AvvisiVivi({ ppo2, densita }: { ppo2: number | null; densita: number | 
 function avvisiPiano(voce: VocePiano): { livello: "ambra" | "rosso"; chiave: string; val: string; n?: string; gas?: string }[] {
   const densita = densitaDelPiano(voce);
   const voci: { livello: "ambra" | "rosso"; chiave: string; val: string; n?: string; gas?: string }[] = [];
-  if (densita >= 6.2) voci.push({ livello: "rosso", chiave: "Densità gas alta · {n} g/L", val: densita.toFixed(1) });
-  else if (densita >= 5.2) voci.push({ livello: "ambra", chiave: "Densità gas alta · {n} g/L", val: densita.toFixed(1) });
+  if (densita >= 6.2) voci.push({ livello: "rosso", chiave: "Densità gas alta · {n} g/L", val: numero(densita, 1) });
+  else if (densita >= 5.2) voci.push({ livello: "ambra", chiave: "Densità gas alta · {n} g/L", val: numero(densita, 1) });
   if (voce.result.cns >= 80) voci.push({ livello: "rosso", chiave: "CNS elevato · {n}%", val: String(Math.round(voce.result.cns)) });
   else if (voce.result.cns >= 50) voci.push({ livello: "ambra", chiave: "CNS elevato · {n}%", val: String(Math.round(voce.result.cns)) });
-  if (voce.result.ppo2 > 1.6) voci.push({ livello: "rosso", chiave: "MOD superata · PpO2 {val}", val: voce.result.ppo2.toFixed(2) });
-  else if (voce.result.ppo2 > 1.4) voci.push({ livello: "ambra", chiave: "MOD superata · PpO2 {val}", val: voce.result.ppo2.toFixed(2) });
+  if (voce.result.ppo2 > 1.6) voci.push({ livello: "rosso", chiave: "MOD superata · PpO2 {val}", val: numero(voce.result.ppo2, 2) });
+  else if (voce.result.ppo2 > 1.4) voci.push({ livello: "ambra", chiave: "MOD superata · PpO2 {val}", val: numero(voce.result.ppo2, 2) });
   const pushScorta = (gas: string, richiesti: number, hai: number | undefined) => {
     const livello = livelloScorta(richiesti, hai);
     if (!livello || hai == null) return;
@@ -2367,7 +2369,7 @@ function BailoutCcr({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano[
   return (
     <section className="mt-6 rounded-2xl border border-line bg-deep px-4 py-4">
       <p className="flex items-center gap-2 text-sm font-medium">
-        <AlertTriangle className="size-4 text-brass" aria-hidden />
+        <AlertTriangle className="size-4 text-warning" aria-hidden />
         {t("Bailout")}
       </p>
       <div className="mt-3 max-w-xs">
@@ -2393,7 +2395,7 @@ function BailoutCcr({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano[
               <button
                 key={item.index}
                 type="button"
-                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-brass bg-surface text-brass" : "border-line"}`}
+                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 onClick={() => {
                   setScelto(item.index);
                   setPerdiM(item.gas.switchM);
@@ -2435,7 +2437,7 @@ function Contingenza({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano
   return (
     <section className="mt-6 rounded-2xl border border-line bg-deep px-4 py-4">
       <p className="flex items-center gap-2 text-sm font-medium">
-        <AlertTriangle className="size-4 text-brass" aria-hidden />
+        <AlertTriangle className="size-4 text-warning" aria-hidden />
         {t("Gas perso")}
       </p>
       <p className="mt-1 text-xs text-mist">{t("Se un gas deco si rompe o lo perdi: scegli quale e da che quota. Il grafico mostra il piano nuovo, la linea chiara quello di prima.")}</p>
@@ -2448,7 +2450,7 @@ function Contingenza({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano
               <button
                 key={item.index}
                 type="button"
-                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-brass bg-surface text-brass" : "border-line"}`}
+                className={`min-h-11 rounded-full border px-3 text-sm ${item.index === gas?.index ? "border-lagoon bg-surface font-medium text-foam" : "border-line"}`}
                 onClick={() => {
                   setScelto(item.index);
                   setMetri(item.gas.switchM);
@@ -2574,7 +2576,7 @@ function scaricaPdfPiano(voce: VocePiano, t: Traduci) {
         runtime: fmtMin(voce.result.runtime),
         deco: fmtMin(voce.result.decoMin),
         cns: Math.round(voce.result.cns),
-        val: densita.toFixed(1),
+        val: numero(densita, 1),
       }),
       ...avvisiPiano(voce).map((avviso) =>
         avviso.chiave.replaceAll("{n}", avviso.n ?? avviso.val).replaceAll("{val}", avviso.val).replaceAll("{gas}", avviso.gas ?? ""),

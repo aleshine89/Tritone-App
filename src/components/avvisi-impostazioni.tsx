@@ -108,7 +108,7 @@ export function ImpostazioniAvvisi() {
           ) : null}
         </>
       ) : null}
-      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
+      {nota ? <p className="mt-2 text-sm text-warning">{nota}</p> : null}
     </section>
   );
 }

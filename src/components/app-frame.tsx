@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { AvvisoCestino } from "@/components/cestino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Anchor, Bell, BookOpen, ChevronDown, CircleUserRound, ClipboardList, LogOut, Ship, Waves } from "lucide-react";
@@ -6,6 +7,7 @@ import { attivaStaff, mieiStaff, type StaffMio } from "@/lib/fondale.functions";
 import { prendiInvitoDallIndirizzo } from "@/lib/invito-staff";
 import { dimenticaInvitoSoci, prendiInvitoSoci } from "@/lib/soci-trasloco";
 import { Conferme } from "@/components/bello";
+import { Domande } from "@/components/chiedi";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 // uscendo si puliscono anche chiavi e dati dal telefono (gruppo 3)
 import { esci as signOut } from "@/lib/esci";
@@ -512,7 +514,7 @@ function Curiosita({ oggi }: { oggi: string }) {
         className="w-full max-w-md rounded-card border border-line bg-deep p-5 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="text-xs uppercase tracking-widest text-brass">
+        <p className="text-xs uppercase tracking-widest text-lagoon">
           {t("Curiosità · {tema} · {n} di {totale}", { tema: t(nota.tema), n: vista + 1, totale: AL_GIORNO })}
         </p>
         <h2 id="curiosita-titolo" className="mt-2 text-3xl">{t("Prima di entrare in acqua")}</h2>
@@ -607,6 +609,7 @@ function Shell({ children }: { children: ReactNode }) {
         {frame.lenta ? <ConnessioneLenta /> : null}
         <RigaNome conto={conto} path={path} />
         <Conferme />
+        <Domande />
         <AvvisoRinnovo />
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
@@ -630,7 +633,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
                   <Icon className="size-6 shrink-0" strokeWidth={active ? 2 : 1.6} />
                   {segno(link.to) ? (
-                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
+                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-warning-fill px-1 text-xs font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
                       {segno(link.to)}
                     </span>
                   ) : null}
@@ -662,12 +665,12 @@ function ConnessioneLenta() {
     };
   }, []);
   return (
-    <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-brass/40 bg-brass/10 px-4 py-2 text-sm md:px-8">
-      <span className="text-brass">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
+    <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm md:px-8">
+      <span className="text-warning">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
       <button
         type="button"
         disabled={busy}
-        className="min-h-11 shrink-0 rounded-full border border-brass/60 px-3 text-sm text-brass disabled:opacity-60"
+        className="min-h-11 shrink-0 rounded-full border border-warning/60 px-3 text-sm text-warning disabled:opacity-60"
         onClick={() => {
           setBusy(true);
           void frame.refresh().catch(() => undefined).finally(() => setBusy(false));
@@ -742,7 +745,7 @@ function BarraTipi() {
   const latoDiving = frame.owner ? t("Titolare") : t("Staff");
   // 25/12/2026: un pallino sulle metà non aperte che hanno avvisi da leggere.
   const pallino = (n: number) =>
-    n > 0 ? <span aria-label={t("Avvisi da leggere")} className="ml-1.5 inline-block size-2.5 rounded-full bg-brass align-middle" /> : null;
+    n > 0 ? <span aria-label={t("Avvisi da leggere")} className="ml-1.5 inline-block size-2.5 rounded-full bg-warning-fill align-middle" /> : null;
 
   function apri(mode: "gestore" | "diving" | "sub") {
     if (mode === "gestore") {
@@ -766,7 +769,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={gestoreAttivo}
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${gestoreAttivo ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
             onClick={() => apri("gestore")}
           >
             {t("Gestore")}
@@ -777,7 +780,7 @@ function BarraTipi() {
           <button
             type="button"
             aria-pressed={divingAttivo}
-            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 text-sm ${divingAttivo ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
             onClick={() => apri("diving")}
           >
             {frame.platform && !frame.owner && !isStaff(frame.profile?.role) ? t("Diving") : latoDiving}
@@ -787,7 +790,7 @@ function BarraTipi() {
         <button
           type="button"
           aria-pressed={comeCliente}
-          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-brass/20 font-semibold text-brass" : "text-mist"}`}
+          className={`min-h-11 flex-1 rounded-full px-3 text-sm ${comeCliente ? "bg-surface font-semibold text-foam ring-1 ring-lagoon" : "text-mist"}`}
           onClick={() => apri("sub")}
         >
           {t("Subacqueo")}
@@ -929,7 +932,7 @@ function AltriDiving() {
               <button
                 type="button"
                 disabled={busy || item.attivo}
-                className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 text-left text-sm ${item.attivo ? "text-brass" : ""}`}
+                className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 text-left text-sm ${item.attivo ? "text-lagoon" : ""}`}
                 onClick={() => {
                   setBusy(true);
                   void attivaStaff({ data: { id: item.id } })
@@ -978,11 +981,11 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
         <Link
           to="/notifiche"
           aria-label={t("Avvisi")}
-          className={`relative grid h-11 w-11 place-items-center ${path.startsWith("/notifiche") ? "text-brass" : "text-foam"}`}
+          className={`relative grid h-11 w-11 place-items-center ${path.startsWith("/notifiche") ? "text-lagoon" : "text-foam"}`}
         >
           <Bell className="size-5" strokeWidth={1.6} />
           {conto > 0 ? (
-            <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-xs font-semibold text-brass">
+            <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-xs font-semibold text-warning">
               {conto > 9 ? "9+" : conto}
             </span>
           ) : null}
@@ -991,7 +994,7 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
           to="/profilo"
           search={{ scuola: false }}
           aria-label={t("Profilo")}
-          className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-brass" : "text-foam"}`}
+          className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-lagoon" : "text-foam"}`}
         >
           <CircleUserRound className="size-6" strokeWidth={1.6} />
         </Link>
@@ -1021,11 +1024,11 @@ function NavLink({
   return (
     <Link
       to={to}
-      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base ${active ? "bg-tide text-foam" : "text-foam"}`}
+      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-base ${active ? "bg-surface font-medium text-foam" : "text-foam"}`}
     >
       <Icon className="size-5 shrink-0" strokeWidth={1.75} />
       {t(label)}
-      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink">{segno}</span> : null}
+      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-warning-fill px-1 text-xs font-semibold text-ink">{segno}</span> : null}
     </Link>
   );
 }
@@ -1097,13 +1100,13 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   const pronte = tutteSpuntate("subacqueo", spunte);
 
   return (
-    <div className="min-h-dvh bg-abyss bg-[radial-gradient(120%_60%_at_50%_0%,rgba(18,56,74,0.9),transparent_70%)] px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
+    <div className="benvenuto-acqua min-h-dvh px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
         <img src="/brand/mark-384.webp" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
         <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
         <form
-          className="mt-6 space-y-4 rounded-card border border-line bg-deep p-5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]"
+          className="benvenuto-scheda mt-6 space-y-4 rounded-card border border-line bg-deep p-5"
           onSubmit={(event) => {
             event.preventDefault();
             if (!nome.trim() || !cognome.trim()) {
@@ -1145,7 +1148,7 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
             <p className="mb-3 text-sm font-medium">{t("Documenti da accettare")}</p>
             <DichiarazioniLegali tipo="subacqueo" spunte={spunte} onChange={setSpunte} />
           </div>
-          {error ? <p className="text-sm text-brass">{t(error)}</p> : null}
+          {error ? <Errore className="text-sm">{t(error)}</Errore> : null}
           <button type="submit" disabled={busy} className="min-h-12 w-full rounded-full bg-lagoon px-4 font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] disabled:opacity-60">
             {busy ? t("Salvo…") : t("Accetta ed entra")}
           </button>
@@ -1189,7 +1192,7 @@ function Field({
         autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass"
+        className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon"
       />
       {hint ? <span className="mt-1 block text-xs text-mist">{t(hint)}</span> : null}
     </label>

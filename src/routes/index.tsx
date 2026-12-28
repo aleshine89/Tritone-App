@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { CalendarClock, ClipboardList, FileText, Fish, Gauge, ImagePlus, ListChecks, MapPinned, Phone, Plus, Search, Waves } from "lucide-react";
+import { Conta } from "@/components/bello";
+import { Children, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarClock, ChevronDown, ClipboardList, Fish, ImagePlus, ListChecks, MapPinned, Phone, Plus, Waves } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { sezioneValida, type SezionePannello } from "@/lib/pannello";
@@ -83,7 +84,7 @@ function RichiestaStaffInCorso() {
   return (
     <div className="mt-4 space-y-2">
       {attese.map((item) => (
-        <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
+        <p key={item.clubId} className="rounded-card border border-warning px-4 py-3 text-sm">
           {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva un avviso.", { nome: item.nome })}
         </p>
       ))}
@@ -159,20 +160,30 @@ function HomeBody() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <ConvalideInAttesa />
-      {/* Dopo la prima immersione salvata l'invito a installare sale in cima, una volta sola (gruppo 3, C6). */}
-      {anno && anno.immersioni > 0 ? <InstallApp alto /> : null}
-      {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
-        <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-3 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
-          {t("Passa a Pro — 14,90 €/anno")}
-        </Link>
-      ) : null}
-      {soloSub && frame.wizardOk === false ? (
-        <Link to="/inizia" className="mt-4 block rounded-2xl border border-brass px-4 py-3 text-sm font-medium">
-          {t("Completa i tuoi documenti")}
-        </Link>
-      ) : null}
-      <BannerViaggi />
+      {/* In cima un avviso alla volta, dal più urgente: gli altri si aprono con un tocco (27/12/2026). */}
+      <UnoAllaVolta>
+        {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
+        <BannerViaggi />
+        <ConvalideInAttesa />
+        {soloSub && frame.wizardOk === false ? (
+          <Link to="/inizia" className="mt-4 block rounded-2xl border border-warning px-4 py-3 text-sm font-medium">
+            {t("Completa i tuoi documenti")}
+          </Link>
+        ) : null}
+        {soloSub ? <RichiestaStaffInCorso /> : null}
+        {annoDaRaccontare() ? (
+          <Suspense fallback={null}>
+            <InvitoAnno nome={[profile.nome, profile.cognome].join(" ").trim()} />
+          </Suspense>
+        ) : null}
+        {frame.abbonamento.ruolo === "sub" && !frame.abbonamento.proAperto ? (
+          <Link to="/piano" search={{ esito: undefined, session_id: undefined, tipo: undefined }} className="mt-4 block rounded-2xl border border-brass bg-brass/15 px-4 py-3 text-sm font-medium text-brass">
+            {t("Passa a Pro — 14,90 €/anno")}
+          </Link>
+        ) : null}
+        {/* Dopo la prima immersione salvata l'invito a installare, una volta sola (gruppo 3, C6). */}
+        {anno && anno.immersioni > 0 ? <InstallApp alto /> : null}
+      </UnoAllaVolta>
 
       <div className="mt-4 rounded-card border border-line bg-deep p-3">
         <div className="flex items-stretch gap-4">
@@ -180,54 +191,50 @@ function HomeBody() {
           <Link to="/logbook" search={{ nuova: anno && anno.immersioni === 0 ? 1 : undefined, condivisione: undefined }} className="flex min-w-0 flex-1 flex-col justify-center py-1">
             <span className="text-sm text-mist">{t("Ore in acqua in totale")}</span>
             <span className="mt-1 font-display leading-none">
-              <span className="text-5xl">{anno ? oreNumero(anno.minuti) : "—"}</span>
+              <span className="text-5xl">{anno ? <Conta n={Math.round(anno.minuti / 6) / 10} decimali={1} /> : "—"}</span>
               {anno ? <span className="ml-1 text-2xl">h</span> : null}
             </span>
             <span className="my-3 block border-t border-line/80" />
             <span className="text-sm text-mist">{t("Media")}</span>
-            <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? `${anno.media} m` : "—"}</span>
+            <span className="mt-1 font-display text-4xl leading-none">{anno?.media ? <><Conta n={anno.media} /> m</> : "—"}</span>
           </Link>
         </div>
         <Link to="/logbook" search={{ nuova: undefined, condivisione: undefined }} className="mt-3 block px-1 pb-1">
           <span className="flex items-baseline justify-between gap-3 text-sm">
             <span>{t("{n} di {totale} immersioni nel {anno}", { n: anno?.annoImmersioni ?? 0, totale: 20, anno: frame.oggi.slice(0, 4) })}</span>
-            {anno?.massima ? <span className="text-brass">{t("massima {m} m", { m: anno.massima })}</span> : null}
+            {anno?.massima ? <span className="text-mist">{t("massima {m} m", { m: anno.massima })}</span> : null}
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
-            <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
+            <span className="acqua-sale block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
           </span>
           <span className="mt-1.5 block text-xs text-mist">{t("Traguardo consigliato: 20 immersioni l'anno. Non è un obbligo.")}</span>
         </Link>
       </div>
 
-      {annoDaRaccontare() ? (
-        <Suspense fallback={null}>
-          <InvitoAnno nome={profile ? `${profile.nome} ${profile.cognome}`.trim() : ""} />
-        </Suspense>
-      ) : null}
-
-      {iniziato ? <DaFareOggi giorno={iniziato} /> : null}
-
-      <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-lagoon text-base font-semibold text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]">
-        <Plus className="size-5" strokeWidth={2.4} />
-        {t("Nuova immersione")}
-      </Link>
+      {/* I due gesti di tutti i giorni, affiancati: segnare un'immersione e mandare i moduli al diving (27/12/2026). */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Link to="/logbook" search={{ nuova: 1, condivisione: undefined }} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-lagoon px-2 py-3 text-center text-sm font-semibold leading-tight text-ink shadow-[0_0_22px_rgba(94,234,212,0.25)] transition-transform duration-100 ease-out active:scale-[0.97]">
+          <Plus className="size-6" strokeWidth={2.4} />
+          {t("Nuova immersione")}
+        </Link>
+        <Link to="/moduli" className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-lagoon/70 bg-deep px-2 py-3 text-center text-sm font-semibold leading-tight transition-transform duration-100 ease-out active:scale-[0.97]">
+          <ClipboardList className="size-6 text-lagoon" strokeWidth={1.75} />
+          {t("Moduli per il diving")}
+        </Link>
+      </div>
 
       <IMieiDiving />
-
-      {soloSub ? <RichiestaStaffInCorso /> : null}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
         {(
           [
             { nome: "Condizioni", riga: "Mare di oggi", icona: Waves, to: "/condizioni" as const },
             { nome: "Punti", riga: "Dove immergersi", icona: MapPinned, to: "/punti" as const },
-            { nome: "Pianifica", riga: "Piano d'immersione", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
+            // Sei riquadri più «Emergenze» largo in fondo (27/12/2026). MOD & CNS sta dentro Pianifica,
+            // Tools in fondo a «I tuoi documenti», la ricerca dei diving in Moduli.
+            { nome: "Pianifica", riga: "Piano, MOD e CNS", icona: CalendarClock, to: "/personale" as const, voce: "pianifica" as const },
             { nome: "Specie", riga: "Riconosci e cerca", icona: Fish, to: "/personale" as const, voce: "specie" as const },
-            { nome: "Tools", riga: "Tabelle e file tuoi", icona: Gauge, to: "/personale" as const, voce: "tools" as const },
-            { nome: "MOD & CNS", riga: "Calcolatori", icona: FileText, to: "/personale" as const, voce: "mod" as const },
             { nome: "Checklist", riga: "Prima di entrare", icona: ListChecks, to: "/personale" as const, voce: "checklist" as const },
-            { nome: "Cerca Diving", riga: "Trova un diving", icona: Search, to: "/cerca-diving" as const },
             { nome: "Ritocca una foto", riga: "Colori, sospensione, rumore", icona: ImagePlus, to: "/ritocca" as const },
             { nome: "Emergenze", riga: "Numeri utili", icona: Phone, to: "/personale" as const, voce: "emergenze" as const },
           ]
@@ -241,7 +248,7 @@ function HomeBody() {
               </span>
             </Link>
           ) : (
-          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "border-2 border-brass" : "border border-line"}`}>
+          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "col-span-2 border-2 border-warning" : "border border-line"}`}>
             <voce.icona className="size-7 shrink-0 text-lagoon" strokeWidth={1.5} />
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">
@@ -257,9 +264,46 @@ function HomeBody() {
 
       <DocumentiHome />
 
-      <p className="mt-8 text-center text-xs leading-snug text-mist">{t("Modelli operativi allineati alla Legge 7 maggio 2026, n. 70 e alle prassi documentali di settore. Non sostituiscono certificati o polizze. I registri vanno conservati secondo normativa.")}</p>
       {anno && anno.immersioni === 0 ? <InstallApp /> : null}
     </div>
+  );
+}
+
+/**
+ * In cima alla Home si vede un avviso solo: il primo che c'è, nell'ordine in cui sono scritti qui sopra.
+ * Gli altri restano nella pagina, nascosti, e si aprono con «Vedi altri avvisi» (la regola è in styles.css).
+ * Ogni avviso sta in una scatola sua: quella di un avviso che non ha niente da dire resta vuota e non conta.
+ */
+function UnoAllaVolta({ children }: { children: ReactNode }) {
+  const t = useT();
+  const scatola = useRef<HTMLDivElement>(null);
+  const [quanti, setQuanti] = useState(0);
+  const [aperti, setAperti] = useState(false);
+
+  useEffect(() => {
+    const el = scatola.current;
+    if (!el) return;
+    const conta = () => setQuanti(el.querySelectorAll(":scope > .avviso-home:not(:empty)").length);
+    conta();
+    const occhio = new MutationObserver(conta);
+    occhio.observe(el, { childList: true, subtree: true });
+    return () => occhio.disconnect();
+  }, []);
+
+  return (
+    <>
+      <div ref={scatola} className={aperti ? "avvisi-home aperti" : "avvisi-home"}>
+        {Children.map(children, (avviso) => (
+          <div className="avviso-home">{avviso}</div>
+        ))}
+      </div>
+      {quanti > 1 ? (
+        <button type="button" aria-expanded={aperti} onClick={() => setAperti((v) => !v)} className="mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-sm text-lagoon">
+          {aperti ? t("Mostra solo il primo") : quanti === 2 ? t("Vedi un altro avviso") : t("Vedi altri {n} avvisi", { n: quanti - 1 })}
+          <ChevronDown className={aperti ? "size-4 rotate-180" : "size-4"} aria-hidden />
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -290,9 +334,9 @@ function BannerViaggi() {
           key={item.id}
           to="/attivita-soci"
           search={{ id: undefined, club: undefined, socio: false, viaggio: item.id, invio: true }}
-          className="block rounded-2xl border border-brass bg-brass/15 px-4 py-3"
+          className="block rounded-2xl border border-warning bg-warning/15 px-4 py-3"
         >
-          <span className="block text-sm font-medium text-brass">{t("Invia moduli viaggio")}</span>
+          <span className="block text-sm font-medium text-warning">{t("Invia moduli viaggio")}</span>
           <span className="mt-1 block text-sm">{item.titolo}</span>
           {item.clubNome ? <span className="mt-1 block text-xs text-mist">{item.clubNome}</span> : null}
         </Link>
@@ -301,10 +345,6 @@ function BannerViaggi() {
   );
 }
 
-function oreNumero(minuti: number): string {
-  const ore = Math.round(minuti / 6) / 10;
-  return Number.isInteger(ore) ? String(ore) : ore.toFixed(1).replace(".", ",");
-}
 
 function FotoProfilo() {
   const t = useT();
@@ -354,7 +394,7 @@ function FotoProfilo() {
           event.target.value = "";
         }}
       />
-      {errore ? <span className="absolute inset-x-0 bottom-0 bg-ink/80 p-2 text-xs text-danger">{errore}</span> : null}
+      {errore ? <span className="sempre-scuro absolute inset-x-0 bottom-0 bg-ink/80 p-2 text-xs text-danger">{errore}</span> : null}
     </button>
   );
 }
@@ -373,16 +413,16 @@ function DaFareOggi({ giorno }: { giorno: GiornoIniziato }) {
           /* si sceglie a mano */
         }
       }}
-      className="mt-4 flex items-center gap-3 rounded-2xl border border-brass/60 bg-brass/10 px-4 py-3 transition-transform duration-100 ease-out active:scale-[0.97]"
+      className="mt-4 flex items-center gap-3 rounded-2xl border border-warning/60 bg-warning/10 px-4 py-3 transition-transform duration-100 ease-out active:scale-[0.97]"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brass/20 text-brass">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/20 text-warning">
         <ClipboardList className="size-5" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs uppercase tracking-widest text-brass">{t("Da fare adesso")}</span>
+        <span className="block text-xs uppercase tracking-widest text-warning">{t("Da fare adesso")}</span>
         <span className="mt-0.5 block text-sm font-medium leading-snug">{t("Moduli di oggi per {nome}: {n} di {totale}", { nome: giorno.clubNome, n: giorno.inviati, totale: giorno.totale })}</span>
       </span>
-      <span className="shrink-0 rounded-full bg-brass px-4 py-2 text-sm font-semibold text-ink">{t("Completa")}</span>
+      <span className="shrink-0 rounded-full bg-warning-fill px-4 py-2 text-sm font-semibold text-ink">{t("Completa")}</span>
     </Link>
   );
 }

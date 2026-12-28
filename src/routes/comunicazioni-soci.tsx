@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { Sagome } from "@/components/bello";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
@@ -13,6 +14,7 @@ import {
 } from "@/lib/fondale.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 export const Route = createFileRoute("/comunicazioni-soci")({ component: Page });
 
@@ -108,7 +110,7 @@ function Comunicazioni() {
 
   async function elimina(id: number) {
     if (busy) return;
-    if (!window.confirm(t("Eliminare questa comunicazione? I soci non la vedono più."))) return;
+    if (!(await chiedi({ testo: t("Eliminare questa comunicazione? I soci non la vedono più."), si: t("Elimina"), grave: true }))) return;
     setBusy(true);
     setErrore(null);
     try {
@@ -129,7 +131,7 @@ function Comunicazioni() {
       </Link>
       <h1 className="mt-2 text-3xl leading-none">{t("Comunicazioni e documenti")}</h1>
       <p className="mt-2 text-sm text-mist">{t("Il messaggio arriva ai soci dell'anno in corso. PDF e immagini si aprono e si scaricano da I miei diving.")}</p>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {!dato ? <Sagome className="mt-4" /> : null}
       {dato ? (
         <>
@@ -167,7 +169,7 @@ function Comunicazioni() {
                   <li key={`${voce.name}-${index}`} className="flex items-center justify-between gap-3 text-sm">
                     {voce.data.startsWith("data:image/") ? <img src={voce.data} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : null}
                     <span className="min-w-0 flex-1 truncate">{voce.name}</span>
-                    <button type="button" className="min-h-11 shrink-0 text-brass" onClick={() => setFile((current) => current.filter((_, i) => i !== index))}>
+                    <button type="button" className="min-h-11 shrink-0 text-danger" onClick={() => setFile((current) => current.filter((_, i) => i !== index))}>
                       {t("Togli")}
                     </button>
                   </li>
@@ -232,7 +234,7 @@ function Comunicazioni() {
                     ))}
                   </ul>
                 ) : null}
-                <button type="button" disabled={busy} className="mt-2 min-h-11 text-sm text-brass disabled:opacity-60" onClick={() => void elimina(voce.id)}>
+                <button type="button" disabled={busy} className="mt-2 min-h-11 text-sm text-danger disabled:opacity-60" onClick={() => void elimina(voce.id)}>
                   {t("Elimina")}
                 </button>
               </li>

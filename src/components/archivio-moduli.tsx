@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
+import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
@@ -56,10 +58,13 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [q]);
 
+  /** L'elenco con i filtri scelti: lo chiede la pagina quando cambia un filtro e il gesto «tira giù per aggiornare». */
+  const chiediElenco = () => listSubmissions({ data: { sort, group, formKey: tipo || undefined, q: query, archivio: true, creato, immersione } });
+
   useEffect(() => {
     if (!frame.pronta || !frame.desk || frame.comeCliente) return;
     let live = true;
-    listSubmissions({ data: { sort, group, formKey: tipo || undefined, q: query, archivio: true, creato, immersione } })
+    chiediElenco()
       .then((items) => {
         if (live) setRows(items);
       })
@@ -82,6 +87,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
 
   return (
     <div className="mx-auto max-w-5xl">
+      <TiraGiu onAggiorna={() => chiediElenco().then(setRows)} testi={{ tira: t("Tira giù per aggiornare"), lascia: t("Lascia per aggiornare"), aggiorno: t("Aggiorno…") }} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
@@ -123,7 +129,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
             value={q}
             onChange={(event) => setQ(event.target.value)}
             aria-label={t("Cerca per cognome o nome")} placeholder={t("Cerca per cognome o nome")}
-            className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-brass"
+            className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-lagoon"
           />
           <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" aria-expanded={filtri} onClick={() => setFiltri((aperto) => !aperto)}>
             {t("Filtri")}
@@ -141,7 +147,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
                 key={id}
                 type="button"
                 aria-pressed={attivo}
-                className={`min-h-11 rounded-full px-4 text-sm ${attivo ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+                className={`min-h-11 rounded-full px-4 text-sm ${attivo ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`}
                 onClick={() => {
                   if (id === "cal") setVista("calendario");
                   else {
@@ -212,7 +218,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         ) : null}
       </div>
 
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
       {rows === null ? <p className="mt-6 text-sm text-mist">{t("Apro l'archivio…")}</p> : null}
       {vista === "calendario" && rows ? (
         <Calendario
@@ -228,7 +234,9 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         />
       ) : null}
       {vista === "lista" && rows && visibili.length === 0 ? (
-        <p className="mt-6 text-sm text-mist">{lette ? t("Nessun modulo con questi filtri.") : t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
+        lette ? <p className="mt-6 text-sm text-mist">{t("Nessun modulo con questi filtri.")}</p>
+        : query || tipo || creato || immersione || group !== "tutti" ? <p className="mt-6 text-sm text-mist">{t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
+        : <FondaleVuoto className="mt-6" chi="polpo" titolo={t("Niente da leggere: i moduli nuovi arrivano qui.")} />
       ) : null}
 
       {vista === "lista" ? (
@@ -403,9 +411,15 @@ function Calendario({
 function RowCard({ row }: { row: SubmissionListItem }) {
   const t = useT();
   const title = formByKey(row.formKey)?.title;
+  const nuovo = row.status === "inviato" && !row.letto;
   return (
-    <Link to="/scheda/$id" params={{ id: String(row.id) }} className={`block rounded-2xl border bg-deep px-4 py-3 ${row.status === "inviato" && !row.letto ? "border-brass" : "border-line"}`}>
-      <p className="text-sm font-medium">{row.subjectName}</p>
+    <Link to="/scheda/$id" params={{ id: String(row.id) }} className="block rounded-2xl border border-line bg-deep px-4 py-3">
+      {/* Da leggere: pallino turchese e nome in grassetto (prima era il bordo oro, che ora dice solo Pro e pagamenti). */}
+      <p className={`flex items-center gap-2 text-sm ${nuovo ? "font-semibold" : "font-medium"}`}>
+        {nuovo ? <span className="size-2 shrink-0 rounded-full bg-lagoon" aria-hidden /> : null}
+        <span className="min-w-0">{row.subjectName}</span>
+        {nuovo ? <span className="sr-only">· {t("Da leggere")}</span> : null}
+      </p>
       {title ? <p className="mt-1 text-sm text-mist">{t(title)}</p> : null}
       {row.diveDate ? <p className="mt-1 text-xs text-mist">{formatDay(row.diveDate)}</p> : null}
     </Link>

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useState } from "react";
 import { CLASSE_INDIETRO, FrecciaIndietro } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -103,7 +104,7 @@ function Gestore() {
         {t("Apri la mappa dei punti")}
       </Link>
 
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
       {!dati && !errore ? <Sagome righe={5} /> : null}
 
       {dati && !punto ? (
@@ -122,7 +123,7 @@ function Gestore() {
                 </div>
                 {d.nonEsiste > 0 ? (
                   <div className="mt-3">
-                    <p className="text-sm text-brass">{t("{n} sub dicono che non esiste", { n: d.nonEsiste })}</p>
+                    <p className="text-sm text-warning">{t("{n} sub dicono che non esiste", { n: d.nonEsiste })}</p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" disabled={occupato} className={bottone} onClick={() => void fai(() => decidiSegnalazione({ data: { puntoId: d.id, azione: "lascia" } }), t("Lasciato com'è."))}>{t("Lascia")}</button>
                       <button type="button" disabled={occupato} className="min-h-11 flex-1 rounded-full bg-danger px-3 text-sm font-medium text-white disabled:opacity-50" onClick={() => void fai(() => decidiSegnalazione({ data: { puntoId: d.id, azione: "elimina" } }), t("Punto eliminato."))}>{t("Elimina")}</button>
@@ -280,12 +281,12 @@ function Voce({ v, occupato, onAnnulla }: { v: VoceStorico; occupato: boolean; o
         conferma ? (
           <div className="mt-2 flex gap-2">
             <button type="button" className="min-h-11 flex-1 rounded-full border border-line text-xs" onClick={() => setConferma(false)}>{t("No")}</button>
-            <button type="button" disabled={occupato} className="min-h-11 flex-1 rounded-full bg-brass text-xs font-semibold text-ink disabled:opacity-50" onClick={onAnnulla}>
+            <button type="button" disabled={occupato} className="min-h-11 flex-1 rounded-full bg-lagoon text-xs font-semibold text-ink disabled:opacity-50" onClick={onAnnulla}>
               {v.azione === "elimina" || v.azione === "unisci" ? t("Sì, rimettilo") : v.azione === "crea" ? t("Sì, toglilo") : t("Sì, torna com'era")}
             </button>
           </div>
         ) : (
-          <button type="button" className="mt-2 min-h-11 text-xs text-brass underline underline-offset-4" onClick={() => setConferma(true)}>
+          <button type="button" className="mt-2 min-h-11 text-xs text-lagoon underline underline-offset-4" onClick={() => setConferma(true)}>
             {v.azione === "elimina" || v.azione === "unisci" ? t("Rimetti il punto") : t("Annulla")}
           </button>
         )

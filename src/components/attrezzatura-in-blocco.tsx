@@ -1,8 +1,10 @@
+import { Errore } from "@/components/errore";
 import { useState } from "react";
 import { useFondale } from "@/components/app-frame";
 import { CATEGORIE, ESITI, PROPRIETA, TIPI, leggiFoglio, matricoleDa, pezziDaFoglio, type Pezzo, type Scarto } from "@/lib/attrezzatura-blocco";
 import { registraAttrezzatureInBlocco } from "@/lib/fondale.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 
 /** 26/12/2026: tanti pezzi in una volta. «serie» = stesse caratteristiche, tante matricole; «foglio» = da Excel o CSV. */
 export function AttrezzaturaInBlocco({ modo, onChiudi, onFatto }: { modo: "serie" | "foglio"; onChiudi: () => void; onFatto: (n: number) => Promise<void> }) {
@@ -56,7 +58,7 @@ export function AttrezzaturaInBlocco({ modo, onChiudi, onFatto }: { modo: "serie
 
   async function registra() {
     if (!pezzi.length) return;
-    if (!window.confirm(pezzi.length === 1 ? t("Registrare 1 pezzo nel registro?") : t("Registrare {n} pezzi nel registro?", { n: pezzi.length }))) return;
+    if (!(await chiedi({ testo: pezzi.length === 1 ? t("Registrare 1 pezzo nel registro?") : t("Registrare {n} pezzi nel registro?", { n: pezzi.length }), si: t("Registra") }))) return;
     setBusy(true);
     setNota(null);
     try {
@@ -177,7 +179,7 @@ export function AttrezzaturaInBlocco({ modo, onChiudi, onFatto }: { modo: "serie
                 {daFoglio.scarti.length ? ` · ${(daFoglio.scarti.length === 1 ? t("1 riga da sistemare") : t("{n} righe da sistemare", { n: daFoglio.scarti.length }))}` : ""}
               </p>
               {daFoglio.colonne.matricola == null || daFoglio.colonne.marca == null || daFoglio.colonne.categoria == null ? (
-                <p className="text-brass">{t("Nella prima riga mancano i titoli categoria, marca o matricola: scrivili e ricarica il file.")}</p>
+                <Errore>{t("Nella prima riga mancano i titoli categoria, marca o matricola: scrivili e ricarica il file.")}</Errore>
               ) : null}
               {/data intervento|tipo di intervento|esito|scadenza/.test(servono) ? (
                 <div className="space-y-2 rounded-xl border border-line p-3">
@@ -239,7 +241,7 @@ export function AttrezzaturaInBlocco({ modo, onChiudi, onFatto }: { modo: "serie
           ) : null}
         </>
       )}
-      {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{t(nota)}</p> : null}
       <button
         type="button"
         disabled={busy || !pezzi.length || mancaSerie}

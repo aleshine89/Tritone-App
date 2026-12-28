@@ -1,4 +1,5 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
+import { Errore } from "@/components/errore";
 import { TappetoFirmaDito } from "@/components/firma-dito";
 import { useEffect, useState } from "react";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/viaggi.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { chiedi } from "@/components/chiedi";
 import { prepareFile } from "@/lib/prepare-file";
 import { SchedaEditor } from "@/components/scheda-editor";
 import { apriFotoViaggio, apriModuloViaggio, chiudiFotoViaggio, chiudiModuloViaggio, completoDalClub } from "@/lib/cifra-viaggio";
@@ -86,8 +88,8 @@ export function ViaggiDelGiorno({
     <ul className="mt-3 grid gap-2">
       {qui.map((item) => (
         <li key={item.id}>
-          <button type="button" className="min-h-11 w-full rounded-2xl border border-brass bg-deep px-4 py-3 text-left" onClick={() => onApri(item.id)}>
-            <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio")}</p>
+          <button type="button" className="min-h-11 w-full rounded-2xl border border-line bg-deep px-4 py-3 text-left" onClick={() => onApri(item.id)}>
+            <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
             <p className="mt-1 text-sm font-medium">{item.titolo}</p>
             <p className="mt-1 text-xs text-mist">{formatDay(item.dal)} – {formatDay(item.al)} · {item.ospite}</p>
           </button>
@@ -143,7 +145,7 @@ export function NuovoViaggio({ onCreato, onAnnulla }: { onCreato: (id: number) =
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-brass bg-deep px-4 py-4">
+    <div className="mt-4 rounded-2xl border border-line bg-deep px-4 py-4">
       <p className="text-sm font-medium">{t("Nuovo viaggio")}</p>
       <p className="mt-1 text-xs text-mist">{t("Il diving che ospita non lo vede come attività sua. Se è su Tritone, lo trova nel Registro.")}</p>
       <label className="mt-3 block text-sm">
@@ -176,9 +178,9 @@ export function NuovoViaggio({ onCreato, onAnnulla }: { onCreato: (id: number) =
           <input value={nome} onChange={(event) => setNome(event.target.value)} className={inputClass} />
         </label>
       )}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || !titolo.trim() || !dal} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void crea()}>
+        <button type="button" disabled={busy || !titolo.trim() || !dal} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void crea()}>
           {busy ? t("Salvo…") : t("Apri il viaggio")}
         </button>
         <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={onAnnulla}>{t("Annulla")}</button>
@@ -313,8 +315,8 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
   return (
     <div className="mt-4">
       <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{t("Torna alle attività")}</button>
-      <div className="mt-2 rounded-3xl border border-brass bg-deep px-4 py-4">
-        <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio")}</p>
+      <div className="mt-2 rounded-card border border-line bg-deep px-4 py-4">
+        <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
         <h2 className="mt-1 text-2xl leading-none">{pagina.titolo}</h2>
         <StrisciaGiorni dal={pagina.dal} al={pagina.al} />
         <p className="mt-3 text-sm">{pagina.ospiteNome}{pagina.clubNome ? ` · ${pagina.clubNome}` : ""}</p>
@@ -324,10 +326,10 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
           <button
             type="button"
             disabled={busy}
-            className="mt-4 min-h-11 text-sm text-brass"
-            onClick={() => {
+            className="mt-4 min-h-11 text-sm text-danger"
+            onClick={async () => {
               if (busy) return;
-              if (!window.confirm(t("Eliminare questo viaggio? Le persone e i moduli spariscono. Se era già inviato, sparisce anche dal diving."))) return;
+              if (!(await chiedi({ testo: t("Eliminare questo viaggio? Le persone e i moduli spariscono. Se era già inviato, sparisce anche dal diving."), si: t("Elimina"), grave: true }))) return;
               setBusy(true);
               setErrore(null);
               void eliminaViaggio({ data: { id: pagina.id } })
@@ -342,18 +344,18 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
           </button>
         ) : null}
       </div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {pagina.sonoOspite && pagina.stato === "inviato" ? (
-        <div className="mt-3 rounded-3xl border border-brass bg-deep px-4 py-4">
+        <div className="mt-3 rounded-card border border-line bg-deep px-4 py-4">
           <p className="text-sm">{t("Non è ancora un'uscita. Accetta per crearla.")}</p>
-          <button type="button" disabled={busy} className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void azione(() => accettaViaggio({ data: { id: pagina.id } }), "Non riesco ad accettare.")}>
+          <button type="button" disabled={busy} className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void azione(() => accettaViaggio({ data: { id: pagina.id } }), "Non riesco ad accettare.")}>
             {t("Accetta e crea le uscite")}
           </button>
         </div>
       ) : null}
       <div className="mt-4 flex gap-1 overflow-x-auto" role="tablist">
         {passi.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={passoAttivo === item.id} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${passoAttivo === item.id ? "bg-brass font-medium text-ink" : "border border-line"}`} onClick={() => { setPasso(item.id); setModulo(null); }}>
+          <button key={item.id} type="button" role="tab" aria-selected={passoAttivo === item.id} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${passoAttivo === item.id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => { setPasso(item.id); setModulo(null); }}>
             {t(item.etichetta)}
           </button>
         ))}
@@ -366,7 +368,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
             <>
               <div className="mt-3 flex gap-2">
                 {([["socio", "Socio"], ["app", "Ha l'app"], ["mano", "Senza app"]] as const).map(([id, etichetta]) => (
-                  <button key={id} type="button" className={`min-h-11 flex-1 rounded-full px-2 text-sm ${come === id ? "bg-brass font-medium text-ink" : "border border-line"}`} onClick={() => setCome((value) => (value === id ? null : id))}>
+                  <button key={id} type="button" className={`min-h-11 flex-1 rounded-full px-2 text-sm ${come === id ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setCome((value) => (value === id ? null : id))}>
                     {t(etichetta)}
                   </button>
                 ))}
@@ -426,8 +428,8 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {personaAperta.moduli.map((voce) => (
                   <li key={voce.chiave}>
-                    <button type="button" className={`min-h-24 w-full rounded-2xl border px-4 py-3 text-left ${modulo?.chiave === voce.chiave && modulo.persona.id === personaAperta.id ? "border-brass bg-deep" : "border-line bg-deep"}`} onClick={() => setModulo({ persona: personaAperta, chiave: voce.chiave })}>
-                      <span className={`text-xs uppercase tracking-wide ${voce.fatto ? "text-lagoon" : "text-brass"}`}>{voce.fatto ? t("Pronto") : t("Da compilare")}</span>
+                    <button type="button" className={`min-h-24 w-full rounded-2xl border px-4 py-3 text-left ${modulo?.chiave === voce.chiave && modulo.persona.id === personaAperta.id ? "border-lagoon bg-deep" : "border-line bg-deep"}`} onClick={() => setModulo({ persona: personaAperta, chiave: voce.chiave })}>
+                      <span className={`text-xs uppercase tracking-wide ${voce.fatto ? "text-lagoon" : "text-warning"}`}>{voce.fatto ? t("Pronto") : t("Da compilare")}</span>
                       <span className="mt-1 block text-sm font-medium">{t(titoloModulo(voce.chiave))}</span>
                       {voce.origine === "scansione" ? <span className="mt-1 block text-xs text-mist">{t("Da scansione, controllato dal club")}</span> : null}
                       {voce.origine === "club" ? <span className="mt-1 block text-xs text-mist">{t("Compilato dal club")}</span> : null}
@@ -479,8 +481,8 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
                   <option key={item.userId} value={item.userId} disabled={!item.idonea}>{item.cognome} {item.nome}{item.idonea ? "" : ` — ${item.motivo}`}</option>
                 ))}
               </select>
-              <button type="button" disabled={busy || !giorno || !guida} className="min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-60 sm:col-span-2" onClick={() => void azione(async () => { await creaGruppoViaggio({ data: { viaggioId: pagina.id, giorno, guidaUserId: guida } }); }, "Non riesco a creare il gruppo.")}>{t("Crea il gruppo")}</button>
-              <button type="button" disabled={busy || !giorno} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60 sm:col-span-2" onClick={() => void azione(async () => { await creaListaAperta({ data: { viaggioId: pagina.id, giorno } }); }, "Non riesco ad aprire la lista.")}>{t("Chiedi una guida al diving")}</button>
+              <button type="button" disabled={busy || !giorno || !guida} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60 sm:col-span-2" onClick={() => void azione(async () => { await creaGruppoViaggio({ data: { viaggioId: pagina.id, giorno, guidaUserId: guida } }); }, "Non riesco a creare il gruppo.")}>{t("Crea il gruppo")}</button>
+              <button type="button" disabled={busy || !giorno} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60 sm:col-span-2" onClick={() => void azione(async () => { await creaListaAperta({ data: { viaggioId: pagina.id, giorno } }); }, "Non riesco ad aprire la lista.")}>{t("Chiedi una guida al diving")}</button>
             </div>
           ) : null}
           <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
@@ -488,7 +490,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
               const delGiorno = pagina.gruppi.filter((gruppo) => gruppo.giorno === data);
               return (
                 <section key={data} className="w-[min(100%,18rem)] shrink-0">
-                  <h3 className="text-sm text-brass">{formatDay(data)}</h3>
+                  <h3 className="text-sm text-lagoon">{formatDay(data)}</h3>
                   {delGiorno.length === 0 ? <p className="mt-2 text-sm text-mist">{t("Nessun gruppo")}</p> : (
                     <ul className="mt-2 grid gap-2">
                       {delGiorno.map((gruppo) => <Gruppo key={gruppo.id} gruppo={gruppo} pagina={pagina} busy={busy} onAzione={azione} />)}
@@ -502,11 +504,11 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
       ) : null}
 
       {passoAttivo === 4 ? (
-        <section className="mt-4 rounded-3xl border border-brass bg-deep px-4 py-5">
+        <section className="mt-4 rounded-card border border-line bg-deep px-4 py-5">
           {pagina.possoGestire && tuttoPronto ? (
             <>
               <p className="text-sm">{t("{n} persone pronte su {totale}.", { n: pronti, totale: pagina.persone.length })}</p>
-              <button type="button" disabled={busy} className="mt-4 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void invia()}>
+              <button type="button" disabled={busy} className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void invia()}>
                 {pagina.ospiteClubId ? t("Invia al diving") : t("Prepara fascicolo")}
               </button>
               {pagina.ospiteClubId ? null : <p className="mt-2 text-xs text-mist">{t("Il diving non è su Tritone. Il PDF si scarica, e le foto dei brevetti restano su ogni persona.")}</p>}
@@ -515,7 +517,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
           {pagina.possoGestire && !tuttoPronto ? (
             <>
               <p className="text-sm text-mist">{pagina.persone.length === 0 || pronti < pagina.persone.length ? t("Mancano {n} persone", { n: Math.max(0, pagina.persone.length - pronti) }) : t("Metti le persone in acqua.")}</p>
-              <button type="button" className="mt-4 min-h-11 rounded-full border border-brass px-4 text-sm text-brass" onClick={() => setPasso(pagina.persone.length === 0 || pronti < pagina.persone.length ? 1 : 3)}>
+              <button type="button" className="mt-4 min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setPasso(pagina.persone.length === 0 || pronti < pagina.persone.length ? 1 : 3)}>
                 {pagina.persone.length === 0 || pronti < pagina.persone.length ? t("Persone") : t("In acqua")}
               </button>
             </>
@@ -526,7 +528,7 @@ export function SchedaViaggio({ id, soloInvio = false, onChiudi }: { id: number;
               <p className="mt-2 text-sm text-mist">{t("Il fascicolo è partito.")}</p>
               {pagina.sonoScuola && !pagina.ospiteClubId ? (
                 <>
-                  <button type="button" disabled={busy} className="mt-4 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-60" onClick={() => void invia()}>{t("Prepara fascicolo")}</button>
+                  <button type="button" disabled={busy} className="mt-4 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => void invia()}>{t("Prepara fascicolo")}</button>
                   <p className="mt-2 text-xs text-mist">{t("Scarica di nuovo il fascicolo, con le persone di adesso.")}</p>
                 </>
               ) : null}
@@ -564,9 +566,9 @@ function PercorsoModuli({
   const [erroreRisposta, setErroreRisposta] = useState<string | null>(null);
   if (!voce) return null;
   if (persona.adesione === "attesa") {
-    const rispondi = (si: boolean) => {
+    const rispondi = async (si: boolean) => {
       if (rispondo) return;
-      if (!si && !window.confirm(t("Non partecipi a questo viaggio? Esci dall'elenco."))) return;
+      if (!si && !(await chiedi({ testo: t("Non partecipi a questo viaggio? Esci dall'elenco."), si: t("Non partecipo"), grave: true }))) return;
       setRispondo(true);
       setErroreRisposta(null);
       void rispondiViaggio({ data: { personaId: persona.id, si } })
@@ -577,13 +579,13 @@ function PercorsoModuli({
     return (
       <div>
         <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{etichettaChiudi}</button>
-        <div className="mt-2 rounded-3xl border border-brass bg-deep px-4 py-5">
-          <p className="text-xs uppercase tracking-wide text-brass">{t("Viaggio")}</p>
+        <div className="mt-2 rounded-card border border-line bg-deep px-4 py-5">
+          <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
           <h1 className="mt-1 text-3xl leading-none">{pagina.titolo}</h1>
           <p className="mt-2 text-sm text-mist">{formatDay(pagina.dal)} – {formatDay(pagina.al)}</p>
           <p className="mt-3 text-sm">{t("{club} ti ha aggiunto a questo viaggio. Partecipi?", { club: pagina.clubNome })}</p>
           <p className="mt-1 text-sm text-mist">{t("Finché non rispondi non vedono i tuoi dati e non scrivono niente nel tuo logbook.")}</p>
-          {erroreRisposta ?? errore ? <p className="mt-3 text-sm text-brass">{erroreRisposta ?? errore}</p> : null}
+          {erroreRisposta ?? errore ? <Errore className="mt-3 text-sm">{erroreRisposta ?? errore}</Errore> : null}
           <div className="mt-4 grid gap-2">
             <button type="button" disabled={rispondo} className="min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => rispondi(true)}>{t("Sì, partecipo")}</button>
             <button type="button" disabled={rispondo} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => rispondi(false)}>{t("No, non partecipo")}</button>
@@ -595,15 +597,15 @@ function PercorsoModuli({
   return (
     <div>
       <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onChiudi}>{etichettaChiudi}</button>
-      <p className="mt-2 text-xs uppercase tracking-wide text-brass">{t("Invia moduli viaggio")}</p>
+      <p className="mt-2 text-xs uppercase tracking-wide text-lagoon">{t("Invia moduli viaggio")}</p>
       <h1 className="mt-1 text-3xl leading-none">{pagina.titolo}</h1>
       <p className="mt-2 text-sm text-mist">{formatDay(pagina.dal)} – {formatDay(pagina.al)}</p>
       <p className="mt-1 text-sm">{pagina.clubNome}</p>
-      <p className="mt-3 text-xs uppercase tracking-wide text-brass">{t("{n} di 4", { n: Math.min(indice, persona.moduli.length - 1) + 1 })}</p>
+      <p className="mt-3 text-xs uppercase tracking-wide text-lagoon">{t("{n} di 4", { n: Math.min(indice, persona.moduli.length - 1) + 1 })}</p>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-abyss">
-        <div className="h-full rounded-full bg-brass" style={{ width: `${largo}%` }} />
+        <div className="h-full rounded-full bg-lagoon" style={{ width: `${largo}%` }} />
       </div>
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {aperto ? (
         <ModuloViaggio
           persona={persona}
@@ -622,8 +624,8 @@ function PercorsoModuli({
           }}
         />
       ) : (
-        <div className="mt-4 rounded-3xl border border-line bg-deep px-4 py-5">
-          <p className={`text-xs uppercase tracking-wide ${voce.fatto ? "text-lagoon" : "text-brass"}`}>{voce.fatto ? t("Pronto") : t("Da compilare")}</p>
+        <div className="mt-4 rounded-card border border-line bg-deep px-4 py-5">
+          <p className={`text-xs uppercase tracking-wide ${voce.fatto ? "text-lagoon" : "text-warning"}`}>{voce.fatto ? t("Pronto") : t("Da compilare")}</p>
           <h2 className="mt-1 text-2xl leading-none">{t(titoloModulo(voce.chiave))}</h2>
           <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => setAperto(true)}>
             {voce.fatto ? t("Rivedi") : t("Compila")}
@@ -632,7 +634,7 @@ function PercorsoModuli({
       )}
       <div className="mt-4 flex gap-2">
         <button type="button" disabled={indice <= 0} className="min-h-11 flex-1 rounded-full border border-line text-sm disabled:opacity-40" onClick={() => { setAperto(false); setIndice((value) => Math.max(0, value - 1)); }}>{t("Indietro")}</button>
-        <button type="button" disabled={indice >= persona.moduli.length - 1} className="min-h-11 flex-1 rounded-full border border-brass text-sm text-brass disabled:opacity-40" onClick={() => { setAperto(false); setIndice((value) => Math.min(persona.moduli.length - 1, value + 1)); }}>{t("Avanti")}</button>
+        <button type="button" disabled={indice >= persona.moduli.length - 1} className="min-h-11 flex-1 rounded-full border border-line text-sm disabled:opacity-40" onClick={() => { setAperto(false); setIndice((value) => Math.min(persona.moduli.length - 1, value + 1)); }}>{t("Avanti")}</button>
       </div>
     </div>
   );
@@ -645,8 +647,8 @@ function StrisciaGiorni({ dal, al }: { dal: string; al: string }) {
   return (
     <div className="mt-3 flex gap-1 overflow-x-auto">
       {giorniViaggio(dal, al).map((giorno) => (
-        <span key={giorno} className="flex w-11 shrink-0 flex-col items-center rounded-xl border border-brass/50 bg-abyss px-1 py-2">
-          <span className="text-xs uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
+        <span key={giorno} className="flex w-11 shrink-0 flex-col items-center rounded-xl border border-line bg-abyss px-1 py-2">
+          <span className="text-xs uppercase text-lagoon">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
           <span className="text-lg leading-none">{Number(giorno.slice(8))}</span>
         </span>
       ))}
@@ -660,7 +662,7 @@ function BarraPronti({ pronti, totale }: { pronti: number; totale: number }) {
   return (
     <div className="mt-3">
       <div className="h-1.5 overflow-hidden rounded-full bg-abyss">
-        <div className="h-full rounded-full bg-brass" style={{ width: `${largo}%` }} />
+        <div className="h-full rounded-full bg-lagoon" style={{ width: `${largo}%` }} />
       </div>
       <p className="mt-1 text-xs text-mist">{t("{n} persone pronte su {totale}.", { n: pronti, totale })}</p>
     </div>
@@ -674,18 +676,18 @@ function RigaPersona({ persona, busy, onApri, onTogli }: { persona: PersonaViagg
   return (
     <div className="flex items-center gap-2 rounded-2xl border border-line bg-deep px-3 py-2">
       <button type="button" onClick={onApri} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brass text-sm font-medium text-ink">{lettere}</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-sm font-medium text-foam">{lettere}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{nome}</span>
-          {persona.adesione === "attesa" ? <span className="block text-xs text-brass">{t("Aspetta che accetti")}</span> : null}
+          {persona.adesione === "attesa" ? <span className="block text-xs text-warning">{t("Aspetta che accetti")}</span> : null}
         </span>
         <span className="flex shrink-0 gap-1" aria-hidden="true">
           {persona.moduli.map((voce) => (
-            <span key={voce.chiave} className={`size-3 rounded-full ${voce.fatto ? "bg-lagoon" : "border border-brass"}`} />
+            <span key={voce.chiave} className={`size-3 rounded-full ${voce.fatto ? "bg-lagoon" : "border border-warning"}`} />
           ))}
         </span>
       </button>
-      {onTogli ? <button type="button" disabled={busy} className="min-h-11 shrink-0 px-2 text-sm text-brass" onClick={onTogli}>{t("Togli")}</button> : null}
+      {onTogli ? <button type="button" disabled={busy} className="min-h-11 shrink-0 px-2 text-sm text-danger" onClick={onTogli}>{t("Togli")}</button> : null}
     </div>
   );
 }
@@ -721,16 +723,16 @@ function Gruppo({
   }
 
   return (
-    <li className="rounded-2xl border border-brass/70 bg-deep px-4 py-3">
+    <li className="rounded-2xl border border-line bg-deep px-4 py-3">
       <p className="text-sm font-medium">{formatDay(gruppo.giorno)} · {gruppo.aperto ? t("Lista aperta") : gruppo.guidaNome}</p>
       {gruppo.aperto ? (
-        <p className="mt-1 text-sm text-brass">{gruppo.persone.length === 1 ? t("1 persona, senza limite") : t("{n} persone, senza limite", { n: gruppo.persone.length })}</p>
+        <p className="mt-1 text-sm text-mist">{gruppo.persone.length === 1 ? t("1 persona, senza limite") : t("{n} persone, senza limite", { n: gruppo.persone.length })}</p>
       ) : (
         <>
-          <p className="mt-1 text-sm text-brass">{t("{n} di 6", { n: gruppo.persone.length })}</p>
+          <p className="mt-1 text-sm text-mist">{t("{n} di 6", { n: gruppo.persone.length })}</p>
           <div className="mt-2 flex gap-1" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
-              <span key={i} className={`size-3.5 rounded-full ${i < gruppo.persone.length ? "bg-brass" : "border border-brass/40"}`} />
+              <span key={i} className={`size-3.5 rounded-full ${i < gruppo.persone.length ? "bg-lagoon" : "border border-line"}`} />
             ))}
           </div>
         </>
@@ -775,7 +777,7 @@ function Gruppo({
                 <button
                   type="button"
                   disabled={busy || !guidaScelta}
-                  className="min-h-11 shrink-0 text-sm text-brass disabled:opacity-50"
+                  className="min-h-11 shrink-0 text-sm text-lagoon disabled:opacity-50"
                   onClick={() => void onAzione(() => assegnaGuidaOspite({ data: { listaId: gruppo.id, personaId: persona.id, guidaUserId: guidaScelta } }), "Non riesco ad assegnare la guida.")}
                 >
                   {t("Assegna")}
@@ -947,9 +949,9 @@ function ModuloViaggio({
         <button type="button" className="min-h-11 text-sm text-mist" onClick={onChiudi}>{t("Chiudi")}</button>
       </div>
       <p className="mt-1 text-sm text-mist">{`${persona.cognome} ${persona.nome}`.trim()}</p>
-      {origine === "scansione" ? <p className="mt-2 text-sm text-brass">{t("Da scansione, controllato dal club")}</p> : null}
+      {origine === "scansione" ? <p className="mt-2 text-sm text-mist">{t("Da scansione, controllato dal club")}</p> : null}
       {origine === "club" ? <p className="mt-2 text-sm text-mist">{t("Compilato dal club")}</p> : null}
-      {chiuso ? <p className="mt-2 text-sm text-brass">{t("I dati sanitari e riservati sono chiusi: si aprono con la chiave del diving, che si crea dal Profilo.")}</p> : null}
+      {chiuso ? <p className="mt-2 text-sm text-warning">{t("I dati sanitari e riservati sono chiusi: si aprono con la chiave del diving, che si crea dal Profilo.")}</p> : null}
       {chiave === "questionario-medico" && !solaLettura && !persona.userId ? <p className="mt-2 text-xs text-mist">{t("Per il questionario medico la foto non si legge in automatico: compila le risposte guardando il foglio.")}</p> : null}
       {foto ? <img src={foto} alt={t("Da scansione, controllato dal club")} className="mt-3 max-h-64 rounded-xl" /> : null}
       {solaLettura ? <CampiLetti chiave={chiave} campi={campi} /> : <CampiModulo chiave={chiave} campi={campi} onChange={set} />}
@@ -959,7 +961,7 @@ function ModuloViaggio({
           <input type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void scansiona(file); }} />
         </label>
       ) : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {solaLettura ? null : (
         <button type="button" disabled={busy} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void salva()}>
           {t("Conferma il modulo")}
@@ -1046,7 +1048,7 @@ function SiNo({ label, value, onChange }: { label: string; value: string; onChan
       <p className="text-sm">{label}</p>
       <div className="mt-1 flex gap-2">
         {(["si", "no"] as const).map((item) => (
-          <button key={item} type="button" className={`min-h-11 flex-1 rounded-full text-sm ${value === item ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => onChange(item)}>
+          <button key={item} type="button" className={`min-h-11 flex-1 rounded-full text-sm ${value === item ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => onChange(item)}>
             {item === "si" ? t("Sì") : t("No")}
           </button>
         ))}

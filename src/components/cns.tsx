@@ -1,7 +1,9 @@
+import { numero as scriviNumero, virgola } from "@/lib/format";
 import { useState, type ReactNode } from "react";
+import { Errore } from "@/components/errore";
 import { useT } from "@/lib/i18n";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 /** Minuti NOAA per il 100% di CNS. Soglia inclusa: la fascia è quella della ppO2 reale, non quella più alta. */
 const FASCE: ReadonlyArray<readonly [number, number]> = [
@@ -64,15 +66,15 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
               <input inputMode="decimal" value={cns} onChange={(event) => setCns(event.target.value)} className={inputClass} />
             </Field>
           </div>
-          <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
+          <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
             {t("Calcola")}
           </button>
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           {esito ? (
-            <div className="mt-4 rounded-2xl border border-brass/40 px-4 py-4">
-              <p className="text-sm text-mist">{t("PpO2 {val}", { val: esito.ppo2.toFixed(2) })}</p>
+            <div className="mt-4 rounded-2xl border border-warning/40 px-4 py-4">
+              <p className="text-sm text-mist">{t("PpO2 {val}", { val: scriviNumero(esito.ppo2, 2) })}</p>
               {esito.oltre ? (
-                <p className="mt-2 text-sm text-brass">{t("La PpO2 supera 1,6.")}</p>
+                <p className="mt-2 text-sm text-warning">{t("La PpO2 supera 1,6.")}</p>
               ) : esito.minuti == null ? (
                 <p className="mt-2 text-lg">{t("A questa PpO2 il tempo non è limitato dal CNS.")}</p>
               ) : (
@@ -105,20 +107,20 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
             <input inputMode="decimal" value={cns} onChange={(event) => setCns(event.target.value)} className={inputClass} />
           </Field>
         </div>
-        <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-tide px-4 text-sm font-medium text-white">
+        <button type="button" onClick={calcola} className="mt-4 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink">
           {t("Calcola")}
         </button>
-        {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+        {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
         {esito ? (
           <div className="mt-4">
             {esito.oltre ? (
-              <p className="text-2xl text-brass">{t("La PpO2 supera 1,6.")}</p>
+              <p className="text-2xl text-warning">{t("La PpO2 supera 1,6.")}</p>
             ) : esito.minuti == null ? (
               <p className="text-2xl">{t("A questa PpO2 il tempo non è limitato dal CNS.")}</p>
             ) : (
               <p className="text-4xl leading-none">{t("{n} min", { n: minutiTesto(esito.minuti) })}</p>
             )}
-            <p className="mt-2 text-sm text-mist">{t("PpO2 {val}", { val: esito.ppo2.toFixed(2) })}</p>
+            <p className="mt-2 text-sm text-mist">{t("PpO2 {val}", { val: scriviNumero(esito.ppo2, 2) })}</p>
           </div>
         ) : null}
         <p className="mt-3 text-xs text-mist">{t("È una stima sulle fasce NOAA, con i numeri che hai scritto. Non sostituisce il computer subacqueo: tempo, quota e miscela vera restano una tua responsabilità.")}</p>
@@ -153,7 +155,7 @@ function numero(value: string): number | null {
 
 function minutiTesto(minuti: number): string {
   const tondi = Math.round(minuti * 10) / 10;
-  return Number.isInteger(tondi) ? String(tondi) : tondi.toFixed(1);
+  return Number.isInteger(tondi) ? String(tondi) : virgola(tondi.toFixed(1));
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

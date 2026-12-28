@@ -93,6 +93,7 @@ function Catalog() {
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
 function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; schedaStaff: FormDef | null; mioDiving: number | null }) {
   const t = useT();
+  const frame = useFondale();
   const datiCompleti = useDatiCompleti();
   const navigate = useNavigate();
   const [diving, setDiving] = useState<DivingScelta[] | null>(null);
@@ -194,11 +195,19 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
+      {/* Un solo arrivo (27/12/2026): finché il percorso «Completa i tuoi documenti» non è finito si va lì, come da Home e Profilo; dopo, ai dati del Profilo. */}
       {datiCompleti === false ? (
-        <Link to="/profilo" search={{ scuola: false, apri: "dati" }} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-2.5 text-sm">
-          <span className="text-mist">{t("Ti mancano dati nel profilo: i moduli non si compilano da soli.")}</span>
-          <span className="shrink-0 text-lagoon">{t("Completa ›")}</span>
-        </Link>
+        frame.profile?.role === "subacqueo" && !frame.owner && !frame.platform && frame.wizardOk === false ? (
+          <Link to="/inizia" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-line px-4 py-2.5 text-sm">
+            <span className="text-mist">{t("Ti mancano dati nel profilo: i moduli non si compilano da soli.")}</span>
+            <span className="shrink-0 text-lagoon">{t("Completa ›")}</span>
+          </Link>
+        ) : (
+          <Link to="/profilo" search={{ scuola: false, apri: "dati" }} className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-line px-4 py-2.5 text-sm">
+            <span className="text-mist">{t("Ti mancano dati nel profilo: i moduli non si compilano da soli.")}</span>
+            <span className="shrink-0 text-lagoon">{t("Completa ›")}</span>
+          </Link>
+        )
       ) : null}
       <div className="mt-5">
         <p className="text-xs uppercase tracking-widest text-mist">{t("Per quale diving?")}</p>
@@ -234,7 +243,7 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
               type="button"
               aria-pressed={voce.acceso}
               onClick={voce.tocca}
-              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-lagoon font-semibold text-ink" : "border-line bg-deep"}`}
+              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
             >
               {t(voce.nome)}
             </button>
@@ -414,11 +423,11 @@ function CorpoModulo({ form, stato }: { form: FormDef; stato: { testo: string; f
         <span className="block font-medium">{t(form.title)}</span>
         <span className="block text-sm text-mist">{t(form.summary)}</span>
         {fonte.testo ? (
-          <span className={`mt-1 inline-block rounded-full border px-2 text-xs ${fonte.legge ? "border-danger/70 text-danger" : "border-line text-mist"}`}>{t(fonte.testo)}</span>
+          <span className={`mt-1 inline-block rounded-full border px-2 text-xs ${fonte.legge ? "border-foam/40 text-foam" : "border-line text-mist"}`}>{t(fonte.testo)}</span>
         ) : null}
       </span>
       {stato ? (
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-brass/15 text-brass"}`}>{stato.testo}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-warning/15 text-warning"}`}>{stato.testo}</span>
       ) : null}
     </>
   );

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { elencoAbbonamenti, impostaAccountAbbonamento, impostaMezzoNautico, impostaPianoDiving, scaricaDatiAccount, type AccountGestore, type DivingPiano } from "@/lib/fondale.functions";
 import { ROLE_LABEL } from "@/lib/forms";
@@ -87,7 +88,7 @@ export function AccountGestore({ cerca, soloSub = false }: { cerca?: string; sol
       <p className="mt-2 text-sm text-mist">
         {account ? t("{n} account", { n: account.length }) : t("Carico gli account…")}. {senza.length ? t("{n} senza ruolo.", { n: senza.length }) : t("Tutti hanno un ruolo.")} {t("Nessuna cancellazione.")}
       </p>
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
 
       <section className={esterna ? "mt-4" : "mt-8"}>
         <h2 className="text-2xl">{soloSub ? t("Subacquei") : t("Persone")}</h2>
@@ -229,7 +230,7 @@ function PersonaRiga({
       {row.ruoloApp === "piattaforma" || row.senzaProfilo ? null : (
         <details className="mt-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs text-mist underline decoration-line underline-offset-4">{t("Ruolo e piano (raramente serve)")}</summary>
-          {!row.ruolo ? <p className="mt-1 text-sm text-brass">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
+          {!row.ruolo ? <p className="mt-1 text-sm text-warning">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
           <div className="mt-2 grid gap-2">
             <select
               value={ruolo}

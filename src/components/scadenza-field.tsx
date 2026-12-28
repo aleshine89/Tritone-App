@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { formatDay } from "@/lib/format";
 import { useLingua, useT } from "@/lib/i18n";
@@ -108,7 +109,7 @@ export function ScadenzaField({
         )}
       </div>
       {nascita && annoScritto.length === 4 && !annoValido(annoScritto) ? (
-        <p className="mt-2 text-xs text-brass">{t("Scrivi un anno tra {da} e {a}.", { da: yearNow - 110, a: yearNow })}</p>
+        <Errore className="mt-2 text-xs">{t("Scrivi un anno tra {da} e {a}.", { da: yearNow - 110, a: yearNow })}</Errore>
       ) : null}
       {value ? <p className={`mt-2 text-xs ${tone === "paper" ? "text-ink-soft" : "text-mist"}`}>{formatDay(value)}</p> : null}
     </div>

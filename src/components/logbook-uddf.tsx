@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Errore } from "@/components/errore";
 import { chiaviLogbook, esportaLogbook, importaLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
@@ -183,8 +184,8 @@ export function ScambioLogbook({
                         <span className="block">{testo.quando}</span>
                         <span className="mt-1 block">{testo.dove}</span>
                         <span className="mt-1 block text-xs text-mist">{[testo.metri, testo.durata, testo.profilo].filter(Boolean).join(" · ")}</span>
-                        {stato === "logbook" ? <span className="mt-1 block text-xs text-brass">{t("Già nel logbook")}</span> : null}
-                        {stato === "doppia" ? <span className="mt-1 block text-xs text-brass">{t("Stessa data e ora")}</span> : null}
+                        {stato === "logbook" ? <span className="mt-1 block text-xs text-warning">{t("Già nel logbook")}</span> : null}
+                        {stato === "doppia" ? <span className="mt-1 block text-xs text-warning">{t("Stessa data e ora")}</span> : null}
                       </span>
                     </label>
                   </li>
@@ -254,7 +255,7 @@ export function ScambioLogbook({
         </>
       )}
       {esito ? <p className="mt-3 text-sm text-foam">{esito}</p> : null}
-      {error ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
     </section>
   );
 }

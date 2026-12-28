@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -9,6 +10,7 @@ import { leggiDocumento } from "@/lib/leggi-documento";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { messaggioErrore, useT } from "@/lib/i18n";
+import { formatDay } from "@/lib/format";
 
 const VISTO = "tritone-wizard-visto";
 const PASSI = ["Dati anagrafici", "Certificato medico", "Assicurazione", "Brevetti", "Riepilogo"] as const;
@@ -343,7 +345,7 @@ export function WizardSub() {
       ) : null}
       {passo === 4 ? (
         <ul className="mt-4 space-y-2 text-sm">
-          <li>{nome} {cognome}{nascita ? ` · ${nascita}` : ""}</li>
+          <li>{nome} {cognome}{nascita ? ` · ${formatDay(nascita)}` : ""}</li>
           <li>{telefono || t("Telefono non indicato")} · {frame.email ?? ""}</li>
           <li>{emergenzaNome || t("Emergenza non indicata")}{emergenzaTel ? ` · ${emergenzaTel}` : ""}</li>
           <li>{t("Certificato medico")}: {gia.medico || scadenzaMed || fileMed ? t("presente") : t("da completare")}</li>
@@ -352,7 +354,7 @@ export function WizardSub() {
         </ul>
       ) : null}
       {leggendo ? <LetturaInCorso /> : nota ? <p className="mt-3 text-sm text-mist">{nota}</p> : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       <div className="mt-6 flex flex-col gap-2">
         {passo < 4 ? (
           <>
@@ -416,7 +418,7 @@ async function chiudi(dataUrl: string) {
   return closed.busta;
 }
 
-const fileBtn = "inline-flex min-h-11 items-center justify-center rounded-full bg-tide px-4 text-sm font-medium text-white disabled:opacity-60";
+const fileBtn = "inline-flex min-h-11 items-center justify-center rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60";
 
 export function LetturaInCorso() {
   const t = useT();

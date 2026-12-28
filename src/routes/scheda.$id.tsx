@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
@@ -44,7 +45,7 @@ function Existing({ id, solaLettura, versione }: { id: string; solaLettura: bool
   if (error) {
     return (
       <div className="mx-auto max-w-3xl">
-        <p className="text-sm text-brass">{error}</p>
+        <Errore className="text-sm">{error}</Errore>
         {versione ? <TornaAdesso id={id} lettura={versione.lettura} /> : null}
       </div>
     );
@@ -93,7 +94,7 @@ function TornaAdesso({ id, lettura }: { id: string; lettura: boolean }) {
 function AvvisoVersione({ id, versione, lettura }: { id: string; versione: VersionePrima; lettura: boolean }) {
   const t = useT();
   return (
-    <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-brass bg-amber px-4 py-3 text-sm">
+    <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-warning bg-amber px-4 py-3 text-sm">
       <p className="font-medium">{t("Stai leggendo il modulo com'era prima di una correzione.")}</p>
       <p className="mt-1">{nomeVersione(versione, t)}</p>
       <TornaAdesso id={id} lettura={lettura} />

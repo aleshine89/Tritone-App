@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Plus, Printer, Search } from "lucide-react";
@@ -31,8 +32,8 @@ type Filtro = "tutti" | "sistemare" | "regola" | "fuori";
 const ORDINE: Stato[] = ["scaduta", "revisione", "in-scadenza", "mancante", "ok", "fuori"];
 const LUCE: Record<Stato, string> = {
   scaduta: "bg-danger",
-  "in-scadenza": "bg-brass",
-  revisione: "bg-brass",
+  "in-scadenza": "bg-warning-fill",
+  revisione: "bg-warning-fill",
   ok: "bg-emerald-400",
   mancante: "bg-mist",
   fuori: "bg-mist/50",
@@ -125,7 +126,7 @@ function Registro() {
     return (
       <div className="mx-auto max-w-3xl">
         <IndietroHome />
-        <h1 className="mt-2 text-3xl">{t("Registro attrezzatura")}</h1>
+        <h1 className="mt-2 text-3xl leading-none">{t("Registro attrezzatura")}</h1>
         <p className="mt-3 text-sm text-mist">{t("Il registro di collaudo e manutenzione è riservato a istruttori e guide.")}</p>
       </div>
     );
@@ -264,7 +265,7 @@ function Registro() {
         ) : null}
         {fatti ? <p className="mt-3 text-sm text-lagoon">{fatti}</p> : null}
 
-        {errore ? <p className="mt-4 text-sm text-danger">{t(errore)}</p> : null}
+        {errore ? <Errore className="mt-4 text-sm">{t(errore)}</Errore> : null}
         {dati === null ? <Sagome righe={4} className="mt-6" /> : null}
         {dati && !pezzi.length && !errore ? (
           <FondaleVuoto titolo={t("Il registro è vuoto")} className="mt-6">
@@ -280,7 +281,7 @@ function Registro() {
               {chip("regola", "In regola")}
               {fuori ? chip("fuori", "Fuori servizio", fuori) : null}
             </div>
-            <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4">
+            <label className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-line bg-deep px-4 focus-within:border-lagoon">
               <Search className="size-4 text-mist" aria-hidden />
               <input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca per matricola, marca o tipo")} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
             </label>
@@ -303,7 +304,7 @@ function Registro() {
 function SchedaPezzo({ pezzo, onNuovo }: { pezzo: Pezzo; onNuovo: () => void }) {
   const t = useT();
   const u = pezzo.ultimo;
-  const colore = pezzo.stato === "scaduta" ? "text-danger" : pezzo.stato === "in-scadenza" || pezzo.stato === "revisione" ? "text-brass" : "text-mist";
+  const colore = pezzo.stato === "scaduta" ? "text-danger" : pezzo.stato === "in-scadenza" || pezzo.stato === "revisione" ? "text-warning" : "text-mist";
   return (
     <details className={`group rounded-2xl border bg-deep ${pezzo.stato === "scaduta" ? "border-danger/60" : "border-line"}`}>
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3">
@@ -334,7 +335,7 @@ function SchedaPezzo({ pezzo, onNuovo }: { pezzo: Pezzo; onNuovo: () => void }) 
                     {[item.officina, item.registratoDa ? t("registrato da {nome}", { nome: item.registratoDa }) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className={`shrink-0 text-xs ${item.esito === "Idoneo" ? "text-lagoon" : item.esito ? "text-brass" : "text-mist"}`}>{item.esito ? t(item.esito) : "—"}</span>
+                <span className={`shrink-0 text-xs ${item.esito === "Idoneo" ? "text-lagoon" : item.esito ? "text-warning" : "text-mist"}`}>{item.esito ? t(item.esito) : "—"}</span>
               </Link>
             </li>
           ))}
