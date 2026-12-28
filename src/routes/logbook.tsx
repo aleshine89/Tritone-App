@@ -1279,7 +1279,7 @@ function Logbook() {
       ) : null}
 
       {bozzaSospesa && !open ? (
-        <div className="no-print mt-4 rounded-2xl border border-brass/60 px-4 py-3 text-sm">
+        <div className="no-print mt-4 rounded-2xl border border-warning/60 px-4 py-3 text-sm">
           <p>
             {t("Hai un'immersione non salvata del {giorno}{dove}. Le foto e la nota vocale vanno aggiunte di nuovo.", {
               giorno: new Date(bozzaSospesa.quando).toLocaleDateString(linguaAttuale() === "en" ? "en-GB" : "it-IT"),
@@ -1702,7 +1702,7 @@ function Logbook() {
 
       {saved && !open ? <p className="mt-4 text-sm text-foam">{saved === t("Salvata sul telefono") ? saved : t("Salvata")}</p> : null}
       {senzaSegnale ? (
-        <p className="mt-4 rounded-2xl border border-brass px-4 py-3 text-sm text-brass">
+        <p className="mt-4 rounded-2xl border border-warning px-4 py-3 text-sm text-warning">
           {t("Senza rete. Vedi le immersioni salvate sul telefono e puoi segnarne di nuove: partono da sole quando torna il segnale.")}
         </p>
       ) : null}
@@ -1788,7 +1788,7 @@ function Logbook() {
                 return (
                   <li key={row.id}>
                     <button type="button" className="flex min-h-20 w-full overflow-hidden rounded-2xl border border-line bg-deep text-left text-foam" onClick={() => edit(row)}>
-                      <span className={`flex w-16 shrink-0 flex-col items-center justify-center text-sm font-medium leading-tight ${deco ? "border-r border-brass text-brass" : "bg-lagoon text-ink"}`}>
+                      <span className={`flex w-16 shrink-0 flex-col items-center justify-center text-sm font-medium leading-tight ${deco ? "border-r border-warning text-warning" : "bg-lagoon text-ink"}`}>
                         <span>#{numeri.get(row.id)}</span>
                         <span>{deco ? "DECO" : "REC"}</span>
                       </span>
@@ -1925,7 +1925,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
   if (entry.convalidaGuida && !aperta) {
     return (
       <div>
-        <p className="text-sm text-brass">{t("In attesa della firma di {nome}", { nome: entry.convalidaGuida })}</p>
+        <p className="text-sm text-warning">{t("In attesa della firma di {nome}", { nome: entry.convalidaGuida })}</p>
         <button type="button" className="mt-2 min-h-11 text-sm text-lagoon" onClick={() => setAperta(true)}>{t("Chiedi a un'altra guida")}</button>
       </div>
     );
@@ -1976,7 +1976,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
   return (
     <div>
       {aperta ? null : (
-        <button type="button" className="min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => setAperta(true)}>
+        <button type="button" className="min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => setAperta(true)}>
           {t("Convalida immersione")}
         </button>
       )}
@@ -2045,7 +2045,7 @@ function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; on
             </>
           )}
           {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
-          <button type="button" disabled={busy || (mano ? !guidaMano : !scelta)} className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void (mano ? conferma() : chiedi())}>
+          <button type="button" disabled={busy || (mano ? !guidaMano : !scelta)} className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void (mano ? conferma() : chiedi())}>
             {busy ? t("Salvo…") : mano ? t("Firma e convalida") : t("Chiedi la firma")}
           </button>
         </div>
@@ -2384,7 +2384,7 @@ function VistaImmersione({
                     {t("Cos'è questa?")}
                   </button>
                   {shot.id > 0 ? (
-                    <button type="button" className="mt-1 min-h-11 w-full rounded-full border border-brass/50 text-xs text-brass disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => setCandida({ data, id: shot.id }))}>
+                    <button type="button" className="mt-1 min-h-11 w-full rounded-full border border-line text-xs disabled:opacity-60" disabled={aprendoFoto === shot.key} onClick={() => void conFotoIntera(shot, (data) => setCandida({ data, id: shot.id }))}>
                       {t("Candida per il catalogo")}
                     </button>
                   ) : null}
@@ -2827,7 +2827,7 @@ function Lettore({ src }: { src: string }) {
       />
       <button
         type="button"
-        className="min-h-11 rounded-full border border-brass px-4 text-sm text-brass"
+        className="min-h-11 rounded-full border border-line px-4 text-sm"
         onClick={() => {
           const audio = ref.current;
           if (!audio) return;

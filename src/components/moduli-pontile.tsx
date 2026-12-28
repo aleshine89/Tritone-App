@@ -45,7 +45,7 @@ function ElencoModuli({ persone, promemoria }: { persone: Persona[]; promemoria:
           <button
             type="button"
             disabled={busy}
-            className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60"
+            className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
             onClick={() => {
               setBusy(true);
               setNota(null);
@@ -183,12 +183,12 @@ export function ModuliOggiHome({ dati, onAggiorna }: { dati: ModuliDiOggi | null
         onClick={() => setAperto(true)}
         className="mt-3 flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-3.5 py-3 text-left transition-transform duration-100 active:scale-[0.98]"
       >
-        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${mancano ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${mancano ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
           <ClipboardCheck className="size-5" strokeWidth={1.7} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{t("Moduli di oggi")}</span>
-          <span className={`mt-0.5 block text-xs ${mancano ? "text-brass" : "text-lagoon"}`}>{conto}</span>
+          <span className={`mt-0.5 block text-xs ${mancano ? "text-warning" : "text-lagoon"}`}>{conto}</span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-mist" aria-hidden />
       </button>

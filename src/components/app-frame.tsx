@@ -514,7 +514,7 @@ function Curiosita({ oggi }: { oggi: string }) {
         className="w-full max-w-md rounded-card border border-line bg-deep p-5 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="text-xs uppercase tracking-widest text-brass">
+        <p className="text-xs uppercase tracking-widest text-lagoon">
           {t("Curiosità · {tema} · {n} di {totale}", { tema: t(nota.tema), n: vista + 1, totale: AL_GIORNO })}
         </p>
         <h2 id="curiosita-titolo" className="mt-2 text-3xl">{t("Prima di entrare in acqua")}</h2>
@@ -633,7 +633,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <span className={`relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? "bg-lagoon/15" : ""}`}>
                   <Icon className="size-6 shrink-0" strokeWidth={active ? 2 : 1.6} />
                   {segno(link.to) ? (
-                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
+                    <span className="absolute -top-1 right-1 grid h-5 min-w-5 place-items-center rounded-full bg-warning-fill px-1 text-xs font-semibold text-ink" aria-label={t("{n} cose da fare", { n: segno(link.to) })}>
                       {segno(link.to)}
                     </span>
                   ) : null}
@@ -665,12 +665,12 @@ function ConnessioneLenta() {
     };
   }, []);
   return (
-    <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-brass/40 bg-brass/10 px-4 py-2 text-sm md:px-8">
-      <span className="text-brass">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
+    <div role="status" className="no-print flex items-center justify-between gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm md:px-8">
+      <span className="text-warning">{spenta ? t("Sei senza rete. Vedi i dati salvati sul telefono.") : t("Connessione lenta… Vedi i dati salvati sul telefono.")}</span>
       <button
         type="button"
         disabled={busy}
-        className="min-h-11 shrink-0 rounded-full border border-brass/60 px-3 text-sm text-brass disabled:opacity-60"
+        className="min-h-11 shrink-0 rounded-full border border-warning/60 px-3 text-sm text-warning disabled:opacity-60"
         onClick={() => {
           setBusy(true);
           void frame.refresh().catch(() => undefined).finally(() => setBusy(false));
@@ -745,7 +745,7 @@ function BarraTipi() {
   const latoDiving = frame.owner ? t("Titolare") : t("Staff");
   // 25/12/2026: un pallino sulle metà non aperte che hanno avvisi da leggere.
   const pallino = (n: number) =>
-    n > 0 ? <span aria-label={t("Avvisi da leggere")} className="ml-1.5 inline-block size-2.5 rounded-full bg-brass align-middle" /> : null;
+    n > 0 ? <span aria-label={t("Avvisi da leggere")} className="ml-1.5 inline-block size-2.5 rounded-full bg-warning-fill align-middle" /> : null;
 
   function apri(mode: "gestore" | "diving" | "sub") {
     if (mode === "gestore") {
@@ -932,7 +932,7 @@ function AltriDiving() {
               <button
                 type="button"
                 disabled={busy || item.attivo}
-                className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 text-left text-sm ${item.attivo ? "text-brass" : ""}`}
+                className={`flex min-h-11 w-full flex-col justify-center rounded-xl px-3 text-left text-sm ${item.attivo ? "text-lagoon" : ""}`}
                 onClick={() => {
                   setBusy(true);
                   void attivaStaff({ data: { id: item.id } })
@@ -981,11 +981,11 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
         <Link
           to="/notifiche"
           aria-label={t("Avvisi")}
-          className={`relative grid h-11 w-11 place-items-center ${path.startsWith("/notifiche") ? "text-brass" : "text-foam"}`}
+          className={`relative grid h-11 w-11 place-items-center ${path.startsWith("/notifiche") ? "text-lagoon" : "text-foam"}`}
         >
           <Bell className="size-5" strokeWidth={1.6} />
           {conto > 0 ? (
-            <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-xs font-semibold text-brass">
+            <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-xs font-semibold text-warning">
               {conto > 9 ? "9+" : conto}
             </span>
           ) : null}
@@ -994,7 +994,7 @@ function RigaNome({ conto, path }: { conto: number; path: string }) {
           to="/profilo"
           search={{ scuola: false }}
           aria-label={t("Profilo")}
-          className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-brass" : "text-foam"}`}
+          className={`grid h-11 w-11 place-items-center ${path.startsWith("/profilo") ? "text-lagoon" : "text-foam"}`}
         >
           <CircleUserRound className="size-6" strokeWidth={1.6} />
         </Link>
@@ -1028,7 +1028,7 @@ function NavLink({
     >
       <Icon className="size-5 shrink-0" strokeWidth={1.75} />
       {t(label)}
-      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-xs font-semibold text-ink">{segno}</span> : null}
+      {segno ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-warning-fill px-1 text-xs font-semibold text-ink">{segno}</span> : null}
     </Link>
   );
 }

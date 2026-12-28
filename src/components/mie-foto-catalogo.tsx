@@ -29,7 +29,7 @@ export function MieFotoCatalogo() {
 
   return (
     <details
-      className="mt-4 rounded-2xl border border-brass/40 bg-brass/5 p-3"
+      className="mt-4 rounded-2xl border border-line p-3"
       onToggle={(e) => {
         if ((e.target as HTMLDetailsElement).open && !lista) void mieFotoCatalogo().then(setLista).catch((r: unknown) => setErrore(messaggioErrore(r, "Elenco non aperto.")));
       }}

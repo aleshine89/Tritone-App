@@ -9,6 +9,9 @@
   --color-mist: #d5e2e8;
   --color-brass: #e8b86d;
   --color-amber: #3a2e14;
+  /* «attenzione» ha un giallo suo: l'ottone resta a Pro, pagamenti e stelle (28/12/2026). -fill è il fondo pieno, con la scritta scura sopra. */
+  --color-warning: #fcd34d;
+  --color-warning-fill: #fcd34d;
   --color-lagoon: #5eead4;
   --color-lagoon-2: #5eead4;
   --color-tide: #1c8379;
@@ -221,6 +224,8 @@
     --color-mist: #4e6168;
     --color-brass: #7b4b0a;
     --color-amber: #f4e7c8;
+    --color-warning: #6f5600;
+    --color-warning-fill: #f5c62c;
     --color-lagoon: #0b645d;
     --color-lagoon-2: #0b645d;
     --color-tide: #0b645d;
@@ -480,12 +485,14 @@ html.chiara .onda-sfondo {
 @media screen {
   .paper:not(.foglio-schermo) .text-lagoon { color: #0b645d; }
   .paper:not(.foglio-schermo) .text-brass { color: #7b4b0a; }
+  .paper:not(.foglio-schermo) .text-warning { color: #6f5600; }
   .paper:not(.foglio-schermo) .text-danger { color: #b42318; }
   .paper:not(.foglio-schermo) .border-danger { border-color: #b42318; }
 }
 @media print {
   .paper .text-lagoon { color: #0b645d !important; }
   .paper .text-brass { color: #7b4b0a !important; }
+  .paper .text-warning { color: #6f5600 !important; }
   .paper .text-danger { color: #b42318 !important; }
   .paper .border-danger { border-color: #b42318 !important; }
 }
@@ -499,8 +506,8 @@ html:not(.chiara) .logo-accesso {
 }
 
 /* Un bottone pieno spento si vede spento: fondo e scritta grigi, in scuro e in chiaro (prima era il colore dell'azione sbiadito, e sembrava acceso). */
-button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide),
-html.chiara button:disabled:is(.bg-lagoon, .bg-brass, .bg-danger, .bg-tide) {
+button:disabled:is(.bg-lagoon, .bg-brass, .bg-warning-fill, .bg-danger, .bg-tide),
+html.chiara button:disabled:is(.bg-lagoon, .bg-brass, .bg-warning-fill, .bg-danger, .bg-tide) {
   background-color: var(--color-surface);
   color: var(--color-mist);
   opacity: 1;

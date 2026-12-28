@@ -84,7 +84,7 @@ function RichiestaStaffInCorso() {
   return (
     <div className="mt-4 space-y-2">
       {attese.map((item) => (
-        <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
+        <p key={item.clubId} className="rounded-card border border-warning px-4 py-3 text-sm">
           {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva un avviso.", { nome: item.nome })}
         </p>
       ))}
@@ -166,7 +166,7 @@ function HomeBody() {
         <BannerViaggi />
         <ConvalideInAttesa />
         {soloSub && frame.wizardOk === false ? (
-          <Link to="/inizia" className="mt-4 block rounded-2xl border border-brass px-4 py-3 text-sm font-medium">
+          <Link to="/inizia" className="mt-4 block rounded-2xl border border-warning px-4 py-3 text-sm font-medium">
             {t("Completa i tuoi documenti")}
           </Link>
         ) : null}
@@ -202,7 +202,7 @@ function HomeBody() {
         <Link to="/logbook" search={{ nuova: undefined, condivisione: undefined }} className="mt-3 block px-1 pb-1">
           <span className="flex items-baseline justify-between gap-3 text-sm">
             <span>{t("{n} di {totale} immersioni nel {anno}", { n: anno?.annoImmersioni ?? 0, totale: 20, anno: frame.oggi.slice(0, 4) })}</span>
-            {anno?.massima ? <span className="text-brass">{t("massima {m} m", { m: anno.massima })}</span> : null}
+            {anno?.massima ? <span className="text-mist">{t("massima {m} m", { m: anno.massima })}</span> : null}
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line/40">
             <span className="block h-full rounded-full bg-gradient-to-r from-tide to-lagoon" style={{ width: `${anno ? Math.min(100, Math.max(2, Math.round((anno.annoImmersioni / 20) * 100))) : 0}%` }} />
@@ -248,7 +248,7 @@ function HomeBody() {
               </span>
             </Link>
           ) : (
-          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "col-span-2 border-2 border-brass" : "border border-line"}`}>
+          <Link key={voce.nome} to="/personale" search={{ voce: voce.voce }} className={`flex items-center gap-3 rounded-2xl bg-deep px-3 py-3 transition-transform duration-100 ease-out active:scale-[0.97] active:shadow-[0_0_16px_rgba(94,234,212,0.28),inset_0_0_0_2px_#1f8f84] ${voce.voce === "emergenze" ? "col-span-2 border-2 border-warning" : "border border-line"}`}>
             <voce.icona className="size-7 shrink-0 text-lagoon" strokeWidth={1.5} />
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">
@@ -334,9 +334,9 @@ function BannerViaggi() {
           key={item.id}
           to="/attivita-soci"
           search={{ id: undefined, club: undefined, socio: false, viaggio: item.id, invio: true }}
-          className="block rounded-2xl border border-brass bg-brass/15 px-4 py-3"
+          className="block rounded-2xl border border-warning bg-warning/15 px-4 py-3"
         >
-          <span className="block text-sm font-medium text-brass">{t("Invia moduli viaggio")}</span>
+          <span className="block text-sm font-medium text-warning">{t("Invia moduli viaggio")}</span>
           <span className="mt-1 block text-sm">{item.titolo}</span>
           {item.clubNome ? <span className="mt-1 block text-xs text-mist">{item.clubNome}</span> : null}
         </Link>
@@ -413,16 +413,16 @@ function DaFareOggi({ giorno }: { giorno: GiornoIniziato }) {
           /* si sceglie a mano */
         }
       }}
-      className="mt-4 flex items-center gap-3 rounded-2xl border border-brass/60 bg-brass/10 px-4 py-3 transition-transform duration-100 ease-out active:scale-[0.97]"
+      className="mt-4 flex items-center gap-3 rounded-2xl border border-warning/60 bg-warning/10 px-4 py-3 transition-transform duration-100 ease-out active:scale-[0.97]"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brass/20 text-brass">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/20 text-warning">
         <ClipboardList className="size-5" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs uppercase tracking-widest text-brass">{t("Da fare adesso")}</span>
+        <span className="block text-xs uppercase tracking-widest text-warning">{t("Da fare adesso")}</span>
         <span className="mt-0.5 block text-sm font-medium leading-snug">{t("Moduli di oggi per {nome}: {n} di {totale}", { nome: giorno.clubNome, n: giorno.inviati, totale: giorno.totale })}</span>
       </span>
-      <span className="shrink-0 rounded-full bg-brass px-4 py-2 text-sm font-semibold text-ink">{t("Completa")}</span>
+      <span className="shrink-0 rounded-full bg-warning-fill px-4 py-2 text-sm font-semibold text-ink">{t("Completa")}</span>
     </Link>
   );
 }

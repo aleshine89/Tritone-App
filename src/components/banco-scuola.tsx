@@ -35,12 +35,12 @@ function TappeHome({ fase }: { fase: UscitaHome["fase"] }) {
     <span className="block" aria-label={nomi[indice]}>
       <span className="grid grid-cols-3 gap-1">
         {nomi.map((nome, i) => (
-          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-brass" : "bg-surface"}`} />
+          <span key={nome} className={`h-1.5 rounded-full ${stato(i) === "fatta" ? "bg-lagoon" : stato(i) === "ora" ? "bg-warning-fill" : "bg-surface"}`} />
         ))}
       </span>
       <span className="mt-1 grid grid-cols-3 gap-1 text-xs">
         {nomi.map((nome, i) => (
-          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-brass" : "text-mist"}>
+          <span key={nome} className={stato(i) === "fatta" ? "text-lagoon" : stato(i) === "ora" ? "font-medium text-warning" : "text-mist"}>
             {nome}
           </span>
         ))}
@@ -175,7 +175,7 @@ export function BancoScuola() {
   ]
     .filter(Boolean)
     .join(", ");
-  const tono = { rosso: "bg-danger/15 text-danger", oro: "bg-brass/15 text-brass", verde: "bg-lagoon/15 text-lagoon" } as const;
+  const tono = { rosso: "bg-danger/15 text-danger", oro: "bg-warning/15 text-warning", verde: "bg-lagoon/15 text-lagoon" } as const;
   const riquadro = "relative flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
   // riga larga (due colonne): icona, testo e freccia sulla stessa linea, alta quanto il suo testo
   const rigaLarga = "relative col-span-2 flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
@@ -203,7 +203,7 @@ export function BancoScuola() {
               <p className="mt-1 text-xs text-mist">{aBordo === 1 ? t("persona") : t("persone")}{"\u00a0›"}</p>
             </Link>
             <button type="button" className={`${numero} text-left active:scale-[0.97]`} onClick={() => document.getElementById("da-sistemare")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-              <p className={`font-display text-3xl leading-none ${daSistemare ? "text-brass" : "text-lagoon"}`}><Conta n={daSistemare} /></p>
+              <p className={`font-display text-3xl leading-none ${daSistemare ? "text-warning" : "text-lagoon"}`}><Conta n={daSistemare} /></p>
               <p className="mt-1 text-xs text-mist">{t("da sistemare")}{"\u00a0›"}</p>
             </button>
           </div>
@@ -226,7 +226,7 @@ export function BancoScuola() {
                 key={item.id}
                 to="/uscite"
                 search={{ id: item.id }}
-                className={`grid gap-3 rounded-3xl border bg-deep p-4 transition-transform duration-100 active:scale-[0.98] ${item.fase === "dopo" ? "border-brass" : "border-line"}`}
+                className={`grid gap-3 rounded-3xl border bg-deep p-4 transition-transform duration-100 active:scale-[0.98] ${item.fase === "dopo" ? "border-warning" : "border-line"}`}
               >
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="font-display text-2xl leading-tight">{(barca && item.imbarcazione) || item.localita || t("Uscita")}</span>
@@ -235,7 +235,7 @@ export function BancoScuola() {
                 {barca && item.imbarcazione && item.localita ? <span className="-mt-2 text-sm text-mist">{item.localita}</span> : null}
                 <TappeHome fase={item.fase} />
                 <span className="flex flex-wrap gap-1.5">
-                  <span className={`rounded-full border px-2.5 py-1 text-xs ${item.fase === "dopo" ? "border-brass text-brass" : "border-line text-mist"}`}>
+                  <span className={`rounded-full border px-2.5 py-1 text-xs ${item.fase === "dopo" ? "border-warning text-warning" : "border-line text-mist"}`}>
                     {barca ? t("{n} a bordo", { n: item.persone }) : item.persone === 1 ? t("1 persona") : t("{n} persone", { n: item.persone })}
                   </span>
                   {guide.map((nome) => (
@@ -284,7 +284,7 @@ export function BancoScuola() {
                 <span className="block font-medium">{t("È arrivato un viaggio")}</span>
                 <span className="mt-0.5 block text-xs text-mist">{`${viaggio.titolo} · ${viaggio.club}`}</span>
               </span>
-              <button type="button" disabled={busy} onClick={() => accetta(viaggio.id)} className="min-h-11 shrink-0 rounded-full bg-brass px-4 text-sm font-semibold text-ink disabled:opacity-60">
+              <button type="button" disabled={busy} onClick={() => accetta(viaggio.id)} className="min-h-11 shrink-0 rounded-full bg-lagoon px-4 text-sm font-semibold text-ink disabled:opacity-60">
                 {busy ? t("Accetto…") : t("Accetta")}
               </button>
             </div>
@@ -302,7 +302,7 @@ export function BancoScuola() {
         <Link to="/soci" className={riquadro}>
           <Users className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
           <span className="text-sm font-medium">{t("Soci")}</span>
-          {inAttesa.length ? <span className="absolute right-3 top-3 rounded-full bg-brass px-2 text-xs font-semibold text-ink">{inAttesa.length}</span> : null}
+          {inAttesa.length ? <span className="absolute right-3 top-3 rounded-full bg-warning-fill px-2 text-xs font-semibold text-ink">{inAttesa.length}</span> : null}
         </Link>
         <Link to="/attivita-soci" search={{ id: undefined, club: undefined, socio: false, viaggio: undefined, invio: false }} className={riquadro}>
           <CalendarDays className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
@@ -337,7 +337,7 @@ export function BancoScuola() {
         <section className="mt-4">
           <button type="button" className="flex min-h-14 w-full items-center rounded-2xl border border-line px-4 text-left text-base font-medium" onClick={() => setScuolaAperta((value) => !value)}>
             <span className="flex-1">{t("Amministrazione")}</span>
-            {!frame.club.hasChiave || daRinnovare(frame) ? <span className="text-sm text-brass">{t("Da vedere")}</span> : null}
+            {!frame.club.hasChiave || daRinnovare(frame) ? <span className="text-sm text-warning">{t("Da vedere")}</span> : null}
           </button>
           {scuolaAperta ? (
             <div className="mt-3 grid gap-3">
@@ -368,7 +368,7 @@ export function BancoScuola() {
               <Link to="/profilo" search={{ scuola: true }} hash="chiave-diving" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
                 {t("Chiave e sicurezza")}
                 <span className="mt-1 block text-xs text-mist">{t("Chiave del diving, moduli in arrivo, cessione, clausole, scarica i dati")}</span>
-                {!frame.club.hasChiave ? <span className="mt-1 block text-xs text-brass">{t("Senza la chiave, i moduli sanitari non si aprono.")}</span> : null}
+                {!frame.club.hasChiave ? <span className="mt-1 block text-xs text-warning">{t("Senza la chiave, i moduli sanitari non si aprono.")}</span> : null}
               </Link>
               <ReportControlli compatto />
             </div>

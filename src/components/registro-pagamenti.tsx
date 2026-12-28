@@ -64,7 +64,7 @@ export function RegistroPagamenti() {
             </button>
             {row.tipo !== "sub" && !row.applicato ? (
               <>
-              {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-brass">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
+              {row.tipo !== "posto" && !row.clausole ? <p className="mt-1 text-xs text-warning">{t("Mancano le clausole firmate dal diving: il piano si attiva dopo.")}</p> : null}
               <button
                 type="button"
                 disabled={(row.tipo !== "posto" && !row.clausole) || inCorso !== null}

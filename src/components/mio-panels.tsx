@@ -311,8 +311,8 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
         )
       ) : null}
 
-      <div className="mt-8 rounded-2xl border border-brass/50 bg-deep p-3">
-        <p className="text-sm font-medium text-brass">{t("Prima di entrare: controllo col compagno")}</p>
+      <div className="mt-8 rounded-2xl border border-warning/50 bg-deep p-3">
+        <p className="text-sm font-medium text-warning">{t("Prima di entrare: controllo col compagno")}</p>
         <p className="mt-0.5 text-xs text-mist">{t("Uno controlla l'altro, a turno. Queste spunte non si salvano.")}</p>
         <ul className="mt-2 grid gap-1">
           {CONTROLLO_COMPAGNO.map((c) => {
@@ -320,7 +320,7 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
             return (
               <li key={c.nome}>
                 <button type="button" role="checkbox" aria-checked={ok} className="flex w-full items-start gap-3 rounded-xl px-1 py-2 text-left" onClick={() => setCompagno((cur) => (ok ? cur.filter((x) => x !== c.nome) : [...cur, c.nome]))}>
-                  <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 ${ok ? "border-brass bg-brass text-ink" : "border-mist/60"}`} aria-hidden>
+                  <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 ${ok ? "border-lagoon bg-lagoon text-ink" : "border-mist/60"}`} aria-hidden>
                     {ok ? <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg> : null}
                   </span>
                   <span className="min-w-0">
@@ -332,7 +332,7 @@ export function ChecklistPanel({ onCount }: { onCount: (count: number) => void }
             );
           })}
         </ul>
-        {compagno.length === CONTROLLO_COMPAGNO.length ? <p className="mt-1 px-1 text-sm text-brass">{t("Controllo fatto. Buona immersione!")}</p> : null}
+        {compagno.length === CONTROLLO_COMPAGNO.length ? <p className="mt-1 px-1 text-sm text-lagoon">{t("Controllo fatto. Buona immersione!")}</p> : null}
         {compagno.length ? (
           <button type="button" className="mt-1 min-h-11 px-1 text-xs text-mist underline underline-offset-4" onClick={() => setCompagno([])}>{t("Rifai il controllo")}</button>
         ) : null}

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { leggiFoglio } from "@/lib/foglio";
 import { linkSoci, numeroWhatsapp, personeDaFoglio, type Invitato } from "@/lib/soci-trasloco";
@@ -142,7 +143,7 @@ export function TraslocoSoci() {
             {t("{nome}: {ok} soci pronti", { nome: foglio.nome, ok: foglio.persone.length })}
             {foglio.scarti.length ? ` · ${foglio.scarti.length === 1 ? t("1 riga da sistemare") : t("{n} righe da sistemare", { n: foglio.scarti.length })}` : ""}
           </p>
-          {foglio.senzaTitoli ? <p className="text-brass">{t("Nella prima riga servono i titoli: nome (o cognome) e cellulare o mail. Scrivili e ricarica il file.")}</p> : null}
+          {foglio.senzaTitoli ? <Errore>{t("Nella prima riga servono i titoli: nome (o cognome) e cellulare o mail. Scrivili e ricarica il file.")}</Errore> : null}
           {foglio.scarti.length ? (
             <ul className="space-y-1 text-mist">
               {foglio.scarti.slice(0, 6).map((s) => (
@@ -167,7 +168,7 @@ export function TraslocoSoci() {
         </div>
       ) : null}
 
-      {nota ? <p className="mt-3 text-sm text-brass">{nota}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{nota}</p> : null}
       {fatto ? <p className="mt-3 text-sm text-lagoon">{fatto}</p> : null}
 
       {persone.length ? (

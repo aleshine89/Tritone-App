@@ -99,7 +99,7 @@ export function DocumentiHome() {
           const vicina = stato === "in-scadenza";
           // semaforo: verde a posto, oro entro 30 giorni, rosso scaduto. Se non c'è, grigio: non tutti devono averlo (15/12/2026).
           const manca = stato === "mancante";
-          const luce = manca ? "border border-mist/50" : scaduta ? "bg-danger shadow-[0_0_8px_rgba(248,113,113,0.55)]" : vicina ? "bg-brass shadow-[0_0_8px_rgba(232,184,109,0.55)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]";
+          const luce = manca ? "border border-mist/50" : scaduta ? "bg-danger shadow-[0_0_8px_rgba(248,113,113,0.55)]" : vicina ? "bg-warning-fill shadow-[0_0_8px_rgba(252,211,77,0.55)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]";
           return (
             <li key={riga.voce} className={`-mx-4 border-b border-line/70 px-4 last:border-b-0 ${scaduta ? "bg-danger/10 ring-1 ring-inset ring-danger/40" : ""}`}>
               <Link to="/personale" search={{ voce: riga.voce }} className="flex min-h-12 items-center justify-between gap-3">
@@ -107,7 +107,7 @@ export function DocumentiHome() {
                   <span className={`size-2.5 shrink-0 rounded-full ${luce}`} aria-hidden />
                   <span className="truncate text-sm">{t(riga.label)}</span>
                 </span>
-                <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-brass" : manca ? "text-mist" : ""}`}>
+                <span className={`shrink-0 text-sm ${scaduta ? "font-medium text-danger" : vicina ? "font-medium text-warning" : manca ? "text-mist" : ""}`}>
                   {senzaData ? t("Presente") : manca ? t("Non inserito · Aggiungi ›") : formatDay(riga.giorno)}
                 </span>
               </Link>
@@ -128,7 +128,7 @@ export function DocumentiHome() {
     </section>
     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-mist">
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-400" />{t("a posto")}</span>
-      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brass" />{t("scade entro 30 giorni")}</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-warning-fill" />{t("scade entro 30 giorni")}</span>
       <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />{t("scaduto")}</span>
     </p>
     </>

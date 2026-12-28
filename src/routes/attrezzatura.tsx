@@ -32,8 +32,8 @@ type Filtro = "tutti" | "sistemare" | "regola" | "fuori";
 const ORDINE: Stato[] = ["scaduta", "revisione", "in-scadenza", "mancante", "ok", "fuori"];
 const LUCE: Record<Stato, string> = {
   scaduta: "bg-danger",
-  "in-scadenza": "bg-brass",
-  revisione: "bg-brass",
+  "in-scadenza": "bg-warning-fill",
+  revisione: "bg-warning-fill",
   ok: "bg-emerald-400",
   mancante: "bg-mist",
   fuori: "bg-mist/50",
@@ -304,7 +304,7 @@ function Registro() {
 function SchedaPezzo({ pezzo, onNuovo }: { pezzo: Pezzo; onNuovo: () => void }) {
   const t = useT();
   const u = pezzo.ultimo;
-  const colore = pezzo.stato === "scaduta" ? "text-danger" : pezzo.stato === "in-scadenza" || pezzo.stato === "revisione" ? "text-brass" : "text-mist";
+  const colore = pezzo.stato === "scaduta" ? "text-danger" : pezzo.stato === "in-scadenza" || pezzo.stato === "revisione" ? "text-warning" : "text-mist";
   return (
     <details className={`group rounded-2xl border bg-deep ${pezzo.stato === "scaduta" ? "border-danger/60" : "border-line"}`}>
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3">
@@ -335,7 +335,7 @@ function SchedaPezzo({ pezzo, onNuovo }: { pezzo: Pezzo; onNuovo: () => void }) 
                     {[item.officina, item.registratoDa ? t("registrato da {nome}", { nome: item.registratoDa }) : ""].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className={`shrink-0 text-xs ${item.esito === "Idoneo" ? "text-lagoon" : item.esito ? "text-brass" : "text-mist"}`}>{item.esito ? t(item.esito) : "—"}</span>
+                <span className={`shrink-0 text-xs ${item.esito === "Idoneo" ? "text-lagoon" : item.esito ? "text-warning" : "text-mist"}`}>{item.esito ? t(item.esito) : "—"}</span>
               </Link>
             </li>
           ))}

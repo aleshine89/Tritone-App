@@ -48,7 +48,7 @@ export function ScaricaDatiCentro() {
       <button type="button" disabled={busy} onClick={() => void scarica()} className="mt-3 min-h-11 w-full rounded-full border border-line px-4 text-sm disabled:opacity-60">
         {busy ? (avanti && avanti.totale ? t("Preparo la copia… {fatti} di {totale} file", { fatti: avanti.fatti, totale: avanti.totale }) : t("Preparo la copia…")) : t("Scarica i dati del diving")}
       </button>
-      {note ? <p className="mt-2 text-sm text-brass">{note}</p> : null}
+      {note ? <p className="mt-2 text-sm text-warning">{note}</p> : null}
     </div>
   );
 }

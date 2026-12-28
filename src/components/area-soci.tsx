@@ -52,7 +52,7 @@ export function PulsanteSoci() {
     <Link to="/soci" className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 text-base font-medium text-foam">
       <Users className="size-5 shrink-0 text-lagoon" aria-hidden />
       <span className="flex-1">{t("Soci")}</span>
-      {inAttesa ? <span className="text-xs font-normal text-brass">{t("{n} in attesa", { n: inAttesa })}</span> : null}
+      {inAttesa ? <span className="text-xs font-normal text-warning">{t("{n} in attesa", { n: inAttesa })}</span> : null}
     </Link>
   );
 }
@@ -248,13 +248,13 @@ export function AreaSoci() {
               <ul className="mt-3 overflow-hidden rounded-2xl border border-line bg-deep">
                 {visibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
-                    <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero}</span>
+                    <span className="w-8 shrink-0 text-sm font-medium text-lagoon">{row.numero}</span>
                     <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
                       <span className="block truncate text-xs text-mist">{row.brevetto || t("Brevetto non indicato")}</span>
                     </span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
                       {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                     </span>
                     <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm" onClick={() => setApertoId(row.id)}>
@@ -304,7 +304,7 @@ export function AreaSoci() {
               <ul className="mt-3 overflow-hidden rounded-2xl border border-line bg-deep">
                 {rifiutatiVisibili.map((row) => (
                   <li key={row.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
-                    <span className="w-8 shrink-0 text-sm font-medium text-brass">{row.numero ?? "—"}</span>
+                    <span className="w-8 shrink-0 text-sm font-medium text-lagoon">{row.numero ?? "—"}</span>
                     <Iniziali cognome={row.cognome} nome={row.nome} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{row.cognome} {row.nome}</span>
@@ -413,7 +413,7 @@ function DettaglioRifiutato({
       </button>
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-brass">{row.numero == null ? "—" : t("N. {numero}", { numero: row.numero })}</p>
+          <p className="text-xs text-lagoon">{row.numero == null ? "—" : t("N. {numero}", { numero: row.numero })}</p>
           <p className="mt-1 text-lg font-medium">{row.cognome} {row.nome}</p>
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{row.rifiutatoIl ? formatDay(row.rifiutatoIl) : ""}</p>
@@ -471,12 +471,12 @@ function DettaglioSocio({
       </button>
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-brass">{t("N. {numero}", { numero: row.numero })}</p>
+          <p className="text-xs text-lagoon">{t("N. {numero}", { numero: row.numero })}</p>
           <p className="mt-1 text-lg font-medium">{row.cognome} {row.nome}</p>
           <p className="mt-1 text-sm text-mist">{row.brevetto || t("Brevetto non indicato")}</p>
           <p className="mt-1 text-xs text-mist">{t("Accettato il {data}", { data: formatDay(row.accettatoIl) })} · {t("Anno {anno}", { anno: row.anno })}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
           {daRinnovare ? t("Da rinnovare") : t("Attivo")}
         </span>
       </div>
@@ -489,12 +489,12 @@ function DettaglioSocio({
           {t("Salva nota")}
         </button>
         {corrente ? (
-          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onRimuovi()}>
+          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger disabled:opacity-60" onClick={() => void onRimuovi()}>
             {t("Togli socio")}
           </button>
         ) : null}
         {annoDopo ? (
-          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60" onClick={() => void onAnnulla()}>
+          <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger disabled:opacity-60" onClick={() => void onAnnulla()}>
             {t("Annulla iscrizione {anno}", { anno: row.anno })}
           </button>
         ) : null}
@@ -633,7 +633,7 @@ function TesseraSocio({
             <ClubLogo id={clubId} hasLogo={hasLogo} name={club} className="absolute inset-0 h-14 w-14 bg-white object-contain" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wide text-brass">{t("Tessera socio")}</p>
+            <p className="text-xs uppercase tracking-wide text-lagoon">{t("Tessera socio")}</p>
             <p className="mt-1 text-sm text-mist">{club}</p>
           </div>
         </div>
@@ -784,7 +784,7 @@ export function IMieiDiving() {
                     <p className="truncate text-base font-medium">{row.nome}</p>
                     <p className="mt-1 text-sm text-mist">{t("N. {numero}", { numero: row.numero })} · {t("Anno {anno}", { anno: row.anno })}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-brass/15 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${daRinnovare ? "bg-warning/15 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
                     {daRinnovare ? t("Da rinnovare") : t("Attivo")}
                   </span>
                 </div>
@@ -883,7 +883,7 @@ export function DecisioneSocio({
   const tessera = stato.stato === "accettato" && stato.numero && !stato.rimosso ? <TesseraScheda submissionId={submissionId} /> : null;
   if (!banco) {
     if (stato.stato === "in-attesa") return <p className="mt-3 text-sm text-mist">{t("In attesa di accettazione dal diving.")} {stato.anno ? t("Anno {anno}", { anno: stato.anno }) : ""}</p>;
-    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-brass">{t("Il diving non ha accettato il modulo.")}</p>;
+    if (stato.stato === "rifiutato") return <p className="mt-3 text-sm text-warning">{t("Il diving non ha accettato il modulo.")}</p>;
     if (stato.rimosso) return <p className="mt-3 text-sm text-mist">{t("Non sei più socio di questo diving per l'anno in corso.")}</p>;
     return (
       <>

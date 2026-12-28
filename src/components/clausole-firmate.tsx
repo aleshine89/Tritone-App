@@ -89,7 +89,7 @@ export function ClausoleFirmate() {
       {stato.firmate ? (
         <p className="mt-1 text-sm text-foam">{t("Caricate il {quando} ({versione}).", { quando: stato.firmate.quando, versione: stato.firmate.versione })}</p>
       ) : (
-        <p className="mt-1 text-sm text-brass">{t("Mancano: senza questo PDF firmato il gestore non può attivare il piano.")}</p>
+        <p className="mt-1 text-sm text-warning">{t("Mancano: senza questo PDF firmato il gestore non può attivare il piano.")}</p>
       )}
       <p className="mt-2 text-xs text-mist">
         {t("Per legge alcune clausole dei Termini (sospensioni, responsabilità, modifiche) vanno approvate con una firma: la spunta non basta. Scarica il PDF, firmalo (firma digitale, oppure a penna e scansione) e ricaricalo qui.")}
@@ -129,7 +129,7 @@ export function ClausoleGestore({ clubId, quando }: { clubId: number; quando: st
   return (
     <div className="rounded-2xl border border-line px-4 py-3 text-sm">
       <p>
-        {t("Clausole firmate")}: {quando ? <span className="text-foam">{t("caricate il {quando}", { quando })}</span> : <span className="text-brass">{t("mancano")}</span>}
+        {t("Clausole firmate")}: {quando ? <span className="text-foam">{t("caricate il {quando}", { quando })}</span> : <span className="text-warning">{t("mancano")}</span>}
       </p>
       {quando ? (
         <button

@@ -68,12 +68,12 @@ function Scheda({ riga, onFatta }: { riga: { id: number; da: string; testo: stri
   }
 
   return (
-    <section className="rounded-3xl border border-brass bg-deep px-4 py-4">
-      <p className="text-xs uppercase tracking-wide text-brass">{t("Convalida immersione")}</p>
+    <section className="rounded-3xl border border-line bg-deep px-4 py-4">
+      <p className="text-xs uppercase tracking-wide text-lagoon">{t("Convalida immersione")}</p>
       <p className="mt-2 text-sm">{riga.testo}</p>
       <Tappeto onChange={(data, n) => { setFirma(data); setTratti(n); }} />
       {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
-      <button type="button" disabled={busy || tratti < 1} className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void conferma()}>
+      <button type="button" disabled={busy || tratti < 1} className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void conferma()}>
         {busy ? t("Salvo…") : t("Conferma")}
       </button>
     </section>

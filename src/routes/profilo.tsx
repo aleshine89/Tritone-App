@@ -179,7 +179,7 @@ function ProfilePage() {
     });
     const esito = (nome: "dati" | "staff") =>
       note && notaPorta === nome ? (
-        <p className="mt-3 text-sm text-brass" role="status">
+        <p className="mt-3 text-sm text-warning" role="status">
           {t(note)}
         </p>
       ) : null;
@@ -442,7 +442,7 @@ function ProfilePage() {
         </Link>
       ) : null}
       </details>
-      {note ? <p className="mt-4 text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="mt-4 text-sm text-warning">{t(note)}</p> : null}
 
       <details className="porta" open={search.apri === "notifiche" ? true : undefined} ref={(el) => { if (el && el.open && search.apri === "notifiche" && !el.dataset.visto) { el.dataset.visto = "1"; setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300); } }}>
         <Titolo uso="notifiche" testo="Notifiche e aspetto" sotto="Cosa ti arriva, ore di silenzio, modalità chiara, testo grande, lingua" />
@@ -545,12 +545,12 @@ function ProfilePage() {
               </button>
             ) : null}
             {frame.owner ? <UscitaTitolare onDone={() => frame.refresh()} /> : null}
-            {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
+            {note ? <p className="mt-3 text-sm text-warning">{t(note)}</p> : null}
           </div>
         </details>
       )}
       {frame.platform && !frame.comeCliente && frame.vista !== "club" ? (
-        <Link to="/" search={{ sezione: "oggi" }} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border border-brass/50 bg-deep px-4 py-2">
+        <Link to="/" search={{ sezione: "oggi" }} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep px-4 py-2">
           <span className="flex-1">
             <span className="block text-base font-medium">{t("Pannello gestore")}</span>
             <span className="block text-xs text-mist">{t("Iscritti, statistiche, Gemini, punti, foto, specie, codice gestore e titolare del trattamento ora stanno lì")}</span>
@@ -643,7 +643,7 @@ function InvitaAmico() {
       <button type="button" className="mt-4 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => void condividi()}>
         {t("Condividi")}
       </button>
-      {nota ? <p className="mt-2 text-sm text-brass">{nota}</p> : null}
+      {nota ? <p className="mt-2 text-sm text-warning">{nota}</p> : null}
     </div>
   );
 }
@@ -783,16 +783,16 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
       <p className="text-sm text-mist">{t("Lo staff la riceve da solo sul suo telefono, appena crea il suo codice di recupero. Copiarla a mano serve solo se qualcosa non va.")}</p>
       {presente && !nuovo ? <p className="text-sm">{t("Su questo telefono la chiave c'è.")}</p> : null}
       {presente && !copiaLocale(frame.profile?.userId ?? "") ? (
-        <div className="rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
+        <div className="rounded-2xl border border-warning bg-warning/10 p-3 text-sm">
           <p>{t("Non hai ancora salvato il tuo codice di recupero: se perdi questo telefono, i moduli sanitari non si aprono più.")}</p>
-          <button type="button" className="mt-2 min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
+          <button type="button" className="mt-2 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
             {t("Salva il codice di recupero")}
           </button>
         </div>
       ) : null}
       {nuovo ? (
         <>
-          <p className="text-sm text-brass">{t("La chiave resta qui finché non confermi di averla copiata.")}</p>
+          <p className="text-sm text-warning">{t("La chiave resta qui finché non confermi di averla copiata.")}</p>
           <textarea readOnly value={nuovo} className="min-h-28 w-full rounded-xl border border-line bg-abyss px-3 py-2 text-xs" />
           <div className="flex flex-wrap gap-2">
             <button
@@ -856,7 +856,7 @@ function ChiaveScuola({ hasChiave, onDone }: { hasChiave: boolean; onDone: () =>
           </button>
         </div>
       ) : null}
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -925,7 +925,7 @@ function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
         <>
           <h3 className="text-xl">{t("Chiudi il diving")}</h3>
           {stato.inAttesa ? (
-            <p className="rounded-card border border-brass px-4 py-3 text-sm">{t("Richiesta di chiusura inviata. Il gestore chiude {diving}: fino ad allora tutto resta com'è.", { diving })}</p>
+            <p className="rounded-card border border-warning px-4 py-3 text-sm">{t("Richiesta di chiusura inviata. Il gestore chiude {diving}: fino ad allora tutto resta com'è.", { diving })}</p>
           ) : (
             <>
               <p className="text-sm text-mist">{t("Prima togli tutte le persone dallo staff. Se invece vuoi che il diving continui, passalo a qualcuno dello staff da «Dati del diving».")}</p>
@@ -936,7 +936,7 @@ function UscitaTitolare({ onDone }: { onDone: () => Promise<void> }) {
           )}
         </>
       ) : null}
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1018,7 +1018,7 @@ function SecondoTitolare() {
           </button>
         </>
       )}
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1053,7 +1053,7 @@ function TesseraSoci({ attiva, onDone }: { attiva: boolean; onDone: () => Promis
           }}
         />
       </label>
-      {note ? <p className="text-sm text-brass">{note}</p> : null}
+      {note ? <p className="text-sm text-warning">{note}</p> : null}
     </section>
   );
 }
@@ -1168,7 +1168,7 @@ function PassaggioScuola({ accetta, onDone }: { accetta: boolean; onDone: () => 
       {people && people.length === 0 ? <p className="text-sm text-mist">{t("Prima qualcuno deve entrare nello staff, con il codice.")}</p> : null}
       </div>
     </details>
-    {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
+    {note ? <p className="mt-3 text-sm text-warning">{t(note)}</p> : null}
     </>
   );
 }
@@ -1234,11 +1234,11 @@ function DatiPersonali() {
         <button type="button" disabled={busy !== null} onClick={() => void scarica()} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60">
           {busy === "scarica" ? (avanti && avanti.totale ? t("Preparo la copia… {fatti} di {totale} file", { fatti: avanti.fatti, totale: avanti.totale }) : t("Preparo la copia…")) : t("Scarica i miei dati")}
         </button>
-        <button type="button" disabled={busy !== null} onClick={() => void chiudi()} className="min-h-11 rounded-full border border-line px-4 text-sm text-brass disabled:opacity-60">
+        <button type="button" disabled={busy !== null} onClick={() => void chiudi()} className="min-h-11 rounded-full border border-line px-4 text-sm text-danger disabled:opacity-60">
           {busy === "chiudi" ? t("Chiudo…") : <><span aria-hidden="true" className="inline-block align-middle text-3xl leading-none text-[#FFCC00]">⚠</span> {t("Elimina account")} <span aria-hidden="true" className="inline-block align-middle text-3xl leading-none text-[#FFCC00]">⚠</span></>}
         </button>
       </div>
-      {note ? <p className="mt-3 text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="mt-3 text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1455,7 +1455,7 @@ function CodiceCrittografia() {
         </>
       ) : chiavi ? (
         <>
-          <p className="text-sm text-brass">{t("Non hai ancora un codice di recupero: se cambi telefono, i documenti chiusi non si riaprono.")}</p>
+          <p className="text-sm text-warning">{t("Non hai ancora un codice di recupero: se cambi telefono, i documenti chiusi non si riaprono.")}</p>
           <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" onClick={() => apriChiavi("crea")}>
             {t("Crea il codice di recupero")}
           </button>
@@ -1493,7 +1493,7 @@ function CodiceCrittografia() {
             <p className="text-mist">{t("Quando esci, le chiavi dei tuoi documenti restano su questo telefono chiuse a chiave: le riapri solo tu, rientrando con il tuo account, senza riscrivere il codice. Se il telefono non è tuo (o lo dai a qualcuno), toglile.")}</p>
             <button
               type="button"
-              className="min-h-11 rounded-full border border-brass/70 px-4 text-sm text-brass"
+              className="min-h-11 rounded-full border border-line px-4 text-sm text-danger"
               onClick={async () => {
                 if (!(await chiedi({ testo: t("Togliere le chiavi da questo telefono e uscire? Per riaprire qui i tuoi documenti servirà il codice di recupero."), si: t("Togli ed esci"), grave: true }))) return;
                 const userId = frame.profile?.userId ?? "";
@@ -1513,7 +1513,7 @@ function CodiceCrittografia() {
           </div>
         </details>
       ) : null}
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1568,7 +1568,7 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
     <section className="mt-10 space-y-3 border-t border-line pt-6">
       <h2 className="text-2xl">{t("Staff")}</h2>
       {inAttesa.map((item) => (
-        <p key={item.clubId} className="rounded-card border border-brass px-4 py-3 text-sm">
+        <p key={item.clubId} className="rounded-card border border-warning px-4 py-3 text-sm">
           {t("Richiesta inviata a {nome}: entri nello staff appena il titolare accetta. Ti arriva un avviso.", { nome: item.nome })}
         </p>
       ))}
@@ -1632,7 +1632,7 @@ function CodiceStaff({ onDone }: { onDone: () => Promise<void> }) {
           {busy ? t("Invio…") : t("Chiedi di entrare nello staff")}
         </button>
       </form>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1645,7 +1645,7 @@ function PassaggioMezzo({ richiesto, onDone }: { richiesto: boolean; onDone: () 
     <section className="mt-6 space-y-2">
       <h3 className="text-xl">{t("Scuola/Club senza mezzo nautico")}</h3>
       <p className="text-sm text-mist">{t("Barche, guide e foglio barca restano chiusi. Puoi chiedere il passaggio al gestore.")}</p>
-      {richiesto ? <p className="text-sm text-brass">{t("Richiesta inviata. Solo il gestore può sbloccare il mezzo nautico.")}</p> : null}
+      {richiesto ? <p className="text-sm text-warning">{t("Richiesta inviata. Solo il gestore può sbloccare il mezzo nautico.")}</p> : null}
       <button
         type="button"
         disabled={busy || richiesto}
@@ -1661,7 +1661,7 @@ function PassaggioMezzo({ richiesto, onDone }: { richiesto: boolean; onDone: () 
       >
         {richiesto ? t("In attesa del gestore") : t("Richiedi il passaggio a Diving con mezzo nautico")}
       </button>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1739,7 +1739,7 @@ function Imbarcazioni() {
           {t("Aggiungi")}
         </button>
       </form>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -1935,7 +1935,7 @@ function AffiliaDiving({
           </button>
         )}
       </form>
-      {note ? <p className="text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="text-sm text-warning">{t(note)}</p> : null}
     </section>
   );
 }
@@ -2067,7 +2067,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
             setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
           }
         }}
-        className={`rounded-card border px-4 py-3 ${inEvidenza ? "border-brass" : "border-line"}`}
+        className={`rounded-card border px-4 py-3 ${inEvidenza ? "border-warning" : "border-line"}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -2085,12 +2085,12 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
           )}
         </div>
         {person.titolare ? null : aTerra?.userId === person.userId ? (
-          <div className="mt-3 rounded-xl border border-brass/40 p-3">
+          <div className="mt-3 rounded-xl border border-warning/40 p-3">
             <p className="text-sm">
               {t("{nome} non comparirà più tra le guide del registro e dei viaggi. Potrà usare registro, appello, moduli e soci.", { nome: person.nome || person.cognome })}
             </p>
             {aTerra.uscite > 0 ? (
-              <p className="mt-2 text-sm text-brass">
+              <p className="mt-2 text-sm text-warning">
                 {aTerra.uscite === 1
                   ? t("Guida già 1 uscita in programma: lì comparirà «Guida da cambiare».")
                   : t("Guida già {n} uscite in programma: lì comparirà «Guida da cambiare».", { n: aTerra.uscite })}
@@ -2116,7 +2116,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
           </button>
         )}
         {daTogliere === person.userId ? (
-          <div className="mt-3 rounded-xl border border-brass/40 p-3">
+          <div className="mt-3 rounded-xl border border-warning/40 p-3">
             <p className="text-sm">{t("Togli {nome} dallo staff? Non potrà più aprire il registro né le uscite del diving. I moduli e le uscite già fatte restano.", { nome: person.nome || person.cognome })}</p>
             <div className="mt-3 flex gap-2">
               <button type="button" disabled={busy} className="min-h-11 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-60" onClick={() => togli(person)}>
@@ -2149,7 +2149,7 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
                     setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
                   }
                 }}
-                className={`rounded-card border px-4 py-3 ${evidenzia === richiesta.userId ? "border-brass" : "border-line"}`}
+                className={`rounded-card border px-4 py-3 ${evidenzia === richiesta.userId ? "border-warning" : "border-line"}`}
               >
                 <p className="text-sm">{richiesta.cognome} {richiesta.nome}</p>
                 <p className="mt-1 text-xs text-mist">{[richiesta.telefono, richiesta.email].filter(Boolean).join(" · ") || t("Telefono non indicato")}</p>
@@ -2167,10 +2167,10 @@ function StaffScuola({ evidenzia }: { evidenzia?: string }) {
         </div>
       ) : null}
       {cambioChiave ? (
-        <div className="mt-3 rounded-2xl border border-brass bg-brass/10 p-3 text-sm">
+        <div className="mt-3 rounded-2xl border border-warning bg-warning/10 p-3 text-sm">
           <p>{t("Chi hai tolto potrebbe avere ancora la chiave del diving sul suo telefono. Se vuoi essere sicuro, cambia la chiave: i moduli si richiudono con una chiave nuova e lo staff che resta la riceve da solo.")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className="min-h-11 rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void cambiaChiave()}>
+            <button type="button" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void cambiaChiave()}>
               {busy ? t("Cambio…") : t("Cambia la chiave del diving")}
             </button>
             <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm" onClick={() => setCambioChiave(false)}>
@@ -2256,7 +2256,7 @@ function LogoField() {
           </button>
         ) : null}
       </div>
-      {note ? <p className="mt-2 text-sm text-brass">{t(note)}</p> : null}
+      {note ? <p className="mt-2 text-sm text-warning">{t(note)}</p> : null}
     </div>
   );
 }

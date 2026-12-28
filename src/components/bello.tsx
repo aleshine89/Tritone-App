@@ -149,7 +149,7 @@ export function ScorriPerSegnare({ segnato, testo, onSegna, children, className 
   const soglia = 80;
   return (
     <li className={`relative overflow-hidden ${className}`}>
-      <span aria-hidden className={`absolute inset-0 flex items-center pl-4 text-sm font-semibold transition-opacity ${segnato ? "bg-brass/80 text-ink" : "bg-lagoon text-ink"}`} style={{ opacity: dx > 8 ? 1 : 0 }}>
+      <span aria-hidden className={`absolute inset-0 flex items-center pl-4 text-sm font-semibold transition-opacity ${segnato ? "bg-warning-fill/80 text-ink" : "bg-lagoon text-ink"}`} style={{ opacity: dx > 8 ? 1 : 0 }}>
         {testo}
       </span>
       <div

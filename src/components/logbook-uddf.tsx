@@ -184,8 +184,8 @@ export function ScambioLogbook({
                         <span className="block">{testo.quando}</span>
                         <span className="mt-1 block">{testo.dove}</span>
                         <span className="mt-1 block text-xs text-mist">{[testo.metri, testo.durata, testo.profilo].filter(Boolean).join(" · ")}</span>
-                        {stato === "logbook" ? <span className="mt-1 block text-xs text-brass">{t("Già nel logbook")}</span> : null}
-                        {stato === "doppia" ? <span className="mt-1 block text-xs text-brass">{t("Stessa data e ora")}</span> : null}
+                        {stato === "logbook" ? <span className="mt-1 block text-xs text-warning">{t("Già nel logbook")}</span> : null}
+                        {stato === "doppia" ? <span className="mt-1 block text-xs text-warning">{t("Stessa data e ora")}</span> : null}
                       </span>
                     </label>
                   </li>

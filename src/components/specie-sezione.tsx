@@ -350,7 +350,7 @@ function Scubadex() {
         <div className="min-w-0">
           <h2 className="text-2xl">{t("Scubadex")}<SegnoPro /></h2>
           <p className="mt-1 text-lg">{t("{n} di {totale}", { n: fatte, totale })}</p>
-          <p className="text-sm text-brass">{t("Nuove quest'anno: {n}", { n: nuove })}</p>
+          <p className="text-sm text-lagoon">{t("Nuove quest'anno: {n}", { n: nuove })}</p>
         </div>
       </div>
       {errore ? <Errore className="mt-2 text-sm">{errore}</Errore> : null}
@@ -466,7 +466,7 @@ function SchedaCompleta({ scheda, onClose }: { scheda: SpecieCatalogo; onClose: 
       <button type="button" className="relative block w-full" onClick={() => { if (foto) setPiena(true); }}>
         {foto ? <img src={foto} alt={scheda.nomeComune} className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent px-4 pb-4 pt-16 text-left">
-          <span className="block text-xs uppercase tracking-wide text-brass">{scheda.raggruppamento}</span>
+          <span className="block text-xs uppercase tracking-wide text-lagoon">{scheda.raggruppamento}</span>
           <span className="mt-1 block text-2xl font-medium">{scheda.nomeComune}</span>
         </span>
       </button>
@@ -529,7 +529,7 @@ function SchedaMia({ specie, nome, onClose }: { specie: SpecieMia | null; nome: 
       <button type="button" className="relative block w-full" onClick={() => { if (foto) setPiena(true); }}>
         {foto ? <img src={foto} alt="" className="h-72 w-full object-cover" /> : <span className="block h-40 bg-abyss" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent px-4 pb-4 pt-16 text-left">
-          <span className="block text-xs uppercase tracking-wide text-brass">{t("Nel tuo catalogo")}</span>
+          <span className="block text-xs uppercase tracking-wide text-lagoon">{t("Nel tuo catalogo")}</span>
           <span className="mt-1 block text-2xl font-medium">{nome}</span>
         </span>
       </button>

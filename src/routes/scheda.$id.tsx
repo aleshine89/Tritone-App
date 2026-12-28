@@ -94,7 +94,7 @@ function TornaAdesso({ id, lettura }: { id: string; lettura: boolean }) {
 function AvvisoVersione({ id, versione, lettura }: { id: string; versione: VersionePrima; lettura: boolean }) {
   const t = useT();
   return (
-    <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-brass bg-amber px-4 py-3 text-sm">
+    <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-warning bg-amber px-4 py-3 text-sm">
       <p className="font-medium">{t("Stai leggendo il modulo com'era prima di una correzione.")}</p>
       <p className="mt-1">{nomeVersione(versione, t)}</p>
       <TornaAdesso id={id} lettura={lettura} />

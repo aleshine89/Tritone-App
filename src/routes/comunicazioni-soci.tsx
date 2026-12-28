@@ -169,7 +169,7 @@ function Comunicazioni() {
                   <li key={`${voce.name}-${index}`} className="flex items-center justify-between gap-3 text-sm">
                     {voce.data.startsWith("data:image/") ? <img src={voce.data} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : null}
                     <span className="min-w-0 flex-1 truncate">{voce.name}</span>
-                    <button type="button" className="min-h-11 shrink-0 text-brass" onClick={() => setFile((current) => current.filter((_, i) => i !== index))}>
+                    <button type="button" className="min-h-11 shrink-0 text-danger" onClick={() => setFile((current) => current.filter((_, i) => i !== index))}>
                       {t("Togli")}
                     </button>
                   </li>
@@ -234,7 +234,7 @@ function Comunicazioni() {
                     ))}
                   </ul>
                 ) : null}
-                <button type="button" disabled={busy} className="mt-2 min-h-11 text-sm text-brass disabled:opacity-60" onClick={() => void elimina(voce.id)}>
+                <button type="button" disabled={busy} className="mt-2 min-h-11 text-sm text-danger disabled:opacity-60" onClick={() => void elimina(voce.id)}>
                   {t("Elimina")}
                 </button>
               </li>

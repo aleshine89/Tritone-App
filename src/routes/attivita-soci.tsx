@@ -308,7 +308,7 @@ function Attivita() {
           <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${composizione === "attivita" ? "bg-lagoon font-medium text-ink" : "border border-line"}`} onClick={() => setComposizione((value) => (value === "attivita" ? null : "attivita"))}>
             {t("Nuova attività")}
           </button>
-          <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${composizione === "viaggio" ? "bg-brass font-medium text-ink" : "border border-brass text-brass"}`} onClick={() => setComposizione((value) => (value === "viaggio" ? null : "viaggio"))}>
+          <button type="button" className={`min-h-11 flex-1 rounded-full px-4 text-sm ${composizione === "viaggio" ? "border border-lagoon bg-surface font-medium text-foam" : "border border-line"}`} onClick={() => setComposizione((value) => (value === "viaggio" ? null : "viaggio"))}>
             {t("Nuovo viaggio")}
           </button>
         </div>
@@ -360,7 +360,7 @@ function Attivita() {
             {immagine ? (
               <div className="mt-2 flex items-center gap-3">
                 <img src={miniatura || immagine} alt="" className="h-16 w-16 rounded-lg object-cover" />
-                <button type="button" className="min-h-11 text-sm text-brass" onClick={() => {
+                <button type="button" className="min-h-11 text-sm text-danger" onClick={() => {
                   setImmagine("");
                   setMiniatura("");
                 }}>{t("Togli")}</button>
@@ -466,25 +466,25 @@ function SchedaViaggioAperta({ item, acceso, onApri }: { item: ViaggioBreve; acc
   else if (item.stato === "bozza") azione = item.suTritone ? t("Invia al diving") : t("Prepara fascicolo");
   const largo = item.totale ? Math.round((item.pronti / item.totale) * 100) : 0;
   return (
-    <button id={`viaggio-${item.id}`} type="button" onClick={onApri} className={`w-full rounded-3xl border bg-deep px-4 py-4 text-left ${acceso ? "border-brass ring-2 ring-brass/60" : "border-brass/70"}`}>
+    <button id={`viaggio-${item.id}`} type="button" onClick={onApri} className={`w-full rounded-3xl border bg-deep px-4 py-4 text-left ${acceso ? "border-lagoon ring-2 ring-lagoon/60" : "border-line"}`}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs uppercase tracking-wide text-brass">{t(statoViaggio(item.stato))}</p>
+        <p className="text-xs uppercase tracking-wide text-lagoon">{t(statoViaggio(item.stato))}</p>
         <p className="min-w-0 truncate text-xs text-mist">{item.ospite || item.club}</p>
       </div>
       <p className="mt-1 text-xl leading-tight">{item.titolo}</p>
       <div className="mt-3 flex gap-1 overflow-x-auto">
         {giorni.map((giorno) => (
           <span key={giorno} className="flex w-10 shrink-0 flex-col items-center rounded-xl bg-abyss px-1 py-1.5">
-            <span className="text-xs uppercase text-brass">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
+            <span className="text-xs uppercase text-lagoon">{t(MESI_CORTI[Number(giorno.slice(5, 7))] ?? "")}</span>
             <span className="text-base leading-none">{Number(giorno.slice(8))}</span>
           </span>
         ))}
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-abyss">
-        <div className="h-full rounded-full bg-brass" style={{ width: `${largo}%` }} />
+        <div className="h-full rounded-full bg-lagoon" style={{ width: `${largo}%` }} />
       </div>
       <p className="mt-1 text-xs text-mist">{t("{n} persone pronte su {totale}.", { n: item.pronti, totale: item.totale })}</p>
-      <span className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brass px-4 text-sm font-medium text-ink">{azione}</span>
+      <span className="mt-3 inline-flex min-h-11 items-center rounded-full bg-lagoon px-4 text-sm font-medium text-ink">{azione}</span>
     </button>
   );
 }
@@ -603,7 +603,7 @@ function SchedaAttivita({
         </p>
       )}
       {compatta || !voce.descrizione ? null : <p className="mt-2 whitespace-pre-wrap text-sm">{voce.descrizione}</p>}
-      {compatta || voce.iscrizione ? null : <p className="mt-2 text-xs uppercase tracking-wide text-brass">{t("Annuncio")}</p>}
+      {compatta || voce.iscrizione ? null : <p className="mt-2 text-xs uppercase tracking-wide text-lagoon">{t("Annuncio")}</p>}
       {voce.iscrizione && voce.possoIscrivermi ? (
         <button
           type="button"
@@ -677,7 +677,7 @@ function SchedaAttivita({
               {t("Modifica")}
             </button>
           )}
-          <button type="button" disabled={busy} className="mt-2 block min-h-11 text-sm text-brass disabled:opacity-60" onClick={() => onElimina(voce.id)}>
+          <button type="button" disabled={busy} className="mt-2 block min-h-11 text-sm text-danger disabled:opacity-60" onClick={() => onElimina(voce.id)}>
             {t("Elimina")}
           </button>
         </div>
@@ -744,7 +744,7 @@ function CalendarioAttivita({
               {segnato || viaggio ? (
                 <span className="mt-0.5 flex justify-center gap-0.5 text-xs leading-none">
                   {segnato ? <span className="text-lagoon">•</span> : null}
-                  {viaggio ? <span className="text-brass">•</span> : null}
+                  {viaggio ? <span className="text-warning">•</span> : null}
                 </span>
               ) : null}
             </button>

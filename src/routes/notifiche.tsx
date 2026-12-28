@@ -43,7 +43,7 @@ function AltraArea() {
   return (
     <div className="mt-3 space-y-2">
       {altre.map((area) => (
-        <div key={area.nome} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-brass/60 px-4 py-3 text-sm">
+        <div key={area.nome} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-warning/60 px-4 py-3 text-sm">
           <span>{area.n === 1 ? t("Hai 1 avviso in «{area}».", { area: area.nome }) : t("Hai {n} avvisi in «{area}».", { n: area.n, area: area.nome })}</span>
           <button type="button" className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium" onClick={area.vai}>
             {t("Passa a {area}", { area: area.nome })}
@@ -476,8 +476,8 @@ function Notices() {
       {items && items.length === 0 ? <FondaleVuoto className="mt-6" chi="conchiglia" titolo={t(vuoto)} /> : null}
 
       {fare.length ? (
-        <section className="mt-5 rounded-2xl border border-brass/50 bg-brass/5 px-3">
-          <h2 className="pt-3 text-sm font-medium text-brass">{t("Da fare")} · {fare.length}</h2>
+        <section className="mt-5 rounded-2xl border border-warning/50 bg-warning/5 px-3">
+          <h2 className="pt-3 text-sm font-medium text-warning">{t("Da fare")} · {fare.length}</h2>
           <ul className="divide-y divide-line">{fare.map(riga)}</ul>
         </section>
       ) : null}
@@ -509,7 +509,7 @@ function FirmaConvalida({ item, busy, onFatta }: { item: Notice; busy: boolean; 
           <button
             type="button"
             disabled={busy || tratti < 1}
-            className="mt-3 min-h-12 w-full rounded-full bg-brass px-4 text-sm font-medium text-ink disabled:opacity-60"
+            className="mt-3 min-h-12 w-full rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60"
             onClick={() => void onFatta(firma)}
           >
             {busy ? t("Salvo…") : t("Conferma")}

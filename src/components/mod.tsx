@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { numero } from "@/lib/format";
 import { useState, type ReactNode } from "react";
 import { CnsCalc } from "@/components/cns";
@@ -43,9 +44,9 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
           <p className="mt-2 text-xs text-mist">{t("Scrivi l'ossigeno della miscela.")}</p>
         )}
         {mix && mix.o2 > 0 && mix.o2 < 18 ? (
-          <p className="mt-2 text-sm text-brass">{t("In superficie questa miscela è ipossica. Non respirarla prima della quota prevista.")}</p>
+          <p className="mt-2 text-sm text-warning">{t("In superficie questa miscela è ipossica. Non respirarla prima della quota prevista.")}</p>
         ) : null}
-        {mix && mix.n2 < 0 ? <p className="mt-2 text-sm text-brass">{t("Ossigeno e elio insieme superano il 100%.")}</p> : null}
+        {mix && mix.n2 < 0 ? <Errore className="mt-2 text-sm">{t("Ossigeno e elio insieme superano il 100%.")}</Errore> : null}
 
         <p className="mt-4 text-sm text-mist">{t("PpO2 massima")}</p>
         <div className="mt-2 grid grid-cols-4 gap-2">
@@ -62,7 +63,7 @@ export function ModCalc({ separato = false }: { separato?: boolean }) {
         </div>
 
         {chosen && mix && mix.n2 >= 0 ? (
-          <div className="mt-4 rounded-2xl border border-brass/40 px-4 py-4">
+          <div className="mt-4 rounded-2xl border border-warning/40 px-4 py-4">
             <p className="text-sm text-mist">{t("MOD a PpO2 {val}", { val: numero(limit, 2) })}</p>
             {chosen.exact < 0 ? (
               <p className="mt-1 text-2xl">{t("Già in superficie superi questa PpO2.")}</p>

@@ -377,7 +377,7 @@ function Condizioni() {
                   <span className="block text-xs uppercase tracking-wide text-mist">{etichettaGiorno(voce.giorno)}</span>
                   <span className={`mt-0.5 block font-display text-sm leading-none ${colore}`}>{voce.punteggio != null ? numero(voce.punteggio) : "—"}</span>
                   <span className="mx-auto mt-1 flex h-8 w-1.5 items-end overflow-hidden rounded-full bg-abyss">
-                    <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-brass" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
+                    <span className={`block w-full rounded-full ${voce.giudizio === "no" ? "bg-danger" : voce.giudizio === "limite" ? "bg-warning-fill" : "bg-lagoon"}`} style={{ height: `${altezza}%` }} />
                   </span>
                 </button>
               );
@@ -405,7 +405,7 @@ function Condizioni() {
 
 function coloreVoto(giudizio: GiornoMare["giudizio"]): string {
   if (giudizio === "entra") return "text-lagoon";
-  if (giudizio === "limite") return "text-brass";
+  if (giudizio === "limite") return "text-warning";
   if (giudizio === "no") return "text-danger";
   return "text-mist";
 }
@@ -418,11 +418,11 @@ function Testata({ giorno, nome, contesto, pro }: { giorno: GiornoMare; nome: st
     giorno.giudizio === "entra"
       ? "bg-lagoon/15 text-lagoon ring-lagoon/40"
       : giorno.giudizio === "limite"
-        ? "bg-brass/15 text-brass ring-brass/40"
+        ? "bg-warning/15 text-warning ring-warning/40"
         : giorno.giudizio === "no"
           ? "bg-danger/15 text-danger ring-danger/40"
           : "bg-surface text-mist ring-line";
-  const pallino = giorno.giudizio === "entra" ? "bg-lagoon" : giorno.giudizio === "limite" ? "bg-brass" : giorno.giudizio === "no" ? "bg-danger" : "bg-mist";
+  const pallino = giorno.giudizio === "entra" ? "bg-lagoon" : giorno.giudizio === "limite" ? "bg-warning-fill" : giorno.giudizio === "no" ? "bg-danger" : "bg-mist";
   const voto = giorno.punteggio ?? 0;
   return (
     <section className="relative mt-4 overflow-hidden rounded-[28px] border border-lagoon/30 bg-deep px-4 py-5 shadow-[0_24px_40px_-24px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.16)]">
@@ -547,7 +547,7 @@ function FraseTua({ giorno, contesto }: { giorno: GiornoMare; contesto: Contesto
     pezzi.push(t("Il brevetto arriva a {m} m: resta nei tuoi limiti.", { m: contesto.metri }));
   }
   if (!pezzi.length) return null;
-  return <p className="mt-3 rounded-2xl border border-brass/40 bg-deep px-3 py-3 text-sm leading-relaxed text-brass shadow-[0_0_24px_-16px_#e8b86d]">{pezzi.join(" ")}</p>;
+  return <p className="mt-3 rounded-2xl border border-warning/40 bg-deep px-3 py-3 text-sm leading-relaxed text-warning shadow-[0_0_24px_-16px_#fcd34d]">{pezzi.join(" ")}</p>;
 }
 
 function Cella({ icona: Icon, titolo, valore, nota, children, pro = false }: { icona: typeof Waves; titolo: string; valore: string; nota?: string; children?: ReactNode; pro?: boolean }) {

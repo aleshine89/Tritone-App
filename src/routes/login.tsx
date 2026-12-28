@@ -422,7 +422,7 @@ function LoginCard() {
         </button>
       </span>
       {nuovaPassword ? (
-        <span className={`mt-1 block text-xs ${password.length >= 10 || !password ? "text-mist" : "text-brass"}`}>
+        <span className={`mt-1 block text-xs ${password.length >= 10 || !password ? "text-mist" : "text-warning"}`}>
           {password.length >= 10 ? t("Va bene.") : t("Almeno 10 caratteri ({n} di 10)", { n: password.length })}
         </span>
       ) : null}
@@ -668,7 +668,7 @@ function LoginCard() {
               <button
                 type="button"
                 onClick={() => setEmail(suggerita)}
-                className="block w-full rounded-xl border border-brass/60 bg-abyss px-3 py-2 text-left text-sm"
+                className="block w-full rounded-xl border border-warning/60 bg-abyss px-3 py-2 text-left text-sm"
               >
                 {t("Forse intendevi")} <span className="font-medium break-all">{suggerita}</span>? <span className="text-lagoon">{t("Tocca per correggere")}</span>
               </button>
@@ -677,7 +677,7 @@ function LoginCard() {
             {mode === "reset" ? null : campoPassword(mode === "up" ? "Scegli una password" : "Password", mode === "up")}
             {fatta ? <p className="text-sm text-lagoon">{t("Password aggiornata. Ora puoi entrare.")}</p> : null}
             {conGoogle ? (
-              <div className="rounded-xl border border-brass/60 bg-abyss p-3">
+              <div className="rounded-xl border border-warning/60 bg-abyss p-3">
                 <p className="text-sm">{t("Questa mail entra con Google. Tocca il tasto qui sotto: la password non serve.")}</p>
                 <div className="mt-3">
                   {googleNuovo ? (

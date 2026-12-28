@@ -108,7 +108,7 @@ export function PannelloGrafici({ dati, segments }: { dati: SerieGrafici; segmen
           { classe: "bg-danger", testo: t("Limite 1,60") },
           ...(ccr ? [{ classe: "bg-brass", testo: t("Setpoint") }] : []),
         ]} />
-        <p className={`mt-2 text-xs ${dati.piccoPo2 > 1.6 ? "font-medium text-danger" : dati.piccoPo2 > 1.4 ? "font-medium text-brass" : "text-mist"}`}>
+        <p className={`mt-2 text-xs ${dati.piccoPo2 > 1.6 ? "font-medium text-danger" : dati.piccoPo2 > 1.4 ? "font-medium text-warning" : "text-mist"}`}>
           {t("Picco {n} bar", { n: numero(dati.piccoPo2, 2) })}
         </p>
       </Blocco>
@@ -118,7 +118,7 @@ export function PannelloGrafici({ dati, segments }: { dati: SerieGrafici; segmen
           { classe: "bg-lagoon", testo: t("END") },
           { classe: "bg-brass", testo: t("Limite 30 m") },
         ]} />
-        {dati.oltreEnd ? <p className="mt-2 text-xs font-medium text-brass">{t("Oltre 30 m")}</p> : null}
+        {dati.oltreEnd ? <p className="mt-2 text-xs font-medium text-warning">{t("Oltre 30 m")}</p> : null}
       </Blocco>
       <Blocco titolo={t("Carico dei tessuti")} nota={t("Un tessuto alla volta, con il suo valore M, oppure azoto ed elio del comparto più carico.")}>
         <CaricoTessuti dati={dati} maxT={maxT} />

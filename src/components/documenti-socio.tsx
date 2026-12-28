@@ -201,18 +201,18 @@ function Blocco({
           <p className="truncate text-sm text-mist">{voce.titolo || voce.nome}</p>
           {voce.altroAnno ? <p className="mt-1 text-xs text-mist">{t("Caricato per il {anno}, ancora valido", { anno: voce.altroAnno })}</p> : null}
           {voce.scadenza && scadenzeChiare ? (
-            <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-medium ${stato === "scaduta" ? "bg-danger/15 text-danger" : stato === "in-scadenza" ? "bg-brass/20 text-brass" : "bg-lagoon/15 text-lagoon"}`}>
+            <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-medium ${stato === "scaduta" ? "bg-danger/15 text-danger" : stato === "in-scadenza" ? "bg-warning/20 text-warning" : "bg-lagoon/15 text-lagoon"}`}>
               {t("Scadenza")} {formatDay(voce.scadenza)}
               {stato === "scaduta" ? ` · ${t("Scaduto")}` : stato === "in-scadenza" ? ` · ${t("In scadenza")}` : ""}
             </p>
           ) : null}
           {voce.scadenza && !scadenzeChiare ? (
-            <p className={`mt-1 text-sm ${stato === "scaduta" ? "font-medium text-danger" : stato === "in-scadenza" ? "font-medium text-brass" : "text-mist"}`}>
+            <p className={`mt-1 text-sm ${stato === "scaduta" ? "font-medium text-danger" : stato === "in-scadenza" ? "font-medium text-warning" : "text-mist"}`}>
               {t("Scadenza")} {formatDay(voce.scadenza)}
               {stato === "scaduta" ? ` · ${t("Scaduto")}` : stato === "in-scadenza" ? ` · ${t("In scadenza")}` : ""}
             </p>
           ) : null}
-          {!voce.scadenza && scadenzeChiare ? <p className="mt-2 inline-flex rounded-full bg-brass/15 px-3 py-1 text-sm font-medium text-brass">{t("Scadenza non indicata")}</p> : null}
+          {!voce.scadenza && scadenzeChiare ? <p className="mt-2 inline-flex rounded-full bg-warning/15 px-3 py-1 text-sm font-medium text-warning">{t("Scadenza non indicata")}</p> : null}
           <div className="mt-1 flex flex-wrap gap-3">
             <button
               type="button"
@@ -245,7 +245,7 @@ function Blocco({
               <button
                 type="button"
                 disabled={busy}
-                className="min-h-11 text-sm text-brass disabled:opacity-60"
+                className="min-h-11 text-sm text-danger disabled:opacity-60"
                 onClick={async () => {
                   if (!(await chiedi({ testo: t("Togliere questo documento?"), si: t("Togli"), grave: true }))) return;
                   setBusy(true);

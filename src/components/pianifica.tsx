@@ -557,9 +557,9 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
       </div>
       <details className="mt-4 rounded-card border border-line bg-deep px-4 py-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
-          <BookmarkPlus className="size-4 text-brass" aria-hidden />
+          <BookmarkPlus className="size-4 text-lagoon" aria-hidden />
           {t("Modelli salvati")}{modelli.length ? ` · ${modelli.length}` : ""}
-          <ChevronDown className="ml-auto size-4 text-brass" aria-hidden />
+          <ChevronDown className="ml-auto size-4 text-lagoon" aria-hidden />
         </summary>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={nomeModello} onChange={(event) => setNomeModello(event.target.value)} placeholder={t("Nome del modello")} className={inputClass} />
@@ -595,7 +595,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                 setModifica(null);
                 setError(null);
               }}
-              className={`min-h-11 rounded-full border px-4 text-sm ${aperta === voce.n ? "border-brass bg-deep" : "border-line"}`}
+              className={`min-h-11 rounded-full border px-4 text-sm ${aperta === voce.n ? "border-lagoon bg-deep" : "border-line"}`}
             >
               {t("Immersione {n}", { n: voce.n })}
             </button>
@@ -626,7 +626,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
               <input inputMode="decimal" value={depth} onChange={(event) => setDepth(event.target.value)} className="w-full bg-transparent text-5xl leading-none text-lagoon outline-none" />
             </label>
             <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Timer className="size-4 text-brass" aria-hidden />{t("Tempo di fondo (min)")}</span>
+              <span className="mb-2 flex items-center gap-2 text-sm text-mist"><Timer className="size-4 text-lagoon" aria-hidden />{t("Tempo di fondo (min)")}</span>
               <input inputMode="decimal" value={bottomMin} onChange={(event) => setBottomMin(event.target.value)} className="w-full bg-transparent text-5xl leading-none outline-none" />
             </label>
           </div>
@@ -727,13 +727,13 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
                         <input inputMode="decimal" value={livello.minutes} placeholder={t("minuti")} onChange={(event) => patchLivello(index, "minutes", event.target.value)} className={inputClass} />
                       </Field>
                     </div>
-                    {oltre ? <p className="mt-2 text-xs text-brass">{t("Più fondo della profondità massima: il profilo scende ancora.")}</p> : null}
+                    {oltre ? <p className="mt-2 text-xs text-warning">{t("Più fondo della profondità massima: il profilo scende ancora.")}</p> : null}
                   </li>
                 );
               })}
             </ol>
           )}
-          <button type="button" disabled={extra.livelli.length >= MAX_LIVELLI} onClick={aggiungiLivello} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass disabled:opacity-40">
+          <button type="button" disabled={extra.livelli.length >= MAX_LIVELLI} onClick={aggiungiLivello} className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-40">
             {t("Aggiungi livello")}
           </button>
           {prontiLivelli.length > 0 ? (
@@ -752,7 +752,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           {sulLoop(extra) ? (
             <div className="mt-4">
               <p className="text-sm text-mist">{extra.circuito === "scr" ? t("Gas di rifornimento e gas deco si modificano nella sezione SCR.") : t("Diluente e bailout si modificano nella sezione CCR.")}</p>
-              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{extra.circuito === "scr" ? t("Apri la sezione SCR") : t("Apri la sezione CCR")}</button>
+              <button type="button" onClick={() => setAperte((cur) => ({ ...cur, ccr: true }))} className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm">{extra.circuito === "scr" ? t("Apri la sezione SCR") : t("Apri la sezione CCR")}</button>
             </div>
           ) : (
             <div className="mt-4">
@@ -910,11 +910,11 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
           {densitaNow != null ? <p className="mt-4 text-sm">{t("Densità al fondo: {n} g/L.", { n: numero(densitaNow, 1) })}</p> : null}
           <Spiega className="mt-3">{t("Gas perso e bailout si provano nella scheda Imprevisti (o Bailout) del piano, dopo il calcolo.")}</Spiega>
           <Spiega className="mt-3">{t("Profilo a quadrato: discesa, fondo, risalita a tappe da 3 m. Scegli ZHL-16B, ZHL-16C o VPM-B. Vale anche per trimix e per la decompressione, con gas di fondo e fino a tre gas di risalita. Dopo un piano puoi aggiungerne un altro: i minuti in superficie lasciano il gas inerte ancora nei tessuti, e il piano successivo ne tiene conto.")}</Spiega>
-          <p className="mt-3 rounded-2xl border border-brass/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
+          <p className="mt-3 rounded-2xl border border-warning/40 bg-surface px-4 py-3 text-sm">{t("Questo non è un computer e non è un planner certificato. I minuti che escono sono uno studio, da confrontare con un altro strumento e con la formazione prima di entrare in acqua. Non usarli come unico piano, soprattutto se l'immersione è tecnica, con trimix o con decompressione.")}</p>
         </Sezione>
 
         {modifica != null ? (
-          <p className="mt-3 text-sm text-brass">{t("Stai modificando l'immersione {n}. Se dopo ci sono altre immersioni, salvarla le cancella: intervallo e gas residuo non varrebbero più.", { n: modifica })}</p>
+          <p className="mt-3 text-sm text-warning">{t("Stai modificando l'immersione {n}. Se dopo ci sono altre immersioni, salvarla le cancella: intervallo e gas residuo non varrebbero più.", { n: modifica })}</p>
         ) : null}
 
         {(modifica != null && modifica > 1) || (modifica == null && serie.length > 0) ? (
@@ -980,7 +980,7 @@ function ConfermaPiano({
   const t = useT();
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-card border border-brass/50 bg-surface p-5 shadow-xl">
+      <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 className="text-2xl">{tipo === "elimina" ? t("Elimina") : t("Modifica")}</h2>
         <p className="mt-3 text-sm">
           {tipo === "elimina"
@@ -1002,7 +1002,7 @@ function Scarico({ onAccept, onRefuse }: { onAccept: () => void; onRefuse: () =>
   const t = useT();
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-abyss/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
-      <div className="w-full max-w-md rounded-card border border-brass/50 bg-surface p-5 shadow-xl">
+      <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
         <h2 id="scarico-titolo" className="text-2xl">{t("Scarico di responsabilità")}</h2>
         <div className="mt-3 grid gap-3 text-sm">
           <p>{t("Questo pianificatore è solo uno studio. I tempi e le tappe possono essere sbagliati o incompleti.")}</p>
@@ -1142,13 +1142,13 @@ function Piano({
           {voce.intervallo != null ? <p className="mt-0.5 text-sm text-mist">{t("Dopo {min} min in superficie.", { min: voce.intervallo })}</p> : null}
         </div>
         <div className="no-print flex shrink-0 gap-2">
-          <button type="button" onClick={onEdit} className="min-h-11 rounded-full border border-brass px-4 text-sm text-brass">{t("Modifica")}</button>
+          <button type="button" onClick={onEdit} className="min-h-11 rounded-full border border-line px-4 text-sm">{t("Modifica")}</button>
           <button type="button" onClick={() => setAltro((cur) => !cur)} aria-expanded={altro} aria-label={t("Altre azioni")} className="min-h-11 rounded-full border border-line px-3 text-sm">⋯</button>
         </div>
       </div>
       {altro ? (
         <div className="no-print mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onRegistra} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-brass px-4 text-sm text-brass">
+          <button type="button" onClick={onRegistra} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm">
             <BookOpen className="size-4" aria-hidden />
             {t("Registra come immersione")}
           </button>
@@ -1173,8 +1173,8 @@ function Piano({
       {result.warnings.length > 0 ? (
         <ul className="mt-3 grid gap-1.5 text-sm">
           {result.warnings.map((warning) => (
-            <li key={warning} className="flex items-start gap-2 rounded-xl border border-brass/40 bg-amber/30 px-3 py-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+            <li key={warning} className="flex items-start gap-2 rounded-xl border border-warning/40 bg-amber/30 px-3 py-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               <span>{traduciAvviso(warning, t)}</span>
             </li>
           ))}
@@ -1246,7 +1246,7 @@ function Dettagli({ voce, titolo, densita }: { voce: VocePiano; titolo: string; 
     <details className="mt-3 rounded-2xl border border-line bg-deep px-3 py-2">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm">
         {t("Altri numeri")}
-        <ChevronDown className="size-4 text-brass" aria-hidden />
+        <ChevronDown className="size-4 text-lagoon" aria-hidden />
       </summary>
       <dl className="mt-2 grid grid-cols-2 gap-2 pb-1 text-sm">
         <Stat label={t("Algoritmo")} value={titolo} />
@@ -1311,7 +1311,7 @@ function SchedaGrafico({ voce, serie, input, campioni, stili }: { voce: VocePian
                   <input inputMode="decimal" value={alto} onChange={(event) => setAlto(event.target.value)} className={inputClass} />
                 </Field>
               </div>
-              {altro ? <Differenze base={voce.result} altro={altro} nome={t("Con {gf}", { gf: nomeAltro })} /> : <p className="mt-2 text-sm text-brass">{t("Secondo set non valido")}</p>}
+              {altro ? <Differenze base={voce.result} altro={altro} nome={t("Con {gf}", { gf: nomeAltro })} /> : <Errore className="mt-2 text-sm">{t("Secondo set non valido")}</Errore>}
             </>
           ) : null}
         </div>
@@ -1379,9 +1379,9 @@ function SchedaGas({ voce, riserve }: { voce: VocePiano; riserve: PianoRiserva[]
             {riga.hai != null ? (
               <>
                 <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface">
-                  <div className={`h-full rounded-full ${stato === "rosso" ? "bg-danger" : stato === "ambra" ? "bg-brass" : "bg-lagoon"}`} style={{ width: `${Math.max(3, quota * 100)}%` }} />
+                  <div className={`h-full rounded-full ${stato === "rosso" ? "bg-danger" : stato === "ambra" ? "bg-warning-fill" : "bg-lagoon"}`} style={{ width: `${Math.max(3, quota * 100)}%` }} />
                 </div>
-                <p className={`mt-1.5 text-xs ${stato === "rosso" ? "font-medium text-danger" : stato === "ambra" ? "font-medium text-brass" : "text-mist"}`}>
+                <p className={`mt-1.5 text-xs ${stato === "rosso" ? "font-medium text-danger" : stato === "ambra" ? "font-medium text-warning" : "text-mist"}`}>
                   {stato === "rosso"
                     ? t("Non basta: porta più gas o accorcia il fondo.")
                     : riga.regola === "terzi"
@@ -1413,7 +1413,7 @@ function SchedaGas({ voce, riserve }: { voce: VocePiano; riserve: PianoRiserva[]
               const hai = scorte.get(riga.gas);
               const troppo = hai != null && riga.litri * 2 > hai;
               return (
-                <li key={riga.gas} className={hai != null && riga.litri > hai ? "font-medium text-danger" : troppo ? "text-brass" : ""}>
+                <li key={riga.gas} className={hai != null && riga.litri > hai ? "font-medium text-danger" : troppo ? "text-warning" : ""}>
                   {t(riga.gas)}: <b>{Math.round(riga.litri)} L</b>{hai != null ? ` ${t("su {n} L", { n: Math.round(hai) })}` : ""}
                 </li>
               );
@@ -1452,11 +1452,11 @@ function GraficiExtra({ voce, serie }: { voce: VocePiano; serie: VocePiano[] }) 
           <span className="block text-sm font-medium">{t("Grafici extra")}</span>
           <span className="mt-0.5 block text-xs text-mist">{t("Profilo, PpO2, END, tessuti e controdiffusione. Restano chiusi finché non li apri.")}</span>
         </span>
-        <ChevronDown className={`size-5 shrink-0 text-brass transition ${aperto ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown className={`size-5 shrink-0 text-lagoon transition ${aperto ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {aperto ? (
         <div id={`grafici-extra-${voce.n}`} className="pb-1">
-          {errore || !dati ? <p className="text-sm text-brass">{t("Non riesco a disegnare questi grafici.")}</p> : <PannelloGrafici dati={dati} segments={voce.result.segments} />}
+          {errore || !dati ? <Errore className="text-sm">{t("Non riesco a disegnare questi grafici.")}</Errore> : <PannelloGrafici dati={dati} segments={voce.result.segments} />}
         </div>
       ) : null}
     </section>
@@ -1464,8 +1464,8 @@ function GraficiExtra({ voce, serie }: { voce: VocePiano; serie: VocePiano[] }) 
 }
 
 function Stat({ label, value, tono }: { label: string; value: string; tono?: "ambra" | "rosso" }) {
-  const bordo = tono === "rosso" ? "border-danger/50 bg-danger/10" : tono === "ambra" ? "border-brass/50 bg-amber/40" : "border-line";
-  const colore = tono === "rosso" ? "text-danger" : tono === "ambra" ? "text-brass" : "";
+  const bordo = tono === "rosso" ? "border-danger/50 bg-danger/10" : tono === "ambra" ? "border-warning/50 bg-amber/40" : "border-line";
+  const colore = tono === "rosso" ? "text-danger" : tono === "ambra" ? "text-warning" : "";
   return (
     <div className={`rounded-xl border px-3 py-3 ${bordo}`}>
       <dt className="text-xs text-mist">{label}</dt>
@@ -1491,7 +1491,7 @@ function Sezione({ id, titolo, sommario, aperta, onToggle, children }: { id: str
           <span className="block text-sm font-medium">{titolo}</span>
           <span className="mt-1 block text-sm text-mist">{sommario}</span>
         </span>
-        <ChevronDown className={`mt-0.5 size-5 shrink-0 text-brass transition ${aperta ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown className={`mt-0.5 size-5 shrink-0 text-lagoon transition ${aperta ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {aperta ? <div id={id} className="border-t border-line px-4 py-4">{children}</div> : null}
     </section>
@@ -1914,7 +1914,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
         <Waves className="size-6 shrink-0 text-lagoon" aria-hidden />
         <h2 className="text-xl">{t("Pianificatore ricreativo")}</h2>
       </div>
-      <p className="mt-4 rounded-2xl border border-brass/40 bg-amber/30 px-4 py-3 text-sm">
+      <p className="mt-4 rounded-2xl border border-warning/40 bg-amber/30 px-4 py-3 text-sm">
         {t("Questo non è un computer e non è un planner certificato. I minuti sono uno studio, da confrontare con un altro strumento e con la formazione.")}
       </p>
       {chiusa ? (
@@ -1940,7 +1940,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
       )}
       {aperta ? (
         <div className="mt-3 rounded-2xl border border-line bg-deep px-4 py-4">
-          <p className="text-sm text-brass">{t("Tempi conservativi. Il conservativismo di base è sempre attivo, circa il 12% in meno della tabella, e non si può togliere. Ogni fattore toglie un altro 5%.")}</p>
+          <p className="text-sm text-warning">{t("Tempi conservativi. Il conservativismo di base è sempre attivo, circa il 12% in meno della tabella, e non si può togliere. Ogni fattore toglie un altro 5%.")}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <Field label={t("Profondità precedente (m)")}>
               <input inputMode="decimal" value={precM} onChange={(event) => setPrecM(event.target.value)} className={inputClass} />
@@ -1961,9 +1961,9 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
               </label>
             ))}
           </div>
-          {primaOltre ? <p className="mt-3 text-sm text-brass">{t("Cambia gas")}</p> : null}
+          {primaOltre ? <p className="mt-3 text-sm text-warning">{t("Cambia gas")}</p> : null}
           {esito?.stato === "fuori" ? (
-            <p className="mt-3 text-sm text-brass">{t("La prima immersione supera il tempo senza tappa ({n} min). Non c'è un NDL per la successiva.", { n: esito.ndlPrima })}</p>
+            <p className="mt-3 text-sm text-warning">{t("La prima immersione supera il tempo senza tappa ({n} min). Non c'è un NDL per la successiva.", { n: esito.ndlPrima })}</p>
           ) : null}
           {esito?.stato === "ok" && primaM != null && primaT != null && superficie != null ? (
             <dl className="mt-4 grid gap-3 text-sm">
@@ -1993,7 +1993,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
       ) : null}
       <div className="mt-5 rounded-card border border-line bg-deep px-5 py-6">
         <p className="text-xs uppercase tracking-wide text-mist">{metri != null && metri > 0 ? `${fmtMin(metri)} m · ${gasNome}` : gasNome}</p>
-        <p className={`mt-3 text-5xl leading-none ${oltre || esito?.stato === "fuori" ? "text-brass" : "text-lagoon"}`}>
+        <p className={`mt-3 text-5xl leading-none ${oltre || esito?.stato === "fuori" ? "text-warning" : "text-lagoon"}`}>
           {cifra}
         </p>
         <p className="mt-3 text-sm text-mist">{didascalia}</p>
@@ -2011,7 +2011,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
               key={item.id}
               type="button"
               onClick={() => setGas(item.id)}
-              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "border bg-surface font-medium text-foam" : "border border-line bg-deep"} ${attivo ? (oltre ? "border-brass ring-1 ring-brass" : "border-lagoon") : ""}`}
+              className={`min-h-20 rounded-2xl px-2 py-3 text-sm ${attivo ? "border bg-surface font-medium text-foam" : "border border-line bg-deep"} ${attivo ? (oltre ? "border-warning ring-1 ring-warning" : "border-lagoon") : ""}`}
             >
               <span className="block">{item.id === "aria" ? t(item.nome) : item.nome}</span>
               <span className="mt-1 block text-xs text-mist">{t(item.tetto)}</span>
@@ -2020,7 +2020,7 @@ function Ricreativo({ onCambia }: { onCambia: () => void }) {
         })}
       </div>
       <p className="mt-4 text-sm text-mist">{t("ppO2 massima 1,4 ata")}</p>
-      {oltre ? <p className="mt-3 rounded-xl border border-brass/50 bg-amber/40 px-3 py-2 text-sm text-brass">{t("Cambia gas")}</p> : null}
+      {oltre ? <p className="mt-3 rounded-xl border border-warning/50 bg-amber/40 px-3 py-2 text-sm text-warning">{t("Cambia gas")}</p> : null}
       <button type="button" className="mt-5 min-h-11 rounded-full border border-line px-4 text-sm" onClick={onCambia}>
         {t("Cambia pianificatore")}
       </button>
@@ -2208,7 +2208,7 @@ function scriviModelli(righe: ModelloPiano[]) {
 function Chip({ livello, children }: { livello: "ambra" | "rosso"; children: ReactNode }) {
   const classe = livello === "rosso"
     ? "border-danger/50 bg-danger/10 text-danger"
-    : "border-brass/50 bg-amber/40 text-brass";
+    : "border-warning/50 bg-amber/40 text-warning";
   return (
     <span className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium ${classe}`}>
       <AlertTriangle className="size-3.5" aria-hidden />
@@ -2369,7 +2369,7 @@ function BailoutCcr({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano[
   return (
     <section className="mt-6 rounded-2xl border border-line bg-deep px-4 py-4">
       <p className="flex items-center gap-2 text-sm font-medium">
-        <AlertTriangle className="size-4 text-brass" aria-hidden />
+        <AlertTriangle className="size-4 text-warning" aria-hidden />
         {t("Bailout")}
       </p>
       <div className="mt-3 max-w-xs">
@@ -2437,7 +2437,7 @@ function Contingenza({ voce, serie, stili }: { voce: VocePiano; serie: VocePiano
   return (
     <section className="mt-6 rounded-2xl border border-line bg-deep px-4 py-4">
       <p className="flex items-center gap-2 text-sm font-medium">
-        <AlertTriangle className="size-4 text-brass" aria-hidden />
+        <AlertTriangle className="size-4 text-warning" aria-hidden />
         {t("Gas perso")}
       </p>
       <p className="mt-1 text-xs text-mist">{t("Se un gas deco si rompe o lo perdi: scegli quale e da che quota. Il grafico mostra il piano nuovo, la linea chiara quello di prima.")}</p>

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
@@ -28,9 +29,9 @@ function Page() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
-      <p className="text-xs uppercase tracking-wide text-brass">{t("Verifica tessera")}</p>
+      <p className="text-xs uppercase tracking-wide text-lagoon">{t("Verifica tessera")}</p>
       {dato === undefined ? <Sagome className="mt-4" /> : null}
-      {dato === null ? <p className="mt-4 text-sm text-brass">{t("Tessera non trovata.")}</p> : null}
+      {dato === null ? <Errore className="mt-4 text-sm">{t("Tessera non trovata.")}</Errore> : null}
       {dato ? (
         <article className="mt-4 overflow-hidden rounded-2xl border border-line bg-deep">
           <div className="h-1.5 bg-lagoon" />

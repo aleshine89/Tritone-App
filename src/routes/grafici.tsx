@@ -229,10 +229,10 @@ function Scheda({ titolo, valore, delta }: { titolo: string; valore: number; del
 
 function Variazione({ value }: { value: number | null }) {
   const t = useT();
-  if (value === null) return <p className="mt-2 text-xs text-brass">{t("nuovo")}</p>;
+  if (value === null) return <p className="mt-2 text-xs text-lagoon">{t("nuovo")}</p>;
   if (value === 0) return <p className="mt-2 text-xs text-mist">{t("come il periodo precedente")}</p>;
   const su = value > 0;
-  return <p className={`mt-2 text-xs ${su ? "text-lagoon" : "text-brass"}`}>{su ? `+${value}%` : `${value}%`}</p>;
+  return <p className={`mt-2 text-xs ${su ? "text-lagoon" : "text-warning"}`}>{su ? `+${value}%` : `${value}%`}</p>;
 }
 
 function tempoTesto(minuti: number, t: Traduci): string {

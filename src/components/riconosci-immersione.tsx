@@ -50,7 +50,7 @@ export function RiconosciImmersione({
           }}
         />
         {aggiunta && foto && fotoId && fotoId > 0 && entryId > 0 ? (
-          <button type="button" className="mt-4 min-h-11 w-full rounded-full border border-brass/60 px-4 text-sm text-brass" onClick={() => setCandida(true)}>
+          <button type="button" className="mt-4 min-h-11 w-full rounded-full border border-line px-4 text-sm" onClick={() => setCandida(true)}>
             {t("Candida questa foto per il catalogo")}
           </button>
         ) : null}

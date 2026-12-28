@@ -612,7 +612,7 @@ function Punti() {
 
       {vistaGestore && dati ? (
         <div className="mt-2 flex gap-2">
-          <Link to="/punti-gestore" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-brass/60 bg-deep px-3 text-sm text-brass">
+          <Link to="/punti-gestore" className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-line bg-deep px-3 text-sm">
             {t("Pagina del gestore")}
           </Link>
           <button type="button" className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-lagoon px-3 text-sm font-semibold text-ink disabled:opacity-50" disabled={vediLista || sposta !== null} onClick={() => iniziaSposta(null, "nuovo")}>
@@ -644,7 +644,7 @@ function Punti() {
             </>
           ) : null}
           {sposta ? (
-            <div className="absolute inset-x-3 top-3 z-10 rounded-2xl border border-brass/60 bg-deep/95 p-3 text-sm shadow-lg">
+            <div className="absolute inset-x-3 top-3 z-10 rounded-2xl border border-warning/60 bg-deep/95 p-3 text-sm shadow-lg">
               <p>
                 {sposta.modo === "segnala" && sposta.punto
                   ? t("Trascina il segnaposto dove sta davvero «{nome}», poi tocca Invia.", { nome: sposta.punto.nome })
@@ -777,7 +777,7 @@ function geojson(punti: PuntoMappa[], preferiti: Set<number> = new Set()): Featu
 
 const GIUDIZIO: Record<string, { testo: string; classe: string }> = {
   entra: { testo: "Favorevole", classe: "text-lagoon" },
-  limite: { testo: "Al limite", classe: "text-brass" },
+  limite: { testo: "Al limite", classe: "text-warning" },
   no: { testo: "Meglio no", classe: "text-danger" },
 };
 
@@ -861,7 +861,7 @@ function SchedaPunto({
         <span className="rounded-full border border-lagoon/60 px-2.5 py-1 text-lagoon">{profondita(p, t)}</span>
         <span className="rounded-full border border-line px-2.5 py-1">{t(TIPO[p.forma])}</span>
         {ENTRATA[p.entrata] ? <span className="rounded-full border border-line px-2.5 py-1">{t(ENTRATA[p.entrata])}</span> : null}
-        {conferma ? <span className={`rounded-full border px-2.5 py-1 ${p.posizione === "indicativa" ? "border-line text-mist" : "border-brass/60 text-brass"}`}>{conferma}</span> : null}
+        {conferma ? <span className={`rounded-full border px-2.5 py-1 ${p.posizione === "indicativa" ? "border-line text-mist" : "border-lagoon/60 text-lagoon"}`}>{conferma}</span> : null}
       </div>
       {p.cose.some((c) => (COSE_COME as readonly string[]).includes(c)) ? (
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
@@ -914,7 +914,7 @@ function SchedaPunto({
         <div className="mt-1 grid gap-1.5">
           {diving.map((d) => (
             <div key={d.id} className="flex min-h-11 items-center gap-2.5 rounded-2xl border border-line px-3 text-sm">
-              <span className="grid size-7 place-items-center rounded-lg bg-surface text-xs font-semibold text-brass">{d.nome.slice(0, 2).toUpperCase()}</span>
+              <span className="grid size-7 place-items-center rounded-lg bg-surface text-xs font-semibold text-lagoon">{d.nome.slice(0, 2).toUpperCase()}</span>
               <span>{d.nome}</span>
               {d.citta ? <span className="text-mist">{d.citta}</span> : null}
             </div>
@@ -1021,7 +1021,7 @@ function ParteDiving({
     <div className="mt-4 grid gap-1.5">
       <p className="px-1 text-xs text-mist">{t("Per il vostro diving")}</p>
       {p.nascosto ? (
-        <p className="rounded-2xl border border-brass/60 bg-brass/10 px-3 py-2.5 text-sm text-brass">
+        <p className="rounded-2xl border border-warning/60 bg-warning/10 px-3 py-2.5 text-sm text-warning">
           {t("Da confermare: i sub non lo vedono ancora. Se ci andate, toccate «Ci andiamo» e diventa visibile.")}
         </p>
       ) : null}
@@ -1215,7 +1215,7 @@ function ModuloPunto({
             <Search className="size-4" aria-hidden />
             {cerco ? t("Cerco in rete…") : t("Cerca info in rete")}
           </button>
-          {trovate ? <p className="mt-1 px-1 text-xs text-brass">{trovate}</p> : <p className="mt-1 px-1 text-xs text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
+          {trovate ? <p className="mt-1 px-1 text-xs text-warning">{trovate}</p> : <p className="mt-1 px-1 text-xs text-mist">{t("Solo per il titolare: l'IA legge cosa c'è in rete e propone i campi.")}</p>}
         </div>
       ) : null}
       <div>
@@ -1320,10 +1320,10 @@ function ParteGestore({
   const [elimina, setElimina] = useState(false);
   return (
     <div className="mt-4 grid gap-1.5">
-      <p className="px-1 text-xs text-brass">{t("Gestore")}</p>
+      <p className="px-1 text-xs text-lagoon">{t("Gestore")}</p>
       {p.nascosto ? (
-        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-brass/60 bg-brass/10 px-3 text-sm">
-          <span className="flex-1 text-brass">{t("Nascosto ai sub")}</span>
+        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-warning/60 bg-warning/10 px-3 text-sm">
+          <span className="flex-1 text-warning">{t("Nascosto ai sub")}</span>
           <button type="button" className="min-h-11 rounded-full bg-lagoon px-3 text-xs font-semibold text-ink" onClick={() => onVisibile(true)}>{t("Mostralo")}</button>
         </div>
       ) : (

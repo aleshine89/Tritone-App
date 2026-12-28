@@ -230,7 +230,7 @@ function PersonaRiga({
       {row.ruoloApp === "piattaforma" || row.senzaProfilo ? null : (
         <details className="mt-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs text-mist underline decoration-line underline-offset-4">{t("Ruolo e piano (raramente serve)")}</summary>
-          {!row.ruolo ? <p className="mt-1 text-sm text-brass">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
+          {!row.ruolo ? <p className="mt-1 text-sm text-warning">{t("Senza ruolo. Non è stato indovinato.")}</p> : null}
           <div className="mt-2 grid gap-2">
             <select
               value={ruolo}

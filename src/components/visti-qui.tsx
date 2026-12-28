@@ -358,7 +358,7 @@ function Dettaglio({
             <p className="text-xs text-mist">{zona ? t("Mesi in cui è stata segnalata in zona") : t("Mesi in cui i sub l'hanno vista qui")}</p>
             <div className="mt-1 grid grid-cols-12 gap-0.5 text-center text-xs">
               {INIZIALI.map((l, i) => (
-                <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-brass" : ""}`}>{l}</span>
+                <span key={i} className={`rounded py-1 ${mesi[i] > 0 ? "bg-lagoon/30 text-foam" : "text-mist"} ${i === mese ? "ring-1 ring-foam" : ""}`}>{l}</span>
               ))}
             </div>
           </>

@@ -1023,9 +1023,9 @@ export function SchedaEditor({
                 nota={(item) =>
                   !item.chiavePubblica ? (
                     form.key === "questionario-medico" ? (
-                      <span className="block text-xs text-brass">{t("Non riceve ancora i questionari")}</span>
+                      <span className="block text-xs text-warning">{t("Non riceve ancora i questionari")}</span>
                     ) : haCampiChiusi(form) ? (
-                      <span className="block text-xs text-brass">{t("Non riceve ancora i moduli con documento")}</span>
+                      <span className="block text-xs text-warning">{t("Non riceve ancora i moduli con documento")}</span>
                     ) : null
                   ) : null
                 }
@@ -1191,7 +1191,7 @@ export function SchedaEditor({
           <button
             type="button"
             disabled={busy}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm text-brass"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm text-danger"
             onClick={async () => {
               if (!(await chiedi({ testo: t("Eliminare questo modulo? Resta nel cestino del Profilo per 30 giorni."), si: t("Elimina"), grave: true }))) return;
               setBusy(true);
@@ -1212,7 +1212,7 @@ export function SchedaEditor({
           </button>
         ) : null}
       </div>
-      {message ? <p className="no-print mt-3 text-sm text-brass">{t(message)}</p> : null}
+      {message ? <p className="no-print mt-3 text-sm text-warning">{t(message)}</p> : null}
       {existing?.status === "bozza" ? (
         <p className="no-print mt-2 text-sm text-mist">{t("Bozza: lo staff riceve l'avviso solo quando invii il modulo.")}</p>
       ) : null}
@@ -1645,9 +1645,9 @@ function VerificaLogbook({ id }: { id: number }) {
             </div>
           </dl>
           {dati.avvisi.length ? (
-            <div className="mt-3 rounded-xl border border-brass bg-amber px-3 py-2">
+            <div className="mt-3 rounded-xl border border-warning bg-amber px-3 py-2">
               {dati.avvisi.map((item, index) => (
-                <p key={`${item.chiave}-${index}`} className="text-sm text-brass">
+                <p key={`${item.chiave}-${index}`} className="text-sm text-warning">
                   {messaggioAvviso(item, t)}
                 </p>
               ))}
@@ -2313,7 +2313,7 @@ function AllegaCertificato({
           {nome ? <figcaption className="mt-1 text-xs text-mist">{nome}</figcaption> : null}
         </figure>
       ) : null}
-      {note ? <p className="mt-2 text-sm text-brass">{note}</p> : null}
+      {note ? <p className="mt-2 text-sm text-warning">{note}</p> : null}
     </div>
   );
 }
@@ -2443,7 +2443,7 @@ function FotoBrevetto({
           </ul>
         </div>
       ) : null}
-      {note ? <p className="mt-2 text-sm text-brass">{note}</p> : null}
+      {note ? <p className="mt-2 text-sm text-warning">{note}</p> : null}
     </div>
   );
 }

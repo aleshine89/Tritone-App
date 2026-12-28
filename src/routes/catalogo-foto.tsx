@@ -137,7 +137,7 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
       {specie.approvate.length ? (
         <div className="mt-1 grid grid-cols-5 gap-1.5">
           {specie.approvate.map((a) => (
-            <div key={a.id} className={`overflow-hidden rounded-lg border ${sostituisce === a.id ? "border-danger" : a.principale ? "border-brass" : "border-line"}`}>
+            <div key={a.id} className={`overflow-hidden rounded-lg border ${sostituisce === a.id ? "border-danger" : a.principale ? "border-lagoon" : "border-line"}`}>
               <img src={a.mini} alt="" className="aspect-square w-full object-cover" />
               <p className="truncate px-1 text-xs text-mist">{a.autore}</p>
               {completa ? (
@@ -146,7 +146,7 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
                 </button>
               ) : (
                 <div className="flex text-xs">
-                  {!a.principale ? <button type="button" disabled={busy} className="flex-1 py-1 text-brass" onClick={() => void fai("principale", a.id)}>{t("Principale")}</button> : <span className="flex-1 py-1 text-center text-brass">★</span>}
+                  {!a.principale ? <button type="button" disabled={busy} className="flex-1 py-1 text-lagoon" onClick={() => void fai("principale", a.id)}>{t("Principale")}</button> : <span className="flex-1 py-1 text-center text-lagoon">★</span>}
                   <button type="button" disabled={busy} className="flex-1 py-1 text-danger" onClick={() => void fai("togli", a.id)}>{t("Togli")}</button>
                 </div>
               )}
@@ -174,7 +174,7 @@ function DecidiSpecie({ specie, onFatto }: { specie: SpecieDaDecidere; onFatto: 
           ) : (
             <p className="text-sm text-mist">{t("Apro la foto…")}</p>
           )}
-          {completa && !sostituisce ? <p className="mt-2 text-xs text-brass">{t("La specie ha già {n} foto: tocca «Sostituisci» su quella da togliere.", { n: FOTO_PER_SPECIE })}</p> : null}
+          {completa && !sostituisce ? <p className="mt-2 text-xs text-warning">{t("La specie ha già {n} foto: tocca «Sostituisci» su quella da togliere.", { n: FOTO_PER_SPECIE })}</p> : null}
           <div className="mt-2 flex gap-2">
             <button type="button" disabled={busy || !urlScelta || (completa && !sostituisce)} className="min-h-11 flex-1 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => void fai("approva", candidata.id)}>
               {t("Metti nel catalogo")}

@@ -120,7 +120,7 @@ export function Lavagnetta({ principale, riserve, stili, azioni }: { principale:
                       <i className="inline-block h-4 w-1 shrink-0 rounded-full" style={{ background: stile?.colore ?? "transparent" }} aria-hidden />
                       <span className={`text-base font-semibold ${riga ? "" : "text-mist"}`}>{superficie ? t("Superficie") : `${depth} m`}</span>
                     </span>
-                    {riga?.cambio ? <span className="ml-3 block text-xs font-medium text-brass">→ {t(riga.gas)}</span> : null}
+                    {riga?.cambio ? <span className="ml-3 block text-xs font-medium text-warning">→ {t(riga.gas)}</span> : null}
                     {riga && chiave === "fondo" ? <span className="ml-3 block text-xs text-mist">{t(riga.gas)}</span> : null}
                   </td>
                   <td className="px-1.5 py-2 text-base">{riga ? (superficie ? "" : riga.min) : "–"}</td>
@@ -159,7 +159,7 @@ export function Riepilogo({ numeri }: { numeri: NumeroRiepilogo[] }) {
       <dl className="grid grid-cols-5 gap-1 text-center">
         {numeri.map((numero, index) => (
           <div key={numero.label} className="min-w-0">
-            <dd className={`truncate text-xl font-semibold tabular-nums ${numero.tono === "rosso" ? "text-danger" : numero.tono === "ambra" ? "text-brass" : index < 2 ? "text-lagoon" : ""}`}>{numero.value}</dd>
+            <dd className={`truncate text-xl font-semibold tabular-nums ${numero.tono === "rosso" ? "text-danger" : numero.tono === "ambra" ? "text-warning" : index < 2 ? "text-lagoon" : ""}`}>{numero.value}</dd>
             <dt className="mt-0.5 truncate text-xs text-mist">{numero.label}</dt>
           </div>
         ))}
@@ -201,7 +201,7 @@ export function Schede<K extends string>({ voci, scelta, onScegli }: { voci: { i
 
 /** Etichetta piccola, verde se va bene, ambra o rossa se no. */
 export function Etichetta({ livello, children }: { livello: "ok" | "ambra" | "rosso"; children: ReactNode }) {
-  const classe = livello === "rosso" ? "border-danger/50 bg-danger/10 text-danger" : livello === "ambra" ? "border-brass/50 bg-amber/40 text-brass" : "border-lagoon/40 text-lagoon";
+  const classe = livello === "rosso" ? "border-danger/50 bg-danger/10 text-danger" : livello === "ambra" ? "border-warning/50 bg-amber/40 text-warning" : "border-lagoon/40 text-lagoon";
   return <span className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium ${classe}`}>{livello === "ok" ? "✓ " : ""}{children}</span>;
 }
 
@@ -391,7 +391,7 @@ function Dato({ label, valore, tono: livello, colore }: { label: string; valore:
   return (
     <div className="min-w-0">
       <dt className="truncate text-xs text-mist">{label}</dt>
-      <dd className={`truncate font-semibold tabular-nums ${livello === "rosso" ? "text-danger" : livello === "ambra" ? "text-brass" : ""}`} style={colore ? { color: colore } : undefined}>{valore}</dd>
+      <dd className={`truncate font-semibold tabular-nums ${livello === "rosso" ? "text-danger" : livello === "ambra" ? "text-warning" : ""}`} style={colore ? { color: colore } : undefined}>{valore}</dd>
     </div>
   );
 }

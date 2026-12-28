@@ -148,7 +148,7 @@ function Ricevuta({ ricevuta, onChiudi }: { ricevuta: RicevutaRecesso; onChiudi:
       {ricevuta.mailPartita ? (
         <p>{t("Ti abbiamo mandato la conferma per mail a {email}.", { email: ricevuta.email })}</p>
       ) : (
-        <p className="text-brass">{t("La mail di conferma non è partita: conserva una foto di questa schermata.")}</p>
+        <p className="text-warning">{t("La mail di conferma non è partita: conserva una foto di questa schermata.")}</p>
       )}
       {ricevuta.rimborsatoIl ? (
         <p className="leading-relaxed">{t("Rimborso fatto il {quando}, con lo stesso mezzo di pagamento.", { quando: formatWhen(ricevuta.rimborsatoIl) })}</p>

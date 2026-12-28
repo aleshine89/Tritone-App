@@ -506,12 +506,12 @@ function Dettaglio({
         </>
       ) : (
         <>
-          <p className="text-xs uppercase tracking-widest text-brass">{t(item.gruppo)}</p>
+          <p className="text-xs uppercase tracking-widest text-lagoon">{t(item.gruppo)}</p>
           <h3 className="mt-1 text-4xl leading-none">{titolo}</h3>
           <p className="mt-2 text-sm italic text-mist">{item.scientifico}</p>
         </>
       )}
-      {item.segno ? <p className="mt-3 text-sm text-brass">{traduciSegno(item.segno, t)}</p> : null}
+      {item.segno ? <p className="mt-3 text-sm text-warning">{traduciSegno(item.segno, t)}</p> : null}
       <p className="mt-3 text-sm leading-relaxed text-foam">{t(item.testo)}</p>
       {completa ? <SchedaCampi scheda={completa} /> : null}
       {item.foto.length > 1 ? (
@@ -526,7 +526,7 @@ function Dettaglio({
           ))}
         </ul>
       ) : null}
-      <a href={item.scheda} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center text-sm text-brass">
+      <a href={item.scheda} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center text-sm text-lagoon">
         {t("Scheda nel database")}
       </a>
     </div>
@@ -547,7 +547,7 @@ function SchedaCampi({ scheda }: { scheda: SpecieCatalogo }) {
     <dl className="mt-4 grid gap-3">
       {campi.map(([etichetta, valore]) => valore ? (
         <div key={etichetta}>
-          <dt className="text-xs uppercase tracking-wide text-brass">{t(etichetta)}</dt>
+          <dt className="text-xs uppercase tracking-wide text-lagoon">{t(etichetta)}</dt>
           <dd className="mt-1 text-sm text-foam">{valore}</dd>
         </div>
       ) : null)}

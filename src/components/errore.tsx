@@ -3,7 +3,7 @@ import { CircleAlert } from "lucide-react";
 
 /**
  * Il messaggio d'errore dell'app (27/12/2026): rosso, con l'icona, e annunciato da chi legge lo schermo.
- * L'ottone resta per «attenzione» e per le note; un errore si riconosce sempre da questo.
+ * «Attenzione» e le note hanno il giallo (`text-warning`), l'ottone resta a Pro e pagamenti; un errore si riconosce sempre da questo.
  */
 export function Errore({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (

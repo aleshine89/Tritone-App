@@ -118,7 +118,7 @@ function Piano() {
         {tipo === "sub" ? <p className="mt-1 text-mist">{t("Hai 14 giorni per recedere e farti rimborsare: da questa pagina, con «Recedi dal contratto qui», oppure scrivendo a tritone.app@gmail.com. Se il Pro parte subito e poi recedi, ti rimborsiamo tutto tranne la parte già usata.")}</p> : null}
         {tipo === "scuola" || tipo === "diving" ? <p className="mt-1 text-mist">{t("Il gestore attiva il piano entro 2 giorni lavorativi dal pagamento e dalle clausole firmate (qui sotto). L'anno parte dall'attivazione.")}</p> : null}
       </div>
-      {search.esito === "annullato" ? <p className="mt-3 text-sm text-brass">{t("Pagamento annullato.")}</p> : null}
+      {search.esito === "annullato" ? <p className="mt-3 text-sm text-warning">{t("Pagamento annullato.")}</p> : null}
       {ok ? <p className="mt-3 text-sm text-foam">{ok}</p> : null}
       {tipo === "sub" ? null : (
         <Segmenti

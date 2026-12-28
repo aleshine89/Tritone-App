@@ -71,10 +71,10 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
           </button>
           {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           {esito ? (
-            <div className="mt-4 rounded-2xl border border-brass/40 px-4 py-4">
+            <div className="mt-4 rounded-2xl border border-warning/40 px-4 py-4">
               <p className="text-sm text-mist">{t("PpO2 {val}", { val: scriviNumero(esito.ppo2, 2) })}</p>
               {esito.oltre ? (
-                <p className="mt-2 text-sm text-brass">{t("La PpO2 supera 1,6.")}</p>
+                <p className="mt-2 text-sm text-warning">{t("La PpO2 supera 1,6.")}</p>
               ) : esito.minuti == null ? (
                 <p className="mt-2 text-lg">{t("A questa PpO2 il tempo non è limitato dal CNS.")}</p>
               ) : (
@@ -114,7 +114,7 @@ export function CnsCalc({ riquadro = false }: { riquadro?: boolean }) {
         {esito ? (
           <div className="mt-4">
             {esito.oltre ? (
-              <p className="text-2xl text-brass">{t("La PpO2 supera 1,6.")}</p>
+              <p className="text-2xl text-warning">{t("La PpO2 supera 1,6.")}</p>
             ) : esito.minuti == null ? (
               <p className="text-2xl">{t("A questa PpO2 il tempo non è limitato dal CNS.")}</p>
             ) : (

@@ -53,10 +53,10 @@ export function RecessiGestore() {
             {row.rimborsatoIl ? (
               <p className="mt-1 text-mist">{t("Arrivato il {quando}. Rimborsato il {fatto}.", { quando: formatWhen(row.inviatoIl), fatto: formatWhen(row.rimborsatoIl) })}</p>
             ) : (
-              <p className="mt-1 text-brass">{t("Arrivato il {quando}. Da rimborsare entro il {data}.", { quando: formatWhen(row.inviatoIl), data: formatDay(row.rimborsoEntro) })}</p>
+              <p className="mt-1 text-warning">{t("Arrivato il {quando}. Da rimborsare entro il {data}.", { quando: formatWhen(row.inviatoIl), data: formatDay(row.rimborsoEntro) })}</p>
             )}
             <p className="mt-1 select-all break-all text-lagoon">{row.email}</p>
-            {row.mailPartita ? null : <p className="mt-1 text-brass">{t("La mail di ricevimento non è partita: mandagliela tu.")}</p>}
+            {row.mailPartita ? null : <p className="mt-1 text-warning">{t("La mail di ricevimento non è partita: mandagliela tu.")}</p>}
             <details className="mt-1">
               <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs text-mist underline decoration-line underline-offset-4">{t("Leggi la dichiarazione")}</summary>
               <p className="whitespace-pre-line break-words text-mist">{row.dichiarazione}</p>

@@ -297,7 +297,7 @@ function Invitalo() {
         </button>
       </div>
       {nota ? (
-        <p className="mt-1 text-sm text-brass" role="status">
+        <p className="mt-1 text-sm text-warning" role="status">
           {nota}
         </p>
       ) : null}

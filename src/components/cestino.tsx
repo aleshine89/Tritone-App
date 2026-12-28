@@ -133,7 +133,7 @@ export function PannelloCestino({ aperto }: { aperto: boolean }) {
           </li>
         ))}
       </ul>
-      {note ? <p className="mt-3 text-sm text-brass">{note}</p> : null}
+      {note ? <p className="mt-3 text-sm text-warning">{note}</p> : null}
     </div>
   );
 }

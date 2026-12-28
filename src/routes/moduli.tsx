@@ -427,7 +427,7 @@ function CorpoModulo({ form, stato }: { form: FormDef; stato: { testo: string; f
         ) : null}
       </span>
       {stato ? (
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-brass/15 text-brass"}`}>{stato.testo}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${stato.fatto ? "bg-lagoon/15 text-lagoon" : "bg-warning/15 text-warning"}`}>{stato.testo}</span>
       ) : null}
     </>
   );

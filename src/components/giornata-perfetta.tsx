@@ -108,7 +108,7 @@ export function GiornataPerfetta() {
           ) : null}
         </>
       ) : null}
-      {nota ? <p className="mb-2 ml-9 text-sm text-brass">{nota}</p> : null}
+      {nota ? <p className="mb-2 ml-9 text-sm text-warning">{nota}</p> : null}
     </li>
   );
 }

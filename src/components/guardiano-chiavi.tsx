@@ -412,7 +412,7 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
           ? t("È il codice nuovo: quello di prima non vale più.")
           : t("Chiude brevetti, certificato medico e assicurazione. Se cambi telefono o installi l'app, con questo codice li riapri. Senza, non si riaprono più.")}
       </p>
-      <p data-codice-recupero className="mt-6 select-all rounded-2xl border border-brass/60 bg-deep px-4 py-5 text-center font-mono text-2xl tracking-wider text-foam">
+      <p data-codice-recupero className="mt-6 select-all rounded-2xl border border-warning/60 bg-deep px-4 py-5 text-center font-mono text-2xl tracking-wider text-foam">
         {/* tre gruppi per riga: si legge e si ricopia meglio */}
         <span className="block">{bello.slice(0, 14)}</span>
         <span className="block">{bello.slice(15)}</span>
@@ -464,7 +464,7 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
           {t("L'ho scritto a mano")}
         </button>
       ) : null}
-      {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{t(nota)}</p> : null}
       <button type="button" disabled={!fatto} onClick={onFatto} className="mt-8 min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-40">
         {t("Ho messo il codice al sicuro")}
       </button>
@@ -564,12 +564,12 @@ function Recupera({
           : t("Su questo telefono le chiavi dei tuoi documenti non ci sono ancora. Scrivi il codice di recupero e ritrovi brevetti, certificato e assicurazione.")}
       </p>
       <CampoCodice valore={codice} onChange={setCodice} etichetta={t("Codice di recupero")} />
-      {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{t(nota)}</p> : null}
       <button type="button" disabled={busy || !codice.trim()} onClick={() => void usa()} className="mt-4 min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-50">
         {busy ? t("Controllo…") : t("Ritrova le chiavi")}
       </button>
       {perso ? (
-        <div className="mt-6 space-y-3 rounded-2xl border border-brass/60 p-4">
+        <div className="mt-6 space-y-3 rounded-2xl border border-warning/60 p-4">
           <p className="text-sm">{t("Senza il codice, i documenti chiusi con la chiave di prima non si riaprono su questo telefono. Il diving li vede lo stesso. Ne creo uno nuovo: da qui in poi vale quello.")}</p>
           <button
             type="button"
@@ -630,13 +630,13 @@ function Controllo({ stato, userId, onGiusto, onNuovo, onDopo }: { stato: StatoC
     <Pagina sopra={t("Una volta sola")} titolo={t("Ti ricordi dove hai messo il codice?")}>
       <p className="mt-4 text-sm leading-relaxed text-mist">{t("Riscrivilo qui: controlliamo che sia quello giusto, così se cambi telefono sei sicuro di ritrovare i tuoi documenti.")}</p>
       <CampoCodice valore={codice} onChange={setCodice} etichetta={t("Codice di recupero")} />
-      {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{t(nota)}</p> : null}
       <button type="button" disabled={busy || !codice.trim()} onClick={() => void prova()} className="mt-4 min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-50">
         {busy ? t("Controllo…") : t("Controlla")}
       </button>
       <button
         type="button"
-        className={`mt-3 inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4 ${sbagliato ? "text-brass" : "text-mist"}`}
+        className={`mt-3 inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4 ${sbagliato ? "text-warning" : "text-mist"}`}
         onClick={() => {
           setBusy(true);
           void onNuovo()
@@ -664,7 +664,7 @@ function CreaCodice({ staff, onCrea, onDopo }: { staff: boolean; onCrea: () => P
           ? t("Con il tuo codice, la chiave del diving arriva da sola su questo telefono e i moduli chiusi si aprono. Niente da copiare dal titolare.")
           : t("Le chiavi dei tuoi documenti sono solo su questo telefono. Con il codice di recupero le ritrovi se cambi telefono o installi l'app.")}
       </p>
-      {nota ? <p className="mt-3 text-sm text-brass">{t(nota)}</p> : null}
+      {nota ? <p className="mt-3 text-sm text-warning">{t(nota)}</p> : null}
       <button
         type="button"
         disabled={busy}

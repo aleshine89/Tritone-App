@@ -664,7 +664,7 @@ function Area() {
               >
                 <p className="text-sm">{item.nome}</p>
                 <p className="mt-1 text-xs text-mist">{[item.marca, item.matricola].filter(Boolean).join(" · ") || t("Senza marca")}</p>
-                <p className="mt-1 text-xs text-brass">
+                <p className="mt-1 text-xs text-lagoon">
                   <Stato scadenza={item.scadenza} oggi={frame.oggi} />
                   {item.collaudo ? ` · ${t("collaudo {data}", { data: formatDay(item.collaudo) })}` : ""}
                 </p>
@@ -827,7 +827,7 @@ Lesioni da spine (razze, scorfani e simili):
       <>
       <button
         type="button"
-        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-brass px-4 text-sm text-brass"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm"
         onClick={() => stampaCartello(numeri, centro ? { nome: centro.nome, sede: centro.sede, telefono: centro.telefono } : null, t)}
       >
         {t("Stampa il cartello da appendere")}
@@ -1248,7 +1248,7 @@ function BrevettoRiga({ item, oggi, onOpen }: { item: Brevetto; oggi: string; on
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo || item.livello}</span>
         <span className="mt-1 block text-xs text-mist">{[item.ente, item.numero].filter(Boolean).join(" · ") || t("Senza altri dati")}</span>
-        <span className="mt-1 block text-xs text-brass">
+        <span className="mt-1 block text-xs text-lagoon">
           <Stato scadenza={item.scadenza} oggi={oggi} />
           {item.rilascio ? ` · ${t("rilasciato {data}", { data: formatDay(item.rilascio) })}` : ""}
         </span>
@@ -1263,7 +1263,7 @@ function BrevettoVista({ item, oggi, onBack, onEdit }: { item: Brevetto; oggi: s
   const [piena, setPiena] = useState(false);
   return (
     <div className="mt-4">
-      <button type="button" className="min-h-11 text-sm text-brass" onClick={onBack}>{t("Torna all'elenco")}</button>
+      <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onBack}>{t("Torna all'elenco")}</button>
       {item.hasFile ? (
         file ? (
           <button type="button" className="mt-3 block w-full overflow-hidden rounded-2xl border border-line bg-deep" onClick={() => setPiena(true)}>
@@ -1311,7 +1311,7 @@ function DocRiga({ item, oggi, onOpen }: { item: Documento; oggi: string; onOpen
       <span className="min-w-0">
         <span className="block text-sm">{item.titolo}</span>
         <span className="mt-1 block text-xs text-mist">{[item.soggetto, item.numero].filter(Boolean).join(" · ") || t("Senza altri dati")}</span>
-        <span className="mt-1 block text-xs text-brass">
+        <span className="mt-1 block text-xs text-lagoon">
           <Stato scadenza={item.scadenza} oggi={oggi} />
           {item.rilascio ? ` · ${formatDay(item.rilascio)}` : ""}
         </span>
@@ -1326,7 +1326,7 @@ function DocVista({ item, oggi, onBack, onEdit }: { item: Documento; oggi: strin
   const [piena, setPiena] = useState(false);
   return (
     <div className="mt-4">
-      <button type="button" className="min-h-11 text-sm text-brass" onClick={onBack}>{t("Torna all'elenco")}</button>
+      <button type="button" className="min-h-11 text-sm text-lagoon" onClick={onBack}>{t("Torna all'elenco")}</button>
       {item.hasFile ? (
         file ? (
           <button type="button" className="mt-3 block w-full overflow-hidden rounded-2xl border border-line bg-deep" onClick={() => setPiena(true)}>
@@ -1416,7 +1416,7 @@ function ChiaveFile() {
       <button type="submit" className="min-h-11 rounded-full border border-line px-4 text-sm">
         {t("Salva su questo telefono")}
       </button>
-      {note ? <p className="text-xs text-brass">{note}</p> : null}
+      {note ? <p className="text-xs text-warning">{note}</p> : null}
     </form>
   );
 }
