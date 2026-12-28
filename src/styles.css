@@ -451,6 +451,10 @@ html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
   color: #f7fffc;
 }
+/* La tabella della temperatura dell'acqua in Condizioni: una riga per quota, più turchese dove l'acqua è più calda.
+   Col tema scuro il fondo è blu notte e le scritte chiare; col tema chiaro il fondo è bianco e le scritte scure (prima restava un blocco nero). */
+.acqua-riga { background: color-mix(in srgb, var(--color-lagoon) var(--tepore, 12%), #071a2a); color: #f4f1ea; }
+html.chiara .acqua-riga { background: color-mix(in srgb, var(--color-lagoon) var(--tepore, 12%), #ffffff); color: #122028; }
 /* Una zona che resta scura anche col tema chiaro (la cartolina dell'immersione appena salvata, una scritta sopra una foto,
    l'anteprima del compagno): lì dentro valgono i colori del tema scuro, altrimenti le scritte erano scure su scuro e non si leggevano. */
 html.chiara .sempre-scuro {

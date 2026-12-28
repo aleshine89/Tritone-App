@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -606,12 +606,12 @@ function ColonnaAcqua({ superficie, metri18, metri40 }: { superficie: number | n
       {righe.map((riga, i) => (
         <div
           key={riga.nome}
-          className="flex items-center justify-between px-2 py-1 text-xs"
-          style={{ background: `color-mix(in srgb, var(--color-lagoon) ${Math.round(12 + tepore(riga.valore) * 28 - i * 4)}%, #071a2a)` }}
+          className="acqua-riga flex items-center justify-between px-2 py-1 text-xs"
+          style={{ "--tepore": `${Math.round(12 + tepore(riga.valore) * 28 - i * 4)}%` } as CSSProperties}
         >
-          {/* Il fondo è sempre scuro (anche col tema chiaro): le scritte sono chiare fisse, e il fondo non sale oltre il 40% per restare leggibile con l'acqua calda. */}
-          <span className="text-[#dfe8e6]">{riga.nome}</span>
-          <span className="font-semibold tabular-nums text-[#f4f1ea]">{numero(riga.valore)} °C</span>
+          {/* Più l'acqua è calda più la riga è turchese; il fondo e le scritte li decide il tema (regola .acqua-riga in styles.css): scuro con le scritte chiare, chiaro con le scritte scure. Il turchese non sale oltre il 40%, per restare leggibile. */}
+          <span className="opacity-85">{riga.nome}</span>
+          <span className="font-semibold tabular-nums">{numero(riga.valore)} °C</span>
         </div>
       ))}
     </div>
