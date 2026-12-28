@@ -1733,7 +1733,7 @@ function Imbarcazioni() {
           value={nome}
           onChange={(event) => setNome(event.target.value)}
           placeholder={t("Nome della barca")}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-brass"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon"
         />
         <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
           {t("Aggiungi")}

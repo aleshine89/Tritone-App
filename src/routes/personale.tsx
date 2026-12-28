@@ -1116,7 +1116,7 @@ function DocBlock({
               event.target.value = "";
             }}
           />
-          {fileError ? <p className="mt-2 text-sm text-brass">{fileError}</p> : null}
+          {fileError ? <Errore className="mt-2 text-sm">{fileError}</Errore> : null}
           {draft.fileData && !draft.clearFile ? <AnteprimaLocale data={draft.fileData} type={draft.fileType} alt={draft.titolo || title} /> : null}
           {draft.id && draft.hasFile && !draft.fileData && !draft.clearFile ? (
             <div className="mt-3 overflow-hidden rounded-2xl border border-line">
@@ -1215,7 +1215,7 @@ function DocBlock({
             event.target.value = "";
           }}
         />
-        {fileError ? <p className="mt-2 text-sm text-brass">{fileError}</p> : null}
+        {fileError ? <Errore className="mt-2 text-sm">{fileError}</Errore> : null}
         </>
       )}
       {open || visto ? null : items === null ? <Sagome className="mt-4" /> : null}

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { contiIscritti, elencoIscritti, getTitolare, leggiDownloadManuale, leggiUsoPagine, salvaTitolare, updateCodiceGestore, type UsoPagina } from "@/lib/fondale.functions";
 import { nomeUso } from "@/lib/uso-pagine";
@@ -180,7 +181,7 @@ export function ContiIscritti() {
       {aperto ? (
         <div className="mt-3 rounded-card border border-line bg-surface p-3">
           <p className="text-sm text-mist">{titolo}</p>
-          {errore ? <p className="mt-2 text-sm text-brass">{t(errore)}</p> : null}
+          {errore ? <Errore className="mt-2 text-sm">{t(errore)}</Errore> : null}
           {!elenco && !errore ? <p className="mt-2 text-sm text-mist">{t("Carico…")}</p> : null}
           {elenco && elenco.length === 0 ? <p className="mt-2 text-sm">{t("Nessuno.")}</p> : null}
           {elenco && elenco.length > 0 ? (
@@ -268,7 +269,7 @@ export function IscrizioniNonFinite() {
           </ul>
         </div>
       ) : null}
-      {errore ? <p className="mt-3 text-sm text-brass">{t(errore)}</p> : null}
+      {errore ? <Errore className="mt-3 text-sm">{t(errore)}</Errore> : null}
       {!dati && !errore ? <p className="mt-3 text-sm text-mist">{t("Carico…")}</p> : null}
       {dati && dati.elenco.length === 0 ? <p className="mt-3 text-sm">{t("Nessuna iscrizione in sospeso.")}</p> : null}
       {dati && dati.elenco.length > 0 ? (

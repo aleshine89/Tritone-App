@@ -1862,7 +1862,7 @@ function Logbook() {
   );
 }
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 function ValidaImmersione({ entry, onFatta, onRichiesta }: { entry: LogEntry; onFatta: (nome: string, firma: string) => void; onRichiesta: (nome: string) => void }) {
   const t = useT();
@@ -2961,7 +2961,7 @@ function NotaVocaleField({
               </button>
             ) : null}
           </div>
-          {localError ? <p className="mt-2 text-xs text-brass">{localError}</p> : null}
+          {localError ? <Errore className="mt-2 text-xs">{localError}</Errore> : null}
         </>
       ) : (
         <>

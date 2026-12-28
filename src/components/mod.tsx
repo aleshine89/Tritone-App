@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { CnsCalc } from "@/components/cns";
 import { useT } from "@/lib/i18n";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 const LIMITI = [1.2, 1.3, 1.4, 1.6] as const;
 

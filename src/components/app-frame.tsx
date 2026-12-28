@@ -1192,7 +1192,7 @@ function Field({
         autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass"
+        className="min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon"
       />
       {hint ? <span className="mt-1 block text-xs text-mist">{t(hint)}</span> : null}
     </label>

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
@@ -204,7 +205,7 @@ export function Gestione() {
         )}
       </div>
 
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
 
       <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t("Sezioni")}>
         {linguetta("oggi", t("Oggi"), totaleDaFare)}
@@ -1107,7 +1108,7 @@ function RipristinoModuli() {
           ) : null}
           {file ? <p className="mt-2 text-xs text-mist">{file}</p> : null}
           {busy ? <p className="mt-3 text-sm text-mist">{mancanti ? t("Ripristino…") : t("Confronto…")}</p> : null}
-          {errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+          {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
           {nota ? <p className="mt-3 text-sm text-foam">{nota}</p> : null}
           {mancanti && mancanti.length === 0 ? <p className="mt-3 text-sm text-mist">{t("Nessun modulo mancante.")}</p> : null}
           {mancanti && mancanti.length > 0 ? (

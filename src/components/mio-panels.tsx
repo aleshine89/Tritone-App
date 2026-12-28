@@ -18,7 +18,7 @@ import {
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { prepareFile } from "@/lib/prepare-file";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 export function ToolsPanel({ onCount }: { onCount: (count: number) => void }) {
   const t = useT();

@@ -15,7 +15,7 @@ import { PannelloGrafici } from "@/components/grafici-piano";
 import { Differenze, Etichetta, GraficoPiano, Lavagnetta, Riepilogo, Schede, immagineLavagnetta, stiliGas, type NumeroRiepilogo, type PianoRiserva, type StileGas } from "@/components/piano-vista";
 import { condividiImmagine } from "@/lib/cartoline";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 const ALGOS: { id: Algo; label: string }[] = [
   { id: "zhl16b", label: "Bühlmann ZHL-16B" },
@@ -1720,7 +1720,7 @@ export function Pianifica({ onRefuse }: { onRefuse: () => void }) {
                 <label htmlFor="scarico-pianificatore">{t(". I calcoli sono solo di supporto e non sostituiscono la mia verifica e responsabilità.")}</label>
               </p>
             </div>
-            {erroreScarico ? <p className="mt-3 text-sm text-brass">{t(erroreScarico)}</p> : null}
+            {erroreScarico ? <Errore className="mt-3 text-sm">{t(erroreScarico)}</Errore> : null}
             <button
               type="button"
               disabled={!spunta || salvando}

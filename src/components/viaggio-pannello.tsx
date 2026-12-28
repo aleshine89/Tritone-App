@@ -585,7 +585,7 @@ function PercorsoModuli({
           <p className="mt-2 text-sm text-mist">{formatDay(pagina.dal)} – {formatDay(pagina.al)}</p>
           <p className="mt-3 text-sm">{t("{club} ti ha aggiunto a questo viaggio. Partecipi?", { club: pagina.clubNome })}</p>
           <p className="mt-1 text-sm text-mist">{t("Finché non rispondi non vedono i tuoi dati e non scrivono niente nel tuo logbook.")}</p>
-          {erroreRisposta ?? errore ? <p className="mt-3 text-sm text-brass">{erroreRisposta ?? errore}</p> : null}
+          {erroreRisposta ?? errore ? <Errore className="mt-3 text-sm">{erroreRisposta ?? errore}</Errore> : null}
           <div className="mt-4 grid gap-2">
             <button type="button" disabled={rispondo} className="min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-60" onClick={() => rispondi(true)}>{t("Sì, partecipo")}</button>
             <button type="button" disabled={rispondo} className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60" onClick={() => rispondi(false)}>{t("No, non partecipo")}</button>

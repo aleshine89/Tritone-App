@@ -570,7 +570,7 @@ function Elenco({ nuova = false }: { nuova?: boolean }) {
         </>
       ) : null}
 
-      {error && !aperta ? <p className="mt-3 text-sm text-brass">{error}</p> : null}
+      {error && !aperta ? <Errore className="mt-3 text-sm">{error}</Errore> : null}
       <Link to="/moduli" className="mt-6 inline-flex min-h-11 items-center text-sm text-lagoon">
         {t("Moduli ricevuti")}
       </Link>

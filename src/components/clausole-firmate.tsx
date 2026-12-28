@@ -81,7 +81,7 @@ export function ClausoleFirmate() {
     reader.readAsDataURL(file);
   }
 
-  if (!stato) return errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null;
+  if (!stato) return errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null;
 
   return (
     <div className="mt-4 rounded-2xl border border-line p-4" id="clausole">

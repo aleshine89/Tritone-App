@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { useT } from "@/lib/i18n";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-brass";
+const inputClass = "min-h-11 w-full rounded-xl border border-line bg-deep px-3 text-foam outline-none focus-visible:border-lagoon";
 
 /** Minuti NOAA per il 100% di CNS. Soglia inclusa: la fascia è quella della ppO2 reale, non quella più alta. */
 const FASCE: ReadonlyArray<readonly [number, number]> = [

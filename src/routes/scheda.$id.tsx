@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { AppFrame } from "@/components/app-frame";
@@ -44,7 +45,7 @@ function Existing({ id, solaLettura, versione }: { id: string; solaLettura: bool
   if (error) {
     return (
       <div className="mx-auto max-w-3xl">
-        <p className="text-sm text-brass">{error}</p>
+        <Errore className="text-sm">{error}</Errore>
         {versione ? <TornaAdesso id={id} lettura={versione.lettura} /> : null}
       </div>
     );

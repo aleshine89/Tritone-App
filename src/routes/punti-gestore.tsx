@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useState } from "react";
 import { CLASSE_INDIETRO, FrecciaIndietro } from "@/components/indietro";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -103,7 +104,7 @@ function Gestore() {
         {t("Apri la mappa dei punti")}
       </Link>
 
-      {errore ? <p className="mt-4 text-sm text-brass">{errore}</p> : null}
+      {errore ? <Errore className="mt-4 text-sm">{errore}</Errore> : null}
       {!dati && !errore ? <Sagome righe={5} /> : null}
 
       {dati && !punto ? (

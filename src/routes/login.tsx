@@ -409,7 +409,7 @@ function LoginCard() {
           autoComplete={nuovaPassword ? "new-password" : "current-password"}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="min-h-11 w-full rounded-xl border border-line bg-abyss py-2 pr-12 pl-3 outline-none focus-visible:border-brass"
+          className="min-h-11 w-full rounded-xl border border-line bg-abyss py-2 pr-12 pl-3 outline-none focus-visible:border-lagoon"
         />
         <button
           type="button"
@@ -491,7 +491,7 @@ function LoginCard() {
                 if (!nuova && solo.length === 6) void verifica(email, solo);
               }}
               aria-label={t("Codice di 6 cifre")}
-              className="mx-auto block min-h-16 w-full max-w-72 rounded-2xl border border-line bg-abyss text-center text-4xl tracking-[0.4em] tabular-nums outline-none focus-visible:border-brass"
+              className="mx-auto block min-h-16 w-full max-w-72 rounded-2xl border border-line bg-abyss text-center text-4xl tracking-[0.4em] tabular-nums outline-none focus-visible:border-lagoon"
             />
           </label>
           {nuova ? campoPassword("Nuova password", true) : null}
@@ -661,7 +661,7 @@ function LoginCard() {
                 spellCheck={false}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-brass"
+                className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon"
               />
             </label>
             {suggerita ? (

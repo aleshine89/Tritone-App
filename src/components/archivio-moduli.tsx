@@ -129,7 +129,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
             value={q}
             onChange={(event) => setQ(event.target.value)}
             aria-label={t("Cerca per cognome o nome")} placeholder={t("Cerca per cognome o nome")}
-            className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-brass"
+            className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-deep px-4 text-sm outline-none focus-visible:border-lagoon"
           />
           <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" aria-expanded={filtri} onClick={() => setFiltri((aperto) => !aperto)}>
             {t("Filtri")}

@@ -1,3 +1,4 @@
+import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { elencoAbbonamenti, impostaAccountAbbonamento, impostaMezzoNautico, impostaPianoDiving, scaricaDatiAccount, type AccountGestore, type DivingPiano } from "@/lib/fondale.functions";
 import { ROLE_LABEL } from "@/lib/forms";
@@ -87,7 +88,7 @@ export function AccountGestore({ cerca, soloSub = false }: { cerca?: string; sol
       <p className="mt-2 text-sm text-mist">
         {account ? t("{n} account", { n: account.length }) : t("Carico gli account…")}. {senza.length ? t("{n} senza ruolo.", { n: senza.length }) : t("Tutti hanno un ruolo.")} {t("Nessuna cancellazione.")}
       </p>
-      {error ? <p className="mt-4 text-sm text-brass">{error}</p> : null}
+      {error ? <Errore className="mt-4 text-sm">{error}</Errore> : null}
 
       <section className={esterna ? "mt-4" : "mt-8"}>
         <h2 className="text-2xl">{soloSub ? t("Subacquei") : t("Persone")}</h2>

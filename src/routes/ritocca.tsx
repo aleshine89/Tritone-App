@@ -128,7 +128,7 @@ function Ritocca() {
           {errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
         </section>
       )}
-      {finita && errore ? <p className="mt-3 text-sm text-brass">{errore}</p> : null}
+      {finita && errore ? <Errore className="mt-3 text-sm">{errore}</Errore> : null}
       {sorgente && !finita ? (
         <RitoccaFoto
           sorgente={sorgente}

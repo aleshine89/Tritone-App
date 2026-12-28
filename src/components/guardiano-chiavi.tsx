@@ -499,7 +499,7 @@ function CampoCodice({ valore, onChange, etichetta }: { valore: string; onChange
         spellCheck={false}
         rows={2}
         placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-        className="w-full rounded-xl border border-line bg-deep px-3 py-3 font-mono text-lg tracking-wider text-foam outline-none focus-visible:border-brass"
+        className="w-full rounded-xl border border-line bg-deep px-3 py-3 font-mono text-lg tracking-wider text-foam outline-none focus-visible:border-lagoon"
       />
     </label>
   );
