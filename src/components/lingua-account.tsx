@@ -1,58 +1,47 @@
-import { useEffect, useState } from "react";
 import { useFondale } from "@/components/app-frame";
+import { TendinaRapida } from "@/components/lingua-rapida";
+import { daTendina, useSceltaLingua } from "@/lib/scelta-lingua";
 import { impostaLingua } from "@/lib/fondale.functions";
-import { messaggioErrore, useLingua, useT, type Lingua } from "@/lib/i18n";
+import { LINGUE, useT, type Lingua } from "@/lib/i18n";
+
+/** Dentro l'app la lingua scelta si scrive subito nel profilo (italiano o inglese: la lingua in più resta sul telefono). */
+function useSalvaLingua() {
+  const frame = useFondale();
+  return async (lingua: Lingua) => {
+    await impostaLingua({ data: { lingua } });
+    await frame.refresh();
+  };
+}
 
 export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
   const t = useT();
-  const { lingua, setLingua } = useLingua();
-  const frame = useFondale();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  // La lingua appena scelta: l'inglese si accende quando il suo dizionario è arrivato, e intanto la tendina resta sulla scelta.
-  const [scelta, setScelta] = useState<Lingua | null>(null);
-
-  useEffect(() => {
-    if (scelta && scelta === lingua) setScelta(null);
-  }, [scelta, lingua]);
-
-  async function scegli(next: Lingua) {
-    if (next === (scelta ?? lingua) || busy) return;
-    const prima = lingua;
-    setScelta(next);
-    setLingua(next);
-    setBusy(true);
-    setNote(null);
-    try {
-      await impostaLingua({ data: { lingua: next } });
-      await frame.refresh();
-    } catch (reason) {
-      setLingua(prima);
-      setScelta(null);
-      setNote(messaggioErrore(reason, "Non salvato."));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { valore, inPiu, busy, note, scegli } = useSceltaLingua(useSalvaLingua());
 
   return (
     <div className={semplice ? "mt-6" : "mt-4 rounded-card border border-line bg-surface p-4"}>
       <label className="block text-sm">
         <span className="mb-1 block text-mist">{t("Lingua")}</span>
         <select
-          value={scelta ?? lingua}
+          value={valore}
           disabled={busy}
-          onChange={(event) => {
-            const next = event.target.value === "en" ? "en" : "it";
-            void scegli(next);
-          }}
+          onChange={(event) => void scegli(daTendina(event.target.value))}
           className="min-h-11 w-full rounded-xl border border-line bg-abyss px-3 outline-none focus-visible:border-lagoon disabled:opacity-60"
         >
-          <option value="it">Italiano</option>
-          <option value="en">English</option>
+          {LINGUE.map((voce) => (
+            <option key={voce.codice} value={voce.codice}>
+              {voce.nome}
+            </option>
+          ))}
         </select>
       </label>
+      {inPiu ? <p className="mt-2 text-xs text-mist">{t("I moduli sono tradotti in questa lingua. Il resto dell'app è in inglese.")}</p> : null}
       {note ? <p className="mt-2 text-sm text-warning">{note}</p> : null}
     </div>
   );
+}
+
+/** La scelta piccola (mappamondo e lingua) per le pagine dentro l'app: oggi la pagina «Moduli» del subacqueo. */
+export function LinguaRapidaAccount({ className = "" }: { className?: string }) {
+  const { valore, busy, note, scegli } = useSceltaLingua(useSalvaLingua());
+  return <TendinaRapida valore={valore} busy={busy} scegli={scegli} note={note} className={className} />;
 }

@@ -1,6 +1,6 @@
 import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
-import { formatDay } from "@/lib/format";
+import { formatDay, localeFormato } from "@/lib/format";
 import { useLingua, useT } from "@/lib/i18n";
 
 type Parts = { y: string; m: string; d: string };
@@ -61,7 +61,7 @@ export function ScadenzaField({
   if (parts.y && !years.includes(parts.y)) years.unshift(parts.y);
   const days = Array.from({ length: daysInMonth(parts.y, parts.m) }, (_, index) => String(index + 1).padStart(2, "0"));
   const monthName = (index: number) =>
-    new Intl.DateTimeFormat(lingua === "en" ? "en-GB" : "it-IT", { month: "short" }).format(new Date(2026, index, 1));
+    new Intl.DateTimeFormat(lingua === "en" ? localeFormato() : "it-IT", { month: "short" }).format(new Date(2026, index, 1));
 
   const selectClass =
     tone === "paper"

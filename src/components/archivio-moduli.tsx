@@ -27,6 +27,8 @@ const tipi = [
   { id: "questionario-medico", label: "Questionario medico" },
   { id: "brevetto-esperienza", label: "Brevetto ed esperienza" },
   { id: "informativa-consenso", label: "Informativa e consenso" },
+  // mancava (1/1/2027): le schede dello staff si trovavano solo col tasto «Staff», non dalla tendina
+  { id: "scheda-istruttore", label: "Scheda istruttore o guida" },
 ] as const;
 
 /**
@@ -314,7 +316,8 @@ function giorniModulo(row: SubmissionListItem): string[] {
 function giornoModulo(row: SubmissionListItem): string {
   const arrivato = (row.createdAt || "").slice(0, 10);
   const dive = (row.diveDate || "").slice(0, 10);
-  if (row.formKey === "brevetto-esperienza" || row.formKey === "questionario-medico" || row.formKey === "informativa-consenso") {
+  // La scheda dello staff ha come «data» la scadenza del certificato medico: nel calendario va nel giorno in cui è arrivata (1/1/2027).
+  if (row.formKey === "brevetto-esperienza" || row.formKey === "questionario-medico" || row.formKey === "informativa-consenso" || row.formKey === "scheda-istruttore") {
     return /^\d{4}-\d{2}-\d{2}$/.test(arrivato) ? arrivato : dive;
   }
   return /^\d{4}-\d{2}-\d{2}$/.test(dive) ? dive : arrivato;
@@ -434,7 +437,12 @@ function RowCard({ row }: { row: SubmissionListItem }) {
         {nuovo ? <span className="sr-only">· {t("Da leggere")}</span> : null}
       </p>
       {title ? <p className="mt-1 text-sm text-mist">{t(title)}</p> : null}
-      {row.diveDate ? <p className="mt-1 text-xs text-mist">{formatDay(row.diveDate)}</p> : null}
+      {/* La scheda dello staff ha come data la scadenza del certificato medico: la riga lo dice, sennò sembra il giorno del modulo (1/1/2027). */}
+      {row.diveDate ? (
+        <p className="mt-1 text-xs text-mist">
+          {row.formKey === "scheda-istruttore" ? t("Certificato medico fino al {data}", { data: formatDay(row.diveDate) }) : formatDay(row.diveDate)}
+        </p>
+      ) : null}
     </Link>
   );
 }

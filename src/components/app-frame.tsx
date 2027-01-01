@@ -24,7 +24,7 @@ import { Copyright } from "@/components/copyright";
 import { PiedeStampa } from "@/components/testata-stampa";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
-import { createProfile, getSessionContext, accettaLegali, type SessionContext } from "@/lib/fondale.functions";
+import { createProfile, getSessionContext, accettaLegali, impostaLingua, type SessionContext } from "@/lib/fondale.functions";
 import { insieme } from "@/lib/insieme";
 import { senzaRete } from "@/lib/logbook-offline";
 import { preparaLogbook } from "@/lib/logbook-pronto";
@@ -41,6 +41,8 @@ import {
 } from "@/lib/push-client";
 import { ROLE_LABEL, isStaff } from "@/lib/forms";
 import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
+import { dimenticaLinguaDaSalvare, linguaDaSalvare } from "@/lib/lingua-da-salvare";
+import { LinguaRapida } from "@/components/lingua-rapida";
 import { formatDay } from "@/lib/format";
 import { useDaFareGestore } from "@/lib/pannello";
 import { daControllare, daRileggere, PASSO_NORMALE } from "@/lib/ritmo-controlli";
@@ -196,9 +198,33 @@ export function AppFrame({ children }: { children: ReactNode }) {
     segnaAppAperta();
   }, []);
 
+  // La lingua è quella del profilo. Senza profilo quella del server è solo la lingua di partenza: vale quella scelta
+  // sul telefono (pagina d'ingresso, benvenuto), che si scrive nel profilo una volta sola appena il profilo c'è.
+  const haProfilo = Boolean(session?.profile);
   useEffect(() => {
-    if (session?.lingua === "en" || session?.lingua === "it") setLingua(session.lingua);
-  }, [session?.lingua, setLingua]);
+    if (!haProfilo || (session?.lingua !== "en" && session?.lingua !== "it")) return;
+    const scelta = linguaDaSalvare();
+    if (!scelta || scelta === session.lingua) {
+      if (scelta) dimenticaLinguaDaSalvare();
+      setLingua(session.lingua);
+      return;
+    }
+    let live = true;
+    impostaLingua({ data: { lingua: scelta } }).then(
+      (next) => {
+        dimenticaLinguaDaSalvare();
+        if (!live) return;
+        cache = next;
+        ricordaSessione(next);
+        setSession(next);
+      },
+      // senza rete si riprova alla prossima apertura: intanto resta la lingua scelta sul telefono
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [haProfilo, session?.lingua, setLingua]);
 
   // Il logbook pronto anche senza rete: se su questo telefono non è mai stato aperto, il suo elenco si prende
   // una volta, a telefono fermo (logbook-pronto.ts). Non quando si sta già lavorando con i dati del telefono.
@@ -1115,6 +1141,7 @@ function Onboarding({ onDone }: { onDone: (next: SessionContext) => void }) {
   return (
     <div className="benvenuto-acqua min-h-dvh px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
       <div className="mx-auto max-w-md">
+        <LinguaRapida className="-mt-6 flex justify-end" />
         <img src="/brand/mark-384.webp" alt="" className="mx-auto size-[72px] rounded-[20px]" />
         <h1 className="mt-4 text-center text-4xl leading-none">{t("Benvenuto")}</h1>
         <p className="mt-2 text-center text-base text-mist">{t("Chi sei?")}</p>
