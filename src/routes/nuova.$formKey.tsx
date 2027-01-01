@@ -18,7 +18,7 @@ function Page() {
   const { formKey } = Route.useParams();
   const { diving, dal, al } = Route.useSearch();
   return (
-    <AppFrame>
+    <AppFrame moduli>
       <SchedaEditor formKey={formKey} divingFisso={diving} periodoFisso={quandoValido(dal, al) ?? undefined} />
     </AppFrame>
   );

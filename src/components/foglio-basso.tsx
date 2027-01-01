@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useT } from "@/lib/i18n";
+import { useLingua, useT } from "@/lib/i18n";
 
 /**
  * Foglio che sale dal fondo dello schermo, come nelle app del telefono.
  * Si chiude toccando fuori, con Esc o tirandolo giù dalla maniglia.
  */
-export function FoglioBasso({ aperto, onChiudi, titolo, children }: { aperto: boolean; onChiudi: () => void; titolo?: string; children: ReactNode }) {
+export function FoglioBasso({ aperto, onChiudi, titolo, lingua, children }: { aperto: boolean; onChiudi: () => void; titolo?: string; lingua?: string; children: ReactNode }) {
   const t = useT();
+  // Il foglio nasce fuori dalla pagina: se la pagina dei moduli si legge in un'altra lingua, lo dice anche lui al browser.
+  const { zona } = useLingua();
   const [montato, setMontato] = useState(false);
   const [tiro, setTiro] = useState(0);
   const partenza = useRef<number | null>(null);
@@ -35,7 +37,7 @@ export function FoglioBasso({ aperto, onChiudi, titolo, children }: { aperto: bo
   if (!montato || !aperto) return null;
 
   return createPortal(
-    <div className="foglio-basso fixed inset-0 z-50 flex items-end justify-center" role="presentation">
+    <div className="foglio-basso fixed inset-0 z-50 flex items-end justify-center" role="presentation" lang={lingua ?? zona ?? undefined}>
       <button type="button" aria-label={t("Chiudi")} className="foglio-velo absolute inset-0 bg-black/50" onClick={onChiudi} />
       <div
         role="dialog"

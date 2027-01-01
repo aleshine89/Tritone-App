@@ -40,7 +40,7 @@ import {
   notificheTelefonoAttive,
 } from "@/lib/push-client";
 import { ROLE_LABEL, isStaff } from "@/lib/forms";
-import { messaggioErrore, useLingua, useT } from "@/lib/i18n";
+import { LinguaDeiModuli, messaggioErrore, useLingua, useT, useZonaModuli } from "@/lib/i18n";
 import { dimenticaLinguaDaSalvare, linguaDaSalvare } from "@/lib/lingua-da-salvare";
 import { LinguaRapida } from "@/components/lingua-rapida";
 import { formatDay } from "@/lib/format";
@@ -127,7 +127,8 @@ function Splash({ label, children }: { label: string; children?: ReactNode }) {
   );
 }
 
-export function AppFrame({ children }: { children: ReactNode }) {
+/** `moduli`: una pagina dei moduli. Il subacqueo la legge nella lingua scelta col mappamondo dei Moduli; il diving sempre in quella dell'app. */
+export function AppFrame({ children, moduli = false }: { children: ReactNode; moduli?: boolean }) {
   const t = useT();
   const { user, isPending } = useCurrentUserState();
   const current = useCurrentUser();
@@ -487,7 +488,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <FondaleContext.Provider value={frame}>
       {session.legaliOk ? (
         <>
-          <Shell>{children}</Shell>
+          <Shell moduli={moduli}>{children}</Shell>
           <Curiosita oggi={session.oggi} />
           {/* la chiave dei documenti nasce col primo documento: niente più codice al primo avvio */}
           <GuardianoChiavi />
@@ -573,9 +574,12 @@ function Curiosita({ oggi }: { oggi: string }) {
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, moduli }: { children: ReactNode; moduli: boolean }) {
   const t = useT();
   const frame = useFondale();
+  // Le pagine dei moduli viste dal subacqueo si leggono nella lingua scelta col mappamondo dei Moduli (1/1/2027).
+  const moduliDelSub = moduli && !((frame.owner || frame.desk) && !frame.comeCliente);
+  const linguaModuli = useZonaModuli(moduliDelSub);
   const asClub = frame.desk && frame.platform;
   const comeCliente = (frame.owner || isStaff(frame.profile?.role) || frame.platform) && frame.comeCliente;
   const staff = (isStaff(frame.profile?.role) || asClub) && !comeCliente;
@@ -653,7 +657,7 @@ function Shell({ children }: { children: ReactNode }) {
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div><Copyright className="no-print mt-10" /><PiedeStampa /></main><AvvisoCestino />
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina" lang={linguaModuli ?? undefined}>{moduli ? <LinguaDeiModuli attiva={moduliDelSub}>{children}</LinguaDeiModuli> : children}</div><Copyright className="no-print mt-10" /><PiedeStampa /></main><AvvisoCestino />
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">

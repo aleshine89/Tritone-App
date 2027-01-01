@@ -815,6 +815,7 @@ export const FR: Record<string, string> = {
   "PDF": "PDF",
   "Apro…": "Ouverture…",
   "Apri il PDF": "Ouvrir le PDF",
+  "Lingua dei moduli": "Langue des formulaires",
   "Box A": "Encadré A",
   "Box B": "Encadré B",
   "Box C": "Encadré C",

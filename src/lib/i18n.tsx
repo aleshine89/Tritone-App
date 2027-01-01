@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatDay, impostaLocaleFormato, numero } from "@/lib/format";
 
 export type Lingua = "it" | "en";
@@ -17,9 +17,17 @@ export const LINGUE: { codice: LinguaScelta; nome: string }[] = [
   { codice: "es", nome: "Español" },
 ];
 const CHIAVE_IN_PIU = "tritone-lingua-in-piu";
+/**
+ * La lingua dei soli moduli (1/1/2027): si sceglie col mappamondo della pagina «Moduli» e vale nelle pagine dei moduli.
+ * Il resto dell'app resta nella lingua che aveva. Vive su questo telefono; senza, i moduli seguono la lingua dell'app.
+ */
+const CHIAVE_MODULI = "tritone-lingua-moduli";
 
 export function eLinguaInPiu(valore: unknown): valore is LinguaInPiu {
   return valore === "de" || valore === "fr" || valore === "es";
+}
+export function eLinguaScelta(valore: unknown): valore is LinguaScelta {
+  return valore === "it" || valore === "en" || eLinguaInPiu(valore);
 }
 export type Traduci = (it: string, vars?: Record<string, string | number>) => string;
 
@@ -48,8 +56,6 @@ export function caricaInglese(): Promise<void> {
 // I dizionari delle lingue in più sono piccoli (solo moduli e dintorni) e si scaricano solo a chi le sceglie.
 const IN_PIU: Partial<Record<LinguaInPiu, Record<string, string>>> = {};
 const inPiuInArrivo: Partial<Record<LinguaInPiu, Promise<void>>> = {};
-/** Il dizionario della lingua in più accesa: si guarda prima dell'inglese. */
-let SOPRA: Record<string, string> | null = null;
 
 export function caricaInPiu(codice: LinguaInPiu): Promise<void> {
   if (IN_PIU[codice]) return Promise.resolve();
@@ -71,6 +77,16 @@ export function caricaInPiu(codice: LinguaInPiu): Promise<void> {
   return inPiuInArrivo[codice];
 }
 
+/** Quello che serve per leggere in una lingua: niente per l'italiano, l'inglese per tutte le altre, più il suo dizionario. */
+function caricaPer(codice: LinguaScelta): Promise<void> {
+  if (codice === "it") return Promise.resolve();
+  return caricaInglese().then(() => (eLinguaInPiu(codice) ? caricaInPiu(codice) : undefined));
+}
+
+function prontaPer(codice: LinguaScelta): boolean {
+  return codice === "it" || (inglesePronto && (!eLinguaInPiu(codice) || Boolean(IN_PIU[codice])));
+}
+
 // Chi ha già scelto l'inglese comincia a scaricarlo subito, mentre l'app si apre. Lo stesso per la lingua in più.
 if (typeof window !== "undefined") {
   try {
@@ -79,6 +95,8 @@ if (typeof window !== "undefined") {
       const piu = localStorage.getItem(CHIAVE_IN_PIU);
       if (eLinguaInPiu(piu)) void caricaInPiu(piu).catch(() => undefined);
     }
+    const moduli = localStorage.getItem(CHIAVE_MODULI);
+    if (eLinguaScelta(moduli) && moduli !== "it") void caricaPer(moduli).catch(() => undefined);
   } catch {
     /* il telefono può bloccare la memoria locale */
   }
@@ -87,15 +105,30 @@ if (typeof window !== "undefined") {
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
 let linguaModulo: Lingua = "it";
+/** La lingua dell'app con la lingua in più, se accesa: «de» vuol dire inglese con sopra il tedesco. */
+let codiceApp: LinguaScelta = "it";
+/** La lingua dei moduli, finché una pagina dei moduli è aperta: la seguono anche le frasi e le date che non passano dal contesto. */
+let codiceZona: LinguaScelta | null = null;
 
+/** La lingua dell'app (italiano o inglese), anche dentro le pagine dei moduli. */
 export function linguaAttuale(): Lingua {
   return linguaModulo;
 }
 
+function aggiornaFormato() {
+  const codice = codiceZona ?? codiceApp;
+  impostaLocaleFormato(codice === "it" ? "it" : "en", eLinguaInPiu(codice) ? codice : null);
+}
+
 function impostaLinguaModulo(lingua: Lingua, inPiu: LinguaInPiu | null = null) {
   linguaModulo = lingua;
-  SOPRA = lingua === "en" && inPiu ? (IN_PIU[inPiu] ?? null) : null;
-  impostaLocaleFormato(lingua, SOPRA ? inPiu : null);
+  codiceApp = lingua === "en" && inPiu && IN_PIU[inPiu] ? inPiu : lingua;
+  aggiornaFormato();
+}
+
+function impostaZonaModuli(codice: LinguaScelta | null) {
+  codiceZona = codice;
+  aggiornaFormato();
 }
 
 function sostituisci(testo: string, vars: Record<string, string | number>): string {
@@ -120,14 +153,14 @@ function dataInglese(text: string): string {
   return iso ? formatDay(iso) : text;
 }
 
-function traduciFrammenti(lingua: Lingua, testo: string): string {
+function traduciFrammenti(lingua: LinguaScelta, testo: string): string {
   return testo
     .split(", ")
     .map((piece) => traduci(lingua, piece.trim()))
     .join(", ");
 }
 
-function daModello(lingua: Lingua, it: string): string | null {
+function daModello(lingua: LinguaScelta, it: string): string | null {
   const prova = /^Prova Pro fino al (.+)$/.exec(it);
   if (prova) return traduci(lingua, "Prova Pro fino al {data}", { data: dataInglese(prova[1]) });
   const incluso = /^Pro incluso fino al (.+)$/.exec(it);
@@ -171,20 +204,25 @@ function daModello(lingua: Lingua, it: string): string | null {
   return null;
 }
 
-export function traduci(lingua: Lingua, it: string, vars?: Record<string, string | number>): string {
+/** `lingua`: «it», «en», oppure una lingua in più («de», «fr», «es»): il suo dizionario si guarda prima dell'inglese. */
+export function traduci(lingua: LinguaScelta, it: string, vars?: Record<string, string | number>): string {
   if (!it) return it;
-  if (vars) {
-    const template = lingua === "en" ? (SOPRA?.[it] ?? EN[it] ?? it) : it;
-    return sostituisci(template, vars);
-  }
-  if (lingua !== "en") return it;
-  if (SOPRA?.[it]) return SOPRA[it];
+  if (lingua === "it") return vars ? sostituisci(it, vars) : it;
+  const sopra = eLinguaInPiu(lingua) ? IN_PIU[lingua] : undefined;
+  if (vars) return sostituisci(sopra?.[it] ?? EN[it] ?? it, vars);
+  if (sopra?.[it]) return sopra[it];
   if (EN[it]) return EN[it];
   return daModello(lingua, it) ?? it;
 }
 
+/** La lingua in cui si legge adesso: quella dell'app, oppure quella dei moduli finché una pagina dei moduli è aperta. */
+export function linguaDiAdesso(): LinguaScelta {
+  return codiceZona ?? codiceApp;
+}
+
+/** Fuori dai componenti: la lingua dell'app, oppure quella dei moduli finché una pagina dei moduli è aperta. */
 export function tOra(it: string, vars?: Record<string, string | number>): string {
-  return traduci(linguaModulo, it, vars);
+  return traduci(codiceZona ?? codiceApp, it, vars);
 }
 
 export function tScelta(label: string, t: Traduci = tOra): string {
@@ -224,6 +262,15 @@ type LinguaInUso = {
   /** la lingua in più accesa (sopra l'inglese), oppure null */
   inPiu: LinguaInPiu | null;
   setInPiu: (next: LinguaInPiu | null) => void;
+  /** la lingua dell'app con la lingua in più: dentro le pagine dei moduli `lingua` e `inPiu` sono quelle dei moduli, questa no */
+  app: LinguaScelta;
+  /** la lingua scelta solo per i moduli e già accesa, oppure null: i moduli seguono la lingua dell'app */
+  moduli: LinguaScelta | null;
+  /** quella scelta, anche se il suo dizionario non è ancora arrivato */
+  moduliVoluta: LinguaScelta | null;
+  setModuli: (next: LinguaScelta | null) => void;
+  /** dentro una pagina dei moduli che si legge in un'altra lingua: quale */
+  zona: LinguaScelta | null;
 };
 
 const LinguaContext = createContext<LinguaInUso>({
@@ -231,6 +278,11 @@ const LinguaContext = createContext<LinguaInUso>({
   setLingua: () => undefined,
   inPiu: null,
   setInPiu: () => undefined,
+  app: "it",
+  moduli: null,
+  moduliVoluta: null,
+  setModuli: () => undefined,
+  zona: null,
 });
 
 export function LinguaProvider({ children }: { children: ReactNode }) {
@@ -238,6 +290,9 @@ export function LinguaProvider({ children }: { children: ReactNode }) {
   const voluta = useRef<Lingua>("it");
   const [inPiuPronta, setInPiuPronta] = useState<LinguaInPiu | null>(null);
   const inPiuVoluta = useRef<LinguaInPiu | null>(null);
+  const [moduliPronta, setModuliPronta] = useState<LinguaScelta | null>(null);
+  const [moduliScelta, setModuliScelta] = useState<LinguaScelta | null>(null);
+  const moduliVoluta = useRef<LinguaScelta | null>(null);
 
   // La lingua in più si accende quando il suo dizionario è arrivato: fino a quel momento si legge l'inglese.
   const applicaInPiu = useCallback((next: LinguaInPiu | null) => {
@@ -297,6 +352,36 @@ export function LinguaProvider({ children }: { children: ReactNode }) {
     [applica],
   );
 
+  // La lingua dei moduli si accende quando quello che le serve è arrivato: fino a quel momento i moduli restano com'erano.
+  const applicaModuli = useCallback((next: LinguaScelta | null) => {
+    moduliVoluta.current = next;
+    setModuliScelta(next);
+    if (!next || prontaPer(next)) {
+      setModuliPronta(next);
+      return;
+    }
+    const accendi = () => {
+      if (moduliVoluta.current === next) setModuliPronta(next);
+    };
+    caricaPer(next).then(accendi, () => {
+      window.addEventListener("online", () => void caricaPer(next).then(accendi, () => undefined), { once: true });
+    });
+  }, []);
+
+  const setModuli = useCallback(
+    (next: LinguaScelta | null) => {
+      const clean = eLinguaScelta(next) ? next : null;
+      try {
+        if (clean) localStorage.setItem(CHIAVE_MODULI, clean);
+        else localStorage.removeItem(CHIAVE_MODULI);
+      } catch {
+        /* il telefono può bloccare la memoria locale */
+      }
+      applicaModuli(clean);
+    },
+    [applicaModuli],
+  );
+
   // La lingua in più vale solo sopra l'inglese: chi torna all'italiano la spegne senza perderla.
   const inPiu = lingua === "en" ? inPiuPronta : null;
   impostaLinguaModulo(lingua, inPiu);
@@ -307,16 +392,49 @@ export function LinguaProvider({ children }: { children: ReactNode }) {
       if (saved === "en" || saved === "it") applica(saved);
       const piu = localStorage.getItem(CHIAVE_IN_PIU);
       if (eLinguaInPiu(piu)) applicaInPiu(piu);
+      const moduli = localStorage.getItem(CHIAVE_MODULI);
+      if (eLinguaScelta(moduli)) applicaModuli(moduli);
     } catch {
       /* ignora */
     }
-  }, [applica, applicaInPiu]);
+  }, [applica, applicaInPiu, applicaModuli]);
 
   useEffect(() => {
     document.documentElement.lang = inPiu ?? (lingua === "en" ? "en" : "it");
   }, [lingua, inPiu]);
 
-  return <LinguaContext.Provider value={{ lingua, setLingua, inPiu, setInPiu }}>{children}</LinguaContext.Provider>;
+  const valore = useMemo<LinguaInUso>(
+    () => ({ lingua, setLingua, inPiu, setInPiu, app: inPiu ?? lingua, moduli: moduliPronta, moduliVoluta: moduliScelta, setModuli, zona: null }),
+    [lingua, setLingua, inPiu, setInPiu, moduliPronta, moduliScelta, setModuli],
+  );
+  return <LinguaContext.Provider value={valore}>{children}</LinguaContext.Provider>;
+}
+
+/** La lingua in cui si leggono i moduli qui: quella scelta col mappamondo dei Moduli, se è diversa da quella dell'app. */
+export function useZonaModuli(attiva = true): LinguaScelta | null {
+  const { app, moduli } = useContext(LinguaContext);
+  return attiva && moduli && moduli !== app ? moduli : null;
+}
+
+/**
+ * Le pagine dei moduli: qui dentro si legge nella lingua scelta col mappamondo dei Moduli, fuori in quella dell'app.
+ * `attiva`: falso per il diving, che i moduli li legge sempre nella lingua dell'app.
+ */
+export function LinguaDeiModuli({ attiva = true, children }: { attiva?: boolean; children: ReactNode }) {
+  const fuori = useContext(LinguaContext);
+  const zona = useZonaModuli(attiva);
+  // Anche le frasi e le date che non passano dal contesto (errori, date) seguono i moduli finché la pagina è aperta.
+  // Qui per il primo disegno; nell'effetto perché, cambiando pagina, quella vecchia si chiude dopo che la nuova è nata.
+  impostaZonaModuli(zona);
+  useLayoutEffect(() => {
+    impostaZonaModuli(zona);
+    return () => impostaZonaModuli(null);
+  }, [zona]);
+  const dentro = useMemo<LinguaInUso>(
+    () => (zona ? { ...fuori, lingua: zona === "it" ? "it" : "en", inPiu: eLinguaInPiu(zona) ? zona : null, zona } : fuori),
+    [fuori, zona],
+  );
+  return <LinguaContext.Provider value={dentro}>{children}</LinguaContext.Provider>;
 }
 
 export function useLingua(): LinguaInUso {
@@ -325,7 +443,6 @@ export function useLingua(): LinguaInUso {
 
 export function useT(): Traduci {
   const { lingua, inPiu } = useContext(LinguaContext);
-  // `inPiu` è tra le dipendenze perché cambia il dizionario che `traduci` guarda: chi ricorda `t` deve rifare i conti.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useCallback((it: string, vars?: Record<string, string | number>) => traduci(lingua, it, vars), [lingua, inPiu]);
+  const codice: LinguaScelta = inPiu ?? lingua;
+  return useCallback((it: string, vars?: Record<string, string | number>) => traduci(codice, it, vars), [codice]);
 }

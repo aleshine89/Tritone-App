@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FoglioBasso } from "@/components/foglio-basso";
-import { useT } from "@/lib/i18n";
+import { linguaDiAdesso, traduci, useLingua, type LinguaScelta } from "@/lib/i18n";
 
 /**
  * Le conferme dell'app (27/12/2026): un foglio solo, quello che sale dal basso, al posto delle finestre
@@ -22,7 +22,8 @@ export type Domanda = {
   scrivi?: string;
 };
 
-type Richiesta = { domanda: Domanda; rispondi: (si: boolean) => void };
+/** `lingua`: quella in cui si leggeva quando è nata la domanda. In una pagina dei moduli può non essere quella dell'app. */
+type Richiesta = { domanda: Domanda; rispondi: (si: boolean) => void; lingua: LinguaScelta };
 
 const EVENTO = "tritone-chiedi";
 let ospiti = 0;
@@ -38,7 +39,7 @@ export function chiedi(domanda: string | Domanda): Promise<boolean> {
     return Promise.resolve(scritto != null && stessaParola(scritto, cosa.scrivi));
   }
   return new Promise<boolean>((rispondi) => {
-    window.dispatchEvent(new CustomEvent<Richiesta>(EVENTO, { detail: { domanda: cosa, rispondi } }));
+    window.dispatchEvent(new CustomEvent<Richiesta>(EVENTO, { detail: { domanda: cosa, rispondi, lingua: linguaDiAdesso() } }));
   });
 }
 
@@ -55,7 +56,7 @@ function dividi(testo: string): { titolo: string; resto: string } {
 
 /** Il foglio delle conferme: montato una volta sola, nella cornice dell'app. */
 export function Domande() {
-  const t = useT();
+  const { app } = useLingua();
   const [coda, setCoda] = useState<Richiesta[]>([]);
   const [scritto, setScritto] = useState("");
   const campo = useRef<HTMLInputElement>(null);
@@ -91,7 +92,9 @@ export function Domande() {
   }
 
   if (!attuale) return null;
-  const { domanda } = attuale;
+  const { domanda, lingua } = attuale;
+  // I bottoni parlano la lingua della domanda: da una pagina dei moduli è quella dei moduli.
+  const t = (it: string, vars?: Record<string, string | number>) => traduci(lingua, it, vars);
   const { titolo, resto } = dividi(domanda.testo);
   const pronto = !domanda.scrivi || stessaParola(scritto, domanda.scrivi);
   const si = domanda.si ?? t("Conferma");
@@ -100,7 +103,7 @@ export function Domande() {
   const affiancati = Math.max(si.length, no.length) <= 16;
 
   return (
-    <FoglioBasso aperto onChiudi={() => chiudi(false)} titolo={titolo}>
+    <FoglioBasso aperto onChiudi={() => chiudi(false)} titolo={titolo} lingua={lingua !== app ? lingua : undefined}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
