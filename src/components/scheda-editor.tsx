@@ -550,6 +550,8 @@ export function SchedaEditor({
 
   const arrivata = Boolean(existing && existing.status === "inviato" && MODULI_LETTURA.has(form.key));
   const latoScuola = frame.desk && !frame.comeCliente;
+  // il diving a cui è arrivato il modulo: sulla carta il suo logo sta nella testata
+  const divingDelModulo = existing?.clubId != null ? ((frame.club?.id === existing.clubId ? frame.club : scuole.find((item) => item.id === existing.clubId)) ?? null) : null;
   function apriModifica(dati?: Record<string, string>) {
     if (dati) setData(dati);
     inizioModifica.current = soloPieni(dati ?? data);
@@ -574,6 +576,7 @@ export function SchedaEditor({
         extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
+        diving={divingDelModulo}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
         prima={prima}
@@ -589,6 +592,7 @@ export function SchedaEditor({
         extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
+        diving={divingDelModulo}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
         prima={prima}
@@ -630,7 +634,7 @@ export function SchedaEditor({
               {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
             </>
           }
-          diving={existing.clubId != null ? ((frame.club?.id === existing.clubId ? frame.club : scuole.find((item) => item.id === existing.clubId)) ?? null) : null}
+          diving={divingDelModulo}
           form={form}
           dati={data}
           modifiche={modifiche}
@@ -1402,6 +1406,7 @@ function SchedaSanitaria({
   extra,
   aperti,
   nome,
+  diving,
   aperture,
   modifiche,
   prima,
@@ -1412,6 +1417,8 @@ function SchedaSanitaria({
   extra?: string;
   aperti: Record<string, string>;
   nome: string;
+  /** il diving che ha ricevuto il modulo: il suo logo va nella testata della stampa */
+  diving?: { id: number | null; hasLogo?: boolean; nome: string } | null;
   aperture: { nome: string; openedAt: string }[];
   modifiche: { nome: string; modifiedAt: string }[];
   prima?: VersioniDiPrima;
@@ -1461,7 +1468,7 @@ function SchedaSanitaria({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[nome]} />
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[nome]} diving={diving} />
       <div className="no-print flex items-start justify-between gap-3">
         <h1 className="text-3xl leading-none">{t(form.title)}</h1>
         {onModifica && tutto ? (
