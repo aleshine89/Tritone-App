@@ -11,7 +11,10 @@ export function InformativaCentro({ centro }: { centro: string }) {
   return (
     <details className="group sm:col-span-2 rounded-xl border border-rule px-3">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-ink">
-        <span className="underline decoration-lagoon decoration-2 underline-offset-4">{t("Leggi l'informativa di {centro}", { centro: nome })}</span>
+        {/* senza un diving scelto la frase è intera: «di» + «il diving…» dava «di il diving» */}
+        <span className="underline decoration-lagoon decoration-2 underline-offset-4">
+          {centro.trim() ? t("Leggi l'informativa di {centro}", { centro: nome }) : t("Leggi l'informativa del diving a cui invii il modulo")}
+        </span>
         <ChevronDown className="size-4 shrink-0 text-ink-soft transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-2 pb-3 text-sm leading-relaxed text-ink-soft">

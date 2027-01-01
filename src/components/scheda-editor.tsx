@@ -1055,8 +1055,10 @@ export function SchedaEditor({
           {sezioni.map((sezione, index) => (
             <div
               key={sezione.title}
-              className={modifica || passo === index + 1 ? "col-span-full grid gap-4 sm:grid-cols-2" : "passo-nascosto hidden"}
+              className={`passo-modulo col-span-full gap-4 sm:grid-cols-2 ${modifica || passo === index + 1 ? "grid" : "passo-nascosto hidden"}`}
             >
+              {/* sulla carta ogni passo ha il suo titolo (sullo schermo sta nella riga «Passo n di N»); se il passo comincia già con un titolo, basta quello */}
+              {sezione.fields[0]?.type === "section" ? null : <h2 className="titolo-passo print-only col-span-full text-xl text-ink">{t(sezione.title)}</h2>}
               {sezione.hint ? <p className="col-span-full text-sm text-ink-soft">{t(sezione.hint)}</p> : null}
               {sezione.fields.map((field, fieldIndex) => (
                 <div key={`${field.type}-${"key" in field ? field.key : fieldIndex}`} className="contents">
@@ -1314,7 +1316,9 @@ function valoreCampo(field: Field, value: string, t: Traduci): string {
       .map((part) => tScelta(part, t))
       .join(", ");
   }
-  if (field.type === "text" || field.type === "textarea" || field.type === "number" || field.type === "email" || field.type === "tel" || field.type === "date" || field.type === "time") {
+  // una data si rilegge come nel resto dell'app («14 mag 1988»), non com'è salvata («1988-05-14»)
+  if (field.type === "date") return dataLetta(value);
+  if (field.type === "text" || field.type === "textarea" || field.type === "number" || field.type === "email" || field.type === "tel" || field.type === "time") {
     return value;
   }
   if (value === "si") return t("Sì");
@@ -1324,12 +1328,17 @@ function valoreCampo(field: Field, value: string, t: Traduci): string {
   return value;
 }
 
+/** «1988-05-14» → «14 mag 1988»; quello che non è un giorno resta com'è. */
+function dataLetta(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value;
+}
+
 function valoreGrezzo(value: string, t: Traduci): string {
   if (value === "si") return t("Sì");
   if (value === "no") return t("No");
   if (value === "approvato") return t("Approvato");
   if (value === "non-approvato") return t("Non approvato");
-  return value;
+  return dataLetta(value);
 }
 
 /** Il passo (1, 2, …) in cui sta il primo dato che manca o che non va; 0 se non si trova. */
@@ -2081,7 +2090,7 @@ function FieldBlock({
   const t = useT();
   if (field.type === "section") {
     return (
-      <div className="sm:col-span-2 mt-2 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0">
+      <div className="titolo-sezione sm:col-span-2 mt-2 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0">
         <h2 className="text-xl text-ink">{t(field.title)}</h2>
         {field.hint ? <p className="mt-1 text-sm text-ink-soft">{t(field.hint)}</p> : null}
       </div>
@@ -2135,13 +2144,13 @@ function FieldBlock({
     const selected = new Set((data[field.key] ?? "").split(", ").filter(Boolean));
     const groups = [...new Set(field.options.map((item) => item.group))];
     return (
-      <fieldset className="sm:col-span-2">
+      <fieldset className="spunte-modulo sm:col-span-2">
         <legend className="mb-2 text-sm text-ink">{t(field.label)}</legend>
         <div className="space-y-3">
           {groups.map((group) => (
-            <div key={group}>
+            <div key={group} className="spunte-gruppo">
               <p className="text-xs uppercase tracking-wide text-ink-soft">{t(group)}</p>
-              <div className="mt-1 grid gap-1">
+              <div className="spunte-righe mt-1 grid gap-1">
                 {field.options.filter((item) => item.group === group).map((item) => (
                   <label key={item.value} className="flex min-h-11 items-center gap-3 text-sm">
                     <input
