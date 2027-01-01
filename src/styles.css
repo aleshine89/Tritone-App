@@ -67,10 +67,6 @@
   :is(a, button, summary, [role="button"]):is(.rounded-2xl, .rounded-xl, .rounded-full, .rounded-card, .porta > summary):active {
     box-shadow: inset 0 0 0 2px var(--color-lagoon);
   }
-  .leaflet-container :is(a, button):active {
-    transform: none;
-    box-shadow: none;
-  }
   @keyframes pagina-entra {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
@@ -694,11 +690,6 @@ html.chiara .onda-sfondo {
     background: white !important;
     border-color: #d5d0c6 !important;
   }
-}
-
-.leaflet-container img {
-  max-width: none;
-  max-height: none;
 }
 
 /* Crediti della mappa sempre aperti (lib/mappa-base.ts): scritta scura sul fondo chiaro di MapLibre, anche col tema scuro. */
