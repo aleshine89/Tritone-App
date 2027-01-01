@@ -4,6 +4,7 @@ import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BookmarkPlus, BookOpen, ChevronDown, FileDown, FlaskConical, Gauge, GitCompare, Info, Lock, Timer, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
+import { TestataStampa } from "@/components/testata-stampa";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScaricoDocumento } from "@/components/scarico-doc";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
@@ -549,13 +550,16 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
     );
   }
 
+  // sulla carta: lo stesso titolo del PDF del piano
+  const titoloStampa = t("Tritone · piano di immersione").replace(/^Tritone\s*·\s*/i, "");
   return (
-    <section className="mt-6">
-      <div className="flex items-center gap-3">
+    <section className="mt-6 print:mt-0">
+      <TestataStampa cosa={t("Pianificatore")} titolo={titoloStampa.charAt(0).toUpperCase() + titoloStampa.slice(1)} />
+      <div className="no-print flex items-center gap-3">
         <Gauge className="size-6 shrink-0 text-lagoon" aria-hidden />
         <h2 className="text-xl">{t("Pianificatore tecnico")}<SegnoPro /></h2>
       </div>
-      <details className="mt-4 rounded-card border border-line bg-deep px-4 py-2">
+      <details className="no-print mt-4 rounded-card border border-line bg-deep px-4 py-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
           <BookmarkPlus className="size-4 text-lagoon" aria-hidden />
           {t("Modelli salvati")}{modelli.length ? ` · ${modelli.length}` : ""}
@@ -585,7 +589,7 @@ function PianificatoreTecnico({ onCambia, attivo }: { onRefuse: () => void; onCa
         )}
       </details>
       {serie.length > 0 ? (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="no-print mt-4 flex flex-wrap gap-2">
           {serie.map((voce) => (
             <button
               key={voce.n}

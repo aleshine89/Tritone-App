@@ -1,6 +1,6 @@
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
 import { Errore } from "@/components/errore";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
 import { avanzaGiro, bozzaNelGiro, chiudiGiro, giroConfermato, postoNelGiro, quandoDelGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
@@ -13,6 +13,7 @@ import { DocumentiSocio } from "@/components/documenti-socio";
 import { ClubLogo } from "@/components/club-logo";
 import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, listBrevetti, listDivingScelte, listDocumenti, salvaAnagrafica, saveSubmission, ultimaDataLogbook, verificaLogbookBrevetto, type Brevetto, type DivingScelta, type Documento, type VerificaLogbook } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
+import { TestataStampa } from "@/components/testata-stampa";
 import { InformativaCentro } from "@/components/informativa-centro";
 import { cifra, decifra, chiaveMia, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
@@ -549,6 +550,8 @@ export function SchedaEditor({
 
   const arrivata = Boolean(existing && existing.status === "inviato" && MODULI_LETTURA.has(form.key));
   const latoScuola = frame.desk && !frame.comeCliente;
+  // il diving a cui è arrivato il modulo: sulla carta il suo logo sta nella testata
+  const divingDelModulo = existing?.clubId != null ? ((frame.club?.id === existing.clubId ? frame.club : scuole.find((item) => item.id === existing.clubId)) ?? null) : null;
   function apriModifica(dati?: Record<string, string>) {
     if (dati) setData(dati);
     inizioModifica.current = soloPieni(dati ?? data);
@@ -573,6 +576,7 @@ export function SchedaEditor({
         extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
+        diving={divingDelModulo}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
         prima={prima}
@@ -588,6 +592,7 @@ export function SchedaEditor({
         extra={existing.payload.cifratoExtra}
         aperti={existing.payload}
         nome={`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim()}
+        diving={divingDelModulo}
         aperture={existing.aperture ?? []}
         modifiche={modifiche}
         prima={prima}
@@ -598,8 +603,9 @@ export function SchedaEditor({
   if (existing?.payload.documento === "presente" && !existing.payload.cifrato && !arrivata) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl leading-none">{t(form.title)}</h1>
-        <p className="mt-2 text-sm text-mist">
+        <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim() || existing.authorName]} />
+        <h1 className="no-print text-3xl leading-none">{t(form.title)}</h1>
+        <p className="no-print mt-2 text-sm text-mist">
           {`${existing.payload.cognome ?? ""} ${existing.payload.nome ?? ""}`.trim() || existing.authorName}
         </p>
         <FoglioScheda form={form} dati={existing.payload} />
@@ -621,9 +627,14 @@ export function SchedaEditor({
   if ((arrivata || soloLettura) && !modifica && existing?.status === "inviato" && !(inviatoA && dopoGiro)) {
     return (
       <div className="mx-auto max-w-3xl">
-        {form.key === "scheda-socio" && !vecchia ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
-        {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
         <LetturaScheda
+          sopra={
+            <>
+              {form.key === "scheda-socio" && !vecchia ? <DecisioneSocio submissionId={existing.id} banco={latoScuola} onNumero={segnaNumero} /> : null}
+              {form.key === "scheda-socio" && !vecchia ? <DocumentiSocio submissionId={existing.id} puoCaricare={soloLettura ? false : existing.mine} /> : null}
+            </>
+          }
+          diving={divingDelModulo}
           form={form}
           dati={data}
           modifiche={modifiche}
@@ -655,8 +666,9 @@ export function SchedaEditor({
           <ArrowLeft className="size-4" />
           {t("Torna al viaggio")}
         </button>
-        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })}</p>
-        <h1 className="mt-1 text-3xl leading-none">{t(form.title)}</h1>
+        <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })]} />
+        <p className="no-print text-xs font-medium uppercase tracking-widest text-lagoon">{t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })}</p>
+        <h1 className="no-print mt-1 text-3xl leading-none">{t(form.title)}</h1>
         <FoglioScheda form={form} dati={data} />
       </div>
     );
@@ -927,6 +939,12 @@ export function SchedaEditor({
 
   return (
     <div className="mx-auto max-w-3xl">
+      <TestataStampa
+        cosa={t(form.kicker)}
+        titolo={t(form.title)}
+        sotto={[viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : bloccato ? t("Va a {nome}", { nome: bloccato.nome }) : scelto?.nome]}
+        diving={viaggio ? null : (bloccato ?? scelto)}
+      />
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         {viaggio ? (
           <button type="button" onClick={viaggio.onChiudi} className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
@@ -970,8 +988,8 @@ export function SchedaEditor({
           if (!soloLettura) segnaLavoro(LAVORO_MODULO, true);
         }}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-rule px-5 py-5">
-          <div className="min-w-0 flex-1">
+        <header className={`flex items-start justify-between gap-4 border-b border-rule px-5 py-5 ${fonteModulo(form.key).legge ? "print:justify-end print:border-b-0 print:pt-0 print:pb-0" : "print:hidden"}`}>
+          <div className="no-print min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t(form.kicker)}</p>
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
             <p className="mt-1 text-sm text-ink-soft">
@@ -999,8 +1017,9 @@ export function SchedaEditor({
           {vuotiOra.length && passo > 0 ? ` · ${vuotiOra.length === 1 ? t("manca 1 campo") : t("mancano {n} campi", { n: vuotiOra.length })}` : ""}
           {existing ? "" : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
         </p>
-        <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
-          <div className={`sm:col-span-2 ${passo === 0 && !modifica ? "" : "passo-nascosto hidden"}`}>
+        <div className="corpo-modulo grid gap-4 px-5 py-5 sm:grid-cols-2">
+          {/* sulla carta il diving scelto sta nella testata: la ricerca resta sullo schermo */}
+          <div className={`no-print sm:col-span-2 ${passo === 0 && !modifica ? "" : "hidden"}`}>
               <p className="text-sm text-ink">{t("Invia a")}</p>
               {bloccato ? (
                 <div className="mt-2 flex min-h-14 items-center gap-3 rounded-xl border-2 border-lagoon bg-white px-3 py-2">
@@ -1036,8 +1055,10 @@ export function SchedaEditor({
           {sezioni.map((sezione, index) => (
             <div
               key={sezione.title}
-              className={modifica || passo === index + 1 ? "col-span-full grid gap-4 sm:grid-cols-2" : "passo-nascosto hidden"}
+              className={`passo-modulo col-span-full gap-4 sm:grid-cols-2 ${modifica || passo === index + 1 ? "grid" : "passo-nascosto hidden"}`}
             >
+              {/* sulla carta ogni passo ha il suo titolo (sullo schermo sta nella riga «Passo n di N»); se il passo comincia già con un titolo, basta quello */}
+              {sezione.fields[0]?.type === "section" ? null : <h2 className="titolo-passo print-only col-span-full text-xl text-ink">{t(sezione.title)}</h2>}
               {sezione.hint ? <p className="col-span-full text-sm text-ink-soft">{t(sezione.hint)}</p> : null}
               {sezione.fields.map((field, fieldIndex) => (
                 <div key={`${field.type}-${"key" in field ? field.key : fieldIndex}`} className="contents">
@@ -1295,7 +1316,9 @@ function valoreCampo(field: Field, value: string, t: Traduci): string {
       .map((part) => tScelta(part, t))
       .join(", ");
   }
-  if (field.type === "text" || field.type === "textarea" || field.type === "number" || field.type === "email" || field.type === "tel" || field.type === "date" || field.type === "time") {
+  // una data si rilegge come nel resto dell'app («14 mag 1988»), non com'è salvata («1988-05-14»)
+  if (field.type === "date") return dataLetta(value);
+  if (field.type === "text" || field.type === "textarea" || field.type === "number" || field.type === "email" || field.type === "tel" || field.type === "time") {
     return value;
   }
   if (value === "si") return t("Sì");
@@ -1305,12 +1328,17 @@ function valoreCampo(field: Field, value: string, t: Traduci): string {
   return value;
 }
 
+/** «1988-05-14» → «14 mag 1988»; quello che non è un giorno resta com'è. */
+function dataLetta(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value;
+}
+
 function valoreGrezzo(value: string, t: Traduci): string {
   if (value === "si") return t("Sì");
   if (value === "no") return t("No");
   if (value === "approvato") return t("Approvato");
   if (value === "non-approvato") return t("Non approvato");
-  return value;
+  return dataLetta(value);
 }
 
 /** Il passo (1, 2, …) in cui sta il primo dato che manca o che non va; 0 se non si trova. */
@@ -1387,6 +1415,7 @@ function SchedaSanitaria({
   extra,
   aperti,
   nome,
+  diving,
   aperture,
   modifiche,
   prima,
@@ -1397,6 +1426,8 @@ function SchedaSanitaria({
   extra?: string;
   aperti: Record<string, string>;
   nome: string;
+  /** il diving che ha ricevuto il modulo: il suo logo va nella testata della stampa */
+  diving?: { id: number | null; hasLogo?: boolean; nome: string } | null;
   aperture: { nome: string; openedAt: string }[];
   modifiche: { nome: string; modifiedAt: string }[];
   prima?: VersioniDiPrima;
@@ -1446,7 +1477,8 @@ function SchedaSanitaria({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="flex items-start justify-between gap-3">
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[nome]} diving={diving} />
+      <div className="no-print flex items-start justify-between gap-3">
         <h1 className="text-3xl leading-none">{t(form.title)}</h1>
         {onModifica && tutto ? (
           <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" onClick={() => onModifica(tutto)}>
@@ -1454,7 +1486,7 @@ function SchedaSanitaria({
           </button>
         ) : null}
       </div>
-      <p className="mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Modulo chiuso") })}</p>
+      <p className="no-print mt-2 text-sm text-mist">{t("{nome} · si apre solo su questo telefono", { nome: nome || t("Modulo chiuso") })}</p>
       {tutto ? (
         <FoglioScheda form={form} dati={tutto} stampa />
       ) : (
@@ -1561,6 +1593,8 @@ function LetturaScheda({
   indietro,
   onModifica,
   logbookId,
+  sopra,
+  diving,
 }: {
   form: FormDef;
   dati: Record<string, string>;
@@ -1570,10 +1604,16 @@ function LetturaScheda({
   indietro: "/moduli";
   onModifica?: () => void;
   logbookId?: number;
+  /** quello che sullo schermo sta sopra ai comandi (la tessera del socio): sulla carta viene dopo la testata */
+  sopra?: ReactNode;
+  /** il diving che ha ricevuto il modulo: il suo logo va nella testata della stampa */
+  diving?: { id: number | null; hasLogo?: boolean; nome: string } | null;
 }) {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl">
+      <TestataStampa cosa={t(form.kicker)} titolo={t(form.title)} sotto={[`${dati.cognome ?? ""} ${dati.nome ?? ""}`.trim()]} diving={diving} />
+      {sopra}
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         <Link to={indietro} className="inline-flex min-h-11 items-center gap-2 text-sm text-mist">
           <ArrowLeft className="size-4" />
@@ -1591,7 +1631,7 @@ function LetturaScheda({
           </button>
         </div>
       </div>
-      <h1 className="text-3xl leading-none">{t(form.title)}</h1>
+      <h1 className="no-print text-3xl leading-none">{t(form.title)}</h1>
       {logbookId ? <VerificaLogbook id={logbookId} /> : null}
       <FoglioScheda form={form} dati={dati} />
       <Aperture lista={aperture} />
@@ -2050,7 +2090,7 @@ function FieldBlock({
   const t = useT();
   if (field.type === "section") {
     return (
-      <div className="sm:col-span-2 mt-2 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0">
+      <div className="titolo-sezione sm:col-span-2 mt-2 border-t border-rule pt-4 first:mt-0 first:border-0 first:pt-0">
         <h2 className="text-xl text-ink">{t(field.title)}</h2>
         {field.hint ? <p className="mt-1 text-sm text-ink-soft">{t(field.hint)}</p> : null}
       </div>
@@ -2104,13 +2144,13 @@ function FieldBlock({
     const selected = new Set((data[field.key] ?? "").split(", ").filter(Boolean));
     const groups = [...new Set(field.options.map((item) => item.group))];
     return (
-      <fieldset className="sm:col-span-2">
+      <fieldset className="spunte-modulo sm:col-span-2">
         <legend className="mb-2 text-sm text-ink">{t(field.label)}</legend>
         <div className="space-y-3">
           {groups.map((group) => (
-            <div key={group}>
+            <div key={group} className="spunte-gruppo">
               <p className="text-xs uppercase tracking-wide text-ink-soft">{t(group)}</p>
-              <div className="mt-1 grid gap-1">
+              <div className="spunte-righe mt-1 grid gap-1">
                 {field.options.filter((item) => item.group === group).map((item) => (
                   <label key={item.value} className="flex min-h-11 items-center gap-3 text-sm">
                     <input

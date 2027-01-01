@@ -44,6 +44,7 @@ import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
 import { formatDay, formatWhen, mesiCompiuti } from "@/lib/format";
 import { scriviPdfElenco, scriviPdfFoglio } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
+import { TestataStampa } from "@/components/testata-stampa";
 import { messaggioErrore, linguaAttuale, useT, type Traduci } from "@/lib/i18n";
 import { chiedi } from "@/components/chiedi";
 import { useLavoroAperto } from "@/lib/lavoro-aperto";
@@ -1675,8 +1676,13 @@ function SchedaUscita({ id }: { id: number }) {
     <div className="mx-auto max-w-3xl pb-36">
       {riva ? null : (
         <div className="print-only lista-skipper text-ink">
-          <p className="text-lg">{formatDay(lista.data)}</p>
-          <p>{[lista.uscita, lista.ora ? t("uscita {ora}", { ora: lista.ora }) : ""].filter(Boolean).join(" · ")}</p>
+          <TestataStampa
+            dentro
+            cosa={formatDay(lista.data)}
+            titolo={t("Foglio barca")}
+            sotto={[[lista.uscita, lista.ora ? t("uscita {ora}", { ora: lista.ora }) : ""].filter(Boolean).join(" · ")]}
+            diving={frame.club}
+          />
           {[...new Set(lista.righe.map((row) => row.gruppo))].map((gruppo) => {
             const righe = lista.righe.filter((row) => row.gruppo === gruppo);
             return (
@@ -2079,7 +2085,7 @@ function SchedaUscita({ id }: { id: number }) {
             <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p>
             {giornata.riapertoIl ? (
               <p className="text-xs text-mist">
-                {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+                {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: formatWhen(giornata.primaChiusura), chi: giornata.riapertoDa || "—", riaperto: formatWhen(giornata.riapertoIl) })}
               </p>
             ) : null}
             <div className="grid grid-cols-2 gap-2 pt-2">
@@ -2138,19 +2144,27 @@ function SchedaUscita({ id }: { id: number }) {
       ) : null}
 
       <article className={`paper foglio-schermo mt-5 rounded-card border border-rule bg-paper p-5 text-ink ${chiusaDopo ? "" : "print-only"}`}>
-        <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Art. 12 · registro del centro")}</p>
-        <h1 className="mt-1 text-3xl text-ink">{giornata.imbarcazione || giornata.localita}</h1>
-        <p className="mt-1 text-sm text-ink-soft">
-          {formatDay(giornata.data)} · {giornata.localita}
-          {giornata.punto ? ` · ${giornata.punto}` : ""} · {t("uscita {ora}", { ora: giornata.orarioInizio })}
-        </p>
-        <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
+        <TestataStampa
+          cosa={t("Art. 12 · registro del centro")}
+          titolo={giornata.imbarcazione || giornata.localita}
+          sotto={[`${formatDay(giornata.data)} · ${giornata.localita}${giornata.punto ? ` · ${giornata.punto}` : ""} · ${t("uscita {ora}", { ora: giornata.orarioInizio })}`, giornata.guidaNome]}
+          diving={frame.club}
+        />
+        <div className="no-print">
+          <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t("Art. 12 · registro del centro")}</p>
+          <h1 className="mt-1 text-3xl text-ink">{giornata.imbarcazione || giornata.localita}</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            {formatDay(giornata.data)} · {giornata.localita}
+            {giornata.punto ? ` · ${giornata.punto}` : ""} · {t("uscita {ora}", { ora: giornata.orarioInizio })}
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
+        </div>
         {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
-        {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
+        {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: formatWhen(giornata.chiusaPrima) })}</p> : null}
         {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p> : null}
         {giornata.riapertoIl ? (
           <p className="mt-1 text-sm text-ink">
-            {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+            {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: formatWhen(giornata.primaChiusura), chi: giornata.riapertoDa || "—", riaperto: formatWhen(giornata.riapertoIl) })}
           </p>
         ) : null}
         {verbale ? <VerbaleLetto verbale={verbale} /> : null}
@@ -2172,7 +2186,7 @@ function SchedaUscita({ id }: { id: number }) {
                 </div>
               ))}
             </div>
-            <table className={`${riva ? "hidden" : "print-only"} mt-3 w-full border-collapse text-left text-xs`}>
+            <table className={`${riva ? "hidden" : "print-only print-table"} mt-3 w-full border-collapse text-left text-xs`}>
               <thead>
                 <tr>
                   <th className="border-b border-rule py-1">{t("Subacqueo")}</th>

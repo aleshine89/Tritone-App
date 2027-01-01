@@ -432,17 +432,74 @@
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .print-table { display: table !important; }
+  /* Una riga di tabella non si spezza tra due fogli: in un elenco lungo passa intera al foglio dopo. */
+  tr { break-inside: avoid; }
+  /* Sulla carta valgono i colori del tema chiaro: prima le scritte restavano chiare come sullo schermo scuro e uscivano grigie. */
+  html {
+    color-scheme: light;
+    --color-abyss: #ffffff;
+    --color-deep: #ffffff;
+    --color-surface: #ffffff;
+    --color-line: rgb(16 32 40 / 22%);
+    --color-foam: #122028;
+    --color-mist: #4e6168;
+    --color-brass: #7b4b0a;
+    --color-amber: #f4e7c8;
+    --color-warning: #6f5600;
+    --color-warning-fill: #f5c62c;
+    --color-lagoon: #0b645d;
+    --color-lagoon-2: #0b645d;
+    --color-tide: #0b645d;
+    --color-danger: #b42318;
+    --color-danger-soft: #b42318;
+    --color-ink: #122028;
+  }
+  /* Su un foglio largo, o messo di traverso, la pagina resta su una colonna: prima finiva stretta nello spazio del menù di lato. */
+  .cornice-app { display: block !important; }
+  /* …e la pagina usa tutta la larghezza del foglio, come già facevano i moduli di carta. */
+  .pagina > [class*="max-w-"] { max-width: none !important; padding-bottom: 0 !important; }
+  /* Lo spazio lasciato in fondo per la barra dell'app sulla carta non serve: mandava l'ultima riga da sola su un foglio in più. */
+  .cornice-app main { padding-bottom: 0 !important; }
+  /* Un riquadro chiuso sulla carta è solo un titolo con la freccia: il piano lo stampa quando è aperto. */
+  .plan-sheet details:not([open]) { display: none !important; }
+  /* Il registro del giorno: sulla carta niente cornice attorno, così la testata è larga come il resto del foglio. */
+  .paper.foglio-schermo { margin-top: 0 !important; padding: 0 !important; }
   .lista-skipper { display: none !important; }
   body.stampa-lista .lista-skipper { display: block !important; }
   body.stampa-lista .paper { display: none !important; }
   body.stampa-lista .print-only:not(.lista-skipper) { display: none !important; }
+  body.stampa-lista .piede-stampa.print-only { display: block !important; }
   .screen-cards { display: none !important; }
   .paper {
     box-shadow: none !important;
     border: none !important;
     max-width: none !important;
   }
-  .passo-nascosto { display: block !important; }
+  /* Il modulo da compilare: sulla carta ogni passo sta a tutta larghezza, uno sotto l'altro, coi campi in colonna come sullo schermo.
+     Prima i passi nascosti uscivano affiancati a due a due, ognuno stretto in mezzo foglio, e si dividevano male tra un foglio e l'altro. */
+  .passo-nascosto { display: grid !important; }
+  /* Un campo (etichetta e riga da riempire) non si divide tra due fogli. */
+  .passo-modulo > div > *, .spunte-gruppo, .paper dl > div { break-inside: avoid; }
+  /* L'elenco delle spunte (le specialità) è lungo: sulla carta ogni gruppo è una riga a sé del modulo, come un campo,
+     e tra un foglio e l'altro si divide solo tra due gruppi, mai a metà di un gruppo.
+     Lasciato in un blocco unico, Chrome lo spezzava dentro la griglia e le righe dopo l'elenco si stampavano sopra l'ultimo gruppo. */
+  .spunte-modulo, .spunte-modulo > div { display: contents; }
+  .spunte-modulo > legend, .spunte-gruppo { grid-column: 1 / -1; }
+  .spunte-modulo > legend { margin-bottom: 0 !important; break-inside: avoid; }
+  .spunte-gruppo { margin-block: 0 !important; }
+  /* Un titolo non resta da solo in fondo al foglio: occupa anche lo spazio del primo campo, e se quello spazio non c'è passa al foglio dopo.
+     (Dentro una griglia `break-after: avoid` non basta: su 36 impaginazioni di prova un titolo restava solo in 8.) */
+  .titolo-passo, .titolo-sezione { break-inside: avoid; }
+  .titolo-passo::after, .titolo-sezione::after { content: ""; display: block; height: 6.5rem; margin-bottom: -6.5rem; }
+  /* Le spunte (le specialità) sulla carta stanno su tre colonne: su una sola l'elenco occupava due fogli. */
+  .spunte-righe { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1rem; }
+  /* Sulla carta le righe del modulo stanno un po' più vicine e i «No / Sì» sono più bassi: il questionario medico sta in tre fogli, non in quattro. */
+  .passo-modulo { row-gap: 0.75rem !important; }
+  .passo-modulo fieldset button { min-height: 2.25rem !important; }
+  /* La nota in fondo al modulo non si divide tra due fogli, e sulla carta ha meno vuoto attorno:
+     per pochi millimetri la riga «Tritone · tritoneapp.it» finiva da sola su un foglio in più. */
+  .paper > footer { break-inside: avoid; padding-top: 0.5rem !important; padding-bottom: 0 !important; }
+  .corpo-modulo { padding-bottom: 0.5rem !important; }
   /* In stampa le caselle sono nere su bianco, e il segno si stampa anche con «grafica di sfondo» spenta. */
   input:is([type="checkbox"], [type="radio"]) { border-color: #1c2422 !important; background: #fff !important; }
   input:is([type="checkbox"], [type="radio"])::before { background: #1c2422 !important; }
@@ -456,6 +513,35 @@
 }
 
 .print-only { display: none; }
+
+/* La testata delle stampe, uguale a quella dei PDF: fascia scura, marchio, che foglio è, titolo, logo del diving.
+   «exact» fa stampare la fascia anche a chi ha «grafica di sfondo» spenta, così il titolo bianco non resta su bianco. */
+.testata-stampa { margin: 0 0 16pt; font-family: var(--font-sans); text-align: left; break-inside: avoid; }
+.testata-fascia {
+  display: flex;
+  align-items: center;
+  gap: 14pt;
+  padding: 13pt 15pt 0;
+  border-radius: 5pt;
+  background: #091c24;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.testata-testi { display: flex; min-width: 0; flex: 1; flex-direction: column; align-self: stretch; }
+.testata-riga { display: flex; align-items: baseline; justify-content: space-between; gap: 14pt; margin: 0; }
+.testata-marca { font-size: 8.5pt; font-weight: 700; letter-spacing: 0.34em; color: #dbab5c; }
+.testata-cosa { font-size: 7.5pt; font-weight: 500; letter-spacing: 0.1em; text-align: right; text-transform: uppercase; color: #33c7b3; }
+.testata-titolo { margin: 9pt 0 0; font-size: 19pt; font-weight: 700; line-height: 1.14; overflow-wrap: anywhere; color: #ffffff; }
+.testata-onda {
+  display: block;
+  height: 8pt;
+  margin: 11pt 0 9pt;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 C10 0.5 30 7.5 40 4' fill='none' stroke='%2333c7b3' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 30pt 6pt;
+}
+.testata-logo { flex: none; width: 50pt; height: 50pt; margin-bottom: 13pt; padding: 3pt; border-radius: 3pt; background: #ffffff; object-fit: contain; }
+.testata-sotto { margin: 3pt 0 0; font-size: 10pt; line-height: 1.35; color: #617078; }
+.testata-fascia + .testata-sotto { margin-top: 10pt; }
+.piede-stampa { margin-top: 22pt; padding-top: 7pt; border-top: 0.5pt solid #d6dee0; font-size: 7.5pt; text-align: left; color: #8a979c; break-before: avoid; }
 
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {

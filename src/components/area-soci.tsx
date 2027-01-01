@@ -641,7 +641,7 @@ function TesseraSocio({
         <p className="mt-2 text-sm">{t("N. {numero}", { numero })} · {t("Anno {anno}", { anno })}</p>
         {src ? <img src={src} alt="" className="mx-auto mt-4 h-40 w-40 rounded-xl bg-white p-2" /> : null}
         {verifica ? (
-          <div className="mt-3 text-center text-xs text-mist">
+          <div className="no-print mt-3 text-center text-xs text-mist">
             {cambio === "chiedi" ? (
               <>
                 <p>{t("Il QR vecchio smette di funzionare. Cambiarlo?")}</p>

@@ -369,7 +369,7 @@ function Area() {
       <IndietroHome />
       {/* MOD & CNS si apre da Pianifica: due schede in cima, una pagina sola in Home (27/12/2026). */}
       {voce === "pianifica" || voce === "mod" ? (
-        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Pianifica")}>
+        <div className="no-print mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Pianifica")}>
           <button type="button" aria-pressed={voce === "pianifica"} onClick={() => setVoce("pianifica")} className={voce === "pianifica" ? "min-h-11 rounded-full border border-lagoon bg-surface px-2 text-sm font-semibold text-foam" : "min-h-11 rounded-full border border-line bg-deep px-2 text-sm"}>
             {t("Piano d'immersione")}
           </button>

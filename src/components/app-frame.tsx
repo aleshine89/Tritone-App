@@ -20,6 +20,7 @@ import { segnaAppAperta } from "@/lib/error-component";
 import { contaUso, impostaTipoUso, nomePagina } from "@/lib/uso-pagine";
 import { ClubLogo } from "@/components/club-logo";
 import { Copyright } from "@/components/copyright";
+import { PiedeStampa } from "@/components/testata-stampa";
 import { MascheraPro } from "@/components/maschera-pro";
 import { entroUnMese } from "@/lib/prezzi";
 import { createProfile, getSessionContext, accettaLegali, type SessionContext } from "@/lib/fondale.functions";
@@ -580,7 +581,7 @@ function Shell({ children }: { children: ReactNode }) {
             ];
 
   return (
-    <div className="min-h-dvh bg-transparent text-foam md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="cornice-app min-h-dvh bg-transparent text-foam md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="no-print hidden border-r border-line bg-abyss/80 md:flex md:flex-col md:justify-between">
         <div>
           <div className="px-5 py-6">
@@ -614,7 +615,7 @@ function Shell({ children }: { children: ReactNode }) {
         {path === "/" ? <RiquadroPiano /> : null}
         <PrimaVolta />
         <ScaricoAggiornamento />
-        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div><Copyright className="mt-10" /></main><AvvisoCestino />
+        <main className="px-4 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12"><div key={path} className="pagina">{children}</div><Copyright className="no-print mt-10" /><PiedeStampa /></main><AvvisoCestino />
       </div>
       <nav className="barra-sotto no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-deep/85 px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg gap-1">
