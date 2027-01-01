@@ -63,6 +63,9 @@ export type ClubPublic = {
   citta: string;
   provincia: string;
   sito: string;
+  /** la camera iperbarica più vicina, scelta dal titolare nella pagina Emergenze: esce sul cartello da appendere */
+  iperbaricaNome: string;
+  iperbaricaTelefono: string;
   piano: "" | "trial" | "active" | "sospeso";
   provaFino: string;
   attivoFino: string;
@@ -188,6 +191,8 @@ const EMPTY_CLUB: ClubPublic = {
   citta: "",
   provincia: "",
   sito: "",
+  iperbaricaNome: "",
+  iperbaricaTelefono: "",
   piano: "",
   provaFino: "",
   attivoFino: "",
@@ -268,6 +273,8 @@ type ClubRow = {
   citta: string;
   provincia: string;
   sito: string;
+  iperbarica_nome?: string | null;
+  iperbarica_telefono?: string | null;
   attivo_fino: string | null;
   posti_extra: number | null;
   posti_rinnovo?: number | null;
@@ -276,7 +283,7 @@ type ClubRow = {
   pagamento_in_corso?: boolean | string | null;
 };
 
-const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= coalesce(club.attivo_fino, current_date)) as posti_rinnovo, posti_limite, exists (select 1 from pagamenti pg where pg.club_id = club.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days'))) as pagamento_in_corso`;
+const CLUB_FIELDS = `id, nome, codice_fiscale, sede, email, telefono, codice_staff, codice_proprietario, codice_allievi, owner_user_id, co_owner_user_id, stato, (logo_data is not null and logo_data <> '') as has_logo, accetta_moduli, accordo_version, chiave_pubblica, piano, prova_fino::text as prova_fino, mezzo_nautico, mezzo_richiesto, tessera_soci, citta, provincia, sito, iperbarica_nome, iperbarica_telefono, attivo_fino::text as attivo_fino, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= current_date) as posti_extra, (select count(*)::int from club_posti_extra x where x.club_id = club.id and x.fino >= coalesce(club.attivo_fino, current_date)) as posti_rinnovo, posti_limite, exists (select 1 from pagamenti pg where pg.club_id = club.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days'))) as pagamento_in_corso`;
 
 async function assertPostoStaff(sql: Sql, clubId: number, gia?: string): Promise<void> {
   if (gia) {
@@ -356,6 +363,8 @@ function toClub(row: ClubRow | null, mode: "owner" | "staff" | "diver" | "none")
     citta: row.citta ?? "",
     provincia: row.provincia ?? "",
     sito: row.sito ?? "",
+    iperbaricaNome: row.iperbarica_nome ?? "",
+    iperbaricaTelefono: row.iperbarica_telefono ?? "",
     piano: row.piano === "trial" || row.piano === "active" || row.piano === "sospeso" ? row.piano : "",
     provaFino: (row.prova_fino ?? "").slice(0, 10),
     attivoFino: (row.attivo_fino ?? "").slice(0, 10),

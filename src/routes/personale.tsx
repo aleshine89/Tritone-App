@@ -39,6 +39,7 @@ import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { LetturaInCorso } from "@/components/wizard-sub";
 import { FoglioBasso } from "@/components/foglio-basso";
+import { RigaCameraIperbarica } from "@/components/camera-iperbarica";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { cifraFile, decifraFile, importaChiaveMia, chiaveMia } from "@/lib/cifrario";
 
@@ -714,11 +715,18 @@ function stampaCartello(
   numeri: { nome: string; numero: string }[],
   centro: { nome: string; sede: string; telefono: string } | null,
   t: (testo: string, valori?: Record<string, string | number>) => string,
+  /** la camera iperbarica scelta dal titolare: senza, resta la riga da scrivere a penna */
+  camera: { nome: string; telefono: string } | null = null,
 ) {
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const righe = numeri
     .map((voce) => `<tr><td>${esc(t(voce.nome))}</td><td class="n">${esc(voce.numero)}</td></tr>`)
     .join("");
+  // Più numeri (giorno, notte e festivi) vanno uno sotto l'altro, un po' più piccoli.
+  const numeriCamera = (camera?.telefono ?? "").split("·").map((pezzo) => pezzo.trim()).filter(Boolean);
+  const rigaCamera = camera?.nome
+    ? `<tr><td>${esc(t("Camera iperbarica più vicina"))}<span class="chi">${esc(camera.nome)}</span></td><td class="n${numeriCamera.length > 1 || (numeriCamera[0] ?? "").length > 16 ? " lunga" : ""}">${numeriCamera.map(esc).join("<br>")}</td></tr>`
+    : "";
   const testa = centro
     ? `<p class="centro">${esc(centro.nome)}${centro.sede ? ` · ${esc(centro.sede)}` : ""}${centro.telefono ? ` · ${esc(centro.telefono)}` : ""}</p>`
     : "";
@@ -726,14 +734,15 @@ function stampaCartello(
 @page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;color:#111;margin:0}
 h1{font-size:40pt;margin:0 0 4mm;color:#b00020}.centro{font-size:14pt;margin:0 0 8mm}
 .primo{font-size:22pt;border:3px solid #b00020;padding:6mm;margin:0 0 8mm}
-table{width:100%;border-collapse:collapse;font-size:22pt}td{border-bottom:2px solid #ccc;padding:5mm 2mm}td.n{text-align:right;font-weight:bold}
+table{width:100%;border-collapse:collapse;font-size:22pt}td{border-bottom:2px solid #ccc;padding:5mm 2mm}td.n{text-align:right;font-weight:bold;white-space:nowrap}
+td.n.lunga{font-size:15pt;line-height:1.4}.chi{display:block;font-size:13pt;color:#333;margin-top:1mm}
 .mano{font-size:14pt;margin-top:10mm}.mano p{border-bottom:1px solid #999;padding:6mm 0 1mm;margin:0}
 .piede{font-size:9pt;color:#555;margin-top:10mm}
 </style></head><body>
 <h1>${esc(t("Numeri di emergenza"))}</h1>${testa}
 <p class="primo">${esc(t("In pericolo di vita chiama prima il 112."))}<br>${esc(t("Incidente subacqueo: 112, poi DAN Europe."))}</p>
-<table>${righe}</table>
-<div class="mano"><p>${esc(t("Ossigeno e cassetta di primo soccorso si trovano:"))}</p><p>${esc(t("Ospedale o camera iperbarica più vicina:"))}</p><p>${esc(t("Responsabile del centro:"))}</p></div>
+<table>${righe}${rigaCamera}</table>
+<div class="mano"><p>${esc(t("Ossigeno e cassetta di primo soccorso si trovano:"))}</p><p>${esc(t(camera?.nome ? "Ospedale più vicino:" : "Ospedale o camera iperbarica più vicina:"))}</p><p>${esc(t("Responsabile del centro:"))}</p></div>
 <p class="piede">${esc(t("Recapiti per le emergenze esposti ai sensi della legge 7 maggio 2026, n. 70, art. 12. Cartello stampato da Tritone."))}</p>
 </body></html>`;
   const frame = document.createElement("iframe");
@@ -828,7 +837,14 @@ Lesioni da spine (razze, scorfani e simili):
       <button
         type="button"
         className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm"
-        onClick={() => stampaCartello(numeri, centro ? { nome: centro.nome, sede: centro.sede, telefono: centro.telefono } : null, t)}
+        onClick={() =>
+          stampaCartello(
+            numeri,
+            centro ? { nome: centro.nome, sede: centro.sede, telefono: centro.telefono } : null,
+            t,
+            centro?.iperbaricaNome ? { nome: centro.iperbaricaNome, telefono: centro.iperbaricaTelefono ?? "" } : null,
+          )
+        }
       >
         {t("Stampa il cartello da appendere")}
       </button>
@@ -844,6 +860,8 @@ Lesioni da spine (razze, scorfani e simili):
             </a>
           </li>
         ))}
+        {/* La camera iperbarica del diving: la sceglie il titolare, la vedono staff e titolare. */}
+        {centro && (frame.abbonamento.ruolo === "staff" || frame.abbonamento.ruolo === "titolare") ? <RigaCameraIperbarica /> : null}
       </ul>
 
       <h3 className="mt-8 text-lg font-medium">{t("Protocolli di primo soccorso")}</h3>
