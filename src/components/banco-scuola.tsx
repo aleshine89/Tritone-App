@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Plane, Users, Waves, Wrench } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Plane, ShieldCheck, Users, Waves, Wrench } from "lucide-react";
 import { daRinnovare, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { reportControlli, type ModuliDiOggi, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
@@ -332,6 +332,17 @@ export function BancoScuola() {
           </span>
           <ChevronRight className="size-4 text-mist" aria-hidden />
         </Link>
+        {/* «Sei in regola?» (1/1/2027): il semaforo del titolare, una pagina sola per quello che era sparso. */}
+        {frame.owner ? (
+          <Link to="/in-regola" className={rigaLarga}>
+            <ShieldCheck className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+            <span className="flex-1">
+              <span className="block text-sm font-medium">{t("Sei in regola?")}</span>
+              <span className="block text-xs text-mist">{t("Registri, staff, polizze, primo soccorso e attrezzatura, col semaforo")}</span>
+            </span>
+            <ChevronRight className="size-4 text-mist" aria-hidden />
+          </Link>
+        ) : null}
       </div>
       {frame.owner ? (
         <section className="mt-4">
@@ -355,7 +366,7 @@ export function BancoScuola() {
               {/* I dati del diving in quattro porte (27/12/2026): ogni riga apre la sua, nella pagina «Dati del diving». */}
               <Link to="/profilo" search={{ scuola: true }} hash="dati-diving" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
                 {t("Dati e logo")}
-                <span className="mt-1 block text-xs text-mist">{t("Nome, indirizzo, contatti, tessera dei soci")}</span>
+                <span className="mt-1 block text-xs text-mist">{t("Nome, indirizzo, contatti, tessera dei soci, cartello col QR")}</span>
               </Link>
               <Link to="/profilo" search={{ scuola: true }} hash="imbarcazioni" className="block rounded-2xl border border-line bg-deep px-4 py-3 text-sm">
                 {t("Barche")}

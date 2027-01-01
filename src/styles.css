@@ -543,6 +543,94 @@
 .testata-fascia + .testata-sotto { margin-top: 10pt; }
 .piede-stampa { margin-top: 22pt; padding-top: 7pt; border-top: 0.5pt solid #d6dee0; font-size: 7.5pt; text-align: left; color: #8a979c; break-before: avoid; }
 
+/* Cartello «Inquadra e compila» (1/1/2027): un foglio A4 col QR del diving, da tenere sul bancone.
+   Sullo schermo non c'è mai: esiste solo mentre si stampa, e in quel momento è l'unica cosa sulla carta.
+   Stesso aspetto delle altre stampe: fascia scura, marchio, onda, logo del diving. Misure in mm e pt, così «testo grande» non lo sposta. */
+.cartello-carta { display: none; }
+@media print {
+  body.stampa-cartello > *:not(.cartello-carta) { display: none !important; }
+  body.stampa-cartello .cartello-carta { display: flex !important; }
+}
+.cartello-carta { flex-direction: column; align-items: center; font-family: var(--font-sans); text-align: center; color: #122028; break-inside: avoid; }
+.cartello-carta p, .cartello-carta ol { margin: 0; padding: 0; }
+.cartello-fascia {
+  display: flex;
+  align-items: center;
+  gap: 8mm;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6mm 9mm 0;
+  border-radius: 3mm;
+  background: #091c24;
+  text-align: left;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cartello-testi { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.cartello-riga { display: flex; align-items: baseline; justify-content: space-between; gap: 8mm; }
+.cartello-marca { font-size: 11pt; font-weight: 700; letter-spacing: 0.34em; color: #dbab5c; }
+.cartello-cosa { font-size: 9pt; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #33c7b3; }
+.cartello-diving { margin-top: 3.5mm !important; font-size: 24pt; font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; color: #ffffff; }
+.cartello-onda {
+  display: block;
+  height: 10pt;
+  margin: 4mm 0 5mm;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 C10 0.5 30 7.5 40 4' fill='none' stroke='%2333c7b3' stroke-width='1.1'/%3E%3C/svg%3E") repeat-x left center / 42pt 8.4pt;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cartello-logo { flex: none; width: 22mm; height: 22mm; margin-bottom: 6mm; padding: 1.5mm; border-radius: 2mm; background: #ffffff; object-fit: contain; }
+.cartello-titolo { margin-top: 8mm !important; font-family: var(--font-display); font-size: 42pt; font-weight: 600; line-height: 1.05; color: #091c24; }
+.cartello-inglese { margin-top: 2.5mm !important; font-size: 16pt; color: #0b645d; }
+/* Attorno al QR 10 mm di bianco (quattro quadretti, come chiede la regola dei QR): così il bordo non disturba la lettura. */
+.cartello-qr { margin-top: 7mm; padding: 10mm; border: 0.6mm solid #0b645d; border-radius: 6mm; background: #ffffff; line-height: 0; }
+.cartello-qr img { display: block; width: 70mm; height: 70mm; image-rendering: pixelated; }
+.cartello-passi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm; width: 100%; margin-top: 7mm !important; list-style: none; }
+.cartello-passi li { display: flex; flex-direction: column; align-items: center; }
+.cartello-numero {
+  display: grid;
+  place-items: center;
+  width: 9mm;
+  height: 9mm;
+  margin-bottom: 3mm;
+  border-radius: 50%;
+  background: #0b645d;
+  font-size: 13pt;
+  font-weight: 700;
+  color: #ffffff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cartello-passi strong { font-size: 12pt; font-weight: 600; line-height: 1.25; }
+.cartello-passi em { margin-top: 1.5mm; font-size: 10pt; font-style: normal; line-height: 1.25; color: #4e6168; }
+.cartello-link { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 6mm !important; padding-top: 4.5mm !important; border-top: 0.5pt solid #d6dee0; font-size: 10pt; color: #4e6168; }
+.cartello-link em { font-style: normal; }
+.cartello-link b { margin-top: 2mm; font-size: 15pt; font-weight: 700; letter-spacing: 0.01em; color: #091c24; }
+.cartello-piede { margin-top: 4mm !important; font-size: 8pt; letter-spacing: 0.04em; color: #8a979c; }
+/* Se il foglio è messo di traverso il cartello resta su un foglio solo: il QR a sinistra, le scritte a destra. */
+@media print and (orientation: landscape) {
+  body.stampa-cartello .cartello-carta {
+    display: grid !important;
+    grid-template-columns: 101.2mm 1fr;
+    grid-template-areas: "fascia fascia" "qr titolo" "qr inglese" "qr passi" "qr link" "piede piede";
+    column-gap: 14mm;
+    align-items: start;
+    justify-items: start;
+    text-align: left;
+  }
+  .cartello-fascia { grid-area: fascia; }
+  .cartello-qr { grid-area: qr; align-self: center; margin-top: 8mm; }
+  .cartello-qr img { width: 80mm; height: 80mm; }
+  .cartello-titolo { grid-area: titolo; font-size: 38pt; }
+  .cartello-inglese { grid-area: inglese; }
+  .cartello-passi { grid-area: passi; grid-template-columns: 1fr; gap: 4mm; margin-top: 7mm !important; }
+  .cartello-passi li { display: grid; grid-template-columns: 9mm 1fr; column-gap: 4mm; align-items: start; }
+  .cartello-numero { grid-row: span 2; margin-bottom: 0; }
+  .cartello-passi em { margin-top: 0.5mm; }
+  .cartello-link { grid-area: link; align-items: flex-start; margin-top: 6mm !important; }
+  .cartello-piede { grid-area: piede; justify-self: center; margin-top: 7mm !important; }
+}
+
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
   color: #f7fffc;

@@ -13,6 +13,7 @@ import { SOCIO, STAFF, giornoLocale, leggiQuando, perQuando, ricordaQuando, vale
 import { giorniTra, spostaGiorno, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { CalendarioGiorni } from "@/components/calendario-giorni";
 import { ArchivioModuli } from "@/components/archivio-moduli";
+import { DIVING_SCELTO } from "@/lib/invito-moduli";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -35,8 +36,8 @@ const ICONE: Record<string, LucideIcon> = {
 };
 
 const RICORDA = "tritone-diving-moduli";
-/** scritto da Cerca Diving con «Invia un modulo»: vale più del diving ricordato */
-const DA_CERCA = "tritone-diving-scelto";
+/** scritto dalla Home («Invia un modulo») e dal cartello col QR del diving: vale più del diving ricordato */
+const DA_CERCA = DIVING_SCELTO;
 
 function prendiDaCerca(): number | null {
   try {
