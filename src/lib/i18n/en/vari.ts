@@ -64,5 +64,6 @@ export const EN_VARI: Record<string, string> = {
   "Moduli inviati ai diving": "Forms sent to dive centres",
   "Nel dubbio vale il testo italiano.": "In case of doubt, the Italian text prevails.",
   "Facoltativo.": "Optional.",
+  "Certificato medico fino al {data}": "Medical certificate valid until {data}",
   "I moduli sono tradotti in questa lingua. Il resto dell'app è in inglese.": "The forms are translated into this language. The rest of the app is in English.",
 };
