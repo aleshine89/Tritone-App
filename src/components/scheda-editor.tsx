@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
 import { avanzaGiro, bozzaNelGiro, chiudiGiro, giroConfermato, postoNelGiro, quandoDelGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
+import { leggiAttivita } from "@/lib/attivita-moduli";
 import { giorniTra, oggiLocale, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { perQuando } from "@/lib/moduli-oggi";
 import { CalendarioGiorni } from "@/components/calendario-giorni";
@@ -18,7 +19,7 @@ import { InformativaCentro } from "@/components/informativa-centro";
 import { cifra, decifra, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
-import { emptyData, campiMancanti, spunteMaiViste, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
+import { emptyData, campiMancanti, condizioneVera, spunteMaiViste, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
 import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
 import { apriModuloViaggio, chiudiModuloViaggio } from "@/lib/cifra-viaggio";
 import { ScadenzaField } from "@/components/scadenza-field";
@@ -39,6 +40,7 @@ const MODULI_LETTURA = new Set([
   "brevetto-esperienza",
   "informativa-consenso",
   "scheda-socio",
+  "scheda-partecipante",
 ]);
 
 const inputClass =
@@ -237,20 +239,23 @@ export function SchedaEditor({
       return;
     }
     let live = true;
-    const base = conGiorniScelti(
+    const base = conAttivitaScelta(
       form,
-      applicaAnagrafica(
-        emptyData(form, {
-          cognome: frame.profile.cognome,
-          nome: frame.profile.nome,
-          telefono: frame.profile.telefono,
-          email: frame.email ?? "",
-          centro: frame.club.nome,
-          oggi: frame.oggi,
-        }),
-        leggiAnagraficaLocale(),
+      conGiorniScelti(
+        form,
+        applicaAnagrafica(
+          emptyData(form, {
+            cognome: frame.profile.cognome,
+            nome: frame.profile.nome,
+            telefono: frame.profile.telefono,
+            email: frame.email ?? "",
+            centro: frame.club.nome,
+            oggi: frame.oggi,
+          }),
+          leggiAnagraficaLocale(),
+        ),
+        periodoFisso,
       ),
-      periodoFisso,
     );
     setData(base);
     void getAnagrafica()
@@ -1381,7 +1386,7 @@ function FoglioScheda({ form, dati, stampa }: { form: FormDef; dati: Record<stri
           if (!("key" in field) || !("label" in field)) return null;
           const value = dati[field.key];
           if (!value || (nascosti.has(field.key) && field.key !== "profondita_massima")) return null;
-          if ("showWhen" in field && field.showWhen && (dati[field.showWhen.key] ?? "") !== field.showWhen.equals) return null;
+          if ("showWhen" in field && !condizioneVera(field.showWhen, dati)) return null;
           return (
             <div key={field.key}>
               <dt className="text-xs uppercase tracking-wide text-ink-soft">{t(field.label)}</dt>
@@ -1994,6 +1999,14 @@ function quandoDeiDati(dati: Record<string, string>): Quando | null {
 function conGiorniScelti(form: FormDef, dati: Record<string, string>, quando?: Quando): Record<string, string> {
   if (!quando || !form.fields.some((field) => field.type === "periodo")) return dati;
   return { ...dati, data_immersione: quando.dal, data_inizio: quando.dal, data_fine: quando.al };
+}
+
+/** L'attività scelta in «Cosa vieni a fare?» entra nel modulo nuovo, se il modulo la prevede tra le sue scelte. */
+function conAttivitaScelta(form: FormDef, dati: Record<string, string>): Record<string, string> {
+  const campo = form.fields.find((field) => field.type === "select" && field.key === "attivita");
+  if (!campo || campo.type !== "select") return dati;
+  const scelta = leggiAttivita();
+  return campo.options.some((option) => option.value === scelta) ? { ...dati, attivita: scelta } : dati;
 }
 
 /** «sabato 2 gennaio» con la maiuscola, quando apre la riga. */
@@ -2760,7 +2773,7 @@ function sezioniDi(fields: Field[], data: Record<string, string>, esenti?: Set<s
   let aperta = true;
   for (const field of fields) {
     if (field.type === "section") {
-      aperta = !field.showWhen || (data[field.showWhen.key] ?? "") === field.showWhen.equals;
+      aperta = condizioneVera(field.showWhen, data);
       if (!aperta) continue;
       if (field.inline && current) {
         current.fields.push(field);
@@ -2773,7 +2786,7 @@ function sezioniDi(fields: Field[], data: Record<string, string>, esenti?: Set<s
     if (!aperta) continue;
     // spunte ritirate (testo vecchio) o arrivate dopo la firma: non si compilano più
     if (field.type === "check" && (field.ritirato || esenti?.has(field.key))) continue;
-    if ("showWhen" in field && field.showWhen && (data[field.showWhen.key] ?? "") !== field.showWhen.equals) continue;
+    if ("showWhen" in field && !condizioneVera(field.showWhen, data)) continue;
     if (!current) {
       current = { title: "Dati", fields: [] };
       steps.push(current);

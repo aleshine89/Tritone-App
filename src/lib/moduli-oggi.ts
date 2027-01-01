@@ -3,6 +3,7 @@ import type { SubmissionListItem } from "@/lib/fondale.functions";
 import { formatGiornoLungo, formatGiornoMese } from "@/lib/format";
 import type { Traduci } from "@/lib/i18n";
 import { copreQuando, quandoAncoraBuono, quandoValido, tipoQuando, type Quando } from "@/lib/moduli-quando";
+import { moduliRichiesti } from "@/lib/attivita-moduli";
 
 export const SOCIO = "scheda-socio";
 export const STAFF = "scheda-istruttore";
@@ -69,21 +70,32 @@ export type GiornoIniziato = { clubId: number; clubNome: string; inviati: number
 /**
  * Il diving per cui oggi hai cominciato i moduli (almeno uno inviato o in bozza) senza mandarli tutti.
  * Se non hai cominciato niente, null: la home non rimprovera chi oggi non si immerge.
+ * Quanti ne servono lo dice l'attività scritta nel modulo più recente («Cosa vieni a fare?»); senza, vale l'immersione.
  */
 export function giornoIniziato(righe: SubmissionListItem[], oggi: string): GiornoIniziato | null {
   const chiavi = new Set(moduliDelGiornoSub().map((form) => form.key));
-  const perDiving = new Map<number, { nome: string; inviati: Set<string>; tocco: string }>();
+  const perDiving = new Map<number, { nome: string; inviati: Set<string>; tocco: string; attivita: string; toccoAttivita: string }>();
   for (const item of righe) {
     if (item.clubId == null) continue;
     const key = item.formKey === "scheda-cliente" ? "registro-immersione" : item.formKey;
     if (!chiavi.has(key) || !valeOggi(item, oggi)) continue;
-    const voce = perDiving.get(item.clubId) ?? { nome: item.clubNome, inviati: new Set<string>(), tocco: "" };
+    const voce = perDiving.get(item.clubId) ?? { nome: item.clubNome, inviati: new Set<string>(), tocco: "", attivita: "", toccoAttivita: "" };
     if (item.status === "inviato") voce.inviati.add(key);
     if (item.createdAt > voce.tocco) voce.tocco = item.createdAt;
+    if (item.attivita && item.createdAt >= voce.toccoAttivita) {
+      voce.attivita = item.attivita;
+      voce.toccoAttivita = item.createdAt;
+    }
     perDiving.set(item.clubId, voce);
   }
-  const aperti = [...perDiving.entries()].filter(([, voce]) => voce.inviati.size < chiavi.size).sort((a, b) => b[1].tocco.localeCompare(a[1].tocco));
+  const aperti = [...perDiving.entries()]
+    .map(([clubId, voce]) => {
+      const servono = moduliRichiesti(voce.attivita);
+      return { clubId, voce, inviati: servono.filter((k) => voce.inviati.has(k)).length, totale: servono.length };
+    })
+    .filter((x) => x.inviati < x.totale)
+    .sort((a, b) => b.voce.tocco.localeCompare(a.voce.tocco));
   if (!aperti.length) return null;
-  const [clubId, voce] = aperti[0];
-  return { clubId, clubNome: voce.nome, inviati: voce.inviati.size, totale: chiavi.size };
+  const { clubId, voce, inviati, totale } = aperti[0];
+  return { clubId, clubNome: voce.nome, inviati, totale };
 }

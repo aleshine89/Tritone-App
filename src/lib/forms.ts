@@ -1,12 +1,26 @@
+import { ATTIVITA, PARTECIPANTE, SENZA_BREVETTO, type Attivita } from "./attivita-moduli.ts";
+
 export type Role = "subacqueo" | "istruttore" | "scuola" | "piattaforma";
 
 export function isStaff(role: Role | null | undefined): boolean {
   return role === "istruttore" || role === "scuola";
 }
 
+/** Quando un campo si vede: un valore preciso, uno tra più valori, oppure nessuno di quelli. */
+export type Condizione = { key: string; equals: string } | { key: string; oneOf: string[] } | { key: string; noneOf: string[] };
+
+/** Senza condizione il campo si vede sempre. */
+export function condizioneVera(condizione: Condizione | undefined, data: Record<string, string>): boolean {
+  if (!condizione) return true;
+  const valore = data[condizione.key] ?? "";
+  if ("equals" in condizione) return valore === condizione.equals;
+  if ("oneOf" in condizione) return condizione.oneOf.includes(valore);
+  return !condizione.noneOf.includes(valore);
+}
+
 export type Field =
-  | { type: "section"; title: string; hint?: string; showWhen?: { key: string; equals: string }; inline?: boolean }
-  | { type: "note"; text: string }
+  | { type: "section"; title: string; hint?: string; showWhen?: Condizione; inline?: boolean }
+  | { type: "note"; text: string; showWhen?: Condizione }
   | {
       type: "text" | "email" | "tel" | "date" | "time" | "number" | "textarea";
       key: string;
@@ -16,7 +30,7 @@ export type Field =
       hint?: string;
       half?: boolean;
       locked?: boolean;
-      showWhen?: { key: string; equals: string };
+      showWhen?: Condizione;
     }
   | {
       type: "select";
@@ -26,12 +40,12 @@ export type Field =
       options: { value: string; label: string }[];
       half?: boolean;
     }
-  | { type: "yesno"; key: string; label: string; required?: boolean; showWhen?: { key: string; equals: string } }
+  | { type: "yesno"; key: string; label: string; required?: boolean; showWhen?: Condizione }
   /**
    * Il testo di una spunta già firmata non si cambia: la vecchia prende `ritirato` (resta visibile solo nei moduli che
    * l'hanno già, non si chiede più) e la nuova ha un'altra chiave. `informativa`: sopra la spunta si legge l'informativa del diving.
    */
-  | { type: "check"; key: string; label: string; required?: boolean; ritirato?: boolean; informativa?: boolean }
+  | { type: "check"; key: string; label: string; required?: boolean; ritirato?: boolean; informativa?: boolean; showWhen?: Condizione }
   | {
       type: "checks";
       key: string;
@@ -77,13 +91,27 @@ export const GROUP_LABEL: Record<FormGroup | "tutti", string> = {
   attrezzatura: "Attrezzatura",
 };
 
+/**
+ * «Cosa vieni a fare?» (1/1/2027): l'attività scelta nella pagina Moduli entra in ogni modulo del giorno,
+ * così il diving legge per cosa è. Non è obbligatoria: i moduli di prima non ce l'hanno e valgono come un'immersione.
+ */
+const campoAttivita = (solo?: Attivita[]): Field => ({
+  type: "select",
+  key: "attivita",
+  label: "Cosa vieni a fare?",
+  ...(solo ? { required: true, half: true } : {}),
+  options: ATTIVITA.filter((voce) => !solo || solo.includes(voce.id)).map((voce) => ({ value: voce.id, label: voce.nome })),
+});
+
 /** Moduli del giorno: un giorno o più giorni di fila; il diving li ritrova in ognuno di quei giorni (la scheda socio no, vale l'anno). */
 const giorniUscita = (): Field[] => [
   { type: "section", title: "Uscita", inline: true },
   { type: "periodo", key: "data_immersione", label: "Giorni dell'uscita" },
+  campoAttivita(),
 ];
 
-const person = (extra: Field[] = []): Field[] => [
+/** `documento: false` per chi fa una prova o un corso: lì il documento d'identità non serve. */
+const person = (extra: Field[] = [], documento = true): Field[] => [
   { type: "section", title: "Anagrafica" },
   { type: "text", key: "cognome", label: "Cognome", required: true, half: true },
   { type: "text", key: "nome", label: "Nome", required: true, half: true },
@@ -116,20 +144,24 @@ const person = (extra: Field[] = []): Field[] => [
   { type: "text", key: "provincia", label: "Provincia", half: true },
   { type: "tel", key: "telefono", label: "Telefono", required: true, half: true },
   { type: "email", key: "email", label: "Email", required: true, half: true },
-  { type: "section", title: "Documento" },
-  {
-    type: "select",
-    key: "tipo_documento",
-    label: "Tipo",
-    required: true,
-    half: true,
-    options: [
-      { value: "Carta di identità", label: "Carta di identità" },
-      { value: "Passaporto", label: "Passaporto" },
-      { value: "Patente", label: "Patente" },
-    ],
-  },
-  { type: "text", key: "numero_documento", label: "Numero", required: true, half: true },
+  ...(documento
+    ? ([
+        { type: "section", title: "Documento" },
+        {
+          type: "select",
+          key: "tipo_documento",
+          label: "Tipo",
+          required: true,
+          half: true,
+          options: [
+            { value: "Carta di identità", label: "Carta di identità" },
+            { value: "Passaporto", label: "Passaporto" },
+            { value: "Patente", label: "Patente" },
+          ],
+        },
+        { type: "text", key: "numero_documento", label: "Numero", required: true, half: true },
+      ] satisfies Field[])
+    : []),
   ...extra,
 ];
 
@@ -298,6 +330,7 @@ export const FORMS: FormDef[] = [
       },
       { type: "section", title: "Uscita", inline: true },
       { type: "periodo", key: "data_immersione", label: "Giorni dell'uscita", required: true },
+      campoAttivita(),
       {
         type: "select",
         key: "tipo_attivita",
@@ -359,6 +392,40 @@ export const FORMS: FormDef[] = [
         label: "Acconsento al trattamento dei dati per organizzare l'attività e adempiere agli obblighi di registrazione.",
         ritirato: true,
       },
+      { type: "check", key: "letta_informativa", label: "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.", required: true, informativa: true },
+      { type: "sign", key: "firma", label: "Firma", required: true },
+    ],
+  },
+  {
+    // Per chi fa una prova subacquea o un corso e non ha (ancora) il brevetto: prende il posto della Scheda subacqueo.
+    key: PARTECIPANTE,
+    title: "Scheda partecipante",
+    kicker: "Prova o corso",
+    summary: "Per chi fa una prova subacquea o un corso: chi sei, cosa vieni a fare e chi avvisare se serve.",
+    legal:
+      "Dati del partecipante a una prova subacquea o a un corso, come chiedono le norme UNI EN ISO 11121 e 24801 che la L. 70/2026 dice di rispettare. Non sostituisce il questionario medico.",
+    audience: ["subacqueo", "istruttore"],
+    group: "immersioni",
+    dateKey: "data_immersione",
+    subject: joinName,
+    fields: [
+      ...person([], false),
+      { type: "section", title: "Attività" },
+      { type: "periodo", key: "data_immersione", label: "Giorni dell'attività", required: true },
+      campoAttivita(SENZA_BREVETTO),
+      {
+        type: "text",
+        key: "corso_nome",
+        label: "Quale corso",
+        half: true,
+        placeholder: "Open Water, 1° grado…",
+        showWhen: { key: "attivita", equals: "corso" },
+      },
+      { type: "yesno", key: "ha_brevetto", label: "Hai già un brevetto subacqueo?", required: true },
+      { type: "textarea", key: "note", label: "Nota" },
+      { type: "section", title: "Contatto in caso di emergenza" },
+      { type: "text", key: "emergenza_nome", label: "Nome e cognome", required: true, half: true },
+      { type: "tel", key: "emergenza_telefono", label: "Telefono", required: true, half: true },
       { type: "check", key: "letta_informativa", label: "Ho letto l'informativa sui dati personali del diving a cui invio questo modulo.", required: true, informativa: true },
       { type: "sign", key: "firma", label: "Firma", required: true },
     ],
@@ -588,6 +655,13 @@ export const FORMS: FormDef[] = [
       {
         type: "note",
         text: "L'immersione con autorespiratore comporta rischi propri: barotrauma, malattia da decompressione, affaticamento, separazione dal gruppo, mare e meteo che cambiano. Ci si immerge almeno in coppia, nei limiti del brevetto e delle indicazioni della guida. Flora e fauna non si toccano, non si maneggiano, non si prelevano e agli animali non si dà cibo (art. 10 L. 70/2026).",
+        showWhen: { key: "attivita", noneOf: SENZA_BREVETTO },
+      },
+      {
+        // prova subacquea e corso (1/1/2027): stesso testo, senza il brevetto; chi impara sta con l'istruttore
+        type: "note",
+        text: "L'immersione con autorespiratore comporta rischi propri: barotrauma, malattia da decompressione, affaticamento, separazione dal gruppo, mare e meteo che cambiano. Chi fa una prova o un corso si immerge solo con l'istruttore e segue le sue indicazioni. Flora e fauna non si toccano, non si maneggiano, non si prelevano e agli animali non si dà cibo (art. 10 L. 70/2026).",
+        showWhen: { key: "attivita", oneOf: SENZA_BREVETTO },
       },
       {
         type: "check",
@@ -601,6 +675,14 @@ export const FORMS: FormDef[] = [
         label:
           "Mi immergerò nei limiti del mio brevetto, mai da solo/a, e seguirò briefing e guida.",
         required: true,
+        showWhen: { key: "attivita", noneOf: SENZA_BREVETTO },
+      },
+      {
+        type: "check",
+        key: "con_istruttore",
+        label: "Starò sempre con l'istruttore, mai da solo/a, e seguirò le sue indicazioni.",
+        required: true,
+        showWhen: { key: "attivita", oneOf: SENZA_BREVETTO },
       },
       {
         type: "check",
@@ -829,7 +911,7 @@ export const FORMS: FormDef[] = [
 export function spunteMaiViste(form: FormDef, originale: Record<string, string>): Set<string> {
   const mai = new Set<string>();
   for (const field of form.fields) {
-    if (field.type === "check" && field.required && originale[field.key] !== "si") mai.add(field.key);
+    if (field.type === "check" && field.required && originale[field.key] !== "si" && condizioneVera(field.showWhen, originale)) mai.add(field.key);
   }
   return mai;
 }
@@ -845,11 +927,11 @@ export function campiMancanti(form: FormDef, data: Record<string, string>, solo?
   for (const field of form.fields) {
     if (field.type === "section") {
       section = field.title;
-      sectionVisible = !field.showWhen || (data[field.showWhen.key] ?? "") === field.showWhen.equals;
+      sectionVisible = condizioneVera(field.showWhen, data);
       continue;
     }
     if (!sectionVisible) continue;
-    if ("showWhen" in field && field.showWhen && (data[field.showWhen.key] ?? "") !== field.showWhen.equals) continue;
+    if ("showWhen" in field && !condizioneVera(field.showWhen, data)) continue;
     if (field.type === "note" || !("key" in field)) continue;
     if (solo && !solo.has(field.key)) continue;
     if (esenti?.has(field.key)) continue;
@@ -1048,6 +1130,8 @@ export function fonteModulo(key: string): { testo: string; legge: boolean } {
       return { testo: "DAN 2022 · buona pratica", legge: false };
     case "scheda-socio":
       return { testo: "Tesseramento", legge: false };
+    case PARTECIPANTE:
+      return { testo: "ISO 11121 · ISO 24801", legge: false };
     default:
       return { testo: "", legge: false };
   }
