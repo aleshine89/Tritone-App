@@ -455,7 +455,11 @@
   /* Su un foglio largo, o messo di traverso, la pagina resta su una colonna: prima finiva stretta nello spazio del menù di lato. */
   .cornice-app { display: block !important; }
   /* …e la pagina usa tutta la larghezza del foglio, come già facevano i moduli di carta. */
-  .pagina > [class*="max-w-"] { max-width: none !important; }
+  .pagina > [class*="max-w-"] { max-width: none !important; padding-bottom: 0 !important; }
+  /* Lo spazio lasciato in fondo per la barra dell'app sulla carta non serve: mandava l'ultima riga da sola su un foglio in più. */
+  .cornice-app main { padding-bottom: 0 !important; }
+  /* Un riquadro chiuso sulla carta è solo un titolo con la freccia: il piano lo stampa quando è aperto. */
+  .plan-sheet details:not([open]) { display: none !important; }
   /* Il registro del giorno: sulla carta niente cornice attorno, così la testata è larga come il resto del foglio. */
   .paper.foglio-schermo { margin-top: 0 !important; padding: 0 !important; }
   .lista-skipper { display: none !important; }
@@ -511,7 +515,7 @@
 .testata-logo { flex: none; width: 50pt; height: 50pt; margin-bottom: 13pt; padding: 3pt; border-radius: 3pt; background: #ffffff; object-fit: contain; }
 .testata-sotto { margin: 3pt 0 0; font-size: 10pt; line-height: 1.35; color: #617078; }
 .testata-fascia + .testata-sotto { margin-top: 10pt; }
-.piede-stampa { margin-top: 22pt; padding-top: 7pt; border-top: 0.5pt solid #d6dee0; font-size: 7.5pt; text-align: left; color: #8a979c; }
+.piede-stampa { margin-top: 22pt; padding-top: 7pt; border-top: 0.5pt solid #d6dee0; font-size: 7.5pt; text-align: left; color: #8a979c; break-before: avoid; }
 
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {

@@ -1014,7 +1014,8 @@ export function SchedaEditor({
           {existing ? "" : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
         </p>
         <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
-          <div className={`sm:col-span-2 ${passo === 0 && !modifica ? "" : "passo-nascosto hidden"}`}>
+          {/* sulla carta il diving scelto sta nella testata: la ricerca resta sullo schermo */}
+          <div className={`no-print sm:col-span-2 ${passo === 0 && !modifica ? "" : "hidden"}`}>
               <p className="text-sm text-ink">{t("Invia a")}</p>
               {bloccato ? (
                 <div className="mt-2 flex min-h-14 items-center gap-3 rounded-xl border-2 border-lagoon bg-white px-3 py-2">

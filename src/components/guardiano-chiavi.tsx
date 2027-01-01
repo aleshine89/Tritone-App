@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFondale } from "@/components/app-frame";
-import { TestataStampa } from "@/components/testata-stampa";
+import { PiedeStampa, TestataStampa } from "@/components/testata-stampa";
 import {
   EVENTO_CHIAVE_DA_RECUPERARE,
   EVENTO_CHIAVE_NUOVA,
@@ -469,11 +469,12 @@ function MostraCodice({ codice, motivo, onFatto }: { codice: string; motivo: "nu
       <button type="button" disabled={!fatto} onClick={onFatto} className="mt-8 min-h-12 rounded-full bg-lagoon px-4 text-sm font-medium text-ink disabled:opacity-40">
         {t("Ho messo il codice al sicuro")}
       </button>
-      <div className="stampa-codice">
+      <div className="stampa-codice px-4 py-5 md:px-8">
         <TestataStampa dentro cosa={t("Documenti")} titolo={t("Il tuo codice di recupero")} />
         <p className="codice">{bello}</p>
         <p>{t("Tritone · chiude brevetti, certificato medico e assicurazione.")}</p>
         <p>{t("Su un telefono nuovo: entra, scrivi questo codice e ritrovi i tuoi documenti. Tienilo solo per te.")}</p>
+        <PiedeStampa />
       </div>
       <style>{`
         @media screen { .stampa-codice { display: none; } }

@@ -32,6 +32,9 @@ const tipi = [
  * I moduli ricevuti dal diving: da leggere, letti, calendario. È la pagina «Moduli» dell'area del diving (27/12/2026):
  * prima stava in «Archivio moduli», a cui si arrivava solo dalla Home. `compila` sono i moduli in bianco, in un foglio.
  */
+/** la riga sotto la testata della stampa comincia con la maiuscola */
+const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
+
 export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
   const t = useT();
   const frame = useFondale();
@@ -120,7 +123,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
       <TestataStampa
         cosa={t("Elenco")}
         titolo={t("Archivio moduli")}
-        sotto={[frame.club.nome, `${t(sortLabel(sort))} · ${(rows?.length ?? 0) === 1 ? t("1 modulo") : t("{n} moduli", { n: rows?.length ?? 0 })}`]}
+        sotto={[frame.club.nome, `${maiuscola(t(sortLabel(sort)))} · ${(rows?.length ?? 0) === 1 ? t("1 modulo") : t("{n} moduli", { n: rows?.length ?? 0 })}`]}
         diving={frame.club}
       />
 
