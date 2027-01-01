@@ -6,6 +6,7 @@ import { Anchor, Bell, BookOpen, ChevronDown, CircleUserRound, ClipboardList, Lo
 import { attivaStaff, mieiStaff, type StaffMio } from "@/lib/fondale.functions";
 import { prendiInvitoDallIndirizzo } from "@/lib/invito-staff";
 import { dimenticaInvitoSoci, prendiInvitoSoci } from "@/lib/soci-trasloco";
+import { dimenticaInvitoModuli, passaDivingAiModuli, prendiInvitoModuli } from "@/lib/invito-moduli";
 import { Conferme } from "@/components/bello";
 import { Domande } from "@/components/chiedi";
 import { RedirectToSignIn } from "@/lib/auth/gates";
@@ -172,6 +173,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     dimenticaInvitoSoci();
     void vaiA({ to: "/nuova/$formKey", params: { formKey: "scheda-socio" }, search: { diving: invitoSoci } });
   }, [invitoSoci, Boolean(session?.profile)]);
+
+  // Cartello «Inquadra e compila» (1/1/2027): https://tritoneapp.it/?moduli=ID apre «Moduli» con quel diving già scelto, anche dopo l'iscrizione.
+  const [invitoModuli] = useState(() => prendiInvitoModuli());
+  useEffect(() => {
+    if (!invitoModuli || !session?.profile) return;
+    dimenticaInvitoModuli();
+    // il titolare e il gestore in «Moduli» vedono i moduli ricevuti: per loro il cartello non fa niente
+    if (session.owner || session.platform) return;
+    passaDivingAiModuli(invitoModuli);
+    void vaiA({ to: "/moduli" });
+  }, [invitoModuli, Boolean(session?.profile)]);
 
   useEffect(() => {
     try {

@@ -20,6 +20,7 @@ import { Route as ComunicazioniSociRouteImport } from './routes/comunicazioni-so
 import { Route as CondizioniRouteImport } from './routes/condizioni'
 import { Route as CreditiRouteImport } from './routes/crediti'
 import { Route as GraficiRouteImport } from './routes/grafici'
+import { Route as InRegolaRouteImport } from './routes/in-regola'
 import { Route as IniziaRouteImport } from './routes/inizia'
 import { Route as LogbookRouteImport } from './routes/logbook'
 import { Route as LoginRouteImport } from './routes/login'
@@ -97,6 +98,11 @@ const CreditiRoute = CreditiRouteImport.update({
 const GraficiRoute = GraficiRouteImport.update({
   id: '/grafici',
   path: '/grafici',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InRegolaRoute = InRegolaRouteImport.update({
+  id: '/in-regola',
+  path: '/in-regola',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IniziaRoute = IniziaRouteImport.update({
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/condizioni': typeof CondizioniRoute
   '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
+  '/in-regola': typeof InRegolaRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/condizioni': typeof CondizioniRoute
   '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
+  '/in-regola': typeof InRegolaRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
@@ -300,6 +308,7 @@ export interface FileRoutesById {
   '/condizioni': typeof CondizioniRoute
   '/crediti': typeof CreditiRoute
   '/grafici': typeof GraficiRoute
+  '/in-regola': typeof InRegolaRoute
   '/inizia': typeof IniziaRoute
   '/logbook': typeof LogbookRoute
   '/login': typeof LoginRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/condizioni'
     | '/crediti'
     | '/grafici'
+    | '/in-regola'
     | '/inizia'
     | '/logbook'
     | '/login'
@@ -374,6 +384,7 @@ export interface FileRouteTypes {
     | '/condizioni'
     | '/crediti'
     | '/grafici'
+    | '/in-regola'
     | '/inizia'
     | '/logbook'
     | '/login'
@@ -410,6 +421,7 @@ export interface FileRouteTypes {
     | '/condizioni'
     | '/crediti'
     | '/grafici'
+    | '/in-regola'
     | '/inizia'
     | '/logbook'
     | '/login'
@@ -447,6 +459,7 @@ export interface RootRouteChildren {
   CondizioniRoute: typeof CondizioniRoute
   CreditiRoute: typeof CreditiRoute
   GraficiRoute: typeof GraficiRoute
+  InRegolaRoute: typeof InRegolaRoute
   IniziaRoute: typeof IniziaRoute
   LogbookRoute: typeof LogbookRoute
   LoginRoute: typeof LoginRoute
@@ -549,6 +562,13 @@ declare module '@tanstack/react-router' {
       path: '/grafici'
       fullPath: '/grafici'
       preLoaderRoute: typeof GraficiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/in-regola': {
+      id: '/in-regola'
+      path: '/in-regola'
+      fullPath: '/in-regola'
+      preLoaderRoute: typeof InRegolaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inizia': {
@@ -727,6 +747,7 @@ const rootRouteChildren: RootRouteChildren = {
   CondizioniRoute: CondizioniRoute,
   CreditiRoute: CreditiRoute,
   GraficiRoute: GraficiRoute,
+  InRegolaRoute: InRegolaRoute,
   IniziaRoute: IniziaRoute,
   LogbookRoute: LogbookRoute,
   LoginRoute: LoginRoute,

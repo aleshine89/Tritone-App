@@ -36,6 +36,7 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { copiaMieiDati, fileCopiaDati } from "@/lib/copia-dati.functions";
 import { preparaCopia, scaricaZip } from "@/lib/copia-dati";
 import { ScaricaDatiCentro } from "@/components/scarica-dati-centro";
+import { CartelloModuli } from "@/components/cartello-moduli";
 import { toDataURL } from "qrcode";
 import { FINE_PROVA, entroProva } from "@/lib/abbonamento";
 import { giornoPerEsteso } from "@/lib/format";
@@ -198,7 +199,7 @@ function ProfilePage() {
         ) : (
           <>
             <details {...porta("dati")}>
-              <Titolo uso="diving-dati" testo="Dati e logo" sotto="Nome, indirizzo, contatti, tessera dei soci" />
+              <Titolo uso="diving-dati" testo="Dati e logo" sotto="Nome, indirizzo, contatti, tessera dei soci, cartello col QR" />
               <div className="porta-dentro">
                 <form
                   id="dati-diving"
@@ -227,6 +228,7 @@ function ProfilePage() {
                 </form>
                 {esito("dati")}
                 <TesseraSoci attiva={frame.club.tesseraSoci} onDone={() => frame.refresh()} />
+                <CartelloModuli />
               </div>
             </details>
 

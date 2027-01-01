@@ -6,6 +6,7 @@ import { useFondale } from "@/components/app-frame";
 import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { FoglioBasso } from "@/components/foglio-basso";
 import { TestataStampa } from "@/components/testata-stampa";
+import { CartelloModuli } from "@/components/cartello-moduli";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
 import { formatDay, formatWhen, sortLabel } from "@/lib/format";
@@ -40,6 +41,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
   const frame = useFondale();
   const staff = frame.pronta && frame.desk && !frame.comeCliente;
   const [foglio, setFoglio] = useState(false);
+  const [cartello, setCartello] = useState(false);
   const [sort, setSort] = useState<(typeof sorts)[number]["id"]>("dive");
   const [group, setGroup] = useState<(typeof groups)[number]>("tutti");
   const [tipo, setTipo] = useState<(typeof tipi)[number]["id"]>("");
@@ -116,6 +118,13 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
           </button>
           <FoglioBasso aperto={foglio} onChiudi={() => setFoglio(false)} titolo={t("Compila un modulo")}>
             <div className="-mt-4">{compila}</div>
+          </FoglioBasso>
+          {/* Il cartello col QR (1/1/2027): i subacquei compilano dal loro telefono, al bancone. */}
+          <button type="button" className="no-print mt-1 min-h-11 w-full text-sm text-lagoon" onClick={() => setCartello(true)}>
+            {t("Falli compilare dal telefono: cartello col QR")}
+          </button>
+          <FoglioBasso aperto={cartello} onChiudi={() => setCartello(false)} titolo={t("Cartello per il bancone")}>
+            <CartelloModuli nudo />
           </FoglioBasso>
         </>
       ) : null}

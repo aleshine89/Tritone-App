@@ -7,7 +7,8 @@ import { AppFrame, useFondale } from "@/components/app-frame";
 import { FondaleVuoto, Sagome } from "@/components/bello";
 import { registroAttrezzatura, type InterventoAttrezzatura } from "@/lib/fondale.functions";
 import { AttrezzaturaInBlocco } from "@/components/attrezzatura-in-blocco";
-import { formatDay, scadenzaStato } from "@/lib/format";
+import { formatDay } from "@/lib/format";
+import { chiavePezzo as chiaveDi, nomePezzo, piuRecente, statoPezzo as statoDi, type StatoPezzo as Stato } from "@/lib/attrezzatura-pezzi";
 import { scriviPdfBlocchi } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -25,7 +26,6 @@ function Page() {
 // il pezzo scelto qui arriva già scritto nel modulo nuovo (scheda-editor lo legge una volta)
 const PEZZO_NUOVO = "tritone-pezzo-attrezzatura";
 
-type Stato = "scaduta" | "in-scadenza" | "revisione" | "ok" | "mancante" | "fuori";
 type Pezzo = { chiave: string; ultimo: InterventoAttrezzatura; storia: InterventoAttrezzatura[]; stato: Stato };
 type Filtro = "tutti" | "sistemare" | "regola" | "fuori";
 
@@ -51,26 +51,7 @@ function proprietaLeggibile(value: string): string {
   return value === "ASD" ? "Del centro" : value;
 }
 
-function chiaveDi(item: InterventoAttrezzatura): string {
-  const matricola = item.matricola.toUpperCase().replace(/[\s.\-/]+/g, "");
-  return `${item.categoria.trim().toLowerCase()}|${matricola || `#${item.id}`}`;
-}
-
-function piuRecente(a: InterventoAttrezzatura, b: InterventoAttrezzatura): number {
-  return (b.dataIntervento || b.createdAt).localeCompare(a.dataIntervento || a.createdAt) || b.createdAt.localeCompare(a.createdAt);
-}
-
-function statoDi(ultimo: InterventoAttrezzatura, oggi: string): Stato {
-  if (ultimo.esito === "Fuori servizio" || ultimo.tipo === "Fuori servizio") return "fuori";
-  const scadenza = scadenzaStato(ultimo.scadenza, oggi);
-  if (scadenza === "scaduta") return "scaduta";
-  if (ultimo.esito === "Da revisionare") return "revisione";
-  return scadenza;
-}
-
-function nomePezzo(item: InterventoAttrezzatura): string {
-  return [item.categoria, [item.marca, item.modello].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Attrezzatura";
-}
+// Come si riconosce un pezzo, qual è il suo ultimo intervento e in che stato è: in lib/attrezzatura-pezzi.ts, le stesse regole di «Sei in regola?».
 
 function Registro() {
   const t = useT();
