@@ -1017,7 +1017,7 @@ export function SchedaEditor({
           {vuotiOra.length && passo > 0 ? ` · ${vuotiOra.length === 1 ? t("manca 1 campo") : t("mancano {n} campi", { n: vuotiOra.length })}` : ""}
           {existing ? "" : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
         </p>
-        <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
+        <div className="corpo-modulo grid gap-4 px-5 py-5 sm:grid-cols-2">
           {/* sulla carta il diving scelto sta nella testata: la ricerca resta sullo schermo */}
           <div className={`no-print sm:col-span-2 ${passo === 0 && !modifica ? "" : "hidden"}`}>
               <p className="text-sm text-ink">{t("Invia a")}</p>
