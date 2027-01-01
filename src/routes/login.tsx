@@ -3,6 +3,7 @@ import { Errore } from "@/components/errore";
 import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { authClient, authEnabled, GROK_PROVIDERS, signIn, signInGoogle } from "@/lib/auth/client";
 import { AccessoGoogle, BottoneGoogle } from "@/components/accesso-google";
+import { LinguaRapida } from "@/components/lingua-rapida";
 import { googleDirettoAttivo } from "@/lib/auth/google-mode";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { clearFondaleCache } from "@/components/app-frame";
@@ -590,6 +591,7 @@ function LoginCard() {
 
   return (
     <main className="min-h-dvh bg-abyss px-4 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-foam">
+      <LinguaRapida className="mx-auto -mt-6 flex max-w-5xl justify-end" />
       <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2 md:items-center">
         <section>
           <img src="/brand/logo-1152.webp" alt="Tritone" className="logo-accesso mx-auto h-44 w-auto max-w-full rounded-3xl object-contain md:h-56" />

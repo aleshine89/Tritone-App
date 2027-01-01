@@ -5,6 +5,7 @@ import { accettaLegali, type SessionContext } from "@/lib/fondale.functions";
 import { dichiarazioniDi, type ChiaveDichiarazione, type TipoLegale } from "@/lib/legali";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { NotaTestoItaliano } from "@/components/nota-testo-italiano";
+import { LinguaRapidaAccount } from "@/components/lingua-account";
 
 export type SpunteLegali = Partial<Record<ChiaveDichiarazione, boolean>>;
 
@@ -60,6 +61,7 @@ export function LegaliGate({ tipo, onDone, onEsci }: { tipo: TipoLegale; onDone:
 
   return (
     <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))]">
+      <LinguaRapidaAccount className="-mt-4 mb-3 flex justify-end" />
       <h1 className="text-3xl leading-none">{t("Documenti da accettare")}</h1>
       <p className="mt-3 mb-5 text-sm text-mist">{t("Per usare Tritone apri i documenti e spunta ogni dichiarazione. Se li aggiorniamo, te li chiediamo di nuovo.")}</p>
       <DichiarazioniLegali tipo={tipo} spunte={spunte} onChange={setSpunte} />

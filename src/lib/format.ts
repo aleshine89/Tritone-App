@@ -1,16 +1,21 @@
-let localeData: "it-IT" | "en-GB" = "it-IT";
+export type LocaleFormato = "it-IT" | "en-GB" | "de-DE" | "fr-FR" | "es-ES";
 
-export function impostaLocaleFormato(lingua: "it" | "en") {
-  localeData = lingua === "en" ? "en-GB" : "it-IT";
+const LOCALE_IN_PIU = { de: "de-DE", fr: "fr-FR", es: "es-ES" } as const;
+
+let localeData: LocaleFormato = "it-IT";
+
+/** `inPiu`: la lingua in più accesa sopra l'inglese (tedesco, francese o spagnolo): date e numeri si scrivono come in quella lingua. */
+export function impostaLocaleFormato(lingua: "it" | "en", inPiu?: "de" | "fr" | "es" | null) {
+  localeData = lingua === "en" ? (inPiu ? LOCALE_IN_PIU[inPiu] : "en-GB") : "it-IT";
 }
 
-export function localeFormato(): "it-IT" | "en-GB" {
+export function localeFormato(): LocaleFormato {
   return localeData;
 }
 
 /** Un numero già scritto col punto («12.5») come si scrive nella lingua dell'app: «12,5» in italiano, «12.5» in inglese. */
 export function virgola(testo: string): string {
-  return localeData === "it-IT" ? testo.replace(".", ",") : testo;
+  return localeData === "en-GB" ? testo : testo.replace(".", ",");
 }
 
 /**

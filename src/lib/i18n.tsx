@@ -2,6 +2,25 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { formatDay, impostaLocaleFormato, numero } from "@/lib/format";
 
 export type Lingua = "it" | "en";
+/**
+ * Le lingue in più (1/1/2027): tedesco, francese e spagnolo, per i subacquei stranieri. Sono tradotti i moduli e quello che
+ * si incontra per arrivarci (ingresso, benvenuto, messaggi); tutto il resto dell'app resta in inglese. Per il server e per
+ * il profilo chi le usa è in inglese: la lingua in più vive solo su questo telefono, e si accende sopra l'inglese.
+ */
+export type LinguaInPiu = "de" | "fr" | "es";
+export type LinguaScelta = Lingua | LinguaInPiu;
+export const LINGUE: { codice: LinguaScelta; nome: string }[] = [
+  { codice: "it", nome: "Italiano" },
+  { codice: "en", nome: "English" },
+  { codice: "de", nome: "Deutsch" },
+  { codice: "fr", nome: "Français" },
+  { codice: "es", nome: "Español" },
+];
+const CHIAVE_IN_PIU = "tritone-lingua-in-piu";
+
+export function eLinguaInPiu(valore: unknown): valore is LinguaInPiu {
+  return valore === "de" || valore === "fr" || valore === "es";
+}
 export type Traduci = (it: string, vars?: Record<string, string | number>) => string;
 
 const SIGLE = new Set(["PADI", "SSI", "SNSI", "CMAS", "FIPSAS", "RAID", "NAUI", "SDI/TDI", "CEDIP", "GUE"]);
@@ -26,10 +45,40 @@ export function caricaInglese(): Promise<void> {
   return ingleseInArrivo;
 }
 
-// Chi ha già scelto l'inglese comincia a scaricarlo subito, mentre l'app si apre.
+// I dizionari delle lingue in più sono piccoli (solo moduli e dintorni) e si scaricano solo a chi le sceglie.
+const IN_PIU: Partial<Record<LinguaInPiu, Record<string, string>>> = {};
+const inPiuInArrivo: Partial<Record<LinguaInPiu, Promise<void>>> = {};
+/** Il dizionario della lingua in più accesa: si guarda prima dell'inglese. */
+let SOPRA: Record<string, string> | null = null;
+
+export function caricaInPiu(codice: LinguaInPiu): Promise<void> {
+  if (IN_PIU[codice]) return Promise.resolve();
+  const dizionario =
+    codice === "de"
+      ? import("@/lib/i18n/altre/de").then((m) => m.DE)
+      : codice === "fr"
+        ? import("@/lib/i18n/altre/fr").then((m) => m.FR)
+        : import("@/lib/i18n/altre/es").then((m) => m.ES);
+  inPiuInArrivo[codice] ??= dizionario.then(
+    (voci) => {
+      IN_PIU[codice] = voci;
+    },
+    (errore) => {
+      delete inPiuInArrivo[codice];
+      throw errore;
+    },
+  );
+  return inPiuInArrivo[codice];
+}
+
+// Chi ha già scelto l'inglese comincia a scaricarlo subito, mentre l'app si apre. Lo stesso per la lingua in più.
 if (typeof window !== "undefined") {
   try {
-    if (localStorage.getItem("tritone-lingua") === "en") void caricaInglese().catch(() => undefined);
+    if (localStorage.getItem("tritone-lingua") === "en") {
+      void caricaInglese().catch(() => undefined);
+      const piu = localStorage.getItem(CHIAVE_IN_PIU);
+      if (eLinguaInPiu(piu)) void caricaInPiu(piu).catch(() => undefined);
+    }
   } catch {
     /* il telefono può bloccare la memoria locale */
   }
@@ -43,9 +92,10 @@ export function linguaAttuale(): Lingua {
   return linguaModulo;
 }
 
-function impostaLinguaModulo(lingua: Lingua) {
+function impostaLinguaModulo(lingua: Lingua, inPiu: LinguaInPiu | null = null) {
   linguaModulo = lingua;
-  impostaLocaleFormato(lingua);
+  SOPRA = lingua === "en" && inPiu ? (IN_PIU[inPiu] ?? null) : null;
+  impostaLocaleFormato(lingua, SOPRA ? inPiu : null);
 }
 
 function sostituisci(testo: string, vars: Record<string, string | number>): string {
@@ -124,10 +174,11 @@ function daModello(lingua: Lingua, it: string): string | null {
 export function traduci(lingua: Lingua, it: string, vars?: Record<string, string | number>): string {
   if (!it) return it;
   if (vars) {
-    const template = lingua === "en" ? (EN[it] ?? it) : it;
+    const template = lingua === "en" ? (SOPRA?.[it] ?? EN[it] ?? it) : it;
     return sostituisci(template, vars);
   }
   if (lingua !== "en") return it;
+  if (SOPRA?.[it]) return SOPRA[it];
   if (EN[it]) return EN[it];
   return daModello(lingua, it) ?? it;
 }
@@ -167,14 +218,55 @@ export function erroreChiaro(raw: string, fallback: string): string {
   return testo;
 }
 
-const LinguaContext = createContext<{ lingua: Lingua; setLingua: (next: Lingua) => void }>({
+type LinguaInUso = {
+  lingua: Lingua;
+  setLingua: (next: Lingua) => void;
+  /** la lingua in più accesa (sopra l'inglese), oppure null */
+  inPiu: LinguaInPiu | null;
+  setInPiu: (next: LinguaInPiu | null) => void;
+};
+
+const LinguaContext = createContext<LinguaInUso>({
   lingua: "it",
   setLingua: () => undefined,
+  inPiu: null,
+  setInPiu: () => undefined,
 });
 
 export function LinguaProvider({ children }: { children: ReactNode }) {
   const [lingua, setLinguaState] = useState<Lingua>("it");
   const voluta = useRef<Lingua>("it");
+  const [inPiuPronta, setInPiuPronta] = useState<LinguaInPiu | null>(null);
+  const inPiuVoluta = useRef<LinguaInPiu | null>(null);
+
+  // La lingua in più si accende quando il suo dizionario è arrivato: fino a quel momento si legge l'inglese.
+  const applicaInPiu = useCallback((next: LinguaInPiu | null) => {
+    inPiuVoluta.current = next;
+    if (!next || IN_PIU[next]) {
+      setInPiuPronta(next);
+      return;
+    }
+    const accendi = () => {
+      if (inPiuVoluta.current === next) setInPiuPronta(next);
+    };
+    caricaInPiu(next).then(accendi, () => {
+      window.addEventListener("online", () => void caricaInPiu(next).then(accendi, () => undefined), { once: true });
+    });
+  }, []);
+
+  const setInPiu = useCallback(
+    (next: LinguaInPiu | null) => {
+      const clean = eLinguaInPiu(next) ? next : null;
+      try {
+        if (clean) localStorage.setItem(CHIAVE_IN_PIU, clean);
+        else localStorage.removeItem(CHIAVE_IN_PIU);
+      } catch {
+        /* il telefono può bloccare la memoria locale */
+      }
+      applicaInPiu(clean);
+    },
+    [applicaInPiu],
+  );
 
   // L'inglese si accende quando il suo dizionario è arrivato: fino a quel momento l'app resta in italiano.
   const applica = useCallback((clean: Lingua) => {
@@ -205,29 +297,35 @@ export function LinguaProvider({ children }: { children: ReactNode }) {
     [applica],
   );
 
-  impostaLinguaModulo(lingua);
+  // La lingua in più vale solo sopra l'inglese: chi torna all'italiano la spegne senza perderla.
+  const inPiu = lingua === "en" ? inPiuPronta : null;
+  impostaLinguaModulo(lingua, inPiu);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("tritone-lingua");
       if (saved === "en" || saved === "it") applica(saved);
+      const piu = localStorage.getItem(CHIAVE_IN_PIU);
+      if (eLinguaInPiu(piu)) applicaInPiu(piu);
     } catch {
       /* ignora */
     }
-  }, [applica]);
+  }, [applica, applicaInPiu]);
 
   useEffect(() => {
-    document.documentElement.lang = lingua === "en" ? "en" : "it";
-  }, [lingua]);
+    document.documentElement.lang = inPiu ?? (lingua === "en" ? "en" : "it");
+  }, [lingua, inPiu]);
 
-  return <LinguaContext.Provider value={{ lingua, setLingua }}>{children}</LinguaContext.Provider>;
+  return <LinguaContext.Provider value={{ lingua, setLingua, inPiu, setInPiu }}>{children}</LinguaContext.Provider>;
 }
 
-export function useLingua(): { lingua: Lingua; setLingua: (next: Lingua) => void } {
+export function useLingua(): LinguaInUso {
   return useContext(LinguaContext);
 }
 
 export function useT(): Traduci {
-  const { lingua } = useContext(LinguaContext);
-  return useCallback((it: string, vars?: Record<string, string | number>) => traduci(lingua, it, vars), [lingua]);
+  const { lingua, inPiu } = useContext(LinguaContext);
+  // `inPiu` è tra le dipendenze perché cambia il dizionario che `traduci` guarda: chi ricorda `t` deve rifare i conti.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useCallback((it: string, vars?: Record<string, string | number>) => traduci(lingua, it, vars), [lingua, inPiu]);
 }
