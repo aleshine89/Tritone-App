@@ -432,6 +432,8 @@
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .print-table { display: table !important; }
+  /* Una riga di tabella non si spezza tra due fogli: in un elenco lungo passa intera al foglio dopo. */
+  tr { break-inside: avoid; }
   /* Sulla carta valgono i colori del tema chiaro: prima le scritte restavano chiare come sullo schermo scuro e uscivano grigie. */
   html {
     color-scheme: light;

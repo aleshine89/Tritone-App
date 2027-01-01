@@ -2085,7 +2085,7 @@ function SchedaUscita({ id }: { id: number }) {
             <p className="text-sm text-mist">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p>
             {giornata.riapertoIl ? (
               <p className="text-xs text-mist">
-                {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+                {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: formatWhen(giornata.primaChiusura), chi: giornata.riapertoDa || "—", riaperto: formatWhen(giornata.riapertoIl) })}
               </p>
             ) : null}
             <div className="grid grid-cols-2 gap-2 pt-2">
@@ -2160,11 +2160,11 @@ function SchedaUscita({ id }: { id: number }) {
           <p className="mt-1 text-sm text-ink-soft">{giornata.guidaNome}</p>
         </div>
         {giornata.responsabile ? <p className="mt-1 text-sm text-ink">{t("Responsabile dell'uscita: {nome}", { nome: giornata.responsabile })}</p> : null}
-        {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: giornata.chiusaPrima.replace("T", " ") })}</p> : null}
+        {giornata.chiusaPrima ? <p className="mt-2 text-sm text-ink">{t("Verifica brevetti chiusa il {quando}.", { quando: formatWhen(giornata.chiusaPrima) })}</p> : null}
         {giornata.chiusaDopo ? <p className="mt-1 text-sm text-ink">{t("Registro chiuso il {quando}. Conservare almeno 6 mesi.", { quando: formatWhen(giornata.chiusaDopo) })}</p> : null}
         {giornata.riapertoIl ? (
           <p className="mt-1 text-sm text-ink">
-            {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: (giornata.primaChiusura ?? "").replace("T", " "), chi: giornata.riapertoDa || "—", riaperto: giornata.riapertoIl.replace("T", " ") })}
+            {t("Chiuso la prima volta il {quando}, riaperto da {chi} il {riaperto}.", { quando: formatWhen(giornata.primaChiusura), chi: giornata.riapertoDa || "—", riaperto: formatWhen(giornata.riapertoIl) })}
           </p>
         ) : null}
         {verbale ? <VerbaleLetto verbale={verbale} /> : null}
