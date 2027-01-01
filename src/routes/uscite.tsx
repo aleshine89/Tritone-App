@@ -808,8 +808,13 @@ function testoBrevetto(item: CandidatoUscita, t: Traduci): string {
   return t("{brevetto}, {metri} m", { brevetto: titolo, metri });
 }
 
+/** Chi fa la prova sale con scritto «Prova subacquea»: si legge nella lingua dell'app. Il nome di un corso resta com'è scritto. */
+function livelloAllievo(livello: string, t: Traduci): string {
+  return livello === "Prova subacquea" ? t("Prova subacquea") : livello;
+}
+
 function rigaBrevetto(row: { allievo: boolean; didattica: string; livello: string; numeroBrevetto: string }, t: Traduci) {
-  if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: row.livello }) : t("Allievo, senza brevetto");
+  if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: livelloAllievo(row.livello, t) }) : t("Allievo, senza brevetto");
   return [row.didattica, row.livello, row.numeroBrevetto].filter(Boolean).join(" ");
 }
 
@@ -1457,7 +1462,7 @@ function SchedaUscita({ id }: { id: number }) {
     try {
       for (const item of daAggiungere) {
         ultimo = await aggiungiPartecipante({
-          data: { id, gruppoId, userId: item.userId, cognome: item.cognome, nome: item.nome, didattica: item.didattica, livello: item.livello, numero: item.numero, allievo: false },
+          data: { id, gruppoId, userId: item.userId, cognome: item.cognome, nome: item.nome, didattica: item.didattica, livello: item.livello, numero: item.numero, allievo: item.allievo === true },
         });
         fatti += 1;
       }
@@ -1475,7 +1480,7 @@ function SchedaUscita({ id }: { id: number }) {
   }
 
   function etichettaBrevetto(row: FoglioBarca["righe"][number]): string {
-    if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: row.livello }) : t("Allievo, senza brevetto");
+    if (row.allievo) return row.livello ? t("Allievo · {livello}", { livello: livelloAllievo(row.livello, t) }) : t("Allievo, senza brevetto");
     return [row.didattica, row.livello, row.numeroBrevetto].filter(Boolean).join(" ") || t("Brevetto non indicato");
   }
 
@@ -2256,7 +2261,7 @@ function SchedaUscita({ id }: { id: number }) {
                     {delGiorno.map((item) => (
                       <li key={item.userId}>
                         <RigaSpunta spuntato={scelti.includes(item.userId)} disabled={busy} onClick={() => spunta(item.userId)} nome={`${item.cognome} ${item.nome}`}>
-                          <span className="mt-0.5 block text-xs text-mist">{testoBrevetto(item, t)}</span>
+                          <span className="mt-0.5 block text-xs text-mist">{item.allievo ? t("Allievo · {livello}", { livello: livelloAllievo(item.livello, t) }) : testoBrevetto(item, t)}</span>
                           {item.periodoInizio && item.periodoFine ? (
                             <span className="mt-0.5 block text-xs text-mist">
                               {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}

@@ -4,8 +4,9 @@ import { miniFotoValida } from "@/lib/foto-mini";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
-import { formByKey, campiMancanti, spunteMaiViste, haCampiChiusi, campoInBusta, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
+import { formByKey, campiMancanti, condizioneVera, spunteMaiViste, haCampiChiusi, campoInBusta, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
 import { INFORMATIVA_VERSION } from "@/lib/informativa";
+import { PARTECIPANTE, attivitaValida, moduliRichiesti } from "@/lib/attivita-moduli";
 import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
 import { LEGALI_PACCHETTO, copreLegali, dichiarazioniDi, testoDi, versioneDi, type TipoLegale } from "@/lib/legali";
@@ -150,6 +151,10 @@ export type SubmissionListItem = {
   /** giorni dell'uscita scelti nel modulo (AAAA-MM-GG), vuoti se il modulo non li ha */
   periodoDal?: string;
   periodoAl?: string;
+  /** «Cosa vieni a fare?» scritto nel modulo (immersione, refresh, prova, corso); vuoto nei moduli di prima */
+  attivita?: string;
+  /** il corso scritto nella Scheda partecipante («Open Water») */
+  corsoNome?: string;
 };
 
 export type Notice = {
@@ -810,6 +815,16 @@ function cleanPayload(form: FormDef, raw: unknown): Record<string, string> {
       const nome = source[`${field.key}_nome`];
       if (typeof nome === "string" && nome.trim()) data[`${field.key}_nome`] = nome.trim().slice(0, 160);
     }
+  }
+  // «Cosa vieni a fare?»: solo una delle scelte previste dal modulo; il resto non si salva
+  if ("attivita" in data) {
+    const campo = form.fields.find((field) => field.type === "select" && field.key === "attivita");
+    if (!campo || campo.type !== "select" || !campo.options.some((option) => option.value === data.attivita)) data.attivita = "";
+  }
+  if (form.key === PARTECIPANTE && data.attivita !== "corso") data.corso_nome = "";
+  // una spunta che per questa scelta non si vede non resta firmata per sbaglio (es. «nei limiti del mio brevetto» in una prova)
+  for (const field of form.fields) {
+    if (field.type === "check" && !condizioneVera(field.showWhen, data)) data[field.key] = "";
   }
   if (form.key === "registro-immersione" && data.didattica !== "Altro" && data.didattica !== "Altra") data.didattica_specifica = "";
   if (form.key === "registro-immersione" && data.tipo_attivita !== "Tecnica") data.decompressiva = "";
@@ -2208,6 +2223,7 @@ const MODULI_SOLA_LETTURA = new Set([
   "questionario-medico",
   "brevetto-esperienza",
   "informativa-consenso",
+  PARTECIPANTE,
 ]);
 
 export const saveSubmission = createServerFn({ method: "POST" })
@@ -2970,7 +2986,10 @@ export const listSubmissions = createServerFn({ method: "GET" })
       const payload = asPayload(row.payload);
       const extra = extraOf(row.form_key, payload);
       const periodo = periodoIndicato(payload);
+      const attivita = attivitaValida(payload.attivita) ?? "";
       return {
+        attivita,
+        corsoNome: row.form_key === PARTECIPANTE && attivita === "corso" ? (payload.corso_nome ?? "").trim() : "",
         periodoDal: periodo?.inizio ?? "",
         periodoAl: periodo?.fine ?? "",
         id: Number(row.id),
@@ -8182,6 +8201,8 @@ export type CandidatoUscita = {
   didatticaSpecifica: string;
   periodoInizio: string;
   periodoFine: string;
+  /** ha mandato la Scheda partecipante (prova o corso): sull'uscita sale come allievo, senza brevetto */
+  allievo?: boolean;
 };
 
 export type RigaUscita = {
@@ -8647,6 +8668,46 @@ export const listCandidatiUscita = createServerFn({ method: "POST" })
         `
       : [];
     const giornoRows = ultimeSchede.filter((row) => schedaCopreGiorno(row.payload, row.dive_date, giorno));
+    // «Cosa vieni a fare?»: chi fa una prova o un corso manda la Scheda partecipante, non la Scheda subacqueo
+    const ultimePartecipanti = giorno
+      ? await sql<{ user_id: string; payload: unknown; dive_date: string | null }>`
+          select distinct on (s.user_id) s.user_id, s.payload, s.dive_date::text as dive_date
+          from submissions s
+          where s.club_id = ${profile.clubId}
+            and s.status = 'inviato'
+            and s.form_key = 'scheda-partecipante'
+          order by s.user_id, s.created_at desc, s.id desc
+        `
+      : [];
+    const conScheda = new Set(giornoRows.map((row) => row.user_id));
+    const allievi: CandidatoUscita[] = ultimePartecipanti
+      .filter((row) => !conScheda.has(row.user_id) && schedaCopreGiorno(row.payload, row.dive_date, giorno))
+      .flatMap((row) => {
+        const dati = oggettoPayload(row.payload);
+        const cognome = testoCampo(dati, "cognome");
+        const nome = testoCampo(dati, "nome");
+        if (!cognome && !nome) return [];
+        const periodo = periodoIndicato(row.payload);
+        const cosa = testoCampo(dati, "attivita") === "corso" ? testoCampo(dati, "corso_nome") || "Corso" : "Prova subacquea";
+        return [
+          {
+            userId: row.user_id,
+            nome,
+            cognome,
+            didattica: "",
+            livello: cosa,
+            numero: "",
+            fonte: "modulo" as const,
+            dataBrevetto: "",
+            nomeBrevetto: "",
+            profondita: null,
+            didatticaSpecifica: "",
+            periodoInizio: periodo?.inizio ?? "",
+            periodoFine: periodo?.fine ?? "",
+            allievo: true,
+          },
+        ];
+      });
     const archivioRows = await sql<{
       user_id: string;
       nome: string;
@@ -8808,7 +8869,7 @@ export const listCandidatiUscita = createServerFn({ method: "POST" })
       return [item];
     }));
     return {
-      delGiorno,
+      delGiorno: ordina([...delGiorno, ...allievi]),
       archivio: presenti(archivioRows),
     };
   });
@@ -9257,24 +9318,27 @@ export const listUscite = createServerFn({ method: "POST" })
 
 export type ModuliUscita = { chiavi: string[]; persone: { userId: string; mancanti: string[] }[] };
 
-type ModuloInviato = { user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null };
+type ModuloInviato = { id: number; user_id: string; form_key: string; payload: unknown; giorno: string; dive_date: string | null };
+
+/** I moduli buoni per quel giorno, persona per persona, e l'attività scritta nel più recente («Cosa vieni a fare?»). */
+type ModuliDelGiorno = { fatte: Map<string, Set<string>>; attivitaDi: Map<string, string> };
 
 /**
  * I moduli del giorno che valgono per quel giorno, persona per persona.
  * Con `ids` guarda solo quelle persone (l'uscita); senza, tutto il diving (la home).
  */
-async function moduliValidiNelGiorno(sql: Sql, clubId: number, giorno: string, ids: string[] | null): Promise<Map<string, Set<string>>> {
+async function moduliValidiNelGiorno(sql: Sql, clubId: number, giorno: string, ids: string[] | null): Promise<ModuliDelGiorno> {
   // qui servono solo periodo e giorno d'immersione: bastano quelli del riassunto (migrazione 0104)
   const inviate = ids
     ? await sql.query<ModuloInviato>(
-        `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+        `select id, user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
          from submissions
          where club_id = $1 and status = 'inviato' and user_id = any($2::text[]) and created_at > $3::date - interval '60 days'`,
         [clubId, ids, giorno],
       )
     : // tutto il diving: il database scarta già i moduli che di sicuro non valgono per quel giorno
       await sql.query<ModuloInviato>(
-        `select user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
+        `select id, user_id, form_key, riassunto as payload, dive_date::text as dive_date, to_char(created_at at time zone 'Europe/Rome', 'YYYY-MM-DD') as giorno
          from submissions
          where club_id = $1 and status = 'inviato' and user_id is not null and created_at > $2::date - interval '60 days'
            and (riassunto->>'data_fine' >= $3 or left(dive_date::text, 10) = $3 or left(riassunto->>'data_immersione', 10) = $3
@@ -9282,6 +9346,8 @@ async function moduliValidiNelGiorno(sql: Sql, clubId: number, giorno: string, i
         [clubId, giorno, giorno],
       );
   const fatte = new Map<string, Set<string>>();
+  const attivitaDi = new Map<string, string>();
+  const piuRecente = new Map<string, number>();
   for (const row of inviate) {
     const key = row.form_key === "scheda-cliente" ? "registro-immersione" : row.form_key;
     // La Scheda subacqueo vale come per l'elenco «del giorno» dell'uscita; gli altri moduli per periodo o giorno d'invio.
@@ -9293,8 +9359,13 @@ async function moduliValidiNelGiorno(sql: Sql, clubId: number, giorno: string, i
     const set = fatte.get(row.user_id) ?? new Set<string>();
     set.add(key);
     fatte.set(row.user_id, set);
+    const attivita = attivitaValida(asPayload(row.payload).attivita);
+    if (attivita && Number(row.id) > (piuRecente.get(row.user_id) ?? 0)) {
+      piuRecente.set(row.user_id, Number(row.id));
+      attivitaDi.set(row.user_id, attivita);
+    }
   }
-  return fatte;
+  return { fatte, attivitaDi };
 }
 
 async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number): Promise<ModuliUscita & { data: string }> {
@@ -9308,11 +9379,12 @@ async function moduliMancantiUscita(sql: Sql, clubId: number, uscitaId: number):
   `;
   const ids = righe.map((r) => r.user_id).filter(Boolean);
   if (!ids.length) return { data: giorno, chiavi, persone: [] };
-  const fatte = await moduliValidiNelGiorno(sql, clubId, giorno, ids);
+  const { fatte, attivitaDi } = await moduliValidiNelGiorno(sql, clubId, giorno, ids);
   return {
     data: giorno,
     chiavi,
-    persone: ids.map((userId) => ({ userId, mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) })),
+    // a ognuno i moduli della sua attività; chi è su un'uscita è in mare, quindi anche il refresh vuole la Scheda subacqueo
+    persone: ids.map((userId) => ({ userId, mancanti: moduliRichiesti(attivitaDi.get(userId), true).filter((k) => !fatte.get(userId)?.has(k)) })),
   };
 }
 
@@ -9326,13 +9398,14 @@ async function moduliMancantiOggi(sql: Sql, clubId: number): Promise<ModuliDiOgg
   const giorno = todayRome();
   const { moduliDelGiornoSub } = await import("@/lib/moduli-oggi");
   const chiavi = moduliDelGiornoSub().map((form) => form.key);
-  const fatte = await moduliValidiNelGiorno(sql, clubId, giorno, null);
+  const { fatte, attivitaDi } = await moduliValidiNelGiorno(sql, clubId, giorno, null);
   const aBordo = await sql<{ user_id: string }>`
     select distinct r.user_id
     from uscita_righe r join uscite u on u.id = r.uscita_id
     where u.club_id = ${clubId} and u.data::text = ${giorno} and r.user_id is not null
   `;
-  const ids = new Set<string>(aBordo.map((r) => r.user_id).filter(Boolean));
+  const inMare = new Set<string>(aBordo.map((r) => r.user_id).filter(Boolean));
+  const ids = new Set<string>(inMare);
   for (const [userId, set] of fatte) if (chiavi.some((k) => set.has(k))) ids.add(userId);
   if (!ids.size) return { giorno, chiavi, persone: [] };
   const nomi = await sql.query<{ user_id: string; nome: string; cognome: string }>(
@@ -9341,7 +9414,7 @@ async function moduliMancantiOggi(sql: Sql, clubId: number): Promise<ModuliDiOgg
   );
   const nomeDi = new Map(nomi.map((r) => [r.user_id, `${r.cognome ?? ""} ${r.nome ?? ""}`.trim()]));
   const persone = [...ids]
-    .map((userId) => ({ userId, nome: nomeDi.get(userId) || "—", mancanti: chiavi.filter((k) => !fatte.get(userId)?.has(k)) }))
+    .map((userId) => ({ userId, nome: nomeDi.get(userId) || "—", mancanti: moduliRichiesti(attivitaDi.get(userId), inMare.has(userId)).filter((k) => !fatte.get(userId)?.has(k)) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "it"));
   return { giorno, chiavi, persone };
 }

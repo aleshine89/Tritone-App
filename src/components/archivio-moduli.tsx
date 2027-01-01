@@ -9,6 +9,7 @@ import { TestataStampa } from "@/components/testata-stampa";
 import { CartelloModuli } from "@/components/cartello-moduli";
 import { listSubmissions, type SubmissionListItem } from "@/lib/fondale.functions";
 import { formByKey, GROUP_LABEL } from "@/lib/forms";
+import { nomeAttivita } from "@/lib/attivita-moduli";
 import { formatDay, formatWhen, sortLabel } from "@/lib/format";
 import { messaggioErrore, linguaAttuale, useT } from "@/lib/i18n";
 
@@ -24,6 +25,7 @@ const tipi = [
   { id: "", label: "Tutti i moduli" },
   { id: "scheda-socio", label: "Scheda socio" },
   { id: "registro-immersione", label: "Scheda subacqueo" },
+  { id: "scheda-partecipante", label: "Scheda partecipante" },
   { id: "questionario-medico", label: "Questionario medico" },
   { id: "brevetto-esperienza", label: "Brevetto ed esperienza" },
   { id: "informativa-consenso", label: "Informativa e consenso" },
@@ -280,7 +282,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
                   <Link to="/scheda/$id" params={{ id: String(row.id) }} className="-my-3 inline-flex min-h-11 items-center font-medium">
                     {row.subjectName}
                   </Link>
-                  <div className="text-xs text-ink-soft">{row.extra}</div>
+                  <div className="text-xs text-ink-soft">{[row.extra, perCosa(row, t)].filter(Boolean).join(" · ")}</div>
                 </td>
                 <td className="px-3 py-3">{title ? t(title) : null}</td>
                 <td className="px-3 py-3 tabular-nums">{formatDay(row.diveDate)}</td>
@@ -424,9 +426,17 @@ function Calendario({
   );
 }
 
+/** Per cosa è il modulo, quando non è la solita immersione: «Prova subacquea», «Corso · Open Water», «Refresh». */
+function perCosa(row: SubmissionListItem, t: ReturnType<typeof useT>): string {
+  const nome = row.attivita && row.attivita !== "immersione" ? nomeAttivita(row.attivita) : "";
+  if (!nome) return "";
+  return [t(nome), row.corsoNome].filter(Boolean).join(" · ");
+}
+
 function RowCard({ row }: { row: SubmissionListItem }) {
   const t = useT();
   const title = formByKey(row.formKey)?.title;
+  const cosa = perCosa(row, t);
   const nuovo = row.status === "inviato" && !row.letto;
   return (
     <Link to="/scheda/$id" params={{ id: String(row.id) }} className="block rounded-2xl border border-line bg-deep px-4 py-3">
@@ -436,7 +446,12 @@ function RowCard({ row }: { row: SubmissionListItem }) {
         <span className="min-w-0">{row.subjectName}</span>
         {nuovo ? <span className="sr-only">· {t("Da leggere")}</span> : null}
       </p>
-      {title ? <p className="mt-1 text-sm text-mist">{t(title)}</p> : null}
+      {title ? (
+        <p className="mt-1 text-sm text-mist">
+          {t(title)}
+          {cosa ? <span className="text-foam"> · {cosa}</span> : null}
+        </p>
+      ) : null}
       {/* La scheda dello staff ha come data la scadenza del certificato medico: la riga lo dice, sennò sembra il giorno del modulo (1/1/2027). */}
       {row.diveDate ? (
         <p className="mt-1 text-xs text-mist">
