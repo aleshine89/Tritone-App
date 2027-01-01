@@ -630,6 +630,15 @@
   .cartello-link { grid-area: link; align-items: flex-start; margin-top: 6mm !important; }
   .cartello-piede { grid-area: piede; justify-self: center; margin-top: 7mm !important; }
 }
+/* Su un foglio alto (un A4 in piedi coi margini normali) c'è più posto: il QR cresce e il cartello prende aria.
+   Così è alto 262 mm e vale solo se il foglio ne ha almeno 268; altrimenti resta la misura stretta (249 mm), che sta anche nel Letter. */
+@media print and (orientation: portrait) and (min-height: 268mm) {
+  .cartello-titolo { margin-top: 10mm !important; }
+  .cartello-qr { margin-top: 8.5mm; }
+  .cartello-qr img { width: 76mm; height: 76mm; }
+  .cartello-passi { margin-top: 8.5mm !important; }
+  .cartello-link { margin-top: 7.5mm !important; }
+}
 
 html.chiara :is(a, button, label).bg-lagoon,
 html.chiara :is(a, button).bg-tide {
