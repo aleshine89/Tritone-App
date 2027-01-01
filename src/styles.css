@@ -478,9 +478,15 @@
   /* Il modulo da compilare: sulla carta ogni passo sta a tutta larghezza, uno sotto l'altro, coi campi in colonna come sullo schermo.
      Prima i passi nascosti uscivano affiancati a due a due, ognuno stretto in mezzo foglio, e si dividevano male tra un foglio e l'altro. */
   .passo-nascosto { display: grid !important; }
-  /* Un campo (etichetta e riga da riempire) non si divide tra due fogli.
-     L'elenco delle spunte è lungo: si divide tra un gruppo e l'altro, non a metà di un gruppo. */
-  .passo-modulo > div > :not(.spunte-modulo), .spunte-gruppo, .paper dl > div { break-inside: avoid; }
+  /* Un campo (etichetta e riga da riempire) non si divide tra due fogli. */
+  .passo-modulo > div > *, .spunte-gruppo, .paper dl > div { break-inside: avoid; }
+  /* L'elenco delle spunte (le specialità) è lungo: sulla carta ogni gruppo è una riga a sé del modulo, come un campo,
+     e tra un foglio e l'altro si divide solo tra due gruppi, mai a metà di un gruppo.
+     Lasciato in un blocco unico, Chrome lo spezzava dentro la griglia e le righe dopo l'elenco si stampavano sopra l'ultimo gruppo. */
+  .spunte-modulo, .spunte-modulo > div { display: contents; }
+  .spunte-modulo > legend, .spunte-gruppo { grid-column: 1 / -1; }
+  .spunte-modulo > legend { margin-bottom: 0 !important; break-inside: avoid; }
+  .spunte-gruppo { margin-block: 0 !important; }
   /* Un titolo non resta da solo in fondo al foglio: occupa anche lo spazio del primo campo, e se quello spazio non c'è passa al foglio dopo.
      (Dentro una griglia `break-after: avoid` non basta: su 36 impaginazioni di prova un titolo restava solo in 8.) */
   .titolo-passo, .titolo-sezione { break-inside: avoid; }
