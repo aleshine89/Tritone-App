@@ -72,33 +72,6 @@ export function viaggiVisibili(viaggi: ViaggioBreve[]): ViaggioBreve[] {
   return viaggi.filter((item) => item.mio !== "ospito");
 }
 
-export function ViaggiDelGiorno({
-  viaggi,
-  giorno,
-  onApri,
-}: {
-  viaggi: ViaggioBreve[];
-  giorno: string;
-  onApri: (id: number) => void;
-}) {
-  const t = useT();
-  const qui = viaggiVisibili(viaggi).filter((item) => item.dal <= giorno && item.al >= giorno);
-  if (!qui.length) return null;
-  return (
-    <ul className="mt-3 grid gap-2">
-      {qui.map((item) => (
-        <li key={item.id}>
-          <button type="button" className="min-h-11 w-full rounded-2xl border border-line bg-deep px-4 py-3 text-left" onClick={() => onApri(item.id)}>
-            <p className="text-xs uppercase tracking-wide text-lagoon">{t("Viaggio")}</p>
-            <p className="mt-1 text-sm font-medium">{item.titolo}</p>
-            <p className="mt-1 text-xs text-mist">{formatDay(item.dal)} – {formatDay(item.al)} · {item.ospite}</p>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function NuovoViaggio({ onCreato, onAnnulla }: { onCreato: (id: number) => void; onAnnulla: () => void }) {
   const t = useT();
   const [titolo, setTitolo] = useState("");
@@ -1063,12 +1036,6 @@ function TappetoFirma({ onChange }: { onChange: (data: string, tratti: number) =
 
 function titoloModulo(chiave: string): string {
   return MODULI.find((item) => item[0] === chiave)?.[1] ?? chiave;
-}
-
-function etichettaOrigine(origine: string, t: (testo: string) => string): string {
-  if (origine === "mano") return t("Non ha l'app");
-  if (origine === "invito") return t("Invitato");
-  return t("Socio");
 }
 
 function etichettaStato(stato: string, suTritone: boolean, t: (testo: string) => string): string {

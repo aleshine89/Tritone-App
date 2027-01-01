@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
 import { FondaleVuoto, Iniziali, Sagome } from "@/components/bello";
 import { Link } from "@tanstack/react-router";
-import { Users, Waves } from "lucide-react";
+import { Waves } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
 import { FotoPiena } from "@/components/foto-vista";
 import { DocumentiSocio } from "@/components/documenti-socio";
@@ -29,33 +29,6 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { chiedi } from "@/components/chiedi";
 
 type SceltaNumero = "nuovo" | "precedente";
-
-export function PulsanteSoci() {
-  const t = useT();
-  const [inAttesa, setInAttesa] = useState<number | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    listaSoci()
-      .then((value) => {
-        if (live) setInAttesa(value.inAttesa.length);
-      })
-      .catch(() => {
-        if (live) setInAttesa(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  return (
-    <Link to="/soci" className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-deep px-4 text-base font-medium text-foam">
-      <Users className="size-5 shrink-0 text-lagoon" aria-hidden />
-      <span className="flex-1">{t("Soci")}</span>
-      {inAttesa ? <span className="text-xs font-normal text-warning">{t("{n} in attesa", { n: inAttesa })}</span> : null}
-    </Link>
-  );
-}
 
 export function AreaSoci() {
   const t = useT();

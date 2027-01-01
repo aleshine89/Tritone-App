@@ -9,7 +9,7 @@ import { formatDay, formatGiornoLungo, formatGiornoMese } from "@/lib/format";
 import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
 import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
-import { LinguaRapidaAccount } from "@/components/lingua-account";
+import { LinguaRapidaModuli } from "@/components/lingua-account";
 import { SOCIO, STAFF, giornoLocale, leggiQuando, perQuando, ricordaQuando, valePer } from "@/lib/moduli-oggi";
 import { giorniTra, spostaGiorno, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { CalendarioGiorni } from "@/components/calendario-giorni";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/moduli")({ component: Page });
 
 function Page() {
   return (
-    <AppFrame>
+    <AppFrame moduli>
       <Catalog />
     </AppFrame>
   );
@@ -75,7 +75,6 @@ function ricorda(id: number) {
 }
 
 function Catalog() {
-  const t = useT();
   const frame = useFondale();
   const latoScuola = (frame.owner || frame.desk) && !frame.comeCliente;
   const forms = FORMS.filter((form) => {
@@ -196,10 +195,10 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
 
   return (
     <div className="mx-auto max-w-3xl">
-      {/* La lingua si sceglie anche da qui (1/1/2027): è la prima pagina di chi arriva dal cartello del diving. */}
+      {/* La lingua dei moduli si sceglie da qui (1/1/2027): cambia solo i moduli, il resto dell'app resta nella lingua che aveva. */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
-        <LinguaRapidaAccount className="shrink-0" />
+        <LinguaRapidaModuli className="shrink-0" />
       </div>
       {/* Un solo arrivo (27/12/2026): finché il percorso «Completa i tuoi documenti» non è finito si va lì, come da Home e Profilo; dopo, ai dati del Profilo. */}
       {datiCompleti === false ? (

@@ -1,6 +1,6 @@
 import { useFondale } from "@/components/app-frame";
 import { TendinaRapida } from "@/components/lingua-rapida";
-import { daTendina, useSceltaLingua } from "@/lib/scelta-lingua";
+import { daTendina, useSceltaLingua, useSceltaLinguaModuli } from "@/lib/scelta-lingua";
 import { impostaLingua } from "@/lib/fondale.functions";
 import { LINGUE, useT, type Lingua } from "@/lib/i18n";
 
@@ -40,8 +40,15 @@ export function LinguaAccount({ semplice = false }: { semplice?: boolean }) {
   );
 }
 
-/** La scelta piccola (mappamondo e lingua) per le pagine dentro l'app: oggi la pagina «Moduli» del subacqueo. */
+/** La scelta piccola (mappamondo e lingua) per le pagine dentro l'app: i documenti da accettare. Cambia la lingua di tutta l'app. */
 export function LinguaRapidaAccount({ className = "" }: { className?: string }) {
   const { valore, busy, note, scegli } = useSceltaLingua(useSalvaLingua());
   return <TendinaRapida valore={valore} busy={busy} scegli={scegli} note={note} className={className} />;
+}
+
+/** Il mappamondo della pagina «Moduli» del subacqueo: cambia solo la lingua dei moduli, il resto dell'app resta com'è. */
+export function LinguaRapidaModuli({ className = "" }: { className?: string }) {
+  const t = useT();
+  const { valore, busy, scegli } = useSceltaLinguaModuli();
+  return <TendinaRapida valore={valore} busy={busy} scegli={scegli} etichetta={t("Lingua dei moduli")} className={className} />;
 }

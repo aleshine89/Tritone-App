@@ -16,7 +16,7 @@ function Page() {
   const versione = versioneDaIndirizzo(hash);
   const solaLettura = hash === "lettura" || hash === "#lettura" || versione != null;
   return (
-    <AppFrame>
+    <AppFrame moduli>
       <Existing key={`${id}-${versione?.numero ?? 0}`} id={id} solaLettura={solaLettura} versione={versione} />
     </AppFrame>
   );

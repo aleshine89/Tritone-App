@@ -16,12 +16,15 @@ export function TendinaRapida({
   busy,
   scegli,
   note,
+  etichetta,
   className = "",
 }: {
   valore: LinguaScelta;
   busy: boolean;
   scegli: (next: LinguaScelta) => Promise<void>;
   note?: string | null;
+  /** cosa cambia questa scelta, per chi usa il lettore di schermo (se manca: «Lingua») */
+  etichetta?: string;
   className?: string;
 }) {
   const t = useT();
@@ -29,7 +32,7 @@ export function TendinaRapida({
     <div className={`lingua-rapida no-print ${className}`.trim()}>
       <label className="relative inline-flex min-h-11 items-center rounded-full border border-line bg-abyss text-sm text-foam focus-within:border-lagoon">
         <Globe className="pointer-events-none absolute left-3 size-4 text-mist" aria-hidden />
-        <span className="sr-only">{t("Lingua")}</span>
+        <span className="sr-only">{etichetta ?? t("Lingua")}</span>
         <select
           value={valore}
           disabled={busy}

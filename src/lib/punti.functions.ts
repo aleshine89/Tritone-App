@@ -625,9 +625,6 @@ async function eliminaConStorico(sql: Sql, id: number, userId: string, clubId: n
 // «Cerca info in rete»: solo il titolare. Gemini cerca su Google e propone i campi; il diving controlla e salva.
 // Le fonti restano in punti_ricerche: le vede il gestore, non il diving né i sub.
 
-/** Ricerche per persona al giorno: il numero sta in gemini-limiti.ts (LIMITI_GEMINI), con il tetto di tutta l'app. */
-export const RICERCHE_AL_GIORNO = LIMITI_GEMINI.puntiPersona;
-
 export type InfoTrovate = {
   trovato: boolean;
   forma: FormaPunto | null;

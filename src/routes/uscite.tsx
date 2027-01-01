@@ -903,40 +903,6 @@ function RigaSpunta({ spuntato, disabled, onClick, nome, children }: { spuntato:
   );
 }
 
-function RigaSubScelta({
-  selezionato,
-  disabled,
-  onClick,
-  nome,
-  azione,
-  children,
-}: {
-  selezionato: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  nome: string;
-  azione: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left disabled:opacity-60 ${selezionato ? "border-lagoon bg-lagoon/15" : "border-line bg-deep active:border-lagoon active:bg-lagoon/15"}`}
-    >
-      <span className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${selezionato ? "border-lagoon bg-lagoon" : "border-lagoon"}`} aria-hidden>
-        {selezionato ? <span className="size-2.5 rounded-full bg-deep" /> : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-tight">{nome}</span>
-        {children}
-      </span>
-      <span className="shrink-0 text-xs text-lagoon">{azione}</span>
-    </button>
-  );
-}
-
 type Rientro = Pick<RigaUscita, "orarioFine" | "profondita" | "autorespiratore" | "miscela" | "percentualeO2">;
 type Comune = { orarioFine: string; profondita: string; autorespiratore: string; gas: string; o2: string; he: string };
 type Coda = { righe?: ({ id: number; nonImmerso?: boolean } & Rientro)[]; verbale?: VerbaleUscita & { base?: string } };
@@ -1161,7 +1127,6 @@ function SchedaUscita({ id }: { id: number }) {
   const [allievo, setAllievo] = useState({ cognome: "", nome: "", corso: "" });
   const [modo, setModo] = useState<"archivio" | "brevetto" | "allievo">("archivio");
   const [gruppoAperto, setGruppoAperto] = useState<number | null>(null);
-  const [sceltoId, setSceltoId] = useState<string | null>(null);
   const [scelti, setScelti] = useState<string[]>([]);
   const [comune, setComune] = useState<Comune>(COMUNE_VUOTO);
   const [diversi, setDiversi] = useState<number[]>([]);
@@ -1474,34 +1439,6 @@ function SchedaUscita({ id }: { id: number }) {
 
   function righeDaInviare() {
     return righeDaStato(giornata.righe, { appello, diversi, rientri, nonImmersi, comune, tempi, daInviare });
-  }
-
-  function aggiungiDa(item: CandidatoUscita, gruppoId: number) {
-    setSceltoId(item.userId);
-    setBusy(true);
-    setError(null);
-    void aggiungiPartecipante({
-      data: {
-        id,
-        gruppoId,
-        userId: item.userId,
-        cognome: item.cognome,
-        nome: item.nome,
-        didattica: item.didattica,
-        livello: item.livello,
-        numero: item.numero,
-        allievo: false,
-      },
-    })
-      .then((next) => {
-        setCerca("");
-        load(next);
-      })
-      .catch((reason: unknown) => setError(senzaRete(reason) ? t("Senza rete non posso aggiungere persone. Fallo in porto, poi in mare va avanti anche senza segnale.") : messaggioErrore(reason, "Non aggiunto.")))
-      .finally(() => {
-        setSceltoId(null);
-        setBusy(false);
-      });
   }
 
   function spunta(userId: string) {

@@ -235,12 +235,6 @@ function raccogli(photos: Photo[]): SpecieFoto[] {
   return out;
 }
 
-async function leggi(url: string): Promise<unknown> {
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error("Il database delle specie non risponde.");
-  return response.json();
-}
-
 async function taxonPieno(id: number, esito?: Esito): Promise<Taxon | null> {
   const body = (await leggiMorbido(`https://api.inaturalist.org/v1/taxa/${id}?locale=it`, 6000, esito)) as { results?: Taxon[] } | null;
   return body?.results?.[0] ?? null;
@@ -305,33 +299,6 @@ async function nomeAccettato(nome: string, esito?: Esito): Promise<string | null
     : [];
   const valido = rows.find((row) => row.valid_name)?.valid_name || rows.find((row) => row.scientificname)?.scientificname;
   return valido ? binomio(valido) : null;
-}
-
-async function nomeGbif(nome: string): Promise<string | null> {
-  const body = (await leggiMorbido(
-    `https://api.gbif.org/v1/species/match?name=${encodeURIComponent(binomio(nome))}&kingdom=Animalia`,
-  )) as { canonicalName?: string; confidence?: number; matchType?: string } | null;
-  if (!body?.canonicalName) return null;
-  if ((body.confidence ?? 0) < 90 && body.matchType !== "EXACT") return null;
-  return binomio(body.canonicalName);
-}
-
-async function nomeEol(nome: string): Promise<string | null> {
-  const body = (await leggiMorbido(
-    `https://eol.org/api/search/1.0.json?q=${encodeURIComponent(binomio(nome))}&page=1&exact=true`,
-    8000,
-  )) as { results?: { title?: string }[] } | null;
-  const title = body?.results?.find((item) => item.title && item.title.split(" ").length >= 2)?.title;
-  return title ? binomio(title) : null;
-}
-
-async function nomeItis(nome: string): Promise<string | null> {
-  const body = (await leggiMorbido(
-    `https://www.itis.gov/ITISWebService/jsonservice/searchByScientificName?srchKey=${encodeURIComponent(binomio(nome))}`,
-    8000,
-  )) as { scientificNames?: { combinedName?: string }[] } | null;
-  const title = body?.scientificNames?.find((item) => item.combinedName && item.combinedName.split(" ").length >= 2)?.combinedName;
-  return title ? binomio(title) : null;
 }
 
 function binomio(nome: string): string {
@@ -615,9 +582,6 @@ export const riconosciSpecie = createServerFn({ method: "POST" })
     return risultato;
   });
 
-/** Tetto giornaliero di foto per persona: il numero sta in gemini-limiti.ts (LIMITI_GEMINI). */
-export const RICONOSCIMENTI_AL_GIORNO = LIMITI_GEMINI.specieFotoPersona;
-
 // Entra nell'impronta delle risposte salvate (riconoscimenti_cache): cambiandola, quelle di prima non si riusano più.
 // «foto-libere-1» (26/12/2026): le risposte salvate prima avevano foto con licenze non ammesse.
 const VERSIONE_RISPOSTE = "foto-libere-1";
@@ -719,19 +683,6 @@ async function chiediAlternative(apiKey: string, image: string, lettura: Lettura
   return candidatiDa(raw).map((item) => ({ ...item, alta: false }));
 }
 
-function unisci(prima: Candidato[], seconda: Candidato[]): Candidato[] {
-  const visti = new Set<string>();
-  const out: Candidato[] = [];
-  for (const item of [...prima, ...seconda]) {
-    const key = item.nome.toLowerCase();
-    if (!key || visti.has(key)) continue;
-    visti.add(key);
-    out.push(item);
-    if (out.length >= 6) break;
-  }
-  return out;
-}
-
 /** L'errore dell'ultima lettura di Gemini, tenuto dentro la singola richiesta. */
 type Lettura = { errore: string };
 
@@ -803,23 +754,6 @@ function domandaNota(primo: string, secondo: string): DomandaSpecie | undefined 
   const no = row.no === a ? primo : row.no === b ? secondo : "";
   if (!si || !no) return;
   return { testo: row.testo, si, no };
-}
-
-function jsonOggetto(raw: string): Record<string, unknown> | null {
-  const pulito = raw.replace(/```json|```/g, "").trim();
-  try {
-    const value = JSON.parse(pulito) as unknown;
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
-  } catch {
-    const match = pulito.match(/\{[\s\S]*\}/);
-    if (!match) return null;
-    try {
-      const value = JSON.parse(match[0]) as unknown;
-      return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  }
 }
 
 async function leggiVisione(apiKey: string, immagini: string[], text: string, lettura: Lettura, attesa = 25000): Promise<string | null> {
@@ -1229,80 +1163,6 @@ function nomeDi(item: Record<string, unknown>): string {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
-}
-
-type Zona = "adriatico" | "mediterraneo" | "mondo";
-
-const ZONA_TESTO: Record<Zona, string> = {
-  adriatico: "Segnalata in Adriatico",
-  mediterraneo: "Nel Mediterraneo",
-  mondo: "Fuori dal Mediterraneo",
-};
-
-async function contaGbif(nome: string, lat: string, lon: string): Promise<number> {
-  const body = (await leggiMorbido(
-    `https://api.gbif.org/v1/occurrence/search?scientificName=${encodeURIComponent(binomio(nome))}&decimalLatitude=${lat}&decimalLongitude=${lon}&limit=0`,
-    8000,
-  )) as { count?: number } | null;
-  return body?.count ?? 0;
-}
-
-async function contaObis(nome: string): Promise<number> {
-  const geometry = "POLYGON((12.2 40,19.6 40,19.6 45.8,12.2 45.8,12.2 40))";
-  const body = (await leggiMorbido(
-    `https://api.obis.org/occurrence?scientificname=${encodeURIComponent(binomio(nome))}&geometry=${encodeURIComponent(geometry)}&size=0`,
-    8000,
-  )) as { total?: number } | null;
-  return body?.total ?? 0;
-}
-
-async function zoneWorms(nome: string): Promise<{ adriatico: boolean; mediterraneo: boolean }> {
-  const body = await leggiMorbido(
-    `https://www.marinespecies.org/rest/AphiaRecordsByName/${encodeURIComponent(binomio(nome))}?like=false&marine_only=true`,
-    8000,
-  );
-  const rows = Array.isArray(body) ? (body as { valid_AphiaID?: number; AphiaID?: number }[]) : [];
-  const id = rows.find((row) => row.valid_AphiaID)?.valid_AphiaID || rows[0]?.AphiaID;
-  if (!id) return { adriatico: false, mediterraneo: false };
-  const dist = await leggiMorbido(`https://www.marinespecies.org/rest/AphiaDistributionsByAphiaID/${id}`, 8000);
-  const text = JSON.stringify(dist ?? "");
-  const adriatico = /adriatic|adriatico/i.test(text);
-  const mediterraneo = /mediterranean|mediterrane|aegean|tyrrhenian|ionian|ligurian|balear|alboran|levantine|marmara|adriatic/i.test(text);
-  return { adriatico, mediterraneo };
-}
-
-async function zonaDi(nome: string): Promise<Zona> {
-  const [gbifAdriatico, gbifMediterraneo, obisAdriatico, worms] = await Promise.all([
-    contaGbif(nome, "40,45.8", "12.2,19.6"),
-    contaGbif(nome, "30,46", "-6,36"),
-    contaObis(nome),
-    zoneWorms(nome),
-  ]);
-  if (gbifAdriatico > 0 || obisAdriatico > 0 || worms.adriatico) return "adriatico";
-  if (gbifMediterraneo > 0 || worms.mediterraneo) return "mediterraneo";
-  return "mondo";
-}
-
-async function segnaZona(
-  voci: { alta: boolean; scheda: SchedaSpecie }[],
-): Promise<{ alta: boolean; scheda: SchedaSpecie; zona: Zona }[]> {
-  const zone = await Promise.all(voci.map((item) => zonaDi(item.scheda.scientifico)));
-  return voci.map((item, index) => {
-    const zona = zone[index] ?? "mondo";
-    const segno = [item.scheda.segno, ZONA_TESTO[zona]].filter(Boolean).join(" · ");
-    return { alta: item.alta, scheda: { ...item.scheda, segno }, zona };
-  });
-}
-
-function pareggioDiMare(
-  opzioni: SchedaSpecie[],
-  segnati: { scheda: SchedaSpecie; zona: Zona }[],
-): SchedaSpecie[] {
-  const peso: Record<Zona, number> = { adriatico: 3, mediterraneo: 2, mondo: 1 };
-  const zone = new Map(segnati.map((item) => [item.scheda.scientifico.toLowerCase(), item.zona]));
-  return [...opzioni].sort(
-    (a, b) => (peso[zone.get(b.scientifico.toLowerCase()) ?? "mondo"] ?? 1) - (peso[zone.get(a.scientifico.toLowerCase()) ?? "mondo"] ?? 1),
-  );
 }
 
 async function risolvi(sql: Sql, richiesti: Candidato[]): Promise<{ alta: boolean; scheda: SchedaSpecie }[]> {

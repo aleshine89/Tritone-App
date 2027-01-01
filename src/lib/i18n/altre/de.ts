@@ -815,4 +815,5 @@ export const DE: Record<string, string> = {
   "PDF": "PDF",
   "Apro…": "Wird geöffnet…",
   "Apri il PDF": "PDF öffnen",
+  "Lingua dei moduli": "Sprache der Formulare",
 };
