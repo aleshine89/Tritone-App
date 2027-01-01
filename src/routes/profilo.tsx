@@ -18,7 +18,7 @@ import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { chiudiDiving, miaChiusura, nomeDaCodiceStaff } from "@/lib/fondale.functions";
 import { dimenticaInvito, invitoSalvato, linkInvito } from "@/lib/invito-staff";
 import { attivaStaff, aggiungiImbarcazione, aggiungiSecondoTitolare, becomeInstructor, chiediAffiliazione, chiediMezzoNautico, eliminaAccount, esciDalTitolare, esciDalloStaff, getAnagrafica, impostaTesseraSoci, leggiDownloadManuale, listImbarcazioni, listStaff, togliDalloStaff, impostaRuoloStaff, listaBusteScuola, listaBusteAltreScuola, chiaveDiChiRiceve, cambiaChiaveScuola, ricominciaChiaveScuola, richiesteStaff, rispondiRichiestaStaff, mieRichiesteStaff, type RichiestaStaff, miaAffiliazione, mieiStaff, passaScuola, registraDownloadManuale, riscattaAffiliazione, salvaAnagrafica, salvaChiaveScuola, secondoTitolare, setClubLogo, sospendiModuli, togliImbarcazione, togliSecondoTitolare, updateClub, updateProfile, type Affiliazione, type Allievo, type MembroStaff, type StaffMio } from "@/lib/fondale.functions";
-import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveMia, chiaveSulTelefono, chiaviCentro, codiceFilePerCopia, confermaChiaveCopiata, copiaLocale, cifraFile, decifra, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
+import { apriConChiaviDelTelefono, creaCoppia, cifra, chiaveDaCopiare, chiaveSulTelefono, chiaviCentro, confermaChiaveCopiata, copiaLocale, cifraFile, decifraConCentro, decifraFile, EVENTO_CHIAVI, importaChiaveMia, normalizzaPrivata, salvaChiaveSulTelefono, tieniChiaveDaCopiare, togliChiaveDalTelefono, tutteLeChiavi } from "@/lib/cifrario";
 import { istantaneaPersonale, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { TestoInformativa } from "@/components/informativa";
@@ -596,7 +596,6 @@ function ProfilePage() {
 
 function InvitaAmico() {
   const t = useT();
-  const frame = useFondale();
   const link = "https://tritoneapp.it";
   const [src, setSrc] = useState("");
   const [nota, setNota] = useState<string | null>(null);

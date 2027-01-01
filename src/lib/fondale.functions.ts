@@ -4725,25 +4725,6 @@ export const getLogPhoto = createServerFn({ method: "POST" })
     return rows[0].file_data;
   });
 
-/** La prima foto di un'immersione, intera: è la copertina del logbook (prima si scaricavano tutte le foto per mostrarne una). */
-export const primaFotoLog = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((input: unknown) => {
-    const id = Number((input as { id?: unknown } | null)?.id);
-    if (!Number.isInteger(id) || id <= 0) throw new Error("Immersione non valida.");
-    return { id };
-  })
-  .handler(async ({ context, data }): Promise<string | null> => {
-    const sql = await getSql();
-    const rows = await sql<{ file_data: string }>`
-      select file_data from logbook_photos
-      where entry_id = ${data.id} and user_id = ${context.userId}
-      order by id
-      limit 1
-    `;
-    return rows[0]?.file_data ?? null;
-  });
-
 /** Il telefono ha preparato la miniatura di una foto caricata prima che le miniature esistessero. */
 export const salvaMiniFotoLog = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

@@ -75,7 +75,6 @@ function ricorda(id: number) {
 }
 
 function Catalog() {
-  const t = useT();
   const frame = useFondale();
   const latoScuola = (frame.owner || frame.desk) && !frame.comeCliente;
   const forms = FORMS.filter((form) => {

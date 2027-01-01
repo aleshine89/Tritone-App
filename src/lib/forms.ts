@@ -190,15 +190,6 @@ const TITOLI_SOCCORSO: { value: string; label: string; group: string }[] = [
 
 const yn = (key: string, label: string): Field => ({ type: "yesno", key, label, required: true });
 
-const DIDATTICHE_NOTE = ["CEDIP", "CMAS", "FIPSAS", "GUE", "NAUI", "PADI", "RAID", "SDI/TDI", "SSI"];
-
-function opzioniDidattica(): { value: string; label: string }[] {
-  const nomi = [...DIDATTICHE_NOTE];
-  if (!nomi.some((nome) => nome.localeCompare("SNSI", "it", { sensitivity: "accent" }) === 0)) nomi.push("SNSI");
-  nomi.sort((a, b) => a.localeCompare(b, "it", { sensitivity: "base" }));
-  return [...nomi, "Altro"].map((value) => ({ value, label: value }));
-}
-
 function anniIscrizione(): { value: string; label: string }[] {
   const anno = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", year: "numeric" }).format(new Date()));
   return [anno, anno + 1].map((value) => ({ value: String(value), label: String(value) }));
@@ -976,12 +967,6 @@ export function formByKey(key: string): FormDef | null {
   return null;
 }
 
-export function formsForRole(role: Role): FormDef[] {
-  if (isStaff(role)) return FORMS;
-  if (role === "piattaforma") return [];
-  return FORMS.filter((form) => form.audience.includes(role));
-}
-
 export function subjectOf(form: FormDef, data: Record<string, string>): string {
   const value = form.subject(data).replace(/\s+/g, " ").trim();
   return (value || "Senza nominativo").slice(0, 180);
@@ -1013,19 +998,6 @@ export function medicalAlert(data: Record<string, string>): boolean {
   if (data.q3 === "si" || data.q5 === "si" || data.q10 === "si") return true;
   return Object.entries(data).some(([key, value]) => /^q[a-g]\d/.test(key) && value === "si");
 }
-
-export const CHECKLIST: Record<Role, string[]> = {
-  subacqueo: [
-    "scheda-socio",
-    "registro-immersione",
-    "questionario-medico",
-    "brevetto-esperienza",
-    "informativa-consenso",
-  ],
-  istruttore: ["scheda-istruttore"],
-  scuola: ["scheda-istruttore"],
-  piattaforma: [],
-};
 
 const PREFILL_DATES = new Set([
   "data_attivita",

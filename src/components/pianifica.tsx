@@ -2,7 +2,7 @@ import { numero, virgola } from "@/lib/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Errore } from "@/components/errore";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BookmarkPlus, BookOpen, ChevronDown, FileDown, FlaskConical, Gauge, GitCompare, Info, Lock, Timer, Waves } from "lucide-react";
+import { AlertTriangle, BookmarkPlus, BookOpen, ChevronDown, FileDown, Gauge, GitCompare, Info, Lock, Timer, Waves } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { TestataStampa } from "@/components/testata-stampa";
 import { SegnoPro } from "@/components/segno-pro";
@@ -11,7 +11,7 @@ import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { accettaScaricoPianificatore, statoScaricoPianificatore } from "@/lib/fondale.functions";
 import { scriviPdfPiano } from "@/lib/foglio-pdf";
 import { SCARICO_LINK } from "@/lib/scarico-pianificatore";
-import { CHIAVE_PIANO_LOGBOOK, ossigenoDopo, planDive, densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, serieGrafici, tempoNonDeco, type Algo, type CampioneGrafico, type PlanInput, type PlanResult, type Segment, type SerieGrafici } from "@/lib/planner";
+import { CHIAVE_PIANO_LOGBOOK, ossigenoDopo, planDive, densitaFondo, endAzoto, gasResiduo, intervalloSuperficie, litriPerGas, miscelaLoop, serieGrafici, tempoNonDeco, type Algo, type CampioneGrafico, type PlanInput, type PlanResult, type SerieGrafici } from "@/lib/planner";
 import { PannelloGrafici } from "@/components/grafici-piano";
 import { Differenze, Etichetta, GraficoPiano, Lavagnetta, Riepilogo, Schede, immagineLavagnetta, stiliGas, type NumeroRiepilogo, type PianoRiserva, type StileGas } from "@/components/piano-vista";
 import { condividiImmagine } from "@/lib/cartoline";
@@ -1002,28 +1002,6 @@ function ConfermaPiano({
   );
 }
 
-function Scarico({ onAccept, onRefuse }: { onAccept: () => void; onRefuse: () => void }) {
-  const t = useT();
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/80 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="scarico-titolo">
-      <div className="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-xl">
-        <h2 id="scarico-titolo" className="text-2xl">{t("Scarico di responsabilità")}</h2>
-        <div className="mt-3 grid gap-3 text-sm">
-          <p>{t("Questo pianificatore è solo uno studio. I tempi e le tappe possono essere sbagliati o incompleti.")}</p>
-          <p>{t("La responsabilità dell'immersione è soltanto tua: gas, quota, tappe e ogni scelta in acqua. Tritone e chi ha fatto questa app non rispondono di incidenti, danni o errori legati a questi calcoli.")}</p>
-          <p>{t("Non sostituisce un computer subacqueo, un planner validato né la formazione.")}</p>
-        </div>
-        <button type="button" className="mt-5 min-h-11 w-full rounded-full bg-lagoon px-4 text-sm font-medium" onClick={onAccept}>
-          {t("Accetto. La responsabilità è mia.")}
-        </button>
-        <button type="button" className="mt-2 min-h-11 w-full rounded-full border border-line px-4 text-sm" onClick={onRefuse}>
-          {t("Non accetto")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 type SchedaPiano = "piano" | "grafico" | "gas" | "riserva";
 
 /** Piani di riserva della lavagnetta: +5 minuti di fondo, +3 m, e il gas deco perso (circuito aperto) o il bailout (loop). */
@@ -1068,7 +1046,7 @@ function Piano({
   onRegistra: () => void;
 }) {
   const t = useT();
-  const { algo, gfLow, gfHigh, vpmLevel, depth, bottomMin, lastStop, result } = voce;
+  const { algo, gfLow, gfHigh, vpmLevel, depth, bottomMin, result } = voce;
   const titolo = algo === "vpm" ? `VPM-B +${vpmLevel}` : `${algo === "zhl16b" ? "ZHL-16B" : "ZHL-16C"} GF ${gfLow}/${gfHigh}`;
   const [scheda, setScheda] = useState<SchedaPiano>("piano");
   const [altro, setAltro] = useState(false);
@@ -1856,7 +1834,6 @@ function esitoRipetitiva(
 
 function Ricreativo({ onCambia }: { onCambia: () => void }) {
   const t = useT();
-  const frame = useFondale();
   // Il ricreativo, ripetitiva compresa, è nella versione base: niente lucchetto.
   const chiusa = false;
   const [gas, setGas] = useState<GasRicreativo>("aria");
@@ -2313,10 +2290,6 @@ function litriDisponibili(raw: string | undefined): number | undefined {
   const n = numberOrNull(testo);
   if (n == null || n < 0) return undefined;
   return n;
-}
-
-function tonoScorta(richiesti: number, hai: number | undefined): "ambra" | "rosso" | undefined {
-  return livelloScorta(richiesti, hai);
 }
 
 function normalizzaExtra(raw: unknown): ExtraPiano {

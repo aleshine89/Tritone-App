@@ -15,7 +15,7 @@ import { deleteSubmission, getAnagrafica, getBrevettoFile, getDocumentoFile, lis
 import { SceltaDiving } from "@/components/scelta-diving";
 import { TestataStampa } from "@/components/testata-stampa";
 import { InformativaCentro } from "@/components/informativa-centro";
-import { cifra, decifra, chiaveMia, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
+import { cifra, decifra, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
 import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
 import { emptyData, campiMancanti, spunteMaiViste, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
@@ -281,7 +281,6 @@ export function SchedaEditor({
     if (!viaggio || !form || !frame.profile) return;
     let live = true;
     const personaId = viaggio.personaId;
-    const clubNome = viaggio.clubNome;
     const chiave = form.key;
     const lettura = soloLettura;
     if (!lettura) {
@@ -2784,6 +2783,3 @@ function sezioniDi(fields: Field[], data: Record<string, string>, esenti?: Set<s
   return steps.filter((step) => step.fields.length > 0);
 }
 
-export function formReady(form: FormDef | null): form is FormDef {
-  return Boolean(form);
-}

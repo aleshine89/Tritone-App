@@ -49,8 +49,6 @@ export type Cubo = {
 
 const cubi = memoriaPezzi<Cubo>({ durata: DURATA, ricordaErrore: RICORDA_ERRORE, tettoNumero: 24 });
 
-export type FonteMare = { doi: string; prodotto: string };
-
 async function scarica(url: string): Promise<Uint8Array> {
   return blocchi.prendi(url, () =>
     scaricaConLimite(url).then(async (res) => {
@@ -311,23 +309,8 @@ export async function leggiSerie(
   return fuori;
 }
 
-export async function seriePunto(
-  prodotto: string,
-  include: string,
-  variabili: string[],
-  lat: number,
-  lon: number,
-  tempi: number[],
-): Promise<Record<string, Array<number | null>>> {
-  return leggiSerie(await cuboMare(prodotto, include, variabili), variabili, lat, lon, tempi);
-}
-
 export async function cuboMare(prodotto: string, include: string, variabili: string[]): Promise<Cubo> {
   const { base } = await arco(prodotto, include);
   return apriBase(base, variabili);
 }
 
-export async function doiProdotto(prodotto: string): Promise<string> {
-  const scheda = await json<{ "sci:doi"?: string }>(`https://stac.marine.copernicus.eu/metadata/${prodotto}/product.stac.json`);
-  return scheda["sci:doi"] ?? "";
-}

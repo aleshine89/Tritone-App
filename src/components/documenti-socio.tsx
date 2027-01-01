@@ -23,7 +23,6 @@ import { prepareFile } from "@/lib/prepare-file";
 type Kind = "medico" | "assicurazione";
 
 export function DocumentiSocio({ submissionId, puoCaricare, scadenzeChiare = false }: { submissionId: number; puoCaricare: boolean; scadenzeChiare?: boolean }) {
-  const t = useT();
   const ritaglio = useRitaglioDocumento();
   const [oggi, setOggi] = useState(oggiRoma);
   const [medico, setMedico] = useState<DocumentoSocioVoce | null>(null);

@@ -109,32 +109,3 @@ export function oggiRoma(adesso = new Date()): string {
   }).format(adesso);
 }
 
-export function problemiDocumenti(
-  documenti: {
-    medico: (string | null)[];
-    assicurazione: (string | null)[];
-    brevetto: (string | null)[];
-  },
-  oggi: string,
-): string[] {
-  const problemi: string[] = [];
-  const medico = statoElenco(documenti.medico, oggi);
-  const polizza = statoElenco(documenti.assicurazione, oggi);
-  if (medico === "assente") problemi.push("Certificato medico mancante");
-  if (medico === "scaduto") problemi.push("Certificato medico scaduto");
-  if (polizza === "assente") problemi.push("Assicurazione mancante");
-  if (polizza === "scaduto") problemi.push("Assicurazione scaduta");
-  const brevetto = statoElenco(documenti.brevetto, oggi);
-  if (brevetto === "assente") problemi.push("Brevetto mancante");
-  if (brevetto === "scaduto") problemi.push("Brevetto scaduto");
-  return problemi;
-}
-
-function statoElenco(rows: (string | null)[], oggi: string): "ok" | "assente" | "scaduto" {
-  if (!rows.length) return "assente";
-  const scaduto = rows.some((row) => {
-    const day = (row ?? "").slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < oggi;
-  });
-  return scaduto ? "scaduto" : "ok";
-}

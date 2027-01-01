@@ -15,7 +15,7 @@ import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoL
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogPhoto, getLogVoice, listLogPhotos, listLogbook, primaFotoLog, salvaMiniFotoLog, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogPhoto, getLogVoice, listLogPhotos, listLogbook, salvaMiniFotoLog, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import type { LetturaComputer } from "@/lib/leggi-computer";
@@ -213,7 +213,6 @@ function Logbook() {
   // Numeri contati dal server su tutto il logbook (anche oltre le prime 500).
   const [riepilogo, setRiepilogo] = useState<{ immersioni: number; minuti: number; massima: number } | null>(null);
   const [cartolina, setCartolina] = useState<{ localita: string; punto: string; profondita: string; minuti: string; foto: string | null } | null>(null);
-  const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   // «Cerca posto o compagno»: stringe l'elenco a schermo; numeri, conti e stampa restano quelli di tutto il logbook
@@ -225,7 +224,6 @@ function Logbook() {
   const [bozzaSospesa, setBozzaSospesa] = useState<{ draft: typeof empty; quando: number } | null>(null);
   // immersione nuova o in modifica sullo schermo: l'aggiornamento dell'app aspetta il salvataggio
   useLavoroAperto("logbook", open && (!draft.id || modifica));
-  const [seen, setSeen] = useState<number | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   // «Ritocca» su una foto dell'immersione: nel logbook resta solo la foto corretta (sua scelta del 13/12/2026).
   const [ritocco, setRitocco] = useState<{ key: string; img: ImageData } | null>(null);
@@ -1156,26 +1154,6 @@ function Logbook() {
   const minutes = riepilogo && !senzaSegnale ? riepilogo.minuti : rows.reduce((sum, row) => sum + (Number(row.minuti) || 0), 0);
   const deepest = riepilogo && !senzaSegnale ? riepilogo.massima : rows.reduce((max, row) => Math.max(max, Number(row.profondita) || 0), 0);
   const spots = rows.filter((row) => row.lat && row.lng).map((row) => ({ lat: row.lat, lng: row.lng, label: row.localita }));
-  const first = rows[0];
-
-  useEffect(() => {
-    if (!first?.foto) {
-      setCover(null);
-      return;
-    }
-    let live = true;
-    // solo la prima foto, intera: prima si scaricavano tutte le foto dell'immersione per mostrarne una
-    primaFotoLog({ data: { id: first.id } })
-      .then((foto) => {
-        if (live) setCover(foto);
-      })
-      .catch(() => {
-        if (live) setCover(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [first?.id, first?.foto]);
 
   // in modifica «Altri dati» è aperto; in una nuova è chiuso, a meno che arrivi già con tempo o note (dal piano dell'immersione)
   const arrivaConDati = Boolean(draft.minuti || draft.note.trim());
@@ -2778,21 +2756,6 @@ function CurvaProfilo({ punti }: { punti: LogEntry["profilo"] }) {
   );
 }
 
-function vediLabel(row: LogEntry): string {
-  const bits = [
-    row.lat && row.lng ? "mappa" : "",
-    row.foto ? "foto" : "",
-    row.voce ? "nota" : "",
-  ].filter(Boolean);
-  if (bits.length === 1) {
-    if (bits[0] === "mappa") return "Vedi sulla mappa";
-    if (bits[0] === "foto") return "Vedi le foto";
-    return "Ascolta la nota";
-  }
-  const last = bits[bits.length - 1];
-  return `Vedi ${bits.slice(0, -1).join(", ")} e ${last}`;
-}
-
 function blobToData(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -2982,73 +2945,6 @@ function NotaVocaleField({
           <p className="mt-2 text-xs text-brass">{t("Disponibile con Pro")}</p>
         </>
       )}
-    </div>
-  );
-}
-
-function DiveVoice({ entryId }: { entryId: number }) {
-  const t = useT();
-  const [src, setSrc] = useState<string | null | undefined>(undefined);
-
-  useEffect(() => {
-    let live = true;
-    getLogVoice({ data: { id: entryId } })
-      .then((voice) => {
-        if (live) setSrc(voice?.data ?? null);
-      })
-      .catch(() => {
-        if (live) setSrc(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [entryId]);
-
-  if (src === undefined) return <p className="mt-2 text-xs text-mist">{t("Apro la nota…")}</p>;
-  if (!src) return null;
-  return (
-    <div className="mt-2">
-      <p className="text-xs text-mist">{t("Nota vocale")}</p>
-      <div className="mt-1">
-        <Lettore src={src} />
-      </div>
-    </div>
-  );
-}
-
-function DiveShots({ entryId }: { entryId: number }) {
-  const t = useT();
-  const [photos, setPhotos] = useState<{ id: number; data: string }[] | null>(null);
-  const [big, setBig] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    listLogPhotos({ data: { id: entryId } })
-      .then((rows) => {
-        if (live) setPhotos(rows);
-      })
-      .catch(() => {
-        if (live) setPhotos([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [entryId]);
-
-  if (photos === null) return <p className="mt-2 text-xs text-mist">{t("Apro le foto…")}</p>;
-  if (!photos.length) return null;
-  return (
-    <div className="mt-2">
-      <ul className="grid grid-cols-3 gap-2">
-        {photos.map((photo) => (
-          <li key={photo.id}>
-            <button type="button" className="block w-full overflow-hidden rounded-xl border border-line" onClick={() => setBig(photo.data)}>
-              <img src={photo.data} alt={t("Foto dell'immersione")} className="aspect-square w-full object-cover" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {big ? <FotoPiena src={big} alt={t("Foto dell'immersione")} onClose={() => setBig(null)} /> : null}
     </div>
   );
 }

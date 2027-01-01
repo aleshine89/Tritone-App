@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useFondale } from "@/components/app-frame";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { salvaAnagraficaLocale, leggiAnagraficaLocale } from "@/lib/anagrafica";
-import { cifraFile, chiaveMia } from "@/lib/cifrario";
+import { cifraFile } from "@/lib/cifrario";
 import { completaWizard, listBrevetti, listDocumenti, salvaAnagrafica, saveBrevetto, saveDocumento } from "@/lib/fondale.functions";
 import { leggiDocumento } from "@/lib/leggi-documento";
 import { prepareFile, fonteLetturaBrevetto } from "@/lib/prepare-file";
@@ -25,14 +25,6 @@ export function segnaWizardVisto() {
     localStorage.setItem(VISTO, "1");
   } catch {
     // memoria del telefono non disponibile
-  }
-}
-
-export function wizardGiaVisto(): boolean {
-  try {
-    return localStorage.getItem(VISTO) === "1";
-  } catch {
-    return true;
   }
 }
 

@@ -143,40 +143,6 @@ export function confermaChiaveCopiata() {
   sessionStorage.removeItem(IN_ATTESA);
 }
 
-export function chiaveFileDaCopiare(): string {
-  if (typeof sessionStorage === "undefined") return "";
-  return sessionStorage.getItem(FILE_ATTESA) ?? "";
-}
-
-export function tieniChiaveFileDaCopiare(codice: string) {
-  sessionStorage.setItem(FILE_ATTESA, codice);
-}
-
-export function confermaChiaveFileCopiata() {
-  sessionStorage.removeItem(FILE_ATTESA);
-}
-
-export function codiceFileGiaSpiegato(): boolean {
-  if (typeof localStorage === "undefined") return true;
-  if (localStorage.getItem(FILE_VISTO) === "1") return true;
-  if (chiaveMia()) {
-    localStorage.setItem(FILE_VISTO, "1");
-    return true;
-  }
-  return false;
-}
-
-export function segnaCodiceFileSpiegato() {
-  localStorage.setItem(FILE_VISTO, "1");
-  if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(FILE_ATTESA);
-}
-
-export function codiceFilePerCopia(): string {
-  const pair = chiaveMia();
-  if (!pair) return "";
-  return JSON.stringify({ pubblica: pair.pubblica, privata: pair.privata });
-}
-
 function b64(bytes: ArrayBuffer): string {
   const data = new Uint8Array(bytes);
   let text = "";
