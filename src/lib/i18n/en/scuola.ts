@@ -27,6 +27,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Prima di entrare": "Before you go in",
   "Trova un diving": "Find a dive centre",
   "Numeri utili": "Useful numbers",
+  "Numeri utili, cartello da appendere e camera iperbarica": "Useful numbers, sign to hang up and hyperbaric chamber",
   "Riconosci da foto": "Identify from a photo",
   "I tuoi diving": "Your dive centres",
   "Cerca per nome, paese o regione": "Search by name, town or region",

@@ -318,23 +318,6 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           ))}
         </div>
       </div>
-      {socio ? (
-        <div className="mt-5">
-          <p className="text-xs uppercase tracking-widest text-mist">{t("Iscrizione, vale un anno")}</p>
-          <div className="mt-2">
-            <SchedaModulo form={socio} diving={club?.id} stato={statoDi(socio)} />
-          </div>
-        </div>
-      ) : null}
-      {staff ? (
-        <div className="mt-5">
-          <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, vale un anno, solo per il tuo diving")}</p>
-          <div className="mt-2">
-            <SchedaModulo form={staff} diving={club?.id} stato={statoDi(staff)} />
-          </div>
-        </div>
-      ) : null}
-      {socio || staff ? <p className="mt-6 text-xs uppercase tracking-widest text-mist">{t("Moduli del giorno")}</p> : null}
       {club ? (
         <div className="mt-4 flex items-center gap-4">
           <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>
@@ -401,21 +384,43 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           </ul>
         </div>
       ) : null}
-      {/* Sua richiesta (1/1/2027): resta la possibilità di vedere tutti i moduli, anche quelli che per questa scelta non servono. */}
-      {altri.length ? (
+      {/* Sua richiesta (1/1/2027): resta la possibilità di vedere tutti i moduli, anche quelli che per questa scelta non servono.
+          Qui dentro stanno anche Scheda socio e Scheda staff (sua decisione del 1/1/2027, ore 23:02): valgono un anno e non dipendono
+          da «Cosa vieni a fare?», quindi non si mettono tra la domanda e i moduli dell'attività. */}
+      {altri.length || socio || staff ? (
         <details className="group mt-5">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line px-4 text-sm [&::-webkit-details-marker]:hidden">
             <span>{t("Vedi tutti i moduli")}</span>
             <ChevronDown className="size-5 shrink-0 text-mist transition-transform group-open:rotate-180" aria-hidden />
           </summary>
-          <p className="mt-3 text-sm text-mist">{t("Gli altri moduli: compilali solo se il diving te li chiede.")}</p>
-          <ul className="mt-2 grid gap-2.5">
-            {altri.map((form) => (
-              <li key={form.key}>
-                <SchedaModulo form={form} diving={club?.id} stato={statoSeFatto(form)} quando={quando} bozza={bozzaDi(form)} />
-              </li>
-            ))}
-          </ul>
+          {socio ? (
+            <div className="mt-4">
+              <p className="text-xs uppercase tracking-widest text-mist">{t("Iscrizione, vale un anno")}</p>
+              <div className="mt-2">
+                <SchedaModulo form={socio} diving={club?.id} stato={statoDi(socio)} />
+              </div>
+            </div>
+          ) : null}
+          {staff ? (
+            <div className="mt-4">
+              <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, vale un anno, solo per il tuo diving")}</p>
+              <div className="mt-2">
+                <SchedaModulo form={staff} diving={club?.id} stato={statoDi(staff)} />
+              </div>
+            </div>
+          ) : null}
+          {altri.length ? (
+            <>
+              <p className={`${socio || staff ? "mt-4" : "mt-3"} text-sm text-mist`}>{t("Gli altri moduli: compilali solo se il diving te li chiede.")}</p>
+              <ul className="mt-2 grid gap-2.5">
+                {altri.map((form) => (
+                  <li key={form.key}>
+                    <SchedaModulo form={form} diving={club?.id} stato={statoSeFatto(form)} quando={quando} bozza={bozzaDi(form)} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </details>
       ) : null}
       <Avvertenza />
