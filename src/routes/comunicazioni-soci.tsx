@@ -11,7 +11,7 @@ import {
   listaComunicazioniSoci,
   pubblicaComunicazioneSoci,
   type PaginaComunicazioniSoci,
-} from "@/lib/fondale.functions";
+} from "@/lib/soci.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { chiedi } from "@/components/chiedi";

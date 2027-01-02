@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
 import { Waves } from "lucide-react";
-import { verificaTessera, type VerificaTessera } from "@/lib/fondale.functions";
+import { verificaTessera, type VerificaTessera } from "@/lib/soci.functions";
 import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/tessera/$token")({ component: Page });

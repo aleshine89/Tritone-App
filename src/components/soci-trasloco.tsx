@@ -2,7 +2,7 @@ import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { leggiFoglio } from "@/lib/foglio";
 import { linkSoci, numeroWhatsapp, personeDaFoglio, type Invitato } from "@/lib/soci-trasloco";
-import { caricaSociInvitati, segnaSocioInvitato, sociInvitati, togliSocioInvitato, type SocioInvitato } from "@/lib/fondale.functions";
+import { caricaSociInvitati, segnaSocioInvitato, sociInvitati, togliSocioInvitato, type SocioInvitato } from "@/lib/soci.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { chiedi } from "@/components/chiedi";
