@@ -1,7 +1,8 @@
 import { Sagome } from "@/components/bello";
 import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
-import { contiIscritti, elencoIscritti, getTitolare, leggiDownloadManuale, leggiUsoPagine, salvaTitolare, updateCodiceGestore, type UsoPagina } from "@/lib/fondale.functions";
+import { contiIscritti, elencoIscritti, getTitolare, leggiDownloadManuale, leggiUsoPagine, salvaTitolare, type UsoPagina } from "@/lib/fondale.functions";
+import { updateCodiceGestore } from "@/lib/gestore.functions";
 import { nomeUso } from "@/lib/uso-pagine";
 import { decidiCorrezione, leggiCorrezioniComuni, type CorrezioneComune } from "@/lib/correzioni.functions";
 import { messaggioErrore, useT } from "@/lib/i18n";

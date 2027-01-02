@@ -1,6 +1,6 @@
 import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
-import { elencoAbbonamenti, impostaAccountAbbonamento, impostaMezzoNautico, impostaPianoDiving, scaricaDatiAccount, type AccountGestore, type DivingPiano } from "@/lib/fondale.functions";
+import { elencoAbbonamenti, impostaAccountAbbonamento, impostaMezzoNautico, impostaPianoDiving, scaricaDatiAccount, type AccountGestore, type DivingPiano } from "@/lib/gestore.functions";
 import { ROLE_LABEL } from "@/lib/forms";
 import { ClausoleGestore } from "@/components/clausole-firmate";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
