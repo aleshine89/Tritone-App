@@ -5792,6 +5792,29 @@ export type DivingScelta = {
   sito: string;
 };
 
+/** I diving che un subacqueo può scegliere: attivi, che accettano i moduli, con l'abbonamento o la prova in corso. */
+const DIVING_SCEGLIBILI = `c.stato = 'attiva'
+         and c.accetta_moduli
+         and (
+           exists (
+             select 1 from profiles g
+             where g.role = 'piattaforma'
+               and (g.user_id = c.owner_user_id or g.user_id = c.co_owner_user_id)
+           )
+           or (c.piano = 'active' and (c.attivo_fino is null or c.attivo_fino + $3::int >= $1::date))
+           or (c.piano = 'trial' and c.prova_fino is not null and least(c.prova_fino, $2::date) + $3::int >= $1::date)
+           or exists (select 1 from pagamenti pg where pg.club_id = c.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days')))
+         )`;
+
+/** Dove stanno i diving dell'elenco (gli stessi di `listDivingScelte`): solo quello che serve alla mappa. */
+export async function luoghiDivingScelte(sql: Sql): Promise<{ id: number; citta: string; provincia: string; sede: string }[]> {
+  const rows = await sql.query<{ id: number; sede: string | null; citta: string | null; provincia: string | null }>(
+    `select c.id, c.sede, c.citta, c.provincia from club c where ${DIVING_SCEGLIBILI} order by c.nome, c.id`,
+    [todayRome(), FINE_PROVA, GIORNI_TOLLERANZA],
+  );
+  return rows.map((row) => ({ id: Number(row.id), citta: row.citta ?? "", provincia: row.provincia ?? "", sede: row.sede ?? "" }));
+}
+
 export const listDivingScelte = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async (): Promise<DivingScelta[]> => {
@@ -5814,18 +5837,7 @@ export const listDivingScelte = createServerFn({ method: "POST" })
       `select c.id, c.nome, c.sede, c.citta, c.provincia, (c.logo_data is not null and c.logo_data <> '') as has_logo, c.chiave_pubblica, c.tessera_soci,
               c.mezzo_nautico, c.email, c.telefono, c.sito
        from club c
-       where c.stato = 'attiva'
-         and c.accetta_moduli
-         and (
-           exists (
-             select 1 from profiles g
-             where g.role = 'piattaforma'
-               and (g.user_id = c.owner_user_id or g.user_id = c.co_owner_user_id)
-           )
-           or (c.piano = 'active' and (c.attivo_fino is null or c.attivo_fino + $3::int >= $1::date))
-           or (c.piano = 'trial' and c.prova_fino is not null and least(c.prova_fino, $2::date) + $3::int >= $1::date)
-           or exists (select 1 from pagamenti pg where pg.club_id = c.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days')))
-         )
+       where ${DIVING_SCEGLIBILI}
        order by c.nome, c.id`,
       [oggi, FINE_PROVA, GIORNI_TOLLERANZA],
     );
@@ -5881,18 +5893,7 @@ export const listaDivingNautici = createServerFn({ method: "POST" })
       `select c.id, c.nome, c.sede, c.citta, c.provincia, c.email, c.telefono, c.sito,
               (c.logo_data is not null and c.logo_data <> '') as has_logo, c.mezzo_nautico
        from club c
-       where c.stato = 'attiva'
-         and c.accetta_moduli
-         and (
-           exists (
-             select 1 from profiles g
-             where g.role = 'piattaforma'
-               and (g.user_id = c.owner_user_id or g.user_id = c.co_owner_user_id)
-           )
-           or (c.piano = 'active' and (c.attivo_fino is null or c.attivo_fino + $3::int >= $1::date))
-           or (c.piano = 'trial' and c.prova_fino is not null and least(c.prova_fino, $2::date) + $3::int >= $1::date)
-           or exists (select 1 from pagamenti pg where pg.club_id = c.id and pg.tipo in ('scuola', 'diving') and not pg.applicato and (pg.stato = 'pagato' or (pg.metodo = 'bonifico' and pg.creato_il > now() - interval '30 days')))
-         )
+       where ${DIVING_SCEGLIBILI}
        order by c.nome, c.id`,
       [oggi, FINE_PROVA, GIORNI_TOLLERANZA],
     );

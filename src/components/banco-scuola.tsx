@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Plane, ShieldCheck, Users, Waves, Wrench } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronRight, ClipboardList, MapPinned, Phone, Plane, ShieldCheck, Users, Waves, Wrench } from "lucide-react";
 import { daRinnovare, useFondale } from "@/components/app-frame";
 import { ScuolaChiusa } from "@/components/lucchetto";
 import { reportControlli, type ModuliDiOggi, type ReportControlli, type ScadenzaDiving } from "@/lib/fondale.functions";
@@ -179,6 +179,8 @@ export function BancoScuola() {
   const riquadro = "relative flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
   // riga larga (due colonne): icona, testo e freccia sulla stessa linea, alta quanto il suo testo
   const rigaLarga = "relative col-span-2 flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
+  // «Emergenze» ha il bordo giallo, come nella Home del subacqueo: si deve trovare al volo
+  const rigaEmergenze = "relative col-span-2 flex min-h-14 items-center gap-3 rounded-2xl border-2 border-warning bg-deep p-4 text-left transition-transform duration-100 active:scale-[0.98]";
   const pronta = daLeggereN !== null;
   const numero = "rounded-2xl border border-line bg-deep px-3 py-2.5";
 
@@ -343,6 +345,16 @@ export function BancoScuola() {
             <ChevronRight className="size-4 text-mist" aria-hidden />
           </Link>
         ) : null}
+        {/* «Emergenze» anche dal lato del diving (1/1/2027, sua richiesta): prima stava solo nella Home del subacqueo.
+            Apre la stessa pagina: numeri, cartello da appendere e camera iperbarica. Col bordo giallo, come di là. */}
+        <Link to="/personale" search={{ voce: "emergenze" }} className={rigaEmergenze}>
+          <Phone className="size-6 text-lagoon" strokeWidth={1.6} aria-hidden />
+          <span className="flex-1">
+            <span className="block text-sm font-medium">{t("Emergenze")}</span>
+            <span className="block text-xs text-mist">{t("Numeri utili, cartello da appendere e camera iperbarica")}</span>
+          </span>
+          <ChevronRight className="size-4 text-mist" aria-hidden />
+        </Link>
       </div>
       {frame.owner ? (
         <section className="mt-4">
