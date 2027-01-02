@@ -18,6 +18,13 @@ test("vale per ogni zona staccata (listLogbook, letto dalla copia costruita prim
   );
 });
 
+test("vale anche per le uscite (listUscite, letto dalla copia costruita prima dello spostamento)", () => {
+  assert.equal(
+    idFunzione({ filename: "src/lib/uscite.functions.ts", functionName: "listUscite_createServerFn_handler" }),
+    "a18aeae2dff93c66820a2029c025093168f552c853ef563e8b679b29fdb6bb8f",
+  );
+});
+
 test("è lo stesso conto che TanStack Start fa da solo per il file di prima", () => {
   const nome = "tesseraScheda_createServerFn_handler";
   for (const file of FILE_SPEZZATI) assert.equal(idFunzione({ filename: file, functionName: nome }), createHash("sha256").update(`${FILE_DI_PRIMA}--${nome}`).digest("hex"));

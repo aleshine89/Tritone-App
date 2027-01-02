@@ -1,6 +1,6 @@
 // Appello del registro condiviso tra le guide (gruppo 2, 18/12/2026).
 // Ogni telefono tiene il suo stato e lo scambia col server: per ogni persona vince il tocco più recente.
-import type { StatoAppello } from "@/lib/fondale.functions";
+import type { StatoAppello } from "@/lib/uscite.functions";
 
 /** Appello e rientro come li vede questo telefono. */
 export type StatoAppelloTelefono<R, C> = {

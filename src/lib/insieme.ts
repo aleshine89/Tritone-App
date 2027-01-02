@@ -6,14 +6,16 @@ import {
   listKit,
   listScadenze,
   listSubmissions,
-  listUscite,
   mieRichiesteStaff,
-  moduliDiOggi,
-  preparaDiving,
   scadenzeDelDiving,
   segnaPresenza,
   segnaleNovita,
 } from "@/lib/fondale.functions";
+import {
+  listUscite,
+  moduliDiOggi,
+  preparaDiving,
+} from "@/lib/uscite.functions";
 import {
   convalideInAttesa,
   riepilogoLogbook,
