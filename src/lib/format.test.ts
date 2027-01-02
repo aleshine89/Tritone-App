@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatWhen, impostaLocaleFormato, numero, oggiRoma, virgola } from "./format.ts";
+import { anniDiritti, formatWhen, impostaLocaleFormato, numero, oggiRoma, virgola } from "./format.ts";
+
+test("la riga dei diritti: l'anno di partenza da solo, poi fino all'anno in corso", () => {
+  assert.equal(anniDiritti(2026, "2026-12-31"), "2026");
+  assert.equal(anniDiritti(2026, "2027-01-01"), "2026-2027");
+  assert.equal(anniDiritti(2026, "2029-06-15"), "2026-2029");
+  // un orologio sbagliato o una data illeggibile non fanno tornare indietro né rompono la riga
+  assert.equal(anniDiritti(2026, "2025-03-01"), "2026");
+  assert.equal(anniDiritti(2026, ""), "2026");
+  // a cavallo della mezzanotte di Capodanno vale l'anno di Roma: 31/12 23:30 UTC è già il 1° gennaio
+  assert.equal(anniDiritti(2026, oggiRoma(new Date("2026-12-31T23:30:00Z"))), "2026-2027");
+});
 
 test("un modulo inviato alle 00:30 d'estate resta su quel giorno", () => {
   // 1 luglio 22:30 UTC = 2 luglio 00:30 a Roma (ora legale)

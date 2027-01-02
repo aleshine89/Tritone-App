@@ -580,6 +580,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Allievo": "Student",
   "Hanno mandato il modulo per questa data": "They sent the form for this date",
   "Periodo: dal {inizio} al {fine}": "Period: {inizio} to {fine}",
+  "Solo il {giorno}": "{giorno} only",
   "Indica sia l'inizio sia la fine del periodo.": "Enter both the start and the end of the period.",
   "La data di fine periodo è prima dell'inizio.": "The period end is before the start.",
   "profondità non indicata": "depth not indicated",
