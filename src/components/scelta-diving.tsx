@@ -1,6 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, Map as IconaMappa } from "lucide-react";
 import { ClubLogo } from "@/components/club-logo";
+import { MappaLuoghi, type LuogoSullaMappa } from "@/components/dive-map";
+import { chiaveLuogo } from "@/lib/citta-posizione";
+import { posizioniDiving, type LuogoDiving } from "@/lib/mappa-diving.functions";
 import { useT } from "@/lib/i18n";
 import type { DivingScelta } from "@/lib/fondale.functions";
 import { FoglioBasso } from "@/components/foglio-basso";
@@ -64,6 +67,7 @@ const STILI: Record<"app" | "carta", Stile> = {
  * il diving scelto in cima con «Cambia»; per cambiarlo, prima i tuoi diving (quelli già usati), poi la ricerca per nome, paese o regione.
  * In Moduli fa anche da elenco dei diving (27/12/2026, prima era la pagina «Cerca Diving»):
  * «Solo con barca», «Vedi tutti», i contatti del diving scelto e «Invitalo».
+ * Dal 2/1/2027 anche «Mappa»: un pallino per paese; al tocco, sotto, i diving di quel paese.
  */
 export function SceltaDiving({
   lista,
@@ -92,6 +96,41 @@ export function SceltaDiving({
   const [cerca, setCerca] = useState("");
   const [soloBarca, setSoloBarca] = useState(false);
   const [tutti, setTutti] = useState(false);
+  // la mappa dei diving: i paesi arrivano quando la si apre; quelli mai cercati prima arrivano a gruppi di tre
+  const [mappa, setMappa] = useState(false);
+  const [luoghi, setLuoghi] = useState<LuogoDiving[] | null>(null);
+  const [cercoLuoghi, setCercoLuoghi] = useState(false);
+  const [fuoriMappa, setFuoriMappa] = useState(false);
+  const [mappaKo, setMappaKo] = useState(false);
+  const [posti, setPosti] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!mappa) return;
+    let vivo = true;
+    setMappaKo(false);
+    setCercoLuoghi(true);
+    void (async () => {
+      let prima = Number.POSITIVE_INFINITY;
+      for (let giro = 0; giro < 12 && vivo; giro += 1) {
+        try {
+          const esito = await posizioniDiving();
+          if (!vivo) return;
+          setLuoghi(esito.luoghi);
+          setFuoriMappa(esito.fuori > 0 || esito.mancano > 0);
+          // finito, oppure la ricerca dei luoghi è ferma: non si insiste
+          if (esito.mancano === 0 || esito.mancano >= prima) break;
+          prima = esito.mancano;
+        } catch {
+          if (vivo) setMappaKo(true);
+          break;
+        }
+      }
+      if (vivo) setCercoLuoghi(false);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [mappa]);
 
   if (lista === null) return <p className={`mt-2 text-sm ${s.luogo}`}>{t("Carico…")}</p>;
   if (lista.length === 0) return <p className={`mt-2 text-sm ${s.luogo}`}>{t("Nessun diving affiliato, per ora.")}</p>;
@@ -110,6 +149,7 @@ export function SceltaDiving({
             if (chiudi) {
               setAperto(false);
               setCerca("");
+              setPosti([]);
             }
           }}
           className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${item.id === scelto ? s.rigaAttiva : s.riga} ${attenuato?.(item) ? "opacity-60" : ""}`}
@@ -151,7 +191,16 @@ export function SceltaDiving({
   // «Solo con barca» serve solo in Moduli, e solo se nell'elenco ci sono diving con la barca e diving senza
   const filtroBarca = stile === "app" && lista.some((item) => item.mezzoNautico) && lista.some((item) => !item.mezzoNautico);
   const passa = (item: DivingScelta) => !(filtroBarca && soloBarca) || item.mezzoNautico;
-  const tuoi = q
+  // la mappa segue la ricerca e «Solo con barca»: un pallino per ogni paese con almeno un diving rimasto
+  const conMappa = stile === "app" && lista.length > 1;
+  const rimasti = new Set((q ? ordinati.filter((item) => corrisponde(item, q)) : ordinati).filter(passa).map((item) => item.id));
+  const paesi = (luoghi ?? []).map((luogo) => ({ luogo, chiave: chiaveLuogo(luogo), ids: luogo.ids.filter((id) => rimasti.has(id)) })).filter((voce) => voce.ids.length);
+  const sullaMappa: LuogoSullaMappa[] = paesi.map(({ luogo, chiave, ids }) => ({ chiave, nome: luogo.nome, lat: luogo.lat, lon: luogo.lon, quanti: ids.length }));
+  const nomePaese = (chiave: string) => paesi.find((voce) => voce.chiave === chiave)?.luogo.nome ?? "";
+  // un pallino di paesi vicini (Numana e Sirolo visti da lontano) sceglie tutti i suoi paesi
+  const toccati = conMappa && mappa ? paesi.filter((voce) => posti.includes(voce.chiave)) : [];
+  const paese = toccati.length ? { nome: nomePaese(posti.find((chiave) => toccati.some((voce) => voce.chiave === chiave)) ?? ""), piu: toccati.length > 1, ids: toccati.flatMap((voce) => voce.ids) } : null;
+  const tuoi = q || paese
     ? []
     : recenti
         .map((id) => lista.find((item) => item.id === id))
@@ -161,7 +210,9 @@ export function SceltaDiving({
   const pochi = lista.length <= TUTTI_FINO_A;
   // senza scrivere niente l'elenco intero si vede se i diving sono pochi, con «Vedi tutti» o con «Solo con barca»
   const elenco = pochi || tutti || (filtroBarca && soloBarca);
-  const trovati = (q ? ordinati.filter((item) => corrisponde(item, q)) : elenco ? ordinati.filter((item) => !tuoi.includes(item)) : []).filter(passa);
+  const trovati = paese
+    ? ordinati.filter((item) => paese.ids.includes(item.id))
+    : (q ? ordinati.filter((item) => corrisponde(item, q)) : elenco ? ordinati.filter((item) => !tuoi.includes(item)) : []).filter(passa);
 
   const scelta = (
     <div className={stile === "app" && corrente ? "" : "mt-2"}>
@@ -179,19 +230,72 @@ export function SceltaDiving({
         aria-label={t("Cerca per nome, paese o regione")}
         className={`${tuoi.length ? "mt-4" : ""} ${s.campo}`}
       />
-      {filtroBarca ? (
-        <button
-          type="button"
-          aria-pressed={soloBarca}
-          className={soloBarca ? "mt-3 min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" : "mt-3 min-h-11 rounded-full border border-line px-4 text-sm"}
-          onClick={() => setSoloBarca((v) => !v)}
-        >
-          {t("Solo con barca")}
-        </button>
+      {filtroBarca || conMappa ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {filtroBarca ? (
+            <button
+              type="button"
+              aria-pressed={soloBarca}
+              className={soloBarca ? "min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium text-ink" : "min-h-11 rounded-full border border-line px-4 text-sm"}
+              onClick={() => setSoloBarca((v) => !v)}
+            >
+              {t("Solo con barca")}
+            </button>
+          ) : null}
+          {conMappa ? (
+            <button
+              type="button"
+              aria-pressed={mappa}
+              className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-sm ${mappa ? "bg-lagoon font-medium text-ink" : "border border-line"}`}
+              onClick={() => {
+                setMappa((v) => !v);
+                setPosti([]);
+              }}
+            >
+              <IconaMappa className="size-4" aria-hidden />
+              {t("Mappa")}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-      {trovati.length ? <ul className="mt-2 space-y-2">{trovati.map((item) => riga(item, true))}</ul> : null}
-      {q && !trovati.length ? <p className={`mt-2 text-sm ${s.luogo}`}>{t("Nessun diving trovato. Prova col paese o la regione.")}</p> : null}
-      {!q && !elenco ? (
+      {conMappa && mappa ? (
+        <div className="mt-3">
+          <MappaLuoghi
+            luoghi={sullaMappa}
+            scelti={toccati.map((voce) => voce.chiave)}
+            onScegli={(chiavi) => setPosti((correnti) => (correnti.length === chiavi.length && chiavi.every((chiave) => correnti.includes(chiave)) ? [] : chiavi))}
+            descrivi={(chiavi, quanti) =>
+              chiavi.length > 1
+                ? t("{posto} e dintorni: {n} diving", { posto: nomePaese(chiavi[0]), n: quanti })
+                : quanti === 1
+                  ? t("{posto}: un diving", { posto: nomePaese(chiavi[0]) })
+                  : t("{posto}: {n} diving", { posto: nomePaese(chiavi[0]), n: quanti })
+            }
+            etichetta={t("Mappa dei diving")}
+          />
+          <p className="mt-2 text-xs text-mist" role="status">
+            {mappaKo
+              ? t("La mappa dei diving non si apre. Riprova tra poco.")
+              : cercoLuoghi || luoghi === null
+                ? t("Cerco dove stanno i diving…")
+                : sullaMappa.length
+                  ? t("Tocca un punto: sotto vedi i diving di quel posto.")
+                  : t("Nessun diving da mostrare sulla mappa.")}
+            {!mappaKo && !cercoLuoghi && luoghi !== null && fuoriMappa ? ` ${t("Alcuni diving non sono sulla mappa: cercali per nome.")}` : ""}
+          </p>
+        </div>
+      ) : null}
+      {paese ? (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className={s.etichetta}>{paese.piu ? t("Diving a {posto} e dintorni", { posto: paese.nome }) : t("Diving a {posto}", { posto: paese.nome })}</p>
+          <button type="button" className="min-h-11 shrink-0 text-sm text-lagoon underline-offset-2 hover:underline" onClick={() => setPosti([])}>
+            {t("Tutti i posti")}
+          </button>
+        </div>
+      ) : null}
+      {trovati.length ? <ul className={`${paese ? "" : "mt-2 "}space-y-2`}>{trovati.map((item) => riga(item, true))}</ul> : null}
+      {q && !paese && !trovati.length ? <p className={`mt-2 text-sm ${s.luogo}`}>{t("Nessun diving trovato. Prova col paese o la regione.")}</p> : null}
+      {!q && !paese && !elenco ? (
         <p className={`mt-2 text-xs ${s.luogo}`}>
           {t("Scrivi per cercare tra {n} diving.", { n: lista.length })}
           {stile === "app" ? (
@@ -208,6 +312,7 @@ export function SceltaDiving({
           onClick={() => {
             setAperto(false);
             setCerca("");
+            setPosti([]);
           }}
           className={`mt-2 min-h-11 text-sm ${s.luogo} underline-offset-2 hover:underline`}
         >
@@ -227,6 +332,7 @@ export function SceltaDiving({
           onChiudi={() => {
             setAperto(false);
             setCerca("");
+            setPosti([]);
           }}
           titolo={t("Scegli il diving")}
         >
