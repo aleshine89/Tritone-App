@@ -1,7 +1,6 @@
 import {
   contaModuliDaLeggere,
   contaPagina,
-  convalideInAttesa,
   listBrevetti,
   listDocumenti,
   listKit,
@@ -11,11 +10,14 @@ import {
   mieRichiesteStaff,
   moduliDiOggi,
   preparaDiving,
-  riepilogoLogbook,
   scadenzeDelDiving,
   segnaPresenza,
   segnaleNovita,
 } from "@/lib/fondale.functions";
+import {
+  convalideInAttesa,
+  riepilogoLogbook,
+} from "@/lib/logbook.functions";
 import {
   listaSoci,
   mieiDiving,

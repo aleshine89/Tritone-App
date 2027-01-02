@@ -1,4 +1,4 @@
-import type { LogEntry } from "@/lib/fondale.functions";
+import type { LogEntry } from "@/lib/logbook.functions";
 import { rigaSenzaImmagini } from "@/lib/logbook-pesanti";
 
 /**

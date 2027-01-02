@@ -2,7 +2,7 @@ import { TappetoFirmaDito } from "@/components/firma-dito";
 import { Errore } from "@/components/errore";
 import { useEffect, useState } from "react";
 import { useFondale } from "@/components/app-frame";
-import { firmaConvalida } from "@/lib/fondale.functions";
+import { firmaConvalida } from "@/lib/logbook.functions";
 import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
 

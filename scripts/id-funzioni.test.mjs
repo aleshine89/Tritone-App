@@ -11,13 +11,20 @@ test("una funzione spostata tiene l'identificativo che ha sui telefoni (listaSoc
   );
 });
 
+test("vale per ogni zona staccata (listLogbook, letto dalla copia costruita prima dello spostamento)", () => {
+  assert.equal(
+    idFunzione({ filename: "src/lib/logbook.functions.ts", functionName: "listLogbook_createServerFn_handler" }),
+    "4cb38c71c064a7c81f57397c4b5468061c49f7b02732cdb888cd37ff231cfc14",
+  );
+});
+
 test("è lo stesso conto che TanStack Start fa da solo per il file di prima", () => {
   const nome = "tesseraScheda_createServerFn_handler";
-  assert.equal(idFunzione({ filename: FILE_SPEZZATI[0], functionName: nome }), createHash("sha256").update(`${FILE_DI_PRIMA}--${nome}`).digest("hex"));
+  for (const file of FILE_SPEZZATI) assert.equal(idFunzione({ filename: file, functionName: nome }), createHash("sha256").update(`${FILE_DI_PRIMA}--${nome}`).digest("hex"));
 });
 
 test("per tutti gli altri file non decide niente: resta il conto di sempre", () => {
-  assert.equal(idFunzione({ filename: FILE_DI_PRIMA, functionName: "listLogbook_createServerFn_handler" }), undefined);
+  assert.equal(idFunzione({ filename: FILE_DI_PRIMA, functionName: "getSessionContext_createServerFn_handler" }), undefined);
   assert.equal(idFunzione({ filename: "src/lib/viaggi.functions.ts", functionName: "listaViaggi_createServerFn_handler" }), undefined);
 });
 

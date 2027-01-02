@@ -6,7 +6,8 @@ import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-r
 import { AppFrame, useFondale } from "@/components/app-frame";
 import { FondaleVuoto, TiraGiu } from "@/components/bello";
 import { NotaRichiesta } from "@/components/gestione";
-import { listNotices, markNoticeRead, markNoticesSeen, accettaCondivisione, rifiutaCondivisione, firmaConvalida, type Notice } from "@/lib/fondale.functions";
+import { listNotices, markNoticeRead, markNoticesSeen, type Notice } from "@/lib/fondale.functions";
+import { accettaCondivisione, rifiutaCondivisione, firmaConvalida } from "@/lib/logbook.functions";
 import { pulisciAvvisiLetti } from "@/lib/avvisi.functions";
 import { iconaAvviso, tipoAvviso } from "@/lib/avvisi-tipi";
 import { isStaff } from "@/lib/forms";

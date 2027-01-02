@@ -15,7 +15,8 @@ import { aggiungiInCoda, leggiCoda, leggiElencoLocale, nuovoCodice, salvaElencoL
 import { Lucchetto } from "@/components/lucchetto";
 import { SegnoPro } from "@/components/segno-pro";
 import { ScambioLogbook } from "@/components/logbook-uddf";
-import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogPhoto, getLogVoice, listLogPhotos, listLogbook, salvaMiniFotoLog, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, listBrevetti, type CompagnoLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { listBrevetti } from "@/lib/fondale.functions";
+import { addLogPhoto, deleteLogPhoto, deleteLogVoice, deleteLogbook, getLogPhoto, getLogVoice, listLogPhotos, listLogbook, salvaMiniFotoLog, pezziPesantiImmersione, salvaMiniProfilo, riepilogoLogbook, PAGINA_LOGBOOK, saveLogVoice, saveLogbook, accettaCondivisione, cercaCompagni, cercaDivingGuida, guideDelDiving, condividiImmersione, chiediConvalida, correggiImmersioneFirmata, leggiCondivisione, type CompagnoLogbook, type LogEntry } from "@/lib/logbook.functions";
 import { ScadenzaField } from "@/components/scadenza-field";
 import { formatDay, formatWhen } from "@/lib/format";
 import type { LetturaComputer } from "@/lib/leggi-computer";
