@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, X } from "lucide-react";
-import { listLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { listLogbook, type LogEntry } from "@/lib/logbook.functions";
 import { specieDellAnno } from "@/lib/scubadex.functions";
 import { caricaCatalogo } from "@/lib/scubadex-pigro";
 import { condividiImmagine, dataLunga, disegnaAnno } from "@/lib/cartoline";

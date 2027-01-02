@@ -1,4 +1,4 @@
-import { PAGINA_LOGBOOK, listLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { PAGINA_LOGBOOK, listLogbook, type LogEntry } from "@/lib/logbook.functions";
 import { leggiElencoLocale, salvaElencoLocale } from "@/lib/logbook-offline";
 import { reteAssente } from "@/lib/rete-vista";
 

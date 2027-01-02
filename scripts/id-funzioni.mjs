@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 export const FILE_DI_PRIMA = "src/lib/fondale.functions.ts";
 
 /** I file nati spezzando quello grande. */
-export const FILE_SPEZZATI = ["src/lib/soci.functions.ts"];
+export const FILE_SPEZZATI = ["src/lib/soci.functions.ts", "src/lib/logbook.functions.ts"];
 
 /**
  * La regola data a TanStack Start (`serverFns.generateFunctionId` in vite.config.ts).

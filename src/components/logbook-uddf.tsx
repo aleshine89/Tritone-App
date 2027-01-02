@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Errore } from "@/components/errore";
-import { chiaviLogbook, esportaLogbook, importaLogbook, type LogEntry } from "@/lib/fondale.functions";
+import { chiaviLogbook, esportaLogbook, importaLogbook, type LogEntry } from "@/lib/logbook.functions";
 import { formatDay } from "@/lib/format";
 import { messaggioErrore, useT, type Traduci } from "@/lib/i18n";
 import { chiaveQuando, type UddfRiga } from "@/lib/uddf";
