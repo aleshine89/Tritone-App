@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Errore } from "@/components/errore";
 import { IndietroHome } from "@/components/indietro";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -8,7 +8,7 @@ import { FondaleVuoto, Sagome } from "@/components/bello";
 import { registroAttrezzatura, type InterventoAttrezzatura } from "@/lib/fondale.functions";
 import { AttrezzaturaInBlocco } from "@/components/attrezzatura-in-blocco";
 import { formatDay } from "@/lib/format";
-import { chiavePezzo as chiaveDi, nomePezzo, piuRecente, statoPezzo as statoDi, type StatoPezzo as Stato } from "@/lib/attrezzatura-pezzi";
+import { REPARTI, categoriaScritta, chiavePezzo as chiaveDi, nomeNelReparto, nomePezzo, piuRecente, repartoDi, statoPezzo as statoDi, type Reparto, type StatoPezzo as Stato } from "@/lib/attrezzatura-pezzi";
 import { scriviPdfBlocchi } from "@/lib/foglio-pdf";
 import { useLogoPdf } from "@/lib/logo-pdf";
 import { messaggioErrore, useT } from "@/lib/i18n";
@@ -25,9 +25,15 @@ function Page() {
 
 // il pezzo scelto qui arriva già scritto nel modulo nuovo (scheda-editor lo legge una volta)
 const PEZZO_NUOVO = "tritone-pezzo-attrezzatura";
+// il reparto lasciato aperto: tornando dal modulo di un intervento lo si ritrova com'era
+const REPARTO_APERTO = "tritone-reparto-attrezzatura";
+// con pochi pezzi i reparti stanno tutti aperti: non c'è niente da riordinare
+const POCHI_PEZZI = 8;
 
 type Pezzo = { chiave: string; ultimo: InterventoAttrezzatura; storia: InterventoAttrezzatura[]; stato: Stato };
 type Filtro = "tutti" | "sistemare" | "regola" | "fuori";
+/** Un reparto con i suoi pezzi: tutti, e quelli che passano filtro e ricerca. */
+type Gruppo = { reparto: Reparto; suoi: Pezzo[]; visti: Pezzo[] };
 
 const ORDINE: Stato[] = ["scaduta", "revisione", "in-scadenza", "mancante", "ok", "fuori"];
 const LUCE: Record<Stato, string> = {
@@ -51,6 +57,14 @@ function proprietaLeggibile(value: string): string {
   return value === "ASD" ? "Del centro" : value;
 }
 
+/** Le note di tutti gli interventi del pezzo: quello che il foglio diceva («Categoria: Maschere») vale anche per gli interventi scritti a mano dopo. */
+function noteDelPezzo(pezzo: Pezzo): string {
+  return pezzo.storia
+    .map((item) => item.note)
+    .filter(Boolean)
+    .join(" · ");
+}
+
 // Come si riconosce un pezzo, qual è il suo ultimo intervento e in che stato è: in lib/attrezzatura-pezzi.ts, le stesse regole di «Sei in regola?».
 
 function Registro() {
@@ -66,6 +80,27 @@ function Registro() {
   const [blocco, setBlocco] = useState<"serie" | "foglio" | null>(null);
   const [fatti, setFatti] = useState<string | null>(null);
   const [giro, setGiro] = useState(0);
+  const [aperto, setAperto] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const salvato = sessionStorage.getItem(REPARTO_APERTO);
+      if (salvato && REPARTI.some((reparto) => reparto.id === salvato)) setAperto(salvato);
+    } catch {
+      /* si riparte con i reparti chiusi */
+    }
+  }, []);
+
+  function apriReparto(id: string) {
+    const nuovo = aperto === id ? null : id;
+    setAperto(nuovo);
+    try {
+      if (nuovo) sessionStorage.setItem(REPARTO_APERTO, nuovo);
+      else sessionStorage.removeItem(REPARTO_APERTO);
+    } catch {
+      /* vale solo per questa pagina */
+    }
+  }
 
   useEffect(() => {
     if (!staff) return;
@@ -98,7 +133,8 @@ function Registro() {
       (a, b) =>
         ORDINE.indexOf(a.stato) - ORDINE.indexOf(b.stato) ||
         (a.ultimo.scadenza || "9999").localeCompare(b.ultimo.scadenza || "9999") ||
-        nomePezzo(a.ultimo).localeCompare(nomePezzo(b.ultimo)),
+        nomePezzo(a.ultimo).localeCompare(nomePezzo(b.ultimo)) ||
+        a.ultimo.matricola.localeCompare(b.ultimo.matricola, "it", { numeric: true }),
     );
     return out;
   }, [dati, frame.oggi]);
@@ -117,14 +153,21 @@ function Registro() {
   const daSistemare = pezzi.filter((p) => p.stato === "scaduta" || p.stato === "revisione" || p.stato === "in-scadenza").length;
   const fuori = pezzi.filter((p) => p.stato === "fuori").length;
   const testo = cerca.trim().toLowerCase();
-  const visibili = pezzi.filter((p) => {
+  const passa = (p: Pezzo, reparto: Reparto) => {
     if (filtro === "sistemare" && !["scaduta", "revisione", "in-scadenza"].includes(p.stato)) return false;
     if (filtro === "regola" && !["ok", "mancante"].includes(p.stato)) return false;
     if (filtro === "fuori" && p.stato !== "fuori") return false;
     if (!testo) return true;
     const u = p.ultimo;
-    return [u.categoria, u.marca, u.modello, u.matricola, proprietaLeggibile(u.proprieta)].join(" ").toLowerCase().includes(testo);
-  });
+    return [u.categoria, categoriaScritta(noteDelPezzo(p)), t(reparto.nome), u.marca, u.modello, u.matricola, proprietaLeggibile(u.proprieta)].join(" ").toLowerCase().includes(testo);
+  };
+  // Con un filtro o una ricerca si vedono solo i reparti che hanno qualcosa, già aperti; altrimenti i cinque di sempre e quelli che hanno pezzi.
+  const filtrato = filtro !== "tutti" || Boolean(testo);
+  const gruppi: Gruppo[] = REPARTI.map((reparto) => {
+    const suoi = pezzi.filter((p) => repartoDi(p.ultimo.categoria).id === reparto.id);
+    return { reparto, suoi, visti: suoi.filter((p) => passa(p, reparto)) };
+  }).filter((gruppo) => (filtrato ? gruppo.visti.length > 0 : gruppo.suoi.length > 0 || gruppo.reparto.sempre));
+  const tuttiAperti = filtrato || pezzi.length <= POCHI_PEZZI;
 
   function nuovoSuPezzo(pezzo?: InterventoAttrezzatura) {
     try {
@@ -152,12 +195,22 @@ function Registro() {
       ]
         .filter(Boolean)
         .join(" · ");
+    // sulla carta come nella pagina: un reparto dopo l'altro, ognuno con il suo titolo
+    const inOrdine: Pezzo[] = [];
+    const sezioni: { prima: number; titolo: string; dettaglio: string }[] = [];
+    for (const reparto of REPARTI) {
+      const suoi = pezzi.filter((p) => repartoDi(p.ultimo.categoria).id === reparto.id);
+      if (!suoi.length) continue;
+      sezioni.push({ prima: inOrdine.length, titolo: t(reparto.nome), dettaglio: suoi.length === 1 ? t("1 pezzo") : t("{n} pezzi", { n: suoi.length }) });
+      inOrdine.push(...suoi);
+    }
     const bytes = scriviPdfBlocchi({
       titolo: t("Registro di collaudo e manutenzione dell'attrezzatura"),
       nota: [dati?.club ?? "", t("art. 11 L. 70/2026"), t("stampato il {data}", { data: formatDay(frame.oggi) }), pezzi.length === 1 ? t("1 pezzo") : t("{n} pezzi", { n: pezzi.length })].filter(Boolean).join(" · "),
       vuoto: t("Il registro è vuoto"),
       logo: logoPdf,
-      blocchi: pezzi.map((pezzo) => {
+      sezioni,
+      blocchi: inOrdine.map((pezzo) => {
         const u = pezzo.ultimo;
         return [
           [nomePezzo(u), u.matricola ? t("matricola {n}", { n: u.matricola }) : "", t(proprietaLeggibile(u.proprieta)), t(SCRITTA[pezzo.stato])].filter(Boolean).join(" · "),
@@ -180,7 +233,8 @@ function Registro() {
     <button
       type="button"
       onClick={() => setFiltro(valore)}
-      className={`min-h-11 rounded-full border px-3 text-sm ${filtro === valore ? "border-lagoon bg-lagoon/15 text-ink" : "border-line text-mist"}`}
+      aria-pressed={filtro === valore}
+      className={`min-h-11 rounded-full border px-3 text-sm ${filtro === valore ? "border-lagoon bg-surface font-medium text-foam" : "border-line text-mist"}`}
     >
       {t(etichetta)}
       {n ? <span className="ml-1.5 tabular-nums">{n}</span> : null}
@@ -192,7 +246,7 @@ function Registro() {
       <div>
         <IndietroHome />
         <h1 className="mt-2 text-3xl leading-none">{t("Registro attrezzatura")}</h1>
-        <p className="mt-2 text-sm text-mist">{t("Collaudo e manutenzione (art. 11 L. 70/2026). Un modulo per ogni intervento, qui tutti insieme pezzo per pezzo.")}</p>
+        <p className="mt-2 text-sm text-mist">{t("Collaudo e manutenzione (art. 11 L. 70/2026). Un modulo per ogni intervento, qui tutti insieme, reparto per reparto.")}</p>
 
         {dati ? (
           <div className="mt-5 grid grid-cols-3 gap-2.5">
@@ -266,19 +320,117 @@ function Registro() {
               <Search className="size-4 text-mist" aria-hidden />
               <input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca per matricola, marca o tipo")} placeholder={t("Cerca per matricola, marca o tipo")} className="w-full bg-transparent text-sm outline-none" />
             </label>
-            <ul className="mt-4 grid gap-2.5">
-              {visibili.map((pezzo) => (
-                <li key={pezzo.chiave}>
-                  <SchedaPezzo pezzo={pezzo} onNuovo={() => nuovoSuPezzo(pezzo.ultimo)} />
-                </li>
+            <div className="mt-4 grid grid-cols-1 gap-2.5">
+              {gruppi.map((gruppo) => (
+                <RepartoDelRegistro
+                  key={gruppo.reparto.id}
+                  gruppo={gruppo}
+                  filtrato={filtrato}
+                  fisso={tuttiAperti}
+                  aperto={tuttiAperti || aperto === gruppo.reparto.id}
+                  onApri={() => apriReparto(gruppo.reparto.id)}
+                  onNuovo={nuovoSuPezzo}
+                />
               ))}
-            </ul>
-            {!visibili.length ? <p className="mt-4 text-sm text-mist">{t("Nessun pezzo con questo filtro.")}</p> : null}
+            </div>
+            {!gruppi.length ? <p className="mt-4 text-sm text-mist">{t("Nessun pezzo con questo filtro.")}</p> : null}
           </>
         ) : null}
       </div>
 
     </div>
+  );
+}
+
+/**
+ * Un reparto: in testa il nome, quanti pezzi ha e come sta; sotto, quando è aperto, i suoi pezzi dal più urgente.
+ * `fisso` = aperto senza tasto (pochi pezzi in tutto, oppure un filtro o una ricerca in corso).
+ */
+function RepartoDelRegistro({
+  gruppo,
+  filtrato,
+  fisso,
+  aperto,
+  onApri,
+  onNuovo,
+}: {
+  gruppo: Gruppo;
+  filtrato: boolean;
+  fisso: boolean;
+  aperto: boolean;
+  onApri: () => void;
+  onNuovo: (pezzo: InterventoAttrezzatura) => void;
+}) {
+  const t = useT();
+  const testa = useRef<HTMLDivElement>(null);
+  const { reparto, suoi, visti } = gruppo;
+  const elenco = filtrato ? visti : suoi;
+  const scaduti = suoi.filter((p) => p.stato === "scaduta").length;
+  const attenzione = suoi.filter((p) => p.stato === "revisione" || p.stato === "in-scadenza").length;
+  const inUso = suoi.filter((p) => p.stato !== "fuori").length;
+  const luce = !suoi.length ? "bg-mist/40" : scaduti ? "bg-danger" : attenzione ? "bg-warning-fill" : inUso ? "bg-emerald-400" : "bg-mist/50";
+  const riassunto = !suoi.length
+    ? ""
+    : scaduti
+      ? scaduti === 1
+        ? t("1 scaduto")
+        : t("{n} scaduti", { n: scaduti })
+      : attenzione
+        ? attenzione === 1
+          ? t("1 da sistemare")
+          : t("{n} da sistemare", { n: attenzione })
+        : inUso
+          ? t("In regola")
+          : t("Fuori servizio");
+  const conto = elenco.length === 0 ? t("Nessun pezzo") : elenco.length === 1 ? t("1 pezzo") : t("{n} pezzi", { n: elenco.length });
+  const idElenco = `reparto-${reparto.id}`;
+  const dentro = (
+    <>
+      <span className={`size-3.5 shrink-0 rounded-full ${luce}`} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className={`block text-base font-medium ${suoi.length ? "" : "text-mist"}`}>{t(reparto.nome)}</span>
+        <span className="block text-xs text-mist">{conto}</span>
+      </span>
+      {riassunto && !filtrato ? <span className={`shrink-0 text-sm ${scaduti ? "text-danger" : attenzione ? "text-warning" : "text-mist"}`}>{riassunto}</span> : null}
+    </>
+  );
+  const apribile = !fisso && suoi.length > 0;
+
+  // Aprendo un reparto quello aperto prima si chiude e la pagina si accorcia: la testa di questo resta sotto gli occhi.
+  useEffect(() => {
+    if (aperto && apribile) testa.current?.scrollIntoView({ block: "nearest" });
+  }, [aperto, apribile]);
+
+  return (
+    <section aria-label={t(reparto.nome)}>
+      <div ref={testa} className="scroll-mt-24">
+        {apribile ? (
+          <h2>
+            <button
+              type="button"
+              onClick={onApri}
+              aria-expanded={aperto}
+              aria-controls={idElenco}
+              className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left ${aperto ? "border-lagoon/60 bg-lagoon/10" : "border-line bg-deep"}`}
+            >
+              {dentro}
+              <ChevronDown className={`size-4 shrink-0 text-mist transition-transform ${aperto ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          </h2>
+        ) : (
+          <h2 className={`flex min-h-16 items-center gap-3 rounded-2xl border px-4 py-3 ${suoi.length ? "border-line bg-deep" : "border-dashed border-line"}`}>{dentro}</h2>
+        )}
+      </div>
+      {aperto && elenco.length ? (
+        <ul id={idElenco} className="mb-2 ml-2 mt-2.5 grid grid-cols-1 gap-2.5 border-l border-line pl-3">
+          {elenco.map((pezzo) => (
+            <li key={pezzo.chiave}>
+              <SchedaPezzo pezzo={pezzo} onNuovo={() => onNuovo(pezzo.ultimo)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
@@ -291,9 +443,11 @@ function SchedaPezzo({ pezzo, onNuovo }: { pezzo: Pezzo; onNuovo: () => void }) 
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3">
         <span className={`size-2.5 shrink-0 rounded-full ${LUCE[pezzo.stato]}`} aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm font-medium ${pezzo.stato === "fuori" ? "text-mist line-through" : ""}`}>{nomePezzo(u)}</span>
-          <span className="block truncate text-xs text-mist">
-            {[u.matricola ? t("Matricola {n}", { n: u.matricola }) : "", t(proprietaLeggibile(u.proprieta))].filter(Boolean).join(" · ")}
+          <span className={`line-clamp-2 text-sm font-medium ${pezzo.stato === "fuori" ? "text-mist line-through" : ""}`}>{nomeNelReparto({ ...u, note: noteDelPezzo(pezzo) })}</span>
+          <span className="block text-xs text-mist">
+            {u.matricola ? t("Matricola {n}", { n: u.matricola }) : ""}
+            {u.matricola && u.proprieta ? " · " : ""}
+            {u.proprieta ? <span className="whitespace-nowrap">{t(proprietaLeggibile(u.proprieta))}</span> : null}
           </span>
         </span>
         <span className="shrink-0 text-right">

@@ -476,14 +476,28 @@ export function scriviPdfElenco(input: {
 }
 
 /** Un blocco = una scheda: la prima riga è il titolo, le righe che iniziano con «- » sono voci di elenco. */
-export function scriviPdfBlocchi(input: { titolo: string; nota: string; blocchi: string[][]; vuoto: string; logo?: LogoPdf | null }): Uint8Array {
+/** `sezioni`: un titolo prima del blocco numero `prima` (il registro attrezzatura ci mette i reparti). */
+export function scriviPdfBlocchi(input: {
+  titolo: string;
+  nota: string;
+  blocchi: string[][];
+  vuoto: string;
+  logo?: LogoPdf | null;
+  sezioni?: { prima: number; titolo: string; dettaglio?: string }[];
+}): Uint8Array {
   const carta = new Carta({ kicker: "", titolo: input.titolo, sotto: [input.nota], logo: input.logo });
   if (!input.blocchi.length) {
     carta.riquadro([input.vuoto]);
     return carta.fine();
   }
   const largo = carta.largo - 26;
-  for (const blocco of input.blocchi) {
+  for (const [numero, blocco] of input.blocchi.entries()) {
+    const sezione = input.sezioni?.find((voce) => voce.prima === numero);
+    if (sezione) {
+      // il titolo non resta solo in fondo alla pagina: con lui ci sta almeno l'inizio del primo pezzo
+      carta.serve(120);
+      carta.sezione(sezione.titolo, sezione.dettaglio ?? "");
+    }
     const [testa = "", ...resto] = blocco;
     const titolo = spezzaLargo(testa, 10.5, "F2", largo);
     const voci = resto.filter((riga) => riga.trim()).map((riga) => {

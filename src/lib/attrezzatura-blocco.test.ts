@@ -54,3 +54,20 @@ test("niente esito o tipo inventati: senza scelta la riga resta fuori", () => {
   assert.equal(pezzi.length, 0);
   assert.match(scarti[0].motivo, /data intervento, tipo di intervento, esito/);
 });
+
+test("le pinne sono pinne, non «Altro»; quello che non conosco resta scritto nelle note", () => {
+  const base = { firma: "X", scadenza: "2027-12-31", dataIntervento: "2026-12-20", tipo: "Controllo visivo", esito: "Idoneo", origine: "Caricato da prova.xlsx" };
+  const { pezzi } = pezziDaFoglio(
+    [
+      ["Categoria", "Marca", "Matricola"],
+      ["Pinne", "Mares", "P1"],
+      ["pinna", "Cressi", "P2"],
+      ["Mute Pinnacle", "Pinnacle", "M1"],
+      ["Maschere", "Cressi", "K1"],
+    ],
+    base,
+  );
+  assert.deepEqual(pezzi.map((p) => p.categoria), ["Pinne", "Pinne", "Muta", "Altro"]);
+  assert.equal(pezzi[0].note, "Caricato da prova.xlsx");
+  assert.equal(pezzi[3].note, "Categoria: Maschere · Caricato da prova.xlsx");
+});

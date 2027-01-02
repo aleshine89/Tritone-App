@@ -2833,6 +2833,7 @@ export const contaModuliDaLeggere = createServerFn({ method: "GET" })
       where club_id = ${Number(club.id)}
         and status = 'inviato'
         and letto_il is null
+        and form_key <> 'registro-attrezzatura'
     `;
     return Number(rows[0]?.n ?? 0);
   });
@@ -2939,6 +2940,9 @@ export const listSubmissions = createServerFn({ method: "GET" })
         where.push(`s.form_key = any($${params.length})`);
       }
     }
+    // Tra i moduli ricevuti l'attrezzatura non c'è (2/1/2027): un intervento su un pezzo non è un modulo da leggere,
+    // sta nel Registro attrezzatura con la storia del suo pezzo. Chi lo chiede apposta lo trova ancora.
+    if (data.archivio && data.formKey !== "registro-attrezzatura" && data.group !== "attrezzatura") where.push(`s.form_key <> 'registro-attrezzatura'`);
     if (data.q) {
       params.push(`%${data.q.replace(/[%_]/g, "")}%`);
       where.push(`(s.subject_name ilike $${params.length} or s.author_name ilike $${params.length})`);
