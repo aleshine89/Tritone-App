@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { iniziaGiro } from "@/lib/giro-moduli";
+import { chiudiGiro, iniziaGiro } from "@/lib/giro-moduli";
 import { useDatiCompleti } from "@/lib/dati-completi";
 import { Award, BadgeCheck, ChevronDown, ClipboardList, HeartPulse, PenLine, UserPlus, UserRound, Waves, Wrench, type LucideIcon } from "lucide-react";
 import { AppFrame, useFondale } from "@/components/app-frame";
@@ -9,13 +9,14 @@ import { formatDay, formatGiornoLungo, formatGiornoMese } from "@/lib/format";
 import { DISCLAIMER, FORMS, fonteModulo, type FormDef } from "@/lib/forms";
 import { listDivingScelte, listSubmissions, type DivingScelta, type SubmissionListItem } from "@/lib/fondale.functions";
 import { SceltaDiving } from "@/components/scelta-diving";
+import { ClubLogo } from "@/components/club-logo";
 import { LinguaRapidaModuli } from "@/components/lingua-account";
 import { SOCIO, STAFF, giornoLocale, leggiQuando, perQuando, ricordaQuando, valePer } from "@/lib/moduli-oggi";
 import { giorniTra, spostaGiorno, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { CalendarioGiorni } from "@/components/calendario-giorni";
 import { ArchivioModuli } from "@/components/archivio-moduli";
 import { DIVING_SCELTO } from "@/lib/invito-moduli";
-import { ATTIVITA, leggiAttivita, moduliPer, ricordaAttivita, type Attivita } from "@/lib/attivita-moduli";
+import { ATTIVITA, leggiAttivita, moduliPer, notaPerBanco, ricordaAttivita, type Attivita } from "@/lib/attivita-moduli";
 
 export const Route = createFileRoute("/moduli")({ component: Page });
 
@@ -89,8 +90,131 @@ function Catalog() {
   // lo staff a terra non fa da guida: niente scheda istruttore/guida (20/12/2026)
   const schedaStaff = !latoScuola && frame.desk && !frame.staffTerra ? (FORMS.find((form) => form.key === STAFF) ?? null) : null;
   // il diving apre «Moduli» sui moduli ricevuti; quelli in bianco stanno in «Compila un modulo» (27/12/2026)
-  if (latoScuola && frame.desk) return <ArchivioModuli compila={<ModuliInBianco forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} />} />;
-  return latoScuola ? <CatalogoScuola forms={forms} mioDiving={frame.owner ? (frame.club?.id ?? null) : null} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
+  if (latoScuola && frame.desk) return <ArchivioModuli compila={<ModuliBanco forms={forms} />} />;
+  return latoScuola ? <CatalogoScuola forms={forms} /> : <CatalogoSub forms={forms} schedaStaff={schedaStaff} mioDiving={frame.club?.id ?? null} />;
+}
+
+/**
+ * «Per quando?»: oggi, domani o altri giorni. Lo usano la pagina del subacqueo e «Compila un modulo» del diving (`banco`),
+ * che ricorda la scelta a parte: al banco i giorni sono del cliente, non di chi compila.
+ */
+function useQuando(banco: boolean) {
+  const oggi = giornoLocale(new Date().toISOString());
+  const [quando, setQuando] = useState<Quando>({ dal: oggi, al: oggi });
+  const [altroGiorno, setAltroGiorno] = useState(false);
+  // Il calendario si apre toccando «Altro giorno» e si richiude da solo quando il periodo è fatto;
+  // tornando in Moduli resta chiuso, con i giorni scritti in una riga.
+  const [calendario, setCalendario] = useState(false);
+  useEffect(() => {
+    const ricordato = leggiQuando(oggi, banco);
+    setQuando(ricordato);
+    setAltroGiorno(tipoQuando(ricordato, oggi) === "giorno" || tipoQuando(ricordato, oggi) === "periodo");
+  }, [oggi, banco]);
+  const tipo = tipoQuando(quando, oggi);
+  const scegliQuando = (nuovo: Quando, altro: boolean) => {
+    setQuando(nuovo);
+    setAltroGiorno(altro);
+    setCalendario(altro && nuovo.dal === nuovo.al);
+    ricordaQuando(nuovo, banco);
+  };
+  return { oggi, quando, tipo, altroGiorno, calendario, scegliQuando, setAltroGiorno, setCalendario };
+}
+
+function PerQuando({ scelte }: { scelte: ReturnType<typeof useQuando> }) {
+  const t = useT();
+  const { oggi, quando, tipo, altroGiorno, calendario, scegliQuando, setAltroGiorno, setCalendario } = scelte;
+  return (
+    <div className="mt-5">
+      <p className="text-xs uppercase tracking-widest text-mist">{t("Per quando?")}</p>
+      <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("Per quando?")}>
+        {(
+          [
+            { nome: "Oggi", acceso: !altroGiorno && tipo === "oggi", tocca: () => scegliQuando({ dal: oggi, al: oggi }, false) },
+            { nome: "Domani", acceso: !altroGiorno && tipo === "domani", tocca: () => scegliQuando({ dal: spostaGiorno(oggi, 1), al: spostaGiorno(oggi, 1) }, false) },
+            {
+              nome: "Altro giorno",
+              acceso: altroGiorno,
+              tocca: () => {
+                setCalendario(!(altroGiorno && calendario));
+                setAltroGiorno(true);
+              },
+            },
+          ] as const
+        ).map((voce) => (
+          <button
+            key={voce.nome}
+            type="button"
+            aria-pressed={voce.acceso}
+            onClick={voce.tocca}
+            className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
+          >
+            {t(voce.nome)}
+          </button>
+        ))}
+      </div>
+      {altroGiorno ? (
+        <div className="mt-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium first-letter:uppercase">
+                {tipo === "periodo" ? t("Dal {inizio} al {fine}", { inizio: formatGiornoMese(quando.dal), fine: formatGiornoMese(quando.al) }) : formatGiornoLungo(quando.dal)}
+              </p>
+              <p className="text-sm text-mist">{tipo === "periodo" ? t("{n} giorni", { n: giorniTra(quando.dal, quando.al) + 1 }) : t("Solo questo giorno")}</p>
+            </div>
+            {calendario ? null : (
+              <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" onClick={() => setCalendario(true)}>
+                {t("Cambia giorno")}
+              </button>
+            )}
+          </div>
+          {calendario ? (
+            <>
+              <p className="mt-1 text-xs text-mist">{t("Tocca un giorno. Tocca un altro giorno per il periodo.")}</p>
+              <div className="mt-2">
+                <CalendarioGiorni quando={quando} minimo={oggi} onScegli={(nuovo) => scegliQuando(nuovo, true)} />
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** L'attività che decide quali moduli servono. Al banco (`banco`) è quella del cliente e si ricorda a parte. */
+function useAttivita(banco: boolean): [Attivita, (nuova: Attivita) => void] {
+  const [attivita, setAttivita] = useState<Attivita>("immersione");
+  useEffect(() => {
+    setAttivita(leggiAttivita(banco));
+  }, [banco]);
+  const scegliAttivita = (nuova: Attivita) => {
+    setAttivita(nuova);
+    ricordaAttivita(nuova, banco);
+  };
+  return [attivita, scegliAttivita];
+}
+
+/** I quattro tasti dell'attività. Il titolo cambia: «Cosa vieni a fare?» per il subacqueo, «Cosa viene a fare?» al banco del diving. */
+function CosaFare({ titolo, attivita, onScegli }: { titolo: string; attivita: Attivita; onScegli: (nuova: Attivita) => void }) {
+  const t = useT();
+  return (
+    <div className="mt-5">
+      <p className="text-xs uppercase tracking-widest text-mist">{t(titolo)}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t(titolo)}>
+        {ATTIVITA.map((voce) => (
+          <button
+            key={voce.id}
+            type="button"
+            aria-pressed={attivita === voce.id}
+            onClick={() => onScegli(voce.id)}
+            className={`min-h-11 rounded-full border px-2 text-sm ${attivita === voce.id ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
+          >
+            {t(voce.nome)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Subacqueo: si sceglie il diving una volta, in cima; contatore e stati sono per quel diving. */
@@ -135,34 +259,11 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
     }
     return out;
   }, [mie, scelto]);
-  const oggi = giornoLocale(new Date().toISOString());
   // «Per quando?»: oggi, domani o altri giorni. Vale per il conto, per gli stati e per tutto il giro dei moduli.
-  const [quando, setQuando] = useState<Quando>({ dal: oggi, al: oggi });
-  const [altroGiorno, setAltroGiorno] = useState(false);
-  // Il calendario si apre toccando «Altro giorno» e si richiude da solo quando il periodo è fatto;
-  // tornando in Moduli resta chiuso, con i giorni scritti in una riga.
-  const [calendario, setCalendario] = useState(false);
-  useEffect(() => {
-    const ricordato = leggiQuando(oggi);
-    setQuando(ricordato);
-    setAltroGiorno(tipoQuando(ricordato, oggi) === "giorno" || tipoQuando(ricordato, oggi) === "periodo");
-  }, [oggi]);
+  const scelteQuando = useQuando(false);
+  const { oggi, quando, tipo } = scelteQuando;
   // «Cosa vieni a fare?» (1/1/2027): la scelta decide quali moduli servono. Resta sul telefono; la prima volta è l'immersione.
-  const [attivita, setAttivita] = useState<Attivita>("immersione");
-  useEffect(() => {
-    setAttivita(leggiAttivita());
-  }, []);
-  const scegliAttivita = (nuova: Attivita) => {
-    setAttivita(nuova);
-    ricordaAttivita(nuova);
-  };
-  const tipo = tipoQuando(quando, oggi);
-  const scegliQuando = (nuovo: Quando, altro: boolean) => {
-    setQuando(nuovo);
-    setAltroGiorno(altro);
-    setCalendario(altro && nuovo.dal === nuovo.al);
-    ricordaQuando(nuovo);
-  };
+  const [attivita, scegliAttivita] = useAttivita(false);
   const stato = useMemo(() => {
     const out = new Map<string, SubmissionListItem>();
     if (!club) return out;
@@ -248,76 +349,8 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
           }}
         />
       </div>
-      <div className="mt-5">
-        <p className="text-xs uppercase tracking-widest text-mist">{t("Per quando?")}</p>
-        <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("Per quando?")}>
-          {(
-            [
-              { nome: "Oggi", acceso: !altroGiorno && tipo === "oggi", tocca: () => scegliQuando({ dal: oggi, al: oggi }, false) },
-              { nome: "Domani", acceso: !altroGiorno && tipo === "domani", tocca: () => scegliQuando({ dal: spostaGiorno(oggi, 1), al: spostaGiorno(oggi, 1) }, false) },
-              {
-                nome: "Altro giorno",
-                acceso: altroGiorno,
-                tocca: () => {
-                  setCalendario(!(altroGiorno && calendario));
-                  setAltroGiorno(true);
-                },
-              },
-            ] as const
-          ).map((voce) => (
-            <button
-              key={voce.nome}
-              type="button"
-              aria-pressed={voce.acceso}
-              onClick={voce.tocca}
-              className={`min-h-11 rounded-full border px-2 text-sm ${voce.acceso ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
-            >
-              {t(voce.nome)}
-            </button>
-          ))}
-        </div>
-        {altroGiorno ? (
-          <div className="mt-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-medium first-letter:uppercase">
-                  {tipo === "periodo" ? t("Dal {inizio} al {fine}", { inizio: formatGiornoMese(quando.dal), fine: formatGiornoMese(quando.al) }) : formatGiornoLungo(quando.dal)}
-                </p>
-                <p className="text-sm text-mist">{tipo === "periodo" ? t("{n} giorni", { n: giorniTra(quando.dal, quando.al) + 1 }) : t("Solo questo giorno")}</p>
-              </div>
-              {calendario ? null : (
-                <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm" onClick={() => setCalendario(true)}>
-                  {t("Cambia giorno")}
-                </button>
-              )}
-            </div>
-            {calendario ? (
-              <>
-                <p className="mt-1 text-xs text-mist">{t("Tocca un giorno. Tocca un altro giorno per il periodo.")}</p>
-                <div className="mt-2">
-                  <CalendarioGiorni quando={quando} minimo={oggi} onScegli={(nuovo) => scegliQuando(nuovo, true)} />
-                </div>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-5">
-        <p className="text-xs uppercase tracking-widest text-mist">{t("Cosa vieni a fare?")}</p>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t("Cosa vieni a fare?")}>
-          {ATTIVITA.map((voce) => (
-            <button
-              key={voce.id}
-              type="button"
-              aria-pressed={attivita === voce.id}
-              onClick={() => scegliAttivita(voce.id)}
-              className={`min-h-11 rounded-full border px-2 text-sm ${attivita === voce.id ? "border-lagoon bg-surface font-semibold text-foam" : "border-line bg-deep"}`}
-            >
-              {t(voce.nome)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PerQuando scelte={scelteQuando} />
+      <CosaFare titolo="Cosa vieni a fare?" attivita={attivita} onScegli={scegliAttivita} />
       {club ? (
         <div className="mt-4 flex items-center gap-4">
           <svg viewBox="0 0 36 36" className="size-16 shrink-0 -rotate-90" aria-hidden>
@@ -428,30 +461,149 @@ function CatalogoSub({ forms, schedaStaff, mioDiving }: { forms: FormDef[]; sche
   );
 }
 
-/** Centro: i moduli da compilare, senza scelta del diving (vanno al proprio centro). */
-function CatalogoScuola({ forms, mioDiving }: { forms: FormDef[]; mioDiving: number | null }) {
+/** Chi è titolare senza il banco aperto: gli stessi moduli, in pagina. */
+function CatalogoScuola({ forms }: { forms: FormDef[] }) {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
-      <p className="mt-2 text-sm text-mist">{forms.length === 1 ? t("1 modulo") : t("{n} moduli", { n: forms.length })}</p>
-      <ModuliInBianco forms={forms} mioDiving={mioDiving} />
+      <ModuliBanco forms={forms} />
     </div>
   );
 }
 
-/** I moduli in bianco che il diving può compilare: vanno al proprio centro, senza scelta del diving. */
-function ModuliInBianco({ forms, mioDiving }: { forms: FormDef[]; mioDiving: number | null }) {
+/**
+ * «Compila un modulo» del diving (titolare e staff), dal 2/1/2027 (sua richiesta): la stessa pagina del subacqueo,
+ * senza la scelta del diving. Dall'area del diving si compila per il cliente che si ha davanti e i moduli vanno solo
+ * al proprio diving; chi vuole mandarne uno a un altro diving passa all'area Subacqueo.
+ * Qui non ci sono gli stati «Inviato»: al banco passano clienti diversi, e i moduli ricevuti stanno nell'elenco di «Moduli».
+ */
+function ModuliBanco({ forms }: { forms: FormDef[] }) {
+  const t = useT();
+  const frame = useFondale();
+  const navigate = useNavigate();
+  const scelteQuando = useQuando(true);
+  const { oggi, quando, tipo } = scelteQuando;
+  const [attivita, scegliAttivita] = useAttivita(true);
+  // Aprendo «Compila un modulo» si comincia per un cliente nuovo: un giro lasciato a metà, con i dati del cliente di prima, finisce qui.
+  useEffect(() => {
+    chiudiGiro();
+  }, []);
+  const mio = frame.club.id ?? undefined;
+  const socio = forms.find((form) => form.key === SOCIO) ?? null;
+  // la scheda istruttore o guida è nell'elenco solo per il titolare: lo staff manda la sua dall'area Subacqueo
+  const staff = forms.find((form) => form.key === STAFF) ?? null;
+  const delDiving = forms.filter((form) => form.group === "attrezzatura");
+  const delGiorno = forms.filter((form) => form.key !== SOCIO && form.key !== STAFF && form.group !== "attrezzatura");
+  const scelta = moduliPer(attivita);
+  const trova = (key: string) => delGiorno.find((form) => form.key === key);
+  const servono = scelta.servono.map(trova).filter((form): form is FormDef => Boolean(form));
+  const seServe = scelta.seServe.flatMap((voce) => {
+    const form = trova(voce.key);
+    return form ? [{ form, quando: voce.quando }] : [];
+  });
+  const altri = delGiorno.filter((form) => !servono.includes(form) && !seServe.some((voce) => voce.form === form));
+
   return (
     <>
+      <div className="mt-5">
+        <p className="text-xs uppercase tracking-widest text-mist">{t("I moduli vanno a")}</p>
+        <div className="mt-2 flex min-h-14 items-center gap-3 rounded-xl border border-lagoon bg-surface px-3 py-2">
+          {mio != null ? <ClubLogo id={mio} hasLogo={frame.club.hasLogo} name={frame.club.nome} className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain" /> : null}
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium">{frame.club.nome}</span>
+            <span className="block truncate text-xs text-mist">{t("Il tuo diving")}</span>
+          </span>
+        </div>
+      </div>
+      <PerQuando scelte={scelteQuando} />
+      <CosaFare titolo="Cosa viene a fare?" attivita={attivita} onScegli={scegliAttivita} />
+      {mio != null && servono.length ? (
+        <>
+          <button
+            type="button"
+            className="mt-5 flex min-h-14 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium text-ink"
+            onClick={() => {
+              iniziaGiro(mio, servono.map((form) => form.key), { quando });
+              void navigate({ to: "/nuova/$formKey", params: { formKey: servono[0].key }, search: { diving: mio, dal: quando.dal, al: quando.al } });
+            }}
+          >
+            {tipo === "oggi"
+              ? t("Compila i moduli di oggi ({n})", { n: servono.length })
+              : tipo === "domani"
+                ? t("Compila i moduli {quando} ({n})", { quando: perQuando(quando, oggi, t), n: servono.length })
+                : t("Compila i moduli ({n})", { n: servono.length })}
+          </button>
+          <p className="mt-1 text-center text-xs text-mist">{t("Uno dopo l'altro, per lo stesso cliente: i suoi dati li scrivi una volta sola.")}</p>
+        </>
+      ) : null}
       <ul className="mt-5 grid gap-2.5">
-        {forms.map((form) => (
+        {servono.map((form) => (
           <li key={form.key}>
-            {/* la scheda guida del titolare va solo al suo diving (sua scelta del 15/12/2026) */}
-            <SchedaModulo form={form} diving={form.key === STAFF && mioDiving != null ? mioDiving : undefined} stato={null} />
+            <SchedaModulo form={form} diving={mio} stato={null} quando={quando} onApri={chiudiGiro} />
           </li>
         ))}
       </ul>
+      {seServe.length ? (
+        <div className="mt-5">
+          <p className="text-xs uppercase tracking-widest text-mist">{t("Solo se serve")}</p>
+          <ul className="mt-2 grid gap-2.5">
+            {seServe.map(({ form, quando: caso }) => (
+              <li key={form.key}>
+                <SchedaModulo form={form} diving={mio} stato={null} quando={quando} nota={t(notaPerBanco(caso))} onApri={chiudiGiro} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {/* Come per il subacqueo: scheda socio e scheda staff valgono un anno e non dipendono dall'attività, quindi stanno qui dentro.
+          Qui dentro sta anche il registro dell'attrezzatura, che è del diving e non del cliente. */}
+      <details className="group mt-5">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line px-4 text-sm [&::-webkit-details-marker]:hidden">
+          <span>{t("Vedi tutti i moduli")}</span>
+          <ChevronDown className="size-5 shrink-0 text-mist transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        {socio ? (
+          <div className="mt-4">
+            <p className="text-xs uppercase tracking-widest text-mist">{t("Iscrizione, vale un anno")}</p>
+            <div className="mt-2">
+              <SchedaModulo form={socio} diving={mio} stato={null} onApri={chiudiGiro} />
+            </div>
+          </div>
+        ) : null}
+        {staff ? (
+          <div className="mt-4">
+            <p className="text-xs uppercase tracking-widest text-mist">{t("Scheda staff, vale un anno")}</p>
+            <div className="mt-2">
+              <SchedaModulo form={staff} diving={mio} stato={null} onApri={chiudiGiro} />
+            </div>
+          </div>
+        ) : null}
+        {delDiving.length ? (
+          <div className="mt-4">
+            <p className="text-xs uppercase tracking-widest text-mist">{t("Attrezzatura del diving")}</p>
+            <ul className="mt-2 grid gap-2.5">
+              {delDiving.map((form) => (
+                <li key={form.key}>
+                  <SchedaModulo form={form} diving={mio} stato={null} onApri={chiudiGiro} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {altri.length ? (
+          <>
+            <p className="mt-4 text-sm text-mist">{t("Gli altri moduli: compilali solo se servono.")}</p>
+            <ul className="mt-2 grid gap-2.5">
+              {altri.map((form) => (
+                <li key={form.key}>
+                  <SchedaModulo form={form} diving={mio} stato={null} quando={quando} onApri={chiudiGiro} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </details>
       <Avvertenza />
     </>
   );
@@ -464,6 +616,7 @@ function SchedaModulo({
   quando,
   bozza,
   nota,
+  onApri,
 }: {
   form: FormDef;
   diving?: number;
@@ -474,6 +627,8 @@ function SchedaModulo({
   bozza?: number;
   /** in che caso serve («Solo se il refresh è in mare»): si legge sotto il titolo */
   nota?: string;
+  /** al banco del diving: il modulo toccato da solo non fa parte di un giro */
+  onApri?: () => void;
 }) {
   const classe = `flex items-center gap-3 rounded-2xl border px-3 py-3 ${stato?.fatto ? "border-lagoon/50" : "border-line"} bg-deep`;
   if (bozza) {
@@ -484,7 +639,7 @@ function SchedaModulo({
     );
   }
   return (
-    <Link to="/nuova/$formKey" params={{ formKey: form.key }} search={{ ...(diving ? { diving } : {}), ...(quando ? { dal: quando.dal, al: quando.al } : {}) }} className={classe}>
+    <Link to="/nuova/$formKey" params={{ formKey: form.key }} search={{ ...(diving ? { diving } : {}), ...(quando ? { dal: quando.dal, al: quando.al } : {}) }} className={classe} onClick={onApri}>
       <CorpoModulo form={form} stato={stato} nota={nota} />
     </Link>
   );

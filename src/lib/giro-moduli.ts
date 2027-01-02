@@ -17,6 +17,11 @@ export type GiroModuli = {
   bozze?: Record<string, number>;
   /** il diving è già stato confermato al primo modulo del giro */
   confermato?: boolean;
+  /**
+   * Solo al banco del diving (2/1/2027): l'anagrafica del cliente scritta nei moduli già mandati di questo giro.
+   * Serve a non riscriverla in quelli che seguono; sparisce con il giro.
+   */
+  cliente?: Record<string, string>;
 };
 
 function scrivi(giro: GiroModuli) {
@@ -50,6 +55,22 @@ export function quandoDelGiro(): Quando | null {
 export function bozzaNelGiro(formKey: string): number | null {
   const id = leggiGiro()?.bozze?.[formKey];
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** Al banco: i dati del cliente già scritti in questo giro, per il modulo che fa parte del giro. Fuori dal giro, niente. */
+export function clienteDelGiro(formKey: string): Record<string, string> {
+  const giro = leggiGiro();
+  if (!giro || !giro.chiavi.includes(formKey) || !giro.cliente || typeof giro.cliente !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [chiave, valore] of Object.entries(giro.cliente)) if (typeof valore === "string" && valore) out[chiave] = valore;
+  return out;
+}
+
+/** Al banco, prima di passare al modulo dopo: i dati del cliente appena scritti si aggiungono a quelli del giro. */
+export function ricordaClienteGiro(formKey: string, dati: Record<string, string>) {
+  const giro = leggiGiro();
+  if (!giro || !giro.chiavi.includes(formKey)) return;
+  scrivi({ ...giro, cliente: { ...(giro.cliente ?? {}), ...dati } });
 }
 
 /** Il diving è già stato confermato in questo giro? Vale solo per quel diving. */

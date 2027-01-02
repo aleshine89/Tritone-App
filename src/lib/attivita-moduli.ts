@@ -62,20 +62,33 @@ export function moduliRichiesti(attivita: string | null | undefined, inMare = fa
 }
 
 const RICORDA = "tritone-moduli-attivita";
+/**
+ * Al banco del diving (area titolare e staff, dal 2/1/2027) la scelta è del cliente che si ha davanti:
+ * si ricorda a parte e solo finché l'app resta aperta, così non cambia quella personale di chi compila.
+ */
+const RICORDA_BANCO = "tritone-moduli-attivita-banco";
 
-/** L'ultima scelta fatta su questo telefono; se non c'è, l'immersione. */
-export function leggiAttivita(): Attivita {
+/** L'ultima scelta fatta su questo telefono; se non c'è, l'immersione. `banco`: quella fatta in «Compila un modulo» del diving. */
+export function leggiAttivita(banco = false): Attivita {
   try {
-    return attivitaValida(localStorage.getItem(RICORDA)) ?? "immersione";
+    return attivitaValida(banco ? sessionStorage.getItem(RICORDA_BANCO) : localStorage.getItem(RICORDA)) ?? "immersione";
   } catch {
     return "immersione";
   }
 }
 
-export function ricordaAttivita(attivita: Attivita) {
+export function ricordaAttivita(attivita: Attivita, banco = false) {
   try {
-    localStorage.setItem(RICORDA, attivita);
+    if (banco) sessionStorage.setItem(RICORDA_BANCO, attivita);
+    else localStorage.setItem(RICORDA, attivita);
   } catch {
     /* va bene anche senza */
   }
+}
+
+/** Le note di «Solo se serve» dette a chi compila per un altro (il banco del diving). */
+const NOTE_BANCO: Record<string, string> = { "Solo se hai già un brevetto": "Solo se ha già un brevetto" };
+
+export function notaPerBanco(nota: string): string {
+  return NOTE_BANCO[nota] ?? nota;
 }
