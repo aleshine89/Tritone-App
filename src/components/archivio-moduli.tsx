@@ -59,7 +59,8 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   // si apre sulla lista: prima quello da leggere; il calendario diventa un filtro
   const [vista, setVista] = useState<"calendario" | "lista">("lista");
-  const [lette, setLette] = useState(false);
+  // «da» = inviati e non ancora aperti; «lette» = inviati e già aperti; «bozze» = non ancora inviati (2/1/2027: prima restavano per sempre tra quelli da leggere)
+  const [scheda, setScheda] = useState<"da" | "lette" | "bozze">("da");
   const [giorno, setGiorno] = useState<string | null>(null);
   const [mese, setMese] = useState("");
 
@@ -93,7 +94,13 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
   }, [frame.oggi]);
 
   if (!staff) return null;
-  const visibili = (rows ?? []).filter((row) => Boolean(row.letto) === lette);
+  const tutte = rows ?? [];
+  const inviati = tutte.filter((row) => row.status !== "bozza");
+  const bozze = tutte.filter((row) => row.status === "bozza");
+  const daLeggere = inviati.filter((row) => !row.letto);
+  // se l'ultima bozza sparisce (inviata o tolta) si torna a quello che c'è da leggere
+  const schedaVera = scheda === "bozze" && !bozze.length ? "da" : scheda;
+  const visibili = schedaVera === "bozze" ? bozze : schedaVera === "lette" ? inviati.filter((row) => row.letto) : daLeggere;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -102,7 +109,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         <div>
           <h1 className="text-3xl leading-none">{t("Moduli")}</h1>
           <p className="mt-2 text-sm text-mist">
-            {rows === null ? "…" : rows.length === 1 ? t("1 modulo ricevuto") : t("{n} moduli ricevuti", { n: rows.length })}
+            {rows === null ? "…" : inviati.length === 1 ? t("1 modulo ricevuto") : t("{n} moduli ricevuti", { n: inviati.length })}
           </p>
         </div>
         <button
@@ -153,12 +160,15 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
           </button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {([
-            ["da", t("Da leggere · {n}", { n: (rows ?? []).filter((row) => !row.letto).length })],
-            ["lette", t("Letti")],
-            ["cal", t("Calendario")],
-          ] as const).map(([id, label]) => {
-            const attivo = id === "cal" ? vista === "calendario" : vista === "lista" && (id === "lette") === lette;
+          {(
+            [
+              ["da", t("Da leggere · {n}", { n: daLeggere.length })],
+              ["lette", t("Letti")],
+              ...(bozze.length ? ([["bozze", t("Bozze · {n}", { n: bozze.length })]] as const) : []),
+              ["cal", t("Calendario")],
+            ] as const
+          ).map(([id, label]) => {
+            const attivo = id === "cal" ? vista === "calendario" : vista === "lista" && id === schedaVera;
             return (
               <button
                 key={id}
@@ -169,7 +179,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
                   if (id === "cal") setVista("calendario");
                   else {
                     setVista("lista");
-                    setLette(id === "lette");
+                    setScheda(id);
                   }
                 }}
               >
@@ -251,7 +261,7 @@ export function ArchivioModuli({ compila }: { compila?: ReactNode }) {
         />
       ) : null}
       {vista === "lista" && rows && visibili.length === 0 ? (
-        lette ? <p className="mt-6 text-sm text-mist">{t("Nessun modulo con questi filtri.")}</p>
+        schedaVera === "lette" ? <p className="mt-6 text-sm text-mist">{t("Nessun modulo con questi filtri.")}</p>
         : query || tipo || creato || immersione || group !== "tutti" ? <p className="mt-6 text-sm text-mist">{t("Niente da leggere: i moduli nuovi arrivano qui.")}</p>
         : <FondaleVuoto className="mt-6" chi="polpo" titolo={t("Niente da leggere: i moduli nuovi arrivano qui.")} />
       ) : null}
@@ -445,6 +455,8 @@ function RowCard({ row }: { row: SubmissionListItem }) {
         {nuovo ? <span className="size-2 shrink-0 rounded-full bg-lagoon" aria-hidden /> : null}
         <span className="min-w-0">{row.subjectName}</span>
         {nuovo ? <span className="sr-only">· {t("Da leggere")}</span> : null}
+        {/* una bozza non è ancora arrivata: lo dice la riga, così non si scambia per un modulo già letto */}
+        {row.status === "bozza" ? <span className="ml-auto shrink-0 rounded-full border border-line px-2 py-0.5 text-xs font-normal text-mist">{t("Bozza")}</span> : null}
       </p>
       {title ? (
         <p className="mt-1 text-sm text-mist">

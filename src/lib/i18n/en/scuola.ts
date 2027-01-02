@@ -87,6 +87,7 @@ export const EN_SCUOLA: Record<string, string> = {
   "Scelto in Moduli": "Chosen in Forms",
   "Il tuo diving": "Your dive centre",
   "Da leggere · {n}": "To read · {n}",
+  "Bozze · {n}": "Drafts · {n}",
   "Da leggere": "To read",
   "Lette": "Read",
   "Niente da leggere: i moduli nuovi arrivano qui.": "Nothing to read: new forms arrive here.",
