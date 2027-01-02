@@ -5,6 +5,7 @@ import { getSql, type Sql } from "@/lib/db";
 import { ensureVapid, pushSchoolPhone, pushUsers } from "@/lib/push.server";
 import { formByKey, campiMancanti, condizioneVera, spunteMaiViste, haCampiChiusi, campoInBusta, CAMPI_CHIUSI, chiaveSanitaria, isStaff, keysForGroup, medicalAlert, subjectOf, tieniDecompressive, type FormDef, type Role } from "@/lib/forms";
 import { INFORMATIVA_VERSION } from "@/lib/informativa";
+import { leggiParti, type PartePezzo } from "@/lib/parti-pezzo";
 import { PARTECIPANTE, attivitaValida } from "@/lib/attivita-moduli";
 import { RESPONSABILITA_VERSION } from "@/lib/responsabilita";
 import { ACCORDO_VERSION } from "@/lib/accordo";
@@ -3436,6 +3437,12 @@ export type Pezzo = {
   collaudo: string;
   scadenza: string;
   note: string;
+  /** le parti del pezzo, per esempio quelle di un octopus (2/1/2027) */
+  parti: PartePezzo[];
+  /** il certificato di revisione o collaudo: il file si chiede a parte con getKitFile */
+  fileName: string;
+  fileType: string;
+  hasFile: boolean;
 };
 
 export type ScadenzaPersonale = {
@@ -3529,11 +3536,19 @@ function readPezzo(input: unknown): {
   collaudo: string;
   scadenza: string;
   note: string;
+  parti: PartePezzo[];
+  fileAction: FileAction;
+  file: StoredFile | null;
 } {
   const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const nome = asText(raw.nome).trim();
   if (!nome) throw new Error("Indica il nome del pezzo.");
+  const action = asText(raw.fileAction);
+  const fileAction: FileAction = action === "clear" || action === "replace" ? action : "keep";
   return {
+    parti: leggiParti(raw.parti),
+    fileAction,
+    file: fileAction === "replace" ? readClosedFile(raw.file) : null,
     id: Number.isInteger(Number(raw.id)) && Number(raw.id) > 0 ? Number(raw.id) : null,
     nome: nome.slice(0, 120),
     marca: asText(raw.marca).trim().slice(0, 80),
@@ -3694,8 +3709,13 @@ export const listKit = createServerFn({ method: "POST" })
       collaudo: string | null;
       scadenza: string | null;
       note: string;
+      parti: unknown;
+      file_name: string;
+      file_type: string;
+      has_file: boolean | string;
     }>`
-      select id, nome, marca, matricola, collaudo::text as collaudo, scadenza::text as scadenza, note
+      select id, nome, marca, matricola, collaudo::text as collaudo, scadenza::text as scadenza, note,
+             parti, file_name, file_type, (file_data <> '') as has_file
       from kit_personale
       where user_id = ${context.userId}
       order by scadenza nulls last, nome
@@ -3709,7 +3729,31 @@ export const listKit = createServerFn({ method: "POST" })
       collaudo: dayOrEmpty(row.collaudo),
       scadenza: dayOrEmpty(row.scadenza),
       note: row.note,
+      parti: leggiParti(row.parti),
+      fileName: row.file_name,
+      fileType: row.file_type,
+      hasFile: asFlag(row.has_file),
     }));
+  });
+
+/** Il certificato di revisione o collaudo di un pezzo: solo il proprio. */
+export const getKitFile = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const id = Number((input as { id?: unknown } | null)?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Pezzo non valido.");
+    return { id };
+  })
+  .handler(async ({ context, data }): Promise<StoredFile> => {
+    const sql = await getSql();
+    const rows = await sql<{ file_name: string; file_type: string; file_data: string }>`
+      select file_name, file_type, file_data
+      from kit_personale
+      where id = ${data.id} and user_id = ${context.userId}
+    `;
+    const row = rows[0];
+    if (!row?.file_data) throw new Error("Nessun documento allegato.");
+    return { name: row.file_name, type: row.file_type, data: row.file_data };
   });
 
 export const saveKit = createServerFn({ method: "POST" })
@@ -3721,6 +3765,7 @@ export const saveKit = createServerFn({ method: "POST" })
     if (!profile) throw new Error("Completa prima il profilo.");
     const collaudo = data.collaudo || null;
     const scadenza = data.scadenza || null;
+    const parti = JSON.stringify(data.parti);
     if (data.id) {
       const owned = await sql<{ id: number }>`
         select id from kit_personale where id = ${data.id} and user_id = ${context.userId}
@@ -3729,14 +3774,28 @@ export const saveKit = createServerFn({ method: "POST" })
       await sql`
         update kit_personale
         set nome = ${data.nome}, marca = ${data.marca}, matricola = ${data.matricola},
-            collaudo = ${collaudo}, scadenza = ${scadenza}, note = ${data.note}, updated_at = now()
+            collaudo = ${collaudo}, scadenza = ${scadenza}, note = ${data.note}, parti = ${parti}::jsonb, updated_at = now()
         where id = ${data.id} and user_id = ${context.userId}
       `;
+      if (data.fileAction === "clear") {
+        await sql`
+          update kit_personale set file_name = '', file_type = '', file_data = ''
+          where id = ${data.id} and user_id = ${context.userId}
+        `;
+      } else if (data.fileAction === "replace" && data.file) {
+        await sql`
+          update kit_personale
+          set file_name = ${data.file.name}, file_type = ${data.file.type}, file_data = ${data.file.data}
+          where id = ${data.id} and user_id = ${context.userId}
+        `;
+      }
       return { id: data.id };
     }
+    const file = data.fileAction === "replace" && data.file ? data.file : { name: "", type: "", data: "" };
     const inserted = await sql<{ id: number }>`
-      insert into kit_personale (user_id, nome, marca, matricola, collaudo, scadenza, note)
-      values (${context.userId}, ${data.nome}, ${data.marca}, ${data.matricola}, ${collaudo}, ${scadenza}, ${data.note})
+      insert into kit_personale (user_id, nome, marca, matricola, collaudo, scadenza, note, parti, file_name, file_type, file_data)
+      values (${context.userId}, ${data.nome}, ${data.marca}, ${data.matricola}, ${collaudo}, ${scadenza}, ${data.note},
+              ${parti}::jsonb, ${file.name}, ${file.type}, ${file.data})
       returning id
     `;
     return { id: Number(inserted[0]?.id) };

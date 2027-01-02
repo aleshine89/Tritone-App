@@ -19,6 +19,7 @@ import {
   deleteKit,
   getBrevettoFile,
   getDocumentoFile,
+  getKitFile,
   listBrevetti,
   listDocumenti,
   listKit,
@@ -43,6 +44,8 @@ import { RigaCameraIperbarica } from "@/components/camera-iperbarica";
 import { htmlCartello } from "@/lib/cartello-emergenze";
 import { useRitaglioDocumento } from "@/components/ritaglio-documento";
 import { cifraFile, decifraFile, importaChiaveMia, chiaveMia } from "@/lib/cifrario";
+import { PARTI_MASSIMO, type PartePezzo } from "@/lib/parti-pezzo";
+import { Paperclip, X } from "lucide-react";
 
 const VOCI_HOME = ["brevetti", "assicurazione", "medico", "specie", "attrezzatura", "checklist", "pianifica", "mod", "tools", "emergenze"] as const;
 type VoceHome = (typeof VOCI_HOME)[number];
@@ -91,6 +94,12 @@ const emptyPiece = {
   collaudo: "",
   scadenza: "",
   note: "",
+  parti: [] as PartePezzo[],
+  fileName: "",
+  fileType: "",
+  fileData: "",
+  hasFile: false,
+  clearFile: false,
 };
 
 function Area() {
@@ -119,6 +128,8 @@ function Area() {
   const scanCardRef = useRef<HTMLInputElement>(null);
   const galleriaCardRef = useRef<HTMLInputElement>(null);
   const fileCardRef = useRef<HTMLInputElement>(null);
+  const fotoPezzoRef = useRef<HTMLInputElement>(null);
+  const filePezzoRef = useRef<HTMLInputElement>(null);
   const ritaglio = useRitaglioDocumento();
 
   async function load() {
@@ -273,11 +284,38 @@ function Area() {
     }
   }
 
+  async function onPickedPiece(file: File | undefined) {
+    if (!file) return;
+    const scelto = await ritaglio.chiedi(file);
+    if (!scelto) return;
+    setBusy(true);
+    setSaved(null);
+    setError(null);
+    try {
+      const prepared = await prepareFile(scelto);
+      setPiece((current) => ({ ...current, fileName: prepared.name, fileType: prepared.type, fileData: prepared.data, hasFile: true, clearFile: false }));
+    } catch (reason) {
+      setError(messaggioErrore(reason, "File non valido."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cambiaParte(indice: number, voce: Partial<PartePezzo>) {
+    setPiece((current) => ({ ...current, parti: current.parti.map((parte, i) => (i === indice ? { ...parte, ...voce } : parte)) }));
+  }
+
   async function savePiece() {
     setBusy(true);
     setError(null);
     try {
-      await saveKit({ data: piece });
+      await saveKit({
+        data: {
+          ...piece,
+          fileAction: piece.clearFile ? "clear" : piece.fileData ? "replace" : "keep",
+          file: piece.fileData ? { name: piece.fileName, type: piece.fileType, data: await chiudi(piece.fileData) } : undefined,
+        },
+      });
       await load();
       setPiece(emptyPiece);
       setPieceOpen(false);
@@ -364,7 +402,7 @@ function Area() {
 
   if (!voce) return <Navigate to="/" />;
 
-  const conChiave = voce === "brevetti" || voce === "medico" || voce === "assicurazione" || voce === "tools";
+  const conChiave = voce === "brevetti" || voce === "medico" || voce === "assicurazione" || voce === "tools" || voce === "attrezzatura";
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -602,7 +640,7 @@ function Area() {
       {voce === "attrezzatura" ? (
       <section>
         <h1 className="mt-2 text-3xl leading-none">{t("Manutenzioni attrezzatura")}</h1>
-        <p className="mt-2 text-sm text-mist">{t("Per ogni pezzo: data di collaudo e scadenza. Non è il registro del centro.")}</p>
+        <p className="mt-2 text-sm text-mist">{t("Per ogni pezzo: date, parti e certificato di revisione o collaudo. Non è il registro del centro.")}</p>
         {pieceOpen ? (
           <form
             className="mt-3 rounded-card border border-line bg-surface p-4"
@@ -613,7 +651,7 @@ function Area() {
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("Pezzo")}>
-                <input required value={piece.nome} onChange={(event) => setPiece({ ...piece, nome: event.target.value })} className={inputClass} placeholder={t("GAV, erogatore, computer…")} />
+                <input required value={piece.nome} onChange={(event) => setPiece({ ...piece, nome: event.target.value })} className={inputClass} placeholder={t("GAV, octopus, computer…")} />
               </Field>
               <Field label={t("Marca")}>
                 <input value={piece.marca} onChange={(event) => setPiece({ ...piece, marca: event.target.value })} className={inputClass} />
@@ -621,6 +659,56 @@ function Area() {
               <Field label={t("Matricola")}>
                 <input value={piece.matricola} onChange={(event) => setPiece({ ...piece, matricola: event.target.value })} className={inputClass} />
               </Field>
+              <div className="sm:col-span-2" role="group" aria-label={t("Parti")}>
+                <p className="text-sm text-mist">{t("Parti")}</p>
+                <p className="mt-0.5 text-xs text-mist">{t("Se il pezzo è fatto di più parti, per esempio un octopus. Le date e il certificato valgono per tutte.")}</p>
+                {piece.parti.map((parte, indice) => (
+                  <div key={indice} className="mt-2 rounded-xl border border-line p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={parte.nome}
+                        onChange={(event) => cambiaParte(indice, { nome: event.target.value })}
+                        className={inputClass}
+                        aria-label={t("Nome della parte")}
+                        placeholder={t("Nome della parte")}
+                      />
+                      <button
+                        type="button"
+                        aria-label={t("Togli questa parte")}
+                        className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-mist"
+                        onClick={() => setPiece((current) => ({ ...current, parti: current.parti.filter((_, i) => i !== indice) }))}
+                      >
+                        <X className="size-4" aria-hidden />
+                      </button>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <input value={parte.marca} onChange={(event) => cambiaParte(indice, { marca: event.target.value })} className={inputClass} aria-label={t("Marca")} placeholder={t("Marca")} />
+                      <input value={parte.matricola} onChange={(event) => cambiaParte(indice, { matricola: event.target.value })} className={inputClass} aria-label={t("Matricola")} placeholder={t("Matricola")} />
+                    </div>
+                  </div>
+                ))}
+                {piece.parti.length < PARTI_MASSIMO ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[t("Primo stadio"), t("Secondo stadio"), t("Secondo stadio di riserva"), t("Manometro")].map((nome) => (
+                      <button
+                        key={nome}
+                        type="button"
+                        className="min-h-11 rounded-full border border-line px-3 text-sm"
+                        onClick={() => setPiece((current) => ({ ...current, parti: [...current.parti, { nome, marca: "", matricola: "" }] }))}
+                      >
+                        + {nome}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="min-h-11 rounded-full border border-line px-3 text-sm"
+                      onClick={() => setPiece((current) => ({ ...current, parti: [...current.parti, { nome: "", marca: "", matricola: "" }] }))}
+                    >
+                      + {t("Altra parte")}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               <Field label={t("Data collaudo")}>
                 <ScadenzaField value={piece.collaudo} onChange={(collaudo) => setPiece({ ...piece, collaudo })} />
               </Field>
@@ -631,6 +719,53 @@ function Area() {
                 <span className="mb-1 block text-mist">{t("Note")}</span>
                 <textarea value={piece.note} onChange={(event) => setPiece({ ...piece, note: event.target.value })} className={`${inputClass} min-h-20 py-2`} />
               </label>
+            </div>
+            <div className="mt-4" role="group" aria-label={t("Certificato di revisione o collaudo")}>
+              <p className="text-sm text-mist">{t("Certificato di revisione o collaudo")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => fotoPezzoRef.current?.click()}>
+                  {t("Foto dal telefono")}
+                </button>
+                <button type="button" disabled={busy} className="min-h-11 rounded-full border border-line px-4 text-sm font-medium disabled:opacity-60" onClick={() => filePezzoRef.current?.click()}>
+                  {t("Scegli un file")}
+                </button>
+                {piece.hasFile && !piece.clearFile ? (
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full border border-line px-4 text-sm"
+                    onClick={() => setPiece({ ...piece, fileData: "", fileName: "", fileType: "", hasFile: false, clearFile: true })}
+                  >
+                    {t("Togli documento")}
+                  </button>
+                ) : null}
+              </div>
+              <input
+                ref={fotoPezzoRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                  void onPickedPiece(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              <input
+                ref={filePezzoRef}
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(event) => {
+                  void onPickedPiece(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              {piece.fileData && !piece.clearFile ? <AnteprimaLocale data={piece.fileData} type={piece.fileType} alt={t("Certificato di revisione o collaudo")} /> : null}
+              {piece.id && piece.hasFile && !piece.fileData && !piece.clearFile ? (
+                <div className="mt-3 overflow-hidden rounded-2xl border border-line">
+                  <AnteprimaFile id={piece.id} enabled load={loadKitFile} alt={t("Certificato di revisione o collaudo")} />
+                </div>
+              ) : null}
+              {piece.fileName && !piece.clearFile ? <p className="mt-2 text-xs text-mist">{piece.fileName}</p> : null}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-lagoon px-4 text-sm font-medium disabled:opacity-60">
@@ -660,16 +795,24 @@ function Area() {
                 type="button"
                 className="block min-h-16 w-full rounded-2xl border border-line bg-surface px-4 py-3 text-left"
                 onClick={() => {
-                  setPiece(item);
+                  setPiece({ ...emptyPiece, ...item, fileData: "", clearFile: false });
                   setPieceOpen(true);
                 }}
               >
                 <p className="text-sm">{item.nome}</p>
-                <p className="mt-1 text-xs text-mist">{[item.marca, item.matricola].filter(Boolean).join(" · ") || t("Senza marca")}</p>
+                <p className="mt-1 text-xs text-mist">
+                  {[item.marca, item.matricola, item.parti.length === 1 ? t("1 parte") : item.parti.length > 1 ? t("{n} parti", { n: item.parti.length }) : ""].filter(Boolean).join(" · ") || t("Senza marca")}
+                </p>
                 <p className="mt-1 text-xs text-lagoon">
                   <Stato scadenza={item.scadenza} oggi={frame.oggi} />
                   {item.collaudo ? ` · ${t("collaudo {data}", { data: formatDay(item.collaudo) })}` : ""}
                 </p>
+                {item.hasFile ? (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-mist">
+                    <Paperclip className="size-3.5 shrink-0" aria-hidden />
+                    {t("Certificato allegato")}
+                  </p>
+                ) : null}
               </button>
             </li>
           ))}
@@ -1372,6 +1515,10 @@ function loadBrevettoFile(id: number) {
 
 function loadDocumentoFile(id: number) {
   return getDocumentoFile({ data: { id } }).then(apriFile);
+}
+
+function loadKitFile(id: number) {
+  return getKitFile({ data: { id } }).then(apriFile);
 }
 
 async function chiudi(dataUrl: string) {
