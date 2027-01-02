@@ -5,7 +5,7 @@ import { messaggioErrore, useT } from "@/lib/i18n";
 import { formByKey } from "@/lib/forms";
 import { formatDay } from "@/lib/format";
 import { insieme } from "@/lib/insieme";
-import { moduliUscita, promemoriaModuliOggi, promemoriaModuliUscita, type ModuliDiOggi, type ModuliUscita } from "@/lib/fondale.functions";
+import { moduliUscita, promemoriaModuliOggi, promemoriaModuliUscita, type ModuliDiOggi, type ModuliUscita } from "@/lib/uscite.functions";
 
 type Persona = { userId: string; nome: string; mancanti: string[] };
 

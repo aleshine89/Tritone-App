@@ -5,7 +5,7 @@ import { Sagome } from "@/components/bello";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppFrame, useFondale } from "@/components/app-frame";
-import { graficiScuola, type GraficiScuola } from "@/lib/fondale.functions";
+import { graficiScuola, type GraficiScuola } from "@/lib/uscite.functions";
 import { formatDay } from "@/lib/format";
 import { useT, type Traduci } from "@/lib/i18n";
 

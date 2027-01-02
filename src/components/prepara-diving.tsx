@@ -4,7 +4,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { useFondale } from "@/components/app-frame";
 import { insieme } from "@/lib/insieme";
 import { useT } from "@/lib/i18n";
-import type { PreparaDiving as Stato } from "@/lib/fondale.functions";
+import type { PreparaDiving as Stato } from "@/lib/uscite.functions";
 
 const SEGNO = "tritone-prepara-diving-";
 

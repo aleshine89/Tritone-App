@@ -38,7 +38,7 @@ import {
   type RigaUscita,
   type UscitaGiorno,
   type VerbaleUscita,
-} from "@/lib/fondale.functions";
+} from "@/lib/uscite.functions";
 import { ModuliPontile } from "@/components/moduli-pontile";
 import { FirmaImmagine, TappetoFirmaDito } from "@/components/firma-dito";
 import { formatDay, formatWhen, mesiCompiuti } from "@/lib/format";

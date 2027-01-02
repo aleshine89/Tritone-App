@@ -50,11 +50,12 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<RispostaInsieme[]> => {
-    const [fondale, viaggi, soci, logbook] = await Promise.all([
+    const [fondale, viaggi, soci, logbook, uscite] = await Promise.all([
       import("@/lib/fondale.functions"),
       import("@/lib/viaggi.functions"),
       import("@/lib/soci.functions"),
       import("@/lib/logbook.functions"),
+      import("@/lib/uscite.functions"),
     ]);
     const chiedi = (nome: string, dati: unknown): Promise<unknown> | null => {
       const con = { data: dati } as never;
@@ -90,15 +91,15 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
         case "scadenzeDelDiving":
           return fondale.scadenzeDelDiving();
         case "listUscite":
-          return fondale.listUscite(con);
+          return uscite.listUscite(con);
         case "listaViaggi":
           return viaggi.listaViaggi();
         case "listaSoci":
           return soci.listaSoci();
         case "moduliDiOggi":
-          return fondale.moduliDiOggi();
+          return uscite.moduliDiOggi();
         case "preparaDiving":
-          return fondale.preparaDiving();
+          return uscite.preparaDiving();
         default:
           return null;
       }
