@@ -25,6 +25,13 @@ test("vale anche per le uscite (listUscite, letto dalla copia costruita prima de
   );
 });
 
+test("vale anche per il gestore (listScuole, letto dalla copia costruita prima dello spostamento)", () => {
+  assert.equal(
+    idFunzione({ filename: "src/lib/gestore.functions.ts", functionName: "listScuole_createServerFn_handler" }),
+    "2f4da95c27d0bf4a3a3178e1e6f3247e8e7bd051b9d0b97a2b9762fbe634c327",
+  );
+});
+
 test("è lo stesso conto che TanStack Start fa da solo per il file di prima", () => {
   const nome = "tesseraScheda_createServerFn_handler";
   for (const file of FILE_SPEZZATI) assert.equal(idFunzione({ filename: file, functionName: nome }), createHash("sha256").update(`${FILE_DI_PRIMA}--${nome}`).digest("hex"));
