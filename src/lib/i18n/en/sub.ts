@@ -1666,7 +1666,7 @@ export const EN_SUB: Record<string, string> = {
   "Rifai il controllo": "Redo the check",
   "Segnalate a {mese}": "Reported in {mese}",
   "1 specie": "1 species",
-  "nessuna segnalazione in questo mese": "no records this month",
+  "nessuna segnalazione": "no records",
   "{n} specie": "{n} species",
   "{n} mesi": "{n} months",
   "tutto l'anno": "all year",

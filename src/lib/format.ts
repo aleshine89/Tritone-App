@@ -100,6 +100,12 @@ export function sortLabel(sort: string): string {
   return "data di registrazione";
 }
 
+/** Gli anni della riga dei diritti: «2026» nel primo anno, poi «2026-2027», «2026-2028»… (l'anno è quello di Roma). */
+export function anniDiritti(primoAnno: number, oggi = oggiRoma()): string {
+  const anno = Number(oggi.slice(0, 4));
+  return Number.isInteger(anno) && anno > primoAnno ? `${primoAnno}-${anno}` : String(primoAnno);
+}
+
 export function oggiRoma(adesso = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",

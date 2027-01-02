@@ -2264,7 +2264,9 @@ function SchedaUscita({ id }: { id: number }) {
                           <span className="mt-0.5 block text-xs text-mist">{item.allievo ? t("Allievo · {livello}", { livello: livelloAllievo(item.livello, t) }) : testoBrevetto(item, t)}</span>
                           {item.periodoInizio && item.periodoFine ? (
                             <span className="mt-0.5 block text-xs text-mist">
-                              {t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
+                              {item.periodoInizio === item.periodoFine
+                                ? t("Solo il {giorno}", { giorno: formatDay(item.periodoInizio) })
+                                : t("Periodo: dal {inizio} al {fine}", { inizio: formatDay(item.periodoInizio), fine: formatDay(item.periodoFine) })}
                             </span>
                           ) : null}
                         </RigaSpunta>

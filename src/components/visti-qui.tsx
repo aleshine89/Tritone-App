@@ -220,7 +220,7 @@ function InZona({
             <button type="button" aria-label={t("Mese prima")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 11) % 12)}>‹</button>
             <p className="text-center text-sm">
               {t("Segnalate a {mese}", { mese: t(MESI[mese]) })}
-              <span className="block text-xs text-mist">{nelMese === 0 ? t("nessuna segnalazione in questo mese") : nelMese === 1 ? t("1 specie") : t("{n} specie", { n: nelMese })}{mese === oggi ? ` · ${t("questo mese")}` : ""}</span>
+              <span className="block text-xs text-mist">{nelMese === 0 ? t("nessuna segnalazione") : nelMese === 1 ? t("1 specie") : t("{n} specie", { n: nelMese })}{mese === oggi ? ` · ${t("questo mese")}` : ""}</span>
             </p>
             <button type="button" aria-label={t("Mese dopo")} className="grid size-11 place-items-center rounded-full border border-line" onClick={() => onMese((mese + 1) % 12)}>›</button>
           </div>
