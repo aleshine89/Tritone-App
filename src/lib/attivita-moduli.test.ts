@@ -1,7 +1,7 @@
 // «Cosa vieni a fare?»: per ogni scelta i moduli sono quelli approvati da lui (1/1/2027), e i moduli cambiano con la scelta.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ATTIVITA, PARTECIPANTE, SENZA_BREVETTO, attivitaValida, moduliPer, moduliRichiesti, nomeAttivita } from "./attivita-moduli.ts";
+import { ATTIVITA, PARTECIPANTE, SENZA_BREVETTO, attivitaValida, leggiAttivita, moduliPer, moduliRichiesti, nomeAttivita, notaPerBanco, ricordaAttivita } from "./attivita-moduli.ts";
 import { FORMS, campiMancanti, condizioneVera, fonteModulo, formByKey, spunteMaiViste } from "./forms.ts";
 
 const SUBACQUEO = "registro-immersione";
@@ -143,4 +143,38 @@ test("la domanda è in tutti i moduli del giorno con le quattro scelte, e non è
   // nessun altro modulo la porta
   const con = FORMS.filter((form) => form.fields.some((field) => "key" in field && field.key === "attivita")).map((form) => form.key).sort();
   assert.deepEqual(con, [BREVETTO, INFORMATIVA, MEDICO, SUBACQUEO, PARTECIPANTE].sort());
+});
+
+test("al banco del diving la scelta si ricorda a parte: quella personale non cambia", () => {
+  const finta = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k) };
+  };
+  const mondo = globalThis as unknown as { localStorage?: unknown; sessionStorage?: unknown };
+  const prima = { l: mondo.localStorage, s: mondo.sessionStorage };
+  mondo.localStorage = finta();
+  mondo.sessionStorage = finta();
+  try {
+    assert.equal(leggiAttivita(), "immersione");
+    assert.equal(leggiAttivita(true), "immersione");
+    ricordaAttivita("corso");
+    ricordaAttivita("prova", true);
+    assert.equal(leggiAttivita(), "corso", "la scelta personale resta la sua");
+    assert.equal(leggiAttivita(true), "prova", "quella del banco è del cliente");
+    ricordaAttivita("refresh", true);
+    assert.equal(leggiAttivita(), "corso");
+    assert.equal(leggiAttivita(true), "refresh");
+  } finally {
+    mondo.localStorage = prima.l;
+    mondo.sessionStorage = prima.s;
+  }
+});
+
+test("al banco le note parlano del cliente: «Solo se ha già un brevetto»; le altre restano uguali", () => {
+  const note = ATTIVITA.flatMap((voce) => moduliPer(voce.id).seServe.map((x) => x.quando));
+  assert.ok(note.includes("Solo se hai già un brevetto"));
+  assert.equal(notaPerBanco("Solo se hai già un brevetto"), "Solo se ha già un brevetto");
+  assert.equal(notaPerBanco("Solo se il refresh è in mare"), "Solo se il refresh è in mare");
+  // nessuna nota del banco dà ancora del tu
+  for (const nota of note) assert.ok(!/\b(hai|sei|vieni|tuo|tua)\b/.test(notaPerBanco(nota)), nota);
 });

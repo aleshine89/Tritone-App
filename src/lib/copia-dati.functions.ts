@@ -3,6 +3,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, type Sql } from "@/lib/db";
 import { CATALOGO_SCUBADEX } from "@/lib/scubadex-catalogo";
 import { formByKey } from "@/lib/forms";
+import { leggiParti, parteInRiga } from "@/lib/parti-pezzo";
 import { campo, giornoRoma, quandoRoma, sezione, type Campo, type CopiaDati, type FileCopia, type Sezione } from "@/lib/copia-dati";
 
 // «Scarica i miei dati» (25/12/2026): tutti i dati della persona, in sezioni ordinate, una volta sola.
@@ -286,9 +287,9 @@ export async function raccogli(sql: Sql, io: string): Promise<CopiaDati> {
     );
 
   // 9. Kit, checklist e file personali
-  const kit = await prova(() => sql<Riga>`select nome, marca, matricola, collaudo::text as collaudo, scadenza::text as scadenza, note from kit_personale where user_id = ${io} order by id`, []);
+  const kit = await prova(() => sql<Riga>`select id, nome, marca, matricola, collaudo::text as collaudo, scadenza::text as scadenza, note, parti, file_name, file_type, (file_data is not null and file_data <> '') as ha_file from kit_personale where user_id = ${io} order by id`, []);
   if (kit.length)
-    sezioni.push(sezione("kit", L("Kit personale", "Personal kit"), [], { colonne: [campo("nome", L("Pezzo", "Item")), campo("marca", L("Marca", "Brand")), campo("matricola", L("Matricola", "Serial")), campo("collaudo", L("Collaudo", "Test")), campo("scadenza", L("Scadenza", "Expires")), campo("note", L("Note", "Notes"))], righe: kit.map((r) => mappa(r)) }));
+    sezioni.push(sezione("kit", L("Kit personale", "Personal kit"), [], { colonne: [campo("nome", L("Pezzo", "Item")), campo("marca", L("Marca", "Brand")), campo("matricola", L("Matricola", "Serial")), campo("collaudo", L("Collaudo", "Test")), campo("scadenza", L("Scadenza", "Expires")), campo("parti", L("Parti", "Parts")), campo("note", L("Note", "Notes")), campo("certificato", L("Certificato", "Certificate"))], righe: kit.map((r) => ({ nome: testo(r.nome), marca: testo(r.marca), matricola: testo(r.matricola), collaudo: testo(r.collaudo), scadenza: testo(r.scadenza), parti: leggiParti(r.parti).map(parteInRiga).join("; "), note: testo(r.note), certificato: r.ha_file ? aggiungiFile({ tabella: "kit_personale", id: testo(r.id), cifrato: true }, `${C.doc}/${L("attrezzatura", "equipment")}`, testo(r.nome) || testo(r.file_name), estensione(testo(r.file_type), testo(r.file_name))) : "" })) }));
   const check = await prova(() => sql<Riga>`select label, done from checklist_voci where user_id = ${io} order by position, id`, []);
   if (check.length)
     sezioni.push(sezione("checklist", "Checklist", [], { colonne: [campo("voce", L("Voce", "Item")), campo("fatto", L("Fatto", "Done"))], righe: check.map((r) => ({ voce: testo(r.label), fatto: sino(r.done, en) })) }));
@@ -530,6 +531,8 @@ export const fileCopiaDati = createServerFn({ method: "POST" })
         return uno(await sql<Riga>`select file_data as dato from brevetti where id = ${n} and user_id = ${io}`);
       case "documenti_personali":
         return uno(await sql<Riga>`select file_data as dato from documenti_personali where id = ${n} and user_id = ${io}`);
+      case "kit_personale":
+        return uno(await sql<Riga>`select file_data as dato from kit_personale where id = ${n} and user_id = ${io}`);
       case "soci_documenti":
         return uno(await sql<Riga>`select file_data as dato from soci_documenti where id = ${n} and user_id = ${io}`);
       case "tool_files":

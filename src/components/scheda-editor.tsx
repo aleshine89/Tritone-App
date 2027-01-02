@@ -3,7 +3,7 @@ import { Errore } from "@/components/errore";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
-import { avanzaGiro, bozzaNelGiro, chiudiGiro, giroConfermato, postoNelGiro, quandoDelGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
+import { avanzaGiro, bozzaNelGiro, chiudiGiro, clienteDelGiro, giroConfermato, postoNelGiro, quandoDelGiro, ricordaClienteGiro, segnaGiroConfermato } from "@/lib/giro-moduli";
 import { leggiAttivita } from "@/lib/attivita-moduli";
 import { giorniTra, oggiLocale, tipoQuando, type Quando } from "@/lib/moduli-quando";
 import { perQuando } from "@/lib/moduli-oggi";
@@ -18,7 +18,7 @@ import { SceltaDiving } from "@/components/scelta-diving";
 import { TestataStampa } from "@/components/testata-stampa";
 import { InformativaCentro } from "@/components/informativa-centro";
 import { cifra, decifra, chiaviCentro, salvaChiaveSulTelefono, cifraFile, decifraFile, normalizzaPrivata } from "@/lib/cifrario";
-import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale } from "@/lib/anagrafica";
+import { applicaAnagrafica, leggiAnagraficaLocale, salvaAnagraficaLocale, soloAnagrafica } from "@/lib/anagrafica";
 import { prepareFile, prepareFotoModulo } from "@/lib/prepare-file";
 import { emptyData, campiMancanti, condizioneVera, spunteMaiViste, fonteModulo, formByKey, haCampiChiusi, CAMPI_CHIUSI, chiaveSanitaria, medicalAlert, svuotaDecompressive, anniIscrizione, type Field, type FormDef } from "@/lib/forms";
 import { chiaviViaggio, leggiModuloViaggio, salvaModuloViaggio } from "@/lib/viaggi.functions";
@@ -105,6 +105,12 @@ export function SchedaEditor({
   const mioClub = frame.club?.id ?? null;
   const soloMio = !viaggio && form?.group === "attrezzatura" && mioClub != null;
   const salta = Boolean(viaggio) || soloMio;
+  // Il banco del diving (area titolare e staff), dal 2/1/2027 (sua richiesta): un modulo nuovo va solo al proprio diving, senza sceglierlo.
+  // Chi vuole mandarne uno a un altro diving passa all'area Subacqueo. Resta com'era solo il link d'invito di un altro diving (?diving=ID).
+  const banco = Boolean(frame.desk && !frame.comeCliente);
+  const fisso = banco && !existing && !viaggio && mioClub != null && (divingFisso == null || divingFisso === mioClub) ? mioClub : divingFisso;
+  // Al banco, nel giro dei moduli di un cliente: i dati già scritti nei moduli di prima (si leggono una volta, all'apertura).
+  const [datiCliente] = useState<Record<string, string>>(() => (banco && !existing && !viaggio ? clienteDelGiro(formKey) : {}));
   const [data, setData] = useState<Record<string, string>>(() => {
     const base = existing?.payload ?? {};
     if (!existing && formKey === "scheda-socio" && !base.anno_iscrizione) {
@@ -113,7 +119,7 @@ export function SchedaEditor({
     return base;
   });
   const [scuole, setScuole] = useState<DivingScelta[]>([]);
-  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? (soloMio ? mioClub : divingFisso) ?? "");
+  const [scuolaId, setScuolaId] = useState<number | "">(existing?.clubId ?? (soloMio ? mioClub : fisso) ?? "");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,7 +143,7 @@ export function SchedaEditor({
     setNelGiro(posto);
     if (!posto) return;
     setQuandoGiro((current) => current ?? quandoDelGiro());
-    setGiaConfermato(giroConfermato(existing?.clubId ?? divingFisso ?? ""));
+    setGiaConfermato(giroConfermato(existing?.clubId ?? fisso ?? ""));
   }, [formKey, existing]);
   // prima che lo schermo si ridisegni: così tra il modulo e «Inviato a …» non passa un fotogramma di lettura
   useLayoutEffect(() => {
@@ -151,7 +157,7 @@ export function SchedaEditor({
     setDopoGiro(esito);
   }, [inviatoA, formKey]);
   // Diving già scelto in Moduli: il passo «Destinazione» non si mostra, si parte dal primo passo vero.
-  const fissoNuovo = divingFisso != null && !existing && !viaggio;
+  const fissoNuovo = fisso != null && !existing && !viaggio;
   const [passo, setPasso] = useState(salta || fissoNuovo ? 1 : 0);
   const [scuoleLette, setScuoleLette] = useState(false);
   const [pronto, setPronto] = useState(!viaggio);
@@ -236,7 +242,8 @@ export function SchedaEditor({
       if ("tipo_documento" in vuoto) vuoto.tipo_documento = "";
       // dal Registro attrezzatura: «Nuovo intervento su questo pezzo» porta già i dati del pezzo
       if (formKey === "registro-attrezzatura") Object.assign(vuoto, pezzoScelto());
-      setData(vuoto);
+      // dal 2/1/2027: i giorni e l'attività scelti in «Compila un modulo» entrano nel modulo; nel giro, anche i dati del cliente già scritti
+      setData(applicaAnagrafica(conAttivitaScelta(form, conGiorniScelti(form, vuoto, periodoFisso), true), datiCliente));
       return;
     }
     let live = true;
@@ -359,7 +366,7 @@ export function SchedaEditor({
     toccato.current = true;
     segnaLavoro(LAVORO_MODULO, true);
     if (!prima) return;
-    if (!viaggio && copia.scuolaId && !existing && !divingFisso) setScuolaId(copia.scuolaId);
+    if (!viaggio && copia.scuolaId && !existing && !fisso) setScuolaId(copia.scuolaId);
     if (copia.passo > 0) setPasso(copia.passo);
     // firma e foto non si tengono sul telefono: lo si dice subito (25/12/2026)
     setMessage(form?.fields.some((field) => field.type === "sign" || field.type === "photo") ? "Ho ripreso il modulo da dove l'avevi lasciato. Firma e foto vanno rifatte." : "Ho ripreso il modulo da dove l'avevi lasciato.");
@@ -442,8 +449,8 @@ export function SchedaEditor({
         setScuole(items);
         setScuoleLette(true);
         if (fissoNuovo && form) {
-          const fisso = items.find((item) => item.id === divingFisso);
-          const puoRicevere = Boolean(fisso) && (Boolean(fisso?.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form)));
+          const scelta = items.find((item) => item.id === fisso);
+          const puoRicevere = Boolean(scelta) && (Boolean(scelta?.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form)));
           if (!puoRicevere) setPasso((current) => (current === 1 ? 0 : current));
         }
         let pre: number | null = null;
@@ -540,12 +547,17 @@ export function SchedaEditor({
             <p className="mt-3 text-sm text-mist">
               {!dopoGiro
                 ? t("Lo staff ha il modulo. Puoi chiudere.")
-                : giroDiOggi
-                  ? t("Hai mandato tutti i moduli di oggi. Buona immersione!")
-                  : t("Hai mandato tutti i moduli {quando}. Buona immersione!", { quando: perQuando(quandoGiro!, oggiLocale(), t) })}
+                : banco
+                  ? giroDiOggi
+                    ? t("Tutti i moduli di oggi sono inviati.")
+                    : t("Tutti i moduli {quando} sono inviati.", { quando: perQuando(quandoGiro!, oggiLocale(), t) })
+                  : giroDiOggi
+                    ? t("Hai mandato tutti i moduli di oggi. Buona immersione!")
+                    : t("Hai mandato tutti i moduli {quando}. Buona immersione!", { quando: perQuando(quandoGiro!, oggiLocale(), t) })}
             </p>
-            <Link to="/" className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
-              {t("Torna alla Home")}
+            {/* al banco si torna ai moduli ricevuti, pronti per il cliente dopo */}
+            <Link to={banco && dopoGiro ? "/moduli" : "/"} className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lagoon px-4 font-medium">
+              {banco && dopoGiro ? t("Torna ai moduli") : t("Torna alla Home")}
             </Link>
           </>
         )}
@@ -683,9 +695,14 @@ export function SchedaEditor({
   // chi riceve questo modulo: per i dati chiusi serve la chiave del centro
   const riceve = (item: DivingScelta) => Boolean(item.chiavePubblica) || (form.key !== "questionario-medico" && !haCampiChiusi(form));
   // diving scelto in Moduli: nel modulo nuovo si vede e basta
-  const bloccato = !existing && !viaggio && divingFisso ? (scuole.find((item) => item.id === divingFisso && riceve(item)) ?? null) : null;
-  // scheda guida aperta dal proprio diving («Apri una guida»): va solo lì, niente «Cambia diving»
-  const guidaDelMioDiving = bloccato != null && form.key === "scheda-istruttore" && frame.club?.id === bloccato.id;
+  const bloccato = !existing && !viaggio && fisso ? (scuole.find((item) => item.id === fisso && riceve(item)) ?? null) : null;
+  // scheda guida aperta dal proprio diving («Apri una guida») e, dal 2/1/2027, ogni modulo compilato dal banco: va solo lì, niente «Cambia diving»
+  const guidaDelMioDiving = bloccato != null && frame.club?.id === bloccato.id && (banco || form.key === "scheda-istruttore");
+  // Al banco il modulo nuovo è del proprio diving. Se adesso non può riceverlo (non è tra i destinatari, o manca la chiave) lo si dice qui:
+  // non si propone un altro diving.
+  const mioAlBanco = banco && !viaggio && mioClub != null && scuolaId === mioClub;
+  const mioNellElenco = scuole.find((item) => item.id === mioClub) ?? null;
+  const mioFermo = mioAlBanco && !existing && !soloMio && scuoleLette && bloccato == null ? (mioNellElenco ? "chiave" : "chiuso") : null;
   // Il passo «Destinazione» non c'è quando il diving è già fissato (finché l'elenco arriva si dà per buono quello scelto).
   const senzaDestinazione = salta || bloccato != null || (fissoNuovo && !scuoleLette);
 
@@ -721,7 +738,7 @@ export function SchedaEditor({
       return;
     }
     // nel giro il diving si conferma al primo modulo: dopo, il bottone dice già «Invia a …»
-    if (soloMio || (nelGiro && giroConfermato(scuolaId))) {
+    if (soloMio || mioAlBanco || (nelGiro && giroConfermato(scuolaId))) {
       void persist("inviato");
       return;
     }
@@ -731,6 +748,12 @@ export function SchedaEditor({
   async function persist(status: "bozza" | "inviato", opts?: { modifica?: boolean }) {
     const corrente = datiCorrenti();
     setData(corrente);
+    // il proprio diving adesso non è tra i destinatari: dal banco non si salva, come prima non lo si poteva scegliere
+    if (mioFermo === "chiuso") {
+      setError(null);
+      setMessage("Adesso il tuo diving non riceve moduli.");
+      return;
+    }
     // «Salva modifiche» senza aver cambiato niente: il modulo firmato non si riscrive e non nasce una versione uguale (26/12/2026).
     if (opts?.modifica && inizioModifica.current != null && inizioModifica.current === soloPieni(corrente)) {
       setModifica(false);
@@ -870,6 +893,8 @@ export function SchedaEditor({
       salvatoId.current = saved.id;
       if (chiaveCopia) cancellaCopiaModulo(chiaveCopia);
       segnaLavoro(LAVORO_MODULO, false);
+      // Al banco, nel giro: quello che è stato scritto del cliente serve ai moduli che seguono (resta in questa scheda del browser, finché dura il giro).
+      if (banco && status === "inviato" && !viaggio) ricordaClienteGiro(form!.key, soloAnagrafica(corrente));
       // Il modulo è salvato: quello che segue (anagrafica, elenco) se non riesce non deve far rifare l'invio.
       const areaSub = !frame.desk || frame.comeCliente;
       if (areaSub) {
@@ -998,7 +1023,16 @@ export function SchedaEditor({
             <p className="text-xs font-medium uppercase tracking-widest text-lagoon">{t(form.kicker)}</p>
             <h1 className="mt-1 text-3xl text-ink">{t(form.title)}</h1>
             <p className="mt-1 text-sm text-ink-soft">
-              {viaggio ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome }) : bloccato ? t("Va a {nome}", { nome: bloccato.nome }) : scelto?.nome || t("Scegli il diving destinatario")}
+              {viaggio
+                ? t("Per questo viaggio · {nome}", { nome: viaggio.clubNome })
+                : bloccato
+                  ? t("Va a {nome}", { nome: bloccato.nome })
+                  : mioAlBanco && !existing
+                    ? // al banco non c'è niente da scegliere: mentre l'elenco arriva si dice già a chi va; se il diving è fermo, solo il nome
+                      mioFermo
+                      ? frame.club.nome
+                      : t("Va a {nome}", { nome: frame.club.nome })
+                    : scelto?.nome || t("Scegli il diving destinatario")}
             </p>
             {bloccato && !guidaDelMioDiving && !modifica ? (
               <Link to="/moduli" className="no-print -mb-3 inline-flex min-h-11 items-center text-sm font-medium text-lagoon underline underline-offset-4">
@@ -1020,7 +1054,7 @@ export function SchedaEditor({
           {t(titoloPasso)}
           {/* al primo passo (scelta del diving) il conto dei campi spaventa e basta */}
           {vuotiOra.length && passo > 0 ? ` · ${vuotiOra.length === 1 ? t("manca 1 campo") : t("mancano {n} campi", { n: vuotiOra.length })}` : ""}
-          {existing ? "" : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
+          {existing ? "" : banco ? (Object.keys(datiCliente).length ? ` · ${t("i dati del cliente sono già scritti, puoi cambiarli")}` : "") : ` · ${t("i dati già salvati sono compilati, puoi cambiarli")}`}
         </p>
         <div className="corpo-modulo grid gap-4 px-5 py-5 sm:grid-cols-2">
           {/* sulla carta il diving scelto sta nella testata: la ricerca resta sullo schermo */}
@@ -1034,6 +1068,17 @@ export function SchedaEditor({
                     <span className="block text-xs text-ink-soft">{t(guidaDelMioDiving ? "Il tuo diving" : "Scelto in Moduli")}</span>
                   </span>
                   {guidaDelMioDiving ? null : <Link to="/moduli" className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-lagoon underline-offset-2 hover:underline">{t("Cambia diving")}</Link>}
+                </div>
+              ) : mioFermo ? (
+                <div className="mt-2 rounded-xl border-2 border-warning bg-white px-3 py-3">
+                  <p className="text-sm font-medium text-ink">{frame.club.nome}</p>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    {mioFermo === "chiuso"
+                      ? t("Adesso il tuo diving non riceve moduli.")
+                      : form.key === "questionario-medico"
+                        ? t("Il tuo diving non riceve ancora i questionari: il titolare deve attivare la chiave sul suo telefono.")
+                        : t("Il tuo diving non riceve ancora i moduli con documento: il titolare deve attivare la chiave sul suo telefono.")}
+                  </p>
                 </div>
               ) : (
               <SceltaDiving
@@ -1055,7 +1100,7 @@ export function SchedaEditor({
                 }
               />
               )}
-              <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff degli altri diving non lo vede.")}</p>
+              {mioFermo ? null : <p className="mt-2 text-xs text-ink-soft">{t("Il modulo arriva solo al diving che scegli. Lo staff degli altri diving non lo vede.")}</p>}
             </div>
           {sezioni.map((sezione, index) => (
             <div
@@ -1191,7 +1236,7 @@ export function SchedaEditor({
             onClick={chiediInvio}
             className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink disabled:opacity-60"
           >
-            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna modulo") : nelGiro && giaConfermato && scelto ? t("Invia a {nome}", { nome: scelto.nome }) : t("Invia allo staff")}
+            {busy ? t("Salvo…") : existing?.status === "inviato" ? t("Aggiorna modulo") : ((nelGiro && giaConfermato) || mioAlBanco) && scelto ? t("Invia a {nome}", { nome: scelto.nome }) : t("Invia allo staff")}
           </button>
         ) : (
           <button type="button" onClick={avanti} className="min-h-11 rounded-full bg-lagoon px-4 font-semibold text-ink">
@@ -2003,10 +2048,10 @@ function conGiorniScelti(form: FormDef, dati: Record<string, string>, quando?: Q
 }
 
 /** L'attività scelta in «Cosa vieni a fare?» entra nel modulo nuovo, se il modulo la prevede tra le sue scelte. */
-function conAttivitaScelta(form: FormDef, dati: Record<string, string>): Record<string, string> {
+function conAttivitaScelta(form: FormDef, dati: Record<string, string>, banco = false): Record<string, string> {
   const campo = form.fields.find((field) => field.type === "select" && field.key === "attivita");
   if (!campo || campo.type !== "select") return dati;
-  const scelta = leggiAttivita();
+  const scelta = leggiAttivita(banco);
   return campo.options.some((option) => option.value === scelta) ? { ...dati, attivita: scelta } : dati;
 }
 

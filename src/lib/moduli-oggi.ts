@@ -41,20 +41,22 @@ export function perQuando(quando: Quando, oggi: string, t: Traduci): string {
 }
 
 const RICORDA_QUANDO = "tritone-moduli-quando";
+/** I giorni scelti in «Compila un modulo» del diving: sono del cliente, non di chi compila (2/1/2027). */
+const RICORDA_QUANDO_BANCO = "tritone-moduli-quando-banco";
 
 /** La scelta di «Per quando?» fatta in questa scheda del browser, finché non è passata. Altrimenti oggi. */
-export function leggiQuando(oggi: string): Quando {
+export function leggiQuando(oggi: string, banco = false): Quando {
   try {
-    const letto = JSON.parse(sessionStorage.getItem(RICORDA_QUANDO) ?? "null") as { dal?: unknown; al?: unknown } | null;
+    const letto = JSON.parse(sessionStorage.getItem(banco ? RICORDA_QUANDO_BANCO : RICORDA_QUANDO) ?? "null") as { dal?: unknown; al?: unknown } | null;
     return quandoAncoraBuono(quandoValido(letto?.dal, letto?.al), oggi) ?? { dal: oggi, al: oggi };
   } catch {
     return { dal: oggi, al: oggi };
   }
 }
 
-export function ricordaQuando(quando: Quando) {
+export function ricordaQuando(quando: Quando, banco = false) {
   try {
-    sessionStorage.setItem(RICORDA_QUANDO, JSON.stringify(quando));
+    sessionStorage.setItem(banco ? RICORDA_QUANDO_BANCO : RICORDA_QUANDO, JSON.stringify(quando));
   } catch {
     /* va bene anche senza */
   }

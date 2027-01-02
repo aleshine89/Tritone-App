@@ -223,7 +223,7 @@ export function applicaAnagrafica(base: Record<string, string>, extra: Record<st
   return out;
 }
 
-function soloAnagrafica(data: Record<string, unknown>): Record<string, string> {
+export function soloAnagrafica(data: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of CHIAVI_ANAGRAFICA) {
     const value = data[key];
