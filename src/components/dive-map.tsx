@@ -214,7 +214,15 @@ function pallinoLuogo(etichetta: string, quanti: number, scelto: boolean, onTocc
   return el;
 }
 
-const BORDI = { top: 34, bottom: 44, left: 34, right: 52 };
+// in alto c'è posto anche per il pallino che da vicino sta sopra il nome del paese
+const BORDI = { top: 60, bottom: 44, left: 34, right: 52 };
+/**
+ * Da vicino la mappa scrive il nome del paese proprio sul suo punto, e il pallino lo coprirebbe:
+ * da questa distanza in poi il pallino sta poco sopra il punto, col nome che si legge sotto.
+ * Da lontano resta sul punto: lì uno spostamento di pochi punti sarebbero decine di chilometri.
+ */
+const VICINO_DA = 10;
+const SOPRA_IL_NOME: [number, number] = [0, -26];
 
 /**
  * Mappa dei diving (2/1/2027): un pallino per ogni paese dove c'è almeno un diving; al tocco si sceglie il paese.
@@ -309,6 +317,7 @@ export function MappaLuoghi({
       if (dead || mapRef.current !== map) return;
       for (const segno of segni.current) segno.remove();
       const perChiave = new Map(luoghi.map((item) => [item.chiave, item]));
+      const offset: [number, number] = map.getZoom() >= VICINO_DA ? SOPRA_IL_NOME : [0, 0];
       const grappoli = raggruppaVicini(
         luoghi.map((item) => {
           const punto = map.project([item.lon, item.lat]);
@@ -326,7 +335,7 @@ export function MappaLuoghi({
         });
         const lon = dentro.reduce((somma, item) => somma + item.lon, 0) / dentro.length;
         const lat = dentro.reduce((somma, item) => somma + item.lat, 0) / dentro.length;
-        return new libre.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+        return new libre.Marker({ element: el, offset }).setLngLat([lon, lat]).addTo(map);
       });
     });
     return () => {
