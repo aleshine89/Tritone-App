@@ -15,7 +15,8 @@ import {
   listaAttivitaSoci,
   riduciImmagineAttivita,
   type AttivitaSoci,
-  type PaginaAttivitaSoci } from "@/lib/fondale.functions";
+  type PaginaAttivitaSoci,
+} from "@/lib/soci.functions";
 import { listaViaggi, type ViaggioBreve } from "@/lib/viaggi.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { linguaAttuale, messaggioErrore, useT } from "@/lib/i18n";

@@ -50,7 +50,7 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<RispostaInsieme[]> => {
-    const [fondale, viaggi] = await Promise.all([import("@/lib/fondale.functions"), import("@/lib/viaggi.functions")]);
+    const [fondale, viaggi, soci] = await Promise.all([import("@/lib/fondale.functions"), import("@/lib/viaggi.functions"), import("@/lib/soci.functions")]);
     const chiedi = (nome: string, dati: unknown): Promise<unknown> | null => {
       const con = { data: dati } as never;
       switch (nome as NomeInsieme) {
@@ -69,7 +69,7 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
         case "riepilogoLogbook":
           return fondale.riepilogoLogbook(con);
         case "mieiDiving":
-          return fondale.mieiDiving();
+          return soci.mieiDiving();
         case "convalideInAttesa":
           return fondale.convalideInAttesa();
         case "listBrevetti":
@@ -89,7 +89,7 @@ export const chiamateInsieme = createServerFn({ method: "POST" })
         case "listaViaggi":
           return viaggi.listaViaggi();
         case "listaSoci":
-          return fondale.listaSoci();
+          return soci.listaSoci();
         case "moduliDiOggi":
           return fondale.moduliDiOggi();
         case "preparaDiving":

@@ -7,14 +7,16 @@ import { apriConChiaviDelTelefono, assicuratiChiaveMia, cifraPerChiavi, decifraF
 import {
   getDocumentoFile,
   listDocumenti,
+  type Documento,
+} from "@/lib/fondale.functions";
+import {
   listaDocumentiSocio,
   salvaDocumentoSocio,
   scaricaDocumentoSocio,
   chiaveCentroScheda,
   togliDocumentoSocio,
-  type Documento,
   type DocumentoSocioVoce,
-} from "@/lib/fondale.functions";
+} from "@/lib/soci.functions";
 import { formatDay, oggiRoma, scadenzaStato } from "@/lib/format";
 import { messaggioErrore, useT } from "@/lib/i18n";
 import { chiedi } from "@/components/chiedi";

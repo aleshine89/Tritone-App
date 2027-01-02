@@ -8,9 +8,7 @@ import {
   listScadenze,
   listSubmissions,
   listUscite,
-  listaSoci,
   mieRichiesteStaff,
-  mieiDiving,
   moduliDiOggi,
   preparaDiving,
   riepilogoLogbook,
@@ -18,6 +16,10 @@ import {
   segnaPresenza,
   segnaleNovita,
 } from "@/lib/fondale.functions";
+import {
+  listaSoci,
+  mieiDiving,
+} from "@/lib/soci.functions";
 import { creaCoda } from "@/lib/insieme-coda";
 import { chiamateInsieme, MASSIMO_INSIEME, type NomeInsieme, type RispostaInsieme } from "@/lib/insieme.functions";
 import { listaViaggi, viaggiDaCompilare } from "@/lib/viaggi.functions";

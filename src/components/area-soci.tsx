@@ -22,7 +22,7 @@ import {
   type MioDiving,
   type StatoSchedaSocio,
   type TesseraSocioDato,
-} from "@/lib/fondale.functions";
+} from "@/lib/soci.functions";
 import { formatDay, oggiRoma } from "@/lib/format";
 import { insieme } from "@/lib/insieme";
 import { messaggioErrore, useT } from "@/lib/i18n";
