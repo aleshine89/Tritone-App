@@ -1,4 +1,5 @@
 import { ATTIVITA, PARTECIPANTE, SENZA_BREVETTO, type Attivita } from "./attivita-moduli.ts";
+import { CATEGORIE as CATEGORIE_ATTREZZATURA } from "./attrezzatura-pezzi.ts";
 
 export type Role = "subacqueo" | "istruttore" | "scuola" | "piattaforma";
 
@@ -838,19 +839,7 @@ export const FORMS: FormDef[] = [
         key: "categoria",
         label: "Categoria",
         required: true,
-        options: [
-          "Bombola",
-          "Erogatore 1° stadio",
-          "2° stadio",
-          "Octopus",
-          "Manometro / console",
-          "GAV",
-          "Muta",
-          "Computer",
-          "Unità ossigeno",
-          "Cassetta pronto soccorso",
-          "Altro",
-        ].map((v) => ({ value: v, label: v })),
+        options: CATEGORIE_ATTREZZATURA.map((v) => ({ value: v, label: v })),
       },
       { type: "text", key: "marca", label: "Marca", required: true, half: true },
       { type: "text", key: "modello", label: "Modello", half: true },

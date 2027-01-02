@@ -2,21 +2,9 @@
 // Excel/CSV. Qui solo la lettura e la traduzione dei dati; il server controlla di nuovo ogni pezzo.
 
 import { piega } from "./foglio.ts";
+import { CATEGORIE } from "./attrezzatura-pezzi.ts";
 export { leggiFoglio } from "./foglio.ts";
-
-export const CATEGORIE = [
-  "Bombola",
-  "Erogatore 1° stadio",
-  "2° stadio",
-  "Octopus",
-  "Manometro / console",
-  "GAV",
-  "Muta",
-  "Computer",
-  "Unità ossigeno",
-  "Cassetta pronto soccorso",
-  "Altro",
-] as const;
+export { CATEGORIE };
 export const PROPRIETA = [
   { value: "ASD", label: "Del centro" },
   { value: "Noleggio", label: "Noleggio" },
@@ -105,7 +93,8 @@ function categoriaDa(valore: string): string {
   if (t.includes("1°") || t.includes("primo") || t.includes("1 stadio") || t.includes("erogator")) return "Erogatore 1° stadio";
   if (t.includes("manometr") || t.includes("console")) return "Manometro / console";
   if (t.includes("gav") || t.includes("jacket") || t.includes("bcd")) return "GAV";
-  if (t.includes("muta") || t.includes("stagna")) return "Muta";
+  if (/(^| )pinn[ae]( |$)/.test(t)) return "Pinne";
+  if (t.includes("muta") || t.includes("mute") || t.includes("stagn")) return "Muta";
   if (t.includes("computer")) return "Computer";
   if (t.includes("ossigen")) return "Unità ossigeno";
   if (t.includes("soccorso") || t.includes("medic")) return "Cassetta pronto soccorso";
